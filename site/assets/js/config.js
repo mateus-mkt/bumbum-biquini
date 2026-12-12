@@ -41,7 +41,8 @@ export const CONFIG = {
 
   /* ---------- Turma / urgência real (PENDENTE #16) ---------- */
   turma: {
-    inicio: '2026-12-22T06:00:00-03:00',   // data REAL de início da turma
+    comecaHoje: true,                       // true = "Turma começa HOJE" + contagem até meia-noite (todo dia). false = usa a data abaixo
+    inicio: '2026-12-22T06:00:00-03:00',   // data de início (só quando comecaHoje = false)
     vagasTotal: 300,                        // nº REAL de vagas
     vagasRestantes: 47,                     // atualize de verdade (ou via n8n); 0 = botão some
   },
@@ -49,7 +50,12 @@ export const CONFIG = {
   /* Prova social: fotos de alunas reais e AUTORIZADAS (informado pelo dono, 12/12), sem rosto.
      Gerar com: python3 scripts/proof.py <foto.jpg> site/assets/img/provas/pN.webp <topo> <base> <cx_antes> <cx_depois> */
   provas: [
-    { img: '/assets/img/provas/p1.webp', alt: 'Antes e depois de aluna, de lado, de short' },
+    { img: '/assets/img/provas/p1.webp', alt: 'Antes e depois de aluna, de lado, de short preto' },
+    { img: '/assets/img/provas/p2.webp', alt: 'Antes e depois de aluna, de lado, de short azul' },
+    { img: '/assets/img/provas/p3.webp', alt: 'Antes e depois de aluna, de lado, de short vinho' },
+    { img: '/assets/img/provas/p4.webp', alt: 'Antes e depois de aluna, de lado, de short cinza' },
+    { img: '/assets/img/provas/p5.webp', alt: 'Antes e depois de aluna, de lado, de short verde' },
+    { img: '/assets/img/provas/p6.webp', alt: 'Antes e depois de aluna, de lado, de short azul-marinho' },
   ],
   satisfacao: null,      // PENDENTE #6 — % real do beta. null = esconde
 

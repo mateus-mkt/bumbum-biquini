@@ -9,7 +9,7 @@ import { armBackRedirect } from './backredirect.js';
 import { decorate } from './attribution.js';
 import { brl, price } from './ab.js';
 import { LABELS } from './quiz-data.js';
-import { $, $$, applyFlags, fillPrices, footer, vagas, turmaDate, fmtDate, countdown, answers, nome } from './ui.js';
+import { $, $$, applyFlags, fillPrices, footer, vagas, turmaFim, turmaLabel, countdown, answers, nome } from './ui.js';
 
 applyFlags();
 initTracking('oferta');
@@ -44,10 +44,11 @@ $('#foot').innerHTML = footer();
 
 /* urgência real: data da turma + vagas (config) */
 const v = vagas();
-$('#turma-d').textContent = fmtDate(turmaDate());
+$('#turma-d').textContent = turmaLabel();
+$$('.turma-l').forEach(e => { e.textContent = turmaLabel(); });
 $('#vagas').textContent = v;
 $$('.vg').forEach(e => { e.textContent = v; });
-countdown($('#cd'), turmaDate().getTime());
+countdown($('#cd'), turmaFim().getTime());
 if (v <= 0) {
   $$('.cta').forEach(e => e.classList.add('hidden'));
   $('#closed').classList.remove('hidden');
@@ -106,9 +107,9 @@ d20.addEventListener('click', e => { e.stopPropagation(); goCheckout('front', { 
 
 /* ViewContent: resultado/oferta vista */
 /* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */
-$('#hero-provas').innerHTML = provasStrip({ max: 3, badge: true });
-$('#provas-full').innerHTML = alunasLine() + provasStrip({ max: 6, fill: true });
-$('#pre-preco-provas').innerHTML = provasStrip({ max: 1 }) ? `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ max: 6, from: 1, badge: true })}` : '';
+$('#hero-provas').innerHTML = provasStrip({ place: 'hero', badge: true });
+$('#provas-full').innerHTML = alunasLine() + provasStrip({ place: 'full', fill: 2 });
+$('#pre-preco-provas').innerHTML = `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ place: 'prepreco', badge: true })}`;
 
 track('offer_view', { product: 'front', value: price('front'), dor: DOR[0].key, dores: DOR.map(d => d.key) });
 

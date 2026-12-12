@@ -17,6 +17,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UTM = 'utm_source=facebook&utm_medium=paid&utm_campaign=testeA&utm_content=g2_praia_corpoA&fbclid=TESTFBCLID';
 
 const imgsOk = (p, sel) => p.$$eval(sel, els => els.length > 0 && els.every(i => i.complete && i.naturalWidth > 0));
+/* fotos de prova vistas: src → telas onde apareceu (cada foto deve aparecer em UMA tela só) */
+const SEEN = new Map();
+async function collectProofs(p, key) {
+  const srcs = await p.$$eval('.provas img', els => els.map(i => i.getAttribute('src'))).catch(() => []);
+  srcs.forEach(src => { if (!SEEN.has(src)) SEEN.set(src, new Set()); SEEN.get(src).add(key); });
+  return srcs;
+}
 let fails = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '✅' : '❌'} ${msg}`); if (!cond) fails++; };
 const events = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_events') || '[]'));
@@ -48,11 +55,13 @@ async function scenarioQuiz() {
   ok((await p.textContent('.cover')).includes('+2.000 alunas'), 'capa mostra +2.000 alunas');
   ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');
   { const r = await p.$eval('#start', e => e.getBoundingClientRect().bottom); ok(r <= p.viewportSize().height, `botão da capa acima da dobra (${Math.round(r)}px de ${p.viewportSize().height})`); }
+  await collectProofs(p, 'capa');
   await p.click('#start');
 
   for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
     await p.waitForTimeout(150);
     if (p.url().includes('/oferta/')) break;
+    if (await p.$('.info .provas')) await collectProofs(p, 'quiz:' + (await p.textContent('.info h2')).slice(0, 40));
     if (await p.$('#wa')) { await p.fill('#wa', '11912345678'); await p.click('#cont'); continue; }
     if (await p.$('#nm')) { await p.fill('#nm', 'Joana'); await p.click('#cont'); continue; }
     if (await p.$('#pl')) { await p.click('.mock-player'); await p.waitForSelector('#cont:not(.hidden)', { timeout: 15000 }); await p.click('#cont'); continue; }
@@ -82,8 +91,14 @@ async function scenarioQuiz() {
   ok((await p.textContent('h1')).includes('JOANA'), 'oferta personalizada com o nome');
   await p.waitForLoadState('load');
   ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna no topo, antes do vídeo');
-  ok(await p.$$eval('#provas-full .prova', els => els.length) === 6, 'bloco de prova com 6 espaços (fotos + mocks #7)');
-  ok(await p.$$eval('#pre-preco-provas .prova', els => els.length) >= 1, 'faixa de prova antes do preço');
+  ok(await p.$$eval('#provas-full .prova', els => els.length) >= 2, 'bloco de prova com fotos');
+  ok(!!(await p.$('#pre-preco-provas h3')), 'chamada antes do preço');
+  { const srcs = await collectProofs(p, 'oferta');
+    ok(srcs.length === new Set(srcs).size, `oferta: nenhuma foto repetida na página (${srcs.length} fotos)`);
+    const rep = [...SEEN].filter(([, where]) => where.size > 1).map(([src, where]) => `${src} em ${[...where].join(' + ')}`);
+    ok(rep.length === 0, rep.length ? `foto repetida: ${rep.join('; ')}` : `cada foto aparece em uma tela só (${SEEN.size} fotos distintas no funil)`); }
+  ok((await p.textContent('#urg')).includes('HOJE') && (await p.textContent('.vagas-age')).includes('HOJE'), 'turma começa HOJE (barra e aviso de vagas)');
+  { const cd = await p.textContent('#cd'); ok(/^\d\d:\d\d:\d\d$/.test(cd), `contagem até meia-noite (${cd})`); }
   ok((await p.textContent('#prova-h')).includes('canga') && (await p.textContent('#pre-preco-provas h3')).includes('canga'), 'dor = canga (marcou praia/canga) → "tirou a canga" na prova e antes do preço');
   ok((await p.textContent('#dor')).includes('canga'), 'topo do resultado: "Chega de…" com a dor dela');
   ok(ev.find(e => e.name === 'offer_view')?.props.dor === 'praia' || (await events(p)).find(e => e.name === 'offer_view')?.props.dor === 'praia', 'offer_view leva a dor principal (praia)');

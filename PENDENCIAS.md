@@ -20,7 +20,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
 | #6 | Relatos do beta (prints do WhatsApp, dia 7) + % de satisfação | Oferta, bloco "Prova" | print 9:14, nome + idade + frase **real e autorizada** | `oferta/index.html` (`.proof`) + `config.satisfacao` | 🟨 |
-| #7 | Fotos de alunas (antes × depois, sem rosto) | Capa do quiz, telas `prova`/`prova2` do quiz, topo do resultado, bloco Prova e antes do preço | WebP 800px via `scripts/proof.py` → `assets/img/provas/` + `config.provas` | 🟨 **1 de 6 no ar**. As 6 enviadas em 12/12 eram o mesmo arquivo: faltam 5. Dono confirmou que são reais e autorizadas: guarde o termo de autorização |
+| #7 | Fotos de alunas (antes × depois, sem rosto) | Uma por lugar, nunca repetida: capa → prova do quiz → topo do resultado → prova 2 do quiz → bloco Prova (2) → antes do preço (a partir da 7ª) | `scripts/proof.py` → `assets/img/provas/` + `config.provas` (ordem = prioridade) | ✅ 6 no ar (12/12). Dono confirmou que são reais e autorizadas: guarde os termos. Mais fotos entram sozinhas nos lugares vazios |
 | #8 | Nº de alunas | Capa, quiz, oferta | `config.alunas` | ✅ "+2.000 alunas" (nº informado pelo dono, alunas de outros produtos). O texto não diz que fizeram este ritual |
 
 ## Imagens e identidade
@@ -39,7 +39,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde aparece | Onde trocar | Status |
 |---|---|---|---|---|
 | #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links` | 🟦 botões só rastreiam |
-| #16 | Data real da turma + nº de vagas | Barra de urgência, "restam N vagas" | `config.turma` | 🟦 mock (urgência ligada) |
+| #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" por decisão (12/12). Vagas ainda mock |
 | #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 — a capa do ângulo *academia* diz "R$100/mês": validar |
 | #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
 | #19 | Razão social + CNPJ | Rodapé, páginas legais | `config.empresa` | 🟦 mock |

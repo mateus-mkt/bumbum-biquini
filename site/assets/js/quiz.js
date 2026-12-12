@@ -58,7 +58,7 @@ const RENDER = {
   cover() {
     const a = ANGLES[getAngle()] || ANGLES.paradoxo;
     const pills = `<div class="pills">${(a.p || []).map(x => `<span>✓ ${x}</span>`).join('')}</div>`;
-    const proof = provasStrip({ max: 3, badge: true });
+    const proof = provasStrip({ place: 'cover', badge: true });
     root.innerHTML = proof ? `
       <div class="cover has-proof">
         <h1 class="center cover-h">${a.h}</h1>

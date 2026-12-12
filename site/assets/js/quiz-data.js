@@ -6,7 +6,7 @@
    ============================================================ */
 import { dores } from './dor.js';
 import { CONFIG } from './config.js';
-import { provasStrip, alunasLine } from './provas.js';
+import { provasStrip, provasDe } from './provas.js';
 
 const brl = v => (v == null ? 'R$ ??' : 'R$' + v);
 const A = CONFIG.ancoragem;
@@ -56,11 +56,11 @@ export const SCREENS = [
       <p><b>Todas as vezes que você amarrou a canga, puxou a blusa pra baixo ou pediu pra apagar a luz</b>, não era o seu corpo que estava errado. Era um músculo dormindo.</p>
       <div class="analogy">Seu bumbum virou o <b>funcionário que dorme no expediente</b> — e a coxa faz o trabalho dele.</div>`, cta: 'Faz todo sentido. Continuar' },
 
-  /* ---------- 7b. PROVA (só aparece se houver foto em CONFIG.provas) ---------- */
-  { id: 'prova', type: 'info', cond: () => !!(CONFIG.provas && CONFIG.provas.length), html: r => `
+  /* ---------- 7b. PROVA (só aparece se sobrar foto inédita p/ este lugar: ver provas.js) ---------- */
+  { id: 'prova', type: 'info', cond: () => provasDe('prova').length > 0, html: r => `
       <h2>{nome}, é isso que acontece quando o bumbum <mark>ACORDA</mark></h2>
       <p>Mesma mulher. Mesmo quarto. <b>Bumbum acordado.</b> Não é genética: é músculo que voltou a trabalhar.</p>
-      ${provasStrip({ max: 3, badge: true })}`, cta: 'Eu quero isso. Continuar' },
+      ${provasStrip({ place: 'prova', badge: true })}`, cta: 'Eu quero isso. Continuar' },
 
   /* ---------- 8. PROBLEMA E IMPACTO ---------- */
   { id: 'evita', type: 'multi', q: 'O que você já deixou de fazer por vergonha do bumbum?', sub: 'Pode marcar mais de uma. Ninguém vai ver.',
@@ -98,10 +98,10 @@ export const SCREENS = [
 
   /* ---------- 11. PRÉ-PITCH ---------- */
   /* ---------- 12b. PROVA 2 antes do compromisso (fotos 4–6; sem elas, repete as primeiras) ---------- */
-  { id: 'prova2', type: 'info', cond: () => !!(CONFIG.provas && CONFIG.provas.length), html: r => `
+  { id: 'prova2', type: 'info', cond: () => provasDe('prova2').length > 0, html: r => `
       <h2>Daqui a 21 dias, {nome}, <mark>pode ser você</mark></h2>
       <p>${dores(r)[0].quiz}</p>
-      ${provasStrip({ max: 3, from: 3, badge: true })}`, cta: 'Quero ser a próxima →' },
+      ${provasStrip({ place: 'prova2', badge: true })}`, cta: 'Quero ser a próxima →' },
   { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:',
     options: [['amanha', '😍', 'Topo! Começo amanhã cedo'], ['hoje', '🤩', 'Topo, quero começar hoje'], ['duvida', '🙂', 'Topo, mas ainda tenho dúvidas']] },
 

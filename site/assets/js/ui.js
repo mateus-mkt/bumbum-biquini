@@ -20,6 +20,12 @@ export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s,
 
 export function vagas() { return Math.max(0, CONFIG.turma.vagasRestantes | 0); }
 export function turmaDate() { return new Date(CONFIG.turma.inicio); }
+/* Fim da contagem: meia-noite de hoje (turma começa HOJE) ou a data da turma */
+export function turmaFim() {
+  if (!CONFIG.turma.comecaHoje) return turmaDate();
+  const d = new Date(); d.setHours(24, 0, 0, 0); return d;
+}
+export const turmaLabel = () => (CONFIG.turma.comecaHoje ? 'HOJE' : fmtDate(turmaDate()));
 export function fmtDate(d) { return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
 
 /* Countdown até um timestamp. el recebe HH:MM:SS (ou Xd HH:MM:SS). */
