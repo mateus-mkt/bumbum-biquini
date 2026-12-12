@@ -72,8 +72,8 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Status |
 |---|---|---|
-| #32 | Secret `EASYPANEL_DEPLOY_HOOK` no GitHub (Settings → Secrets → Actions) | ⬜ |
-| #33 | Pacote `ghcr.io/mateus-mkt/bumbum-biquini` público, ou registry com token no Easypanel | ⬜ |
+| #32 | Secret `EASYPANEL_DEPLOY_HOOK` no GitHub (Settings → Secrets → Actions). Valor: URL de deploy do serviço `sites/bumbum-biquini` (Easypanel → serviço → Deployments → Deploy webhook). Sem ele, o push não redeploya (o Actions só avisa) | ⬜ você |
+| #33 | ~~Pacote GHCR público~~: não precisa mais. O Easypanel builda direto do repo público (fonte git + Dockerfile). Se o repo virar **privado**, aí sim: trocar a fonte do serviço para a imagem GHCR (o Actions já publica) + token `read:packages` | ✅ resolvido |
 
 ## Técnico (quando a plataforma de checkout for definida)
 
