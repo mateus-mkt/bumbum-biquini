@@ -46,6 +46,7 @@
     import { fireBrowserPurchases, orders } from '/assets/js/purchase.js';
     import { visitorId } from '/assets/js/attribution.js';
     import { postJSON } from '/assets/js/outbox.js';
+    import { mockToken } from '/assets/js/entitlements.js';
     import { $, $$, applyFlags, footer, nome } from '/assets/js/ui.js';
 
     applyFlags();
@@ -55,6 +56,10 @@
     $('#foot').innerHTML = footer();
     track('thankyou_view', { orders: orders().map(o => o.product) });
 
+    /* Link do app com token: em produção o n8n manda o link com token real no e-mail/WhatsApp (#36).
+       Aqui (mock), monta o token com o que foi comprado nesta sessão: abre o app liberado em qualquer aparelho. */
+    const bought = [...new Set(orders().map(o => o.product))];
+    if (bought.length && !CONFIG.n8n.acesso) $('#open-app').href = '/app/?t=' + mockToken(bought, { nome: nome() });
     $('#open-app').addEventListener('click', () => track('app_open_click', { from: 'obrigado' }));
     $('#wa').addEventListener('click', () => {
       track('whatsapp_optin', { from: 'obrigado' });

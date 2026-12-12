@@ -3,7 +3,8 @@
          SHOTS=./shots  → salva screenshot de cada página
    Cenário 1 (checkout 'none'): quiz inteiro → oferta → CTA só rastreia → back → pop-up → back → /saida.
    Cenário 2 (?ck=mock): oferta → checkout simulado → upsell (recusa) → downsell (aceita 1 clique) → obrigado → app.
-   Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md. */
+   Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
+   Cenário 5: app — token, ritual guiado (?speed), check-in, Acelerador, Lista, Barriga. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -173,8 +174,9 @@ async function scenarioCheckout() {
 
   await p.click('#open-app');
   await p.waitForURL(/\/app\//);
-  await p.waitForSelector('#done');
+  await p.waitForSelector('#start');
   ok((await p.$eval('#demo', e => e.classList.contains('hidden'))), 'app reconhece a compra (sem modo demonstração)');
+  ok(!p.url().includes('t='), 'app abriu pelo link com token e limpou a URL');
   await shot(p, '09-app-hoje');
   await p.click('#done');
   ok((await events(p)).some(e => e.name === 'ritual_complete'), 'ritual_complete registrado');
@@ -183,12 +185,17 @@ async function scenarioCheckout() {
   await p.waitForSelector('.back');
   ok((await p.textContent('#view h2')).includes('Pose de Biquíni'), 'bônus Pose de Biquíni abre');
   await shot(p, '10-app-bonus');
-  await p.click('[data-tab="mais"]');
-  await p.waitForSelector('.offer-card');
-  const mais = await p.textContent('#view');
-  ok(mais.includes('Acelerador') && mais.includes('Lista Bumbum Cheio') && mais.includes('dia 21'), 'aba Mais: Acelerador trancado, Lista liberada, Barriga no dia 21');
-  await shot(p, '11-app-mais');
-  await p.goto(`${BASE}/app/?dia=21#mais`);
+  await p.click('[data-tab="prato"]');
+  await p.waitForSelector('.subtabs');
+  ok((await p.textContent('#view')).includes('Lista Bumbum Cheio'), 'aba Prato: Lista liberada (comprou no downsell)');
+  await p.click('a[href="#prato/cardapio"]');
+  await p.waitForSelector('.lp-over');
+  ok(true, 'Lista: cardápio trancado com CTA pro Acelerador');
+  await shot(p, '11-app-prato-lista');
+  await p.click('[data-tab="barriga"]');
+  await p.waitForSelector('.offer-card.dim');
+  ok((await p.textContent('#view')).includes('dia 21'), 'aba Barriga trancada até o dia 21');
+  await p.goto(`${BASE}/app/?dia=21#barriga`);
   await p.waitForSelector('[data-buy="barriga"]');
   ok(true, 'dia 21 libera a oferta Barriga de Biquíni');
   ok(p.errors.length === 0, 'sem erro de JS no cenário 2' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
@@ -211,6 +218,74 @@ async function scenarioDor() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 5 ---------------- */
+async function scenarioApp() {
+  console.log('\n— Cenário 5: app (token, ritual guiado, check-in, Acelerador, Barriga)');
+  const p = await newPage();
+  await p.goto(`${BASE}/`);
+  await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Bia', r: { evita: ['praia'], desejo: ['canga'], horas: '8+', escada: 'coxa', formato: 'achatado', acorda: '6-7' } })));
+  const tok = await p.evaluate(() => btoa(JSON.stringify({ p: ['front'], s: new Date().toISOString(), n: 'Bia' })).replace(/=+$/, ''));
+  await p.goto(`${BASE}/app/?t=${tok}`);
+  await p.waitForSelector('#start');
+  ok(await p.$eval('#demo', e => e.classList.contains('hidden')), 'token libera o app (front)');
+  ok(await p.evaluate(() => !location.search.includes('t=')), 'token sai da URL');
+  ok((await p.$$('.asc')).length === 0, 'dia 1: nenhuma oferta (primeiro a vitória)');
+  ok((await p.textContent('.dor-line')).includes('canga'), 'Hoje fala a dor dela (canga)');
+
+  await p.goto(`${BASE}/app/?dia=2&speed=60`);
+  await p.click('#start');
+  await p.waitForSelector('.rplayer');
+  await shot(p, '12-app-player');
+  await p.waitForSelector('.rplayer', { state: 'detached', timeout: 30000 });
+  const ev = await events(p);
+  ok(ev.filter(e => e.name === 'ritual_step').length === 9, 'player passa pelos 9 movimentos');
+  ok(await p.evaluate(() => !!JSON.parse(localStorage.getItem('eb_ritual')).days[2]), 'fim do player marca o dia 2 como feito');
+
+  await p.goto(`${BASE}/app/?dia=3`);
+  await p.waitForSelector('#checkin');
+  await p.click('#checkin label:has(input[value="bumbum"])');
+  await p.fill('#checkin textarea', 'Senti na escada!');
+  await p.click('#checkin input[name="auth"]');
+  await p.click('#checkin button[type="submit"]');
+  await p.waitForSelector('.checkin.done');
+  ok((await outbox(p)).some(o => o.dest === 'relato' && o.payload.auth && o.payload.day === 3), 'check-in do dia 3 vira relato autorizado');
+  ok((await p.$$('.asc')).length === 1, 'dia 3: banner do Acelerador aparece');
+
+  await p.goto(`${BASE}/app/?dia=7`);
+  ok((await p.$$('.asc.big[data-asc="acelerador"]')).length === 1, 'dia 7: card grande do Acelerador');
+  await p.click('[data-tab="prato"]');
+  await p.waitForSelector('[data-buy="acelerador"]');
+  ok((await p.$$('[data-buy="lista"]')).length === 1, 'aba Prato trancada abre oferta do Acelerador com saída pra Lista');
+
+  await p.goto(`${BASE}/app/?unlock=acelerador&dia=4#prato/cardapio`);
+  await p.waitForSelector('.dia.today .refeicao');
+  ok((await p.$$('.refeicao')).length === 84, 'cardápio com 84 refeições (21 dias × 4)');
+  ok((await p.textContent('.dia.today summary')).includes('Dia 4'), 'cardápio abre no dia do ritual');
+  await shot(p, '13-app-cardapio');
+  await p.goto(`${BASE}/app/?dia=4#prato/compras`);
+  await p.click('.compras[open] .ck input >> nth=0');
+  await p.reload();
+  await p.waitForSelector('.compras[open]');
+  ok(await p.$eval('.compras[open] .ck input', i => i.checked), 'item da lista de compras continua marcado depois de recarregar');
+  await p.goto(`${BASE}/app/?dia=4#prato/receitas`);
+  await p.waitForSelector('.receita', { state: 'attached' });
+  ok((await p.$$('.receita')).length === 10, '10 receitas (presente do Acelerador)');
+
+  await p.goto(`${BASE}/app/?unlock=barriga&dia=22#barriga`);
+  await p.waitForSelector('.ck.hab');
+  ok((await p.$$('.ck.hab')).length === 8 && (await p.$$('.dots.d14 i')).length === 14, 'Barriga: checklist de 8 hábitos e 14 dias');
+  await shot(p, '14-app-barriga');
+
+  let txt = '';
+  for (const h of ['hoje', 'prato', 'prato/cardapio', 'bonus', 'bonus/pose', 'bonus/rua', 'barriga', 'barriga/como', 'perfil']) {
+    await p.goto(`${BASE}/app/?dia=5#${h}`); await p.waitForTimeout(150);
+    txt += await p.textContent('body');
+  }
+  ok(!/m[ée]dic|procure um profissional|sentiu dor/i.test(txt), 'app sem aviso médico/"procure um profissional"');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 5' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -219,7 +294,7 @@ async function scenarioPendencias() {
   const listed = new Set([...md.matchAll(/^\|\s*#(\d+)\s*\|/gm)].map(m => +m[1]));
   const p = await newPage();
   const found = new Set();
-  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/downsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#mais', '/legal/privacidade.html', '/checkout-mock/']) {
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/downsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#prato', '/app/#barriga', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
     await p.goto(BASE + u);
     await p.waitForTimeout(300);
     (await p.$$eval('[data-pend]', els => els.map(e => +e.dataset.pend))).forEach(n => found.add(n));
@@ -233,6 +308,7 @@ try {
   await scenarioQuiz();
   await scenarioCheckout();
   await scenarioDor();
+  await scenarioApp();
   await scenarioPendencias();
 } catch (e) {
   fails++;

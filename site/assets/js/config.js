@@ -72,7 +72,7 @@ export const CONFIG = {
     vturbAccount: '',                                      // PENDENTE #1/#2 — id da conta vturb (UUID do script)
     vsl1:   { vturbId: '', mockSeconds: 60,  pitchSeconds: 50 },   // PENDENTE #1 — botão "continuar" libera no pitch
     vsl2:   { vturbId: '', mockSeconds: 100, pitchSeconds: 85 },   // PENDENTE #2 — página abre no pitch
-    ritual: { vturbId: '', mockSeconds: 420 },                     // PENDENTE #4
+    ritual: { vturbId: '', mockSeconds: 420, src: '' },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
   },
 
   /* ---------- Checkout (PENDENTE #15) ---------- */
@@ -112,6 +112,8 @@ export const CONFIG = {
     lead:     '',   // webhook lead (Teste D: WhatsApp no quiz)
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: '',   // webhook opt-in "receber meu ritual no WhatsApp"
+    acesso:   '',   // GET ?t=TOKEN → {ok, products[], startedAt, nome}. Vazio = token mock (base64). PENDENTE #36
+    relato:   '',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },
 
   /* ---------- Contato / empresa ---------- */

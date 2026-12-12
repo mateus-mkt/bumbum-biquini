@@ -82,11 +82,8 @@ No real, cada plataforma manda o próprio formato: o n8n **normaliza para este c
 **`event_id` de ponta a ponta:** o site gera o id antes do checkout. Para o dedupe funcionar no real,
 ele precisa ir no link do checkout (ex.: `sck`/campo extra da plataforma) e voltar no postback. Ver `docs/plugar.md`.
 
-### Pós-venda (doc da oferta)
-- **D+0:** boas-vindas + link do app + “faz o ritual amanhã antes de levantar”.
-- **D+7:** check-in (“o que mudou na escada?”) + oferta Acelerador/Lista para quem pagou Pix (sem one-click).
-- **D+10:** pedido de relato/print (vira prova social → `PENDENCIAS.md` #6/#7).
-- **D+21:** libera oferta Barriga de Biquíni (o app já mostra no dia 21).
+### Pós-venda
+Copy completa, gatilhos e teto de mensagens: **`docs/pos-venda.md`**.
 
 ## 4. `n8n.whatsapp` — opt-in na página de obrigado
 
@@ -96,3 +93,31 @@ ele precisa ir no link do checkout (ex.: `sck`/campo extra da plataforma) e volt
 
 Cruza com o pedido (item 3) pelo `order_id`/`visitor_id` e inicia a sequência de onboarding.
 Se `CONFIG.empresa.whatsapp` estiver preenchido, o botão também abre `wa.me/<número>`.
+
+## 5. `n8n.acesso` — validação do token do app (#36)
+
+O link do app que vai no e-mail/WhatsApp de acesso é `https://<dominio>/app/?t=TOKEN`.
+- Gerar `TOKEN` no `purchase_approved` (ex.: UUID aleatório) e salvar numa tabela: `token → email, products[], startedAt, nome`.
+- Upsell/downsell/barriga aprovados **adicionam** o produto ao mesmo token (mesmo e-mail).
+- `refunded`/`chargeback` removem o produto.
+
+O app chama:
+
+```
+GET {CONFIG.n8n.acesso}?t=TOKEN
+→ 200 { "ok": true, "products": ["front","acelerador"], "startedAt": "2026-12-12T10:00:00-03:00", "nome": "Joana" }
+→ 200 { "ok": false }   (token inválido/revogado)
+```
+
+Precisa de CORS liberado para o domínio do site (header `Access-Control-Allow-Origin`).
+O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` configurado, o token é base64 de `{p,s,n}` (mock).
+
+## 6. `n8n.relato` — check-ins do app (prova)
+
+Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
+
+```json
+{ "day": 7, "opt": "muito", "txt": "a calça jeans…", "auth": true, "at": "…", "nome": "Joana", "dor": "praia", "products": ["front"] }
+```
+
+`auth: true` = autorizou usar o relato (primeiro nome, sem foto). Salvar numa planilha → vira prova (#6).

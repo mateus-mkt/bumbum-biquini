@@ -1,6 +1,4 @@
-/* Conteúdo dos 3 bônus — escrito direto na dor. (Revise antes de ir pro ar.) */
-
-export const SAFETY = 'Sentiu dor na lombar, no quadril ou no joelho? Pare e procure um profissional.';
+/* Conteúdo dos 3 bônus + copy das ofertas dentro do app. Escrito direto na dor. (REVISAR: PENDENCIAS #38) */
 
 export const BONUS = {
   pose: {
@@ -40,21 +38,27 @@ export const BONUS = {
 
 export const OFFERS = {
   acelerador: {
-    title: 'Acelerador Bumbum Cheio',
+    title: 'Acelerador Bumbum Cheio', ico: '🍽️',
     shout: 'O RITUAL ACORDA. O PRATO ENCHE.',
-    text: 'Seu bumbum está acordando. Mas sem o que pôr no prato, ele fica acordado… e vazio. E se você come mais “pra dar volume”, quem enche é a barriga. O Acelerador te dá o cardápio pronto de 21 dias e a lista de compras pra o bumbum encher, sem engordar a barriga.',
+    parabens: 'Parabéns: o seu bumbum já está acordando. Agora presta atenção, porque é aqui que a maioria trava.',
+    text: 'Músculo acordado sem comida certa fica acordado… e VAZIO. E se você come mais “pra dar volume”, quem enche é a barriga. O Acelerador te diz exatamente o que pôr no prato pra o bumbum encher sem a barriga ir junto.',
+    itens: ['Regra do prato pela MÃO: sem balança, sem contar nada', 'Cardápio pronto de 21 dias, o mesmo tempo do seu ritual', 'Lista de compras de supermercado comum, semana por semana', 'Tabela de trocas (inclusive vegetariana)', '🎁 PRESENTE: 10 receitas rápidas que enchem o bumbum'],
     cta: 'QUERO MEU BUMBUM CHEIO →',
   },
   lista: {
-    title: 'Lista Bumbum Cheio',
+    title: 'Lista Bumbum Cheio', ico: '🛒',
     shout: 'SÓ A LISTA DO QUE PÔR NO PRATO.',
-    text: 'O essencial do Acelerador, sem o cardápio pronto: o que pôr no prato pra o bumbum encher e o que cortar porque vai direto pra barriga.',
+    parabens: 'Não quer o cardápio pronto? Tudo bem. Mas não deixa o seu bumbum acordar e a barriga encher no lugar dele.',
+    text: 'O essencial do Acelerador, sem o cardápio pronto e sem as receitas: o que pôr no prato pra o bumbum encher e o que cortar porque vai direto pra barriga.',
+    itens: ['O que ENCHE o bumbum, grupo por grupo', 'O que vai direto pra BARRIGA (corta hoje)', 'Regra do prato pela mão', 'Lista de compras marcável'],
     cta: 'QUERO A LISTA →',
   },
   barriga: {
-    title: 'Barriga de Biquíni',
+    title: 'Barriga de Biquíni', ico: '🔥',
     shout: 'SEU BUMBUM ACORDOU. AGORA É A BARRIGA QUE NÃO TE DEIXA TIRAR A CANGA.',
-    text: 'Você fez 21 dias. O bumbum acordou. Mas quando você olha no espelho de biquíni, o olho vai direto pra barriga estufada. O Barriga de Biquíni é o próximo passo: desinchar a barriga pra você tirar a canga de vez.',
+    parabens: 'Você fez o que quase ninguém faz: 21 dias sem desistir. O bumbum acordou.',
+    text: 'Mas quando você se olha de biquíni, o olho vai direto pra barriga estufada. E a maior parte dela nem é gordura: é inchaço. O Barriga de Biquíni desincha em 14 dias, com hábitos simples e uma respiração feita na cama, logo depois do seu ritual.',
+    itens: ['Protocolo de 14 dias com checklist diário', 'A respiração que murcha a barriga (2 min na cama)', 'O que ESTUFA × o que DESINCHA', 'Cardápio desinchar de 3 dias', 'Nova aba no seu app, na hora'],
     cta: 'QUERO DESINCHAR MINHA BARRIGA →',
   },
 };

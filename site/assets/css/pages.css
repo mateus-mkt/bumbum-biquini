@@ -45,3 +45,4 @@
 .next-steps li { counter-increment: s; position: relative; padding: 10px 0 10px 44px; border-bottom: 1px dashed var(--line); }
 .next-steps li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--terra); color: #fff; font: 900 15px/30px var(--font-h); text-align: center; }
 .btn.wa { background: linear-gradient(180deg, #2BD06B, #1FA855); box-shadow: 0 6px 0 #168043; }
+.gift { background: #FFF6D6; border: 2px dashed var(--hl); border-radius: 14px; padding: 12px 14px; margin: 14px 0; text-align: left; font-size: 15px; }

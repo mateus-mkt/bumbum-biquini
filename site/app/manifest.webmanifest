@@ -8,6 +8,10 @@
   "background_color": "#F5EFE7",
   "theme_color": "#1F3A4D",
   "lang": "pt-BR",
+  "shortcuts": [
+    { "name": "Começar ritual", "short_name": "Ritual", "url": "/app/#hoje" },
+    { "name": "Cardápio de hoje", "short_name": "Prato", "url": "/app/#prato/cardapio" }
+  ],
   "icons": [
     { "src": "/assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

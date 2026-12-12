@@ -12,7 +12,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | vturb, 9:16, locução humana | `config.videos.vturbAccount` + `videos.vsl1.vturbId` + `pitchSeconds` | 🟦 mock |
 | #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
 | #3 | Miniatura de pausa "20% de desconto" | Oferta, sobre o player | imagem ou configurar no vturb | hoje é botão HTML (`#disc20`) | ⬜ |
-| #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.vturbId` | 🟦 sem por enquanto |
+| #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.src` | 🟦 opcional: o app já guia por voz + ilustração (ver #39) |
 | #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto, revisar |
 
 ## Prova social
@@ -64,9 +64,11 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|---|
 | #29 | Referências científicas **reais**, conferidas por você | Oferta, "Por que funciona" | ⬜ (sem isso, esconda o bloco) |
 | #30 | Política de privacidade e termos (LGPD) | `legal/` | 🟥 antes de ir ao ar |
-| #31 | Frase de segurança | Quiz, oferta, app, rodapé | ✅ escrita, validar |
-| #34 | Conteúdo do Acelerador e da Lista (cardápio 21 dias, lista de compras) | App, aba Mais (quando comprado) | ⬜ |
-| #35 | Conteúdo do Barriga de Biquíni | App, aba Mais (dia 21) | ⬜ |
+| #31 | ~~Frase de segurança~~ | — | ❌ removida a pedido (12/12): sem aviso médico no quiz, oferta, app e rodapé. Correção de dor virou dica de técnica dentro do ritual |
+| #34 | Conteúdo do Acelerador e da Lista (regra do prato, 3 leis, cardápio 21 dias = 84 refeições, compras por semana, trocas, 10 receitas) | App, aba 🍽️ Prato · `assets/js/produtos/acelerador.js`, `lista.js` | ✅ escrito, revisar (#38) |
+| #35 | Conteúdo do Barriga de Biquíni (14 dias, 8 hábitos diários, respiração na cama, estufa × desincha, cardápio 3 dias) | App, aba 🔥 Barriga · `assets/js/produtos/barriga.js` | ✅ escrito, revisar (#38) |
+| #38 | **Revisão profissional** do ritual (`assets/js/ritual-data.js`), do cardápio/lista e do protocolo da barriga. Escrito pela equipe com movimentos de baixo impacto e comida de mercado | App | ⬜ antes de escalar |
+| #40 | Copy de pós-venda (WhatsApp + e-mail por evento) | `docs/pos-venda.md` | ✅ escrita, revisar e subir no n8n |
 
 ## Deploy
 
@@ -79,5 +81,6 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde | Status |
 |---|---|---|---|
-| #36 | Acesso ao app por token gerado pelo n8n por compra (hoje é `localStorage`, aberto para qualquer um) | `assets/js/entitlements.js` | ⬜ antes de vender |
+| #36 | Acesso ao app por token. **App pronto**: lê `?t=`, valida em `CONFIG.n8n.acesso` (contrato em `docs/n8n-contratos.md` §5). Falta o workflow no n8n gerar o token por compra e responder a validação. Sem `acesso`, o token é base64 (mock, qualquer um monta) | `assets/js/entitlements.js` | 🟨 falta o n8n |
+| #39 | Vídeo do ritual (opcional). O app já guia por voz + ilustração. Se gravar: `.mp4` vertical curto em loop → `CONFIG.videos.ritual.src` | App, player | ⬜ opcional |
 | #37 | Dedupe do Purchase real: `event_id = "purchase_" + transaction_id` dos dois lados (n8n + redirect da plataforma) | `assets/js/purchase.js` | ⬜ depende de #15 |

@@ -9,7 +9,7 @@ Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e 
 | `/saida/` | Oferta de saída 50% (cupom METADE, 24 h) |
 | `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |
 | `/upsell/`, `/downsell/`, `/obrigado/` | Pós-venda |
-| `/app/` | App PWA (ritual 21 dias, bônus, ofertas; `?dia=21` simula o dia) |
+| `/app/` | App PWA: ritual guiado por voz (7 min), jornada 21 dias com check-ins, bônus, aba Prato (Acelerador/Lista), aba Barriga (14 dias), ofertas in-app. Acesso por `?t=TOKEN` (#36) |
 
 ## Rodar local
 ```bash
@@ -17,7 +17,8 @@ cd site && python3 -m http.server 8765
 # abrir http://localhost:8765/?debug=1  (painel de eventos + atalhos para todas as páginas)
 ```
 
-Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app).
+Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,lista,barriga` (app) · `?speed=N` (player do ritual).
+Pós-venda (WhatsApp + e-mail por evento): `docs/pos-venda.md`.
 
 ## Testar
 ```bash
