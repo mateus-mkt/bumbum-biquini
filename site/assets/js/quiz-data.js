@@ -41,7 +41,7 @@ export const SCREENS = [
     options: [['coxa', '🔥', 'Na frente da coxa'], ['joelho', '🦿', 'No joelho'], ['poucobumbum', '🍑', 'Um pouquinho no bumbum'], ['naofaco', '🙅‍♀️', 'Não faço agachamento']] },
 
   /* ---------- 6. ONDE INCOMODA ---------- */
-  { id: 'formato', type: 'single', q: 'Como você descreveria o seu bumbum hoje?', img: 12, imgLabel: 'ilustração de silhuetas (sem close)',
+  { id: 'formato', type: 'single', q: 'Como você descreveria o seu bumbum hoje?', photo: '/assets/img/quiz/silhueta.webp', imgLabel: 'Mulher de perfil olhando pela janela',
     options: [['caido', '⬇️', 'Caído'], ['achatado', '➖', 'Achatado / reto'], ['quadrado', '⬜', '"Quadrado"'], ['semvolume', '🫥', 'Sem volume nenhum']] },
   { id: 'calca', type: 'single', q: 'E na calça jeans ou na legging?',
     options: [['sobra', '👖', 'Sobra tecido atrás'], ['semforma', '😕', 'Fica sem forma nenhuma'], ['evito', '🙈', 'Evito roupa justa'], ['blusa', '👚', 'Uso blusa comprida pra esconder']] },

@@ -30,7 +30,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #9 | Logo / identidade | Cabeçalho do quiz e do app | SVG/PNG horizontal | `.logo` nas páginas | ⬜ |
 | #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `oferta/index.html` (`.mock-app`) | 🟨 |
 | #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta, upsell, downsell, app | 4:3 e quadrada | `assets/img/` | ⬜ |
-| #12 | Ilustrações das perguntas | Quiz | 4:3, sem close | `quiz-data.js` (`photo` = foto pronta em `assets/img/quiz/`, `img` = mock) | 🟨 escada ✅ (12/12) · faltam: silhuetas (formato) e canga na praia (biquíni) |
+| #12 | Ilustrações das perguntas | Quiz | 4:3, sem close | `quiz-data.js` (`photo` = foto pronta em `assets/img/quiz/`, `img` = mock) | 🟨 escada ✅ · formato (silhueta de perfil) ✅ (12/12) · falta: canga na praia (biquíni) |
 | #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | 🟨 (com foto de aluna em `config.provas`, a capa usa a foto no lugar desta imagem) |
 | #14 | Ícone do app (PWA) | App instalado | 512×512 PNG | `assets/img/icon.svg` + `app/manifest.webmanifest` | ⬜ |
 
