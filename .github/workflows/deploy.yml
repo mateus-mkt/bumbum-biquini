@@ -92,12 +92,12 @@ jobs:
       - name: Esperar o deploy (Easypanel builda do git)
         run: |
           sleep 90
-          for i in $(seq 1 30); do curl -fs "$SITE_URL/healthz" >/dev/null && break; sleep 10; done
-          curl -fsSI "$SITE_URL/" | grep -iE "^HTTP|x-robots-tag"
-          curl -fsS "$SITE_URL/assets/js/config.js" | grep -o "version: '[^']*'"
+          for i in $(seq 1 30); do curl -m 10 -fs "$SITE_URL/healthz" >/dev/null && break; sleep 10; done
+          curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/" | grep -iE "^HTTP|x-robots-tag"
+          curl -m 20 --retry 3 --retry-all-errors -fsS "$SITE_URL/assets/js/config.js" | grep -o "version: '[^']*'"
           # MIME dos arquivos do espelho (módulo JS e wasm precisam do tipo certo, senão o navegador recusa)
-          curl -fsSI "$SITE_URL/assets/vendor/mediapipe/vision_bundle.js" | grep -i "^content-type: application/javascript"
-          curl -fsSI "$SITE_URL/assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm" | grep -i "^content-type: application/wasm"
+          curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/assets/vendor/mediapipe/vision_bundle.js" | grep -i "^content-type: application/javascript"
+          curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm" | grep -i "^content-type: application/wasm"
       - name: Playwright
         run: |
           npm init -y >/dev/null
