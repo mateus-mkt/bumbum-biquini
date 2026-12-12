@@ -20,8 +20,8 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
 | #6 | Relatos do beta (prints do WhatsApp, dia 7) + % de satisfação | Oferta, bloco "Prova" | print 9:14, nome + idade + frase **real e autorizada** | `oferta/index.html` (`.proof`) + `config.satisfacao` | 🟨 |
-| #7 | Fotos de roupa/praia (antes × depois) | Oferta, bloco "Prova" | autorizadas, sem close | `oferta/index.html` | 🟨 |
-| #8 | Nº real de alunas | Capa do quiz | número | `config.alunas` | 🟨 |
+| #7 | Fotos de alunas (antes × depois, sem rosto) | Capa do quiz, telas `prova`/`prova2` do quiz, topo do resultado, bloco Prova e antes do preço | WebP 800px via `scripts/proof.py` → `assets/img/provas/` + `config.provas` | 🟨 **1 de 6 no ar**. As 6 enviadas em 12/12 eram o mesmo arquivo: faltam 5. Dono confirmou que são reais e autorizadas: guarde o termo de autorização |
+| #8 | Nº de alunas | Capa, quiz, oferta | `config.alunas` | ✅ "+2.000 alunas" (nº informado pelo dono, alunas de outros produtos). O texto não diz que fizeram este ritual |
 
 ## Imagens e identidade
 
@@ -31,7 +31,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `oferta/index.html` (`.mock-app`) | 🟨 |
 | #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta, upsell, downsell, app | 4:3 e quadrada | `assets/img/` | ⬜ |
 | #12 | Ilustrações das perguntas (escada, silhuetas, canga) | Quiz | 16:9, sem close | `quiz-data.js` (`img`) | ⬜ |
-| #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | 🟨 |
+| #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | 🟨 (com foto de aluna em `config.provas`, a capa usa a foto no lugar desta imagem) |
 | #14 | Ícone do app (PWA) | App instalado | 512×512 PNG | `assets/img/icon.svg` + `app/manifest.webmanifest` | ⬜ |
 
 ## Negócio

@@ -1,4 +1,5 @@
 /* Página de oferta pós-quiz: resultado + mini VSL 2 + página de vendas que abre no pitch. */
+import { provasStrip, alunasLine, resultadosVariam } from './provas.js';
 import { CONFIG } from './config.js';
 import { initTracking, track } from './track.js';
 import { mountPlayer } from './player.js';
@@ -97,6 +98,11 @@ mountPlayer($('#pl'), 'vsl2', {
 d20.addEventListener('click', e => { e.stopPropagation(); goCheckout('front', { coupon: CONFIG.coupons.vinte.code, source: 'pause20', eventName: 'discount20_click' }); });
 
 /* ViewContent: resultado/oferta vista */
+/* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */
+$('#hero-provas').innerHTML = provasStrip({ max: 3, badge: true });
+$('#provas-full').innerHTML = alunasLine() + provasStrip({ max: 6, fill: true }) + resultadosVariam;
+$('#pre-preco-provas').innerHTML = provasStrip({ max: 1 }) ? `<h3 class="center">Elas já tiraram a canga. <mark>Agora é a sua vez.</mark></h3>${provasStrip({ max: 6, from: 1, badge: true })}` : '';
+
 track('offer_view', { product: 'front', value: price('front') });
 
 /* dev: ?reveal=1 abre direto */

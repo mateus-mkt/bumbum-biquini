@@ -45,7 +45,12 @@ export const CONFIG = {
     vagasTotal: 300,                        // nº REAL de vagas
     vagasRestantes: 47,                     // atualize de verdade (ou via n8n); 0 = botão some
   },
-  alunas: null,          // PENDENTE #8 — nº REAL de alunas. null = esconde o contador
+  alunas: 2000,          // nº real de alunas (informado pelo dono, 12/12). null = esconde o contador
+  /* Prova social: fotos de alunas reais e AUTORIZADAS (informado pelo dono, 12/12), sem rosto.
+     Gerar com: python3 scripts/proof.py <foto.jpg> site/assets/img/provas/pN.webp <topo> <base> <cx_antes> <cx_depois> */
+  provas: [
+    { img: '/assets/img/provas/p1.webp', alt: 'Antes e depois de aluna, de lado, de short' },
+  ],
   satisfacao: null,      // PENDENTE #6 — % real do beta. null = esconde
 
   /* ---------- Ancoragem (PENDENTE #17) ---------- */

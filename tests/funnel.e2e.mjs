@@ -16,6 +16,7 @@ const SHOTS = process.env.SHOTS || '';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UTM = 'utm_source=facebook&utm_medium=paid&utm_campaign=testeA&utm_content=g2_praia_corpoA&fbclid=TESTFBCLID';
 
+const imgsOk = (p, sel) => p.$$eval(sel, els => els.length > 0 && els.every(i => i.complete && i.naturalWidth > 0));
 let fails = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '✅' : '❌'} ${msg}`); if (!cond) fails++; };
 const events = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_events') || '[]'));
@@ -42,6 +43,11 @@ async function scenarioQuiz() {
   await p.goto(`${BASE}/?${UTM}&fast=1`);
   await shot(p, '01-quiz-capa');
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
+  await p.waitForLoadState('load');
+  ok(await imgsOk(p, '.cover .provas img'), 'capa mostra foto de aluna (carregada)');
+  ok((await p.textContent('.cover')).includes('+2.000 alunas'), 'capa mostra +2.000 alunas');
+  ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');
+  { const r = await p.$eval('#start', e => e.getBoundingClientRect().bottom); ok(r <= p.viewportSize().height, `botão da capa acima da dobra (${Math.round(r)}px de ${p.viewportSize().height})`); }
   await p.click('#start');
 
   for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
@@ -72,7 +78,12 @@ async function scenarioQuiz() {
   ok(fbc.endsWith('.TESTFBCLID'), '_fbc montado a partir do fbclid');
 
   // oferta
+  ok(['prova', 'prova2'].every(id => ev.some(e => e.name === 'quiz_step_view' && e.props.id === id)), 'quiz mostrou as 2 telas de prova');
   ok((await p.textContent('h1')).includes('JOANA'), 'oferta personalizada com o nome');
+  await p.waitForLoadState('load');
+  ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna no topo, antes do vídeo');
+  ok(await p.$$eval('#provas-full .prova', els => els.length) === 6, 'bloco de prova com 6 espaços (fotos + mocks #7)');
+  ok(await p.$$eval('#pre-preco-provas .prova', els => els.length) >= 1, 'faixa de prova antes do preço');
   await p.click('.mock-player');                               // play na mini VSL 2
   await p.waitForSelector('#sales:not(.hidden)', { timeout: 15000 });
   ok(true, 'página de vendas abriu no pitch');

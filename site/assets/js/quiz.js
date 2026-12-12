@@ -1,4 +1,5 @@
 /* Engine do quiz: renderiza SCREENS, salva respostas, rastreia cada passo. */
+import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG, ANGLES } from './config.js';
 import { SCREENS, LABELS } from './quiz-data.js';
 import { initTracking, track } from './track.js';
@@ -55,16 +56,28 @@ function answer(s, value) {
 const RENDER = {
   cover() {
     const a = ANGLES[getAngle()] || ANGLES.paradoxo;
-    root.innerHTML = `
+    const pills = `<div class="pills">${(a.p || []).map(x => `<span>✓ ${x}</span>`).join('')}</div>`;
+    const proof = provasStrip({ max: 3, badge: true });
+    root.innerHTML = proof ? `
+      <div class="cover has-proof">
+        <h1 class="center cover-h">${a.h}</h1>
+        <p class="center lead">${a.s}</p>
+        ${proof}
+        <p class="center test-cta">👇 <b>Teste do Bumbum Adormecido</b> · 60 segundos</p>
+        <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
+        ${pills}
+        <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
+        <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
+      </div>` : `
       <div class="cover">
         <h1 class="center cover-h">${a.h}</h1>
         <p class="center lead">${a.s}</p>
-        <div class="pills">${(a.p || []).map(x => `<span>✓ ${x}</span>`).join('')}</div>
+        ${pills}
         <p class="center test-cta">👇 Faça o <b>Teste do Bumbum Adormecido</b> e descubra em 60 segundos se o seu bumbum está dormindo</p>
         <div class="pend pend-box cover-img sensitive" data-pend="13"><span class="pend-tag">PENDENTE #13 — imagem da etapa 1 (ângulo: ${esc(getAngle())})</span>imagem 4:3 · cena do dia a dia do ângulo (sem close)</div>
         <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
         <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
-        ${CONFIG.alunas ? `<p class="center social">⭐⭐⭐⭐⭐ <b>+${CONFIG.alunas.toLocaleString('pt-BR')} mulheres</b> já acordaram o bumbum</p>` : `<p class="center small pend-inline" data-pend="8">[contador de alunas aparece aqui quando houver número real]</p>`}
+        ${alunasLine() || `<p class="center small pend-inline" data-pend="8">[contador de alunas aparece aqui quando houver número real]</p>`}
         <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
       </div>`;
     $('#start').onclick = () => {
