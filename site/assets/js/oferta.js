@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { initTracking, track } from './track.js';
 import { mountPlayer } from './player.js';
-import { goCheckout } from './checkout.js';
+import { goCheckout, finalPrice } from './checkout.js';
 import { armBackRedirect } from './backredirect.js';
 import { decorate } from './attribution.js';
 import { brl, price } from './ab.js';
@@ -15,6 +15,9 @@ const ans = answers();
 
 /* personalização */
 $$('.nm').forEach(e => { e.textContent = nome(); });
+$$('.nm-up').forEach(e => { e.textContent = nome().toUpperCase(); });
+const FAIXA = { '25-29': '25 a 29 anos', '30-34': '30 a 34 anos', '35-39': '35 a 39 anos', '40-45': '40 a 45 anos', '46+': '46 anos ou mais' };
+if (FAIXA[ans.r.idade]) $('#faixa').textContent = FAIXA[ans.r.idade];
 const h = LABELS.horas[ans.r.horas], esc = LABELS.escada[ans.r.escada];
 if (h || esc) $('#diag').innerHTML = `Você passa <b>${h || 'horas demais'}</b> sentada por dia e ${esc ? '<b>' + esc + '</b>' : 'sente a coxa trabalhar no lugar do bumbum'}. O seu bumbum desligou, e o agachamento foi todo pra coxa.`;
 
@@ -24,6 +27,10 @@ $('#val-app').textContent = brl(CONFIG.appValue);
 $('#bonus-list').innerHTML = CONFIG.bonus.map((b, i) => `
   <div class="item"><span class="ico pend-inline" data-pend="${b.pend}">🎁</span><div><b>Bônus ${i + 1}: ${b.name}</b><p>${b.desc}</p></div><span class="vals"><s>${brl(b.value)}</s><em>GRÁTIS</em></span></div>`).join('');
 if (CONFIG.ancoragem.academiaMes) { $('#gym-v').textContent = brl(CONFIG.ancoragem.academiaMes); $('#gym').classList.remove('pend-inline'); }
+const A = CONFIG.ancoragem;
+[['#tr-gym', A.academiaMes, '/mês'], ['#tr-creme', A.creme, ''], ['#tr-clin', A.clinica, '']].forEach(([sel, val, suf]) => {
+  if (val) { $(sel).textContent = brl(val) + suf; $(sel).classList.toggle('pend-inline', false); }
+});
 if (CONFIG.satisfacao) { $('#satisf').textContent = `${CONFIG.satisfacao}% das alunas do beta sentiram o bumbum trabalhar na primeira semana`; $('#satisf').classList.remove('pend-inline', 'muted'); }
 $('#foot').innerHTML = footer();
 
@@ -52,9 +59,28 @@ function reveal(reason) {
   $('#sales').classList.remove('hidden');
   $('#sticky').classList.toggle('hidden', v <= 0);
   track('offer_reveal', { reason });
-  /* viu o preço → voltar leva pra saída com 50% */
-  armBackRedirect('oferta', () => { location.href = decorate('/saida/'); return false; });
+  /* viu o preço → 1º "voltar": pop-up 50% na própria página; 2º "voltar": página /saida */
+  armBackRedirect('oferta', () => {
+    if (!popShown) { openExitPop(); return; }
+    location.href = decorate('/saida/');
+    return false;
+  });
 }
+
+/* pop-up de saída (estilo Marina) */
+let popShown = false;
+const pop = $('#exit-pop');
+const halfValue = finalPrice('front', CONFIG.coupons.metade.code);
+$('#pop-half').textContent = brl(halfValue);
+function openExitPop() {
+  popShown = true;
+  pop.classList.toggle('hidden', false);
+  track('exit_offer_view', { where: 'popup', coupon: CONFIG.coupons.metade.code, value: halfValue });
+}
+const closePop = () => { pop.classList.toggle('hidden', true); track('exit_offer_decline', { where: 'popup' }); };
+$('#exit-x').onclick = closePop;
+$('#exit-no').onclick = closePop;
+$('#exit-yes').onclick = () => goCheckout('front', { coupon: CONFIG.coupons.metade.code, source: 'popup_saida', eventName: 'exit_offer_click' });
 
 /* pausou a mini VSL 2 → miniatura com 20% */
 let d20shown = false;

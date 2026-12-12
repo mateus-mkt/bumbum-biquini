@@ -1,0 +1,194 @@
+/* E2E do funil Efeito Biquíni (Playwright, viewport de celular).
+   Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
+         SHOTS=./shots  → salva screenshot de cada página
+   Cenário 1 (checkout 'none'): quiz inteiro → oferta → CTA só rastreia → back → pop-up → back → /saida.
+   Cenário 2 (?ck=mock): oferta → checkout simulado → upsell (recusa) → downsell (aceita 1 clique) → obrigado → app.
+   Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md. */
+import { createRequire } from 'module';
+import { readFileSync, mkdirSync } from 'fs';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const BASE = (process.env.BASE_URL || 'http://localhost:8765').replace(/\/$/, '');
+const SHOTS = process.env.SHOTS || '';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const UTM = 'utm_source=facebook&utm_medium=paid&utm_campaign=testeA&utm_content=g2_praia_corpoA&fbclid=TESTFBCLID';
+
+let fails = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '✅' : '❌'} ${msg}`); if (!cond) fails++; };
+const events = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_events') || '[]'));
+const outbox = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_outbox') || '[]'));
+const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); } };
+
+const browser = await chromium.launch();
+const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
+delete ctxOpts.defaultBrowserType;
+
+async function newPage() {
+  const ctx = await browser.newContext(ctxOpts);
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', e => p.errors.push(e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) p.errors.push(m.text()); });
+  return p;
+}
+
+/* ---------------- Cenário 1 ---------------- */
+async function scenarioQuiz() {
+  console.log('\n— Cenário 1: quiz → oferta (checkout desligado)');
+  const p = await newPage();
+  await p.goto(`${BASE}/?${UTM}&fast=1`);
+  await shot(p, '01-quiz-capa');
+  ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
+  await p.click('#start');
+
+  for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
+    await p.waitForTimeout(150);
+    if (p.url().includes('/oferta/')) break;
+    if (await p.$('#wa')) { await p.fill('#wa', '11912345678'); await p.click('#cont'); continue; }
+    if (await p.$('#nm')) { await p.fill('#nm', 'Joana'); await p.click('#cont'); continue; }
+    if (await p.$('#pl')) { await p.click('.mock-player'); await p.waitForSelector('#cont:not(.hidden)', { timeout: 15000 }); await p.click('#cont'); continue; }
+    if (await p.$('.opt.multi')) { await p.click('.opt.multi >> nth=0'); await p.click('#cont'); continue; }
+    if (await p.$('.opt')) { await p.click('.opt >> nth=0'); await p.waitForTimeout(250); continue; }
+    if (await p.$('.load')) { await p.waitForURL(/\/oferta\//, { timeout: 15000 }); break; }
+    if (await p.$('#cont')) { await p.click('#cont'); continue; }
+  }
+  ok(p.url().includes('/oferta/'), 'quiz terminou e caiu na /oferta/');
+  ok(p.url().includes('utm_campaign=testeA'), 'UTMs atravessaram o quiz até a oferta');
+
+  const ev = await events(p);
+  const names = ev.map(e => e.name);
+  const steps = ev.filter(e => e.name === 'quiz_step_view').length;
+  ok(names.includes('quiz_start') && names.includes('quiz_complete'), 'quiz_start e quiz_complete registrados');
+  ok(steps >= 24, `quiz_step_view em ${steps} telas (esperado ≥ 24)`);
+  ok(names.includes('quiz_triage_flag'), 'triagem disparou aviso de segurança');
+  ok(names.includes('vsl_play') && names.includes('vsl_pitch'), 'mini VSL 1 emitiu play e pitch');
+  ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
+  ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
+  ok(new Set(ev.map(e => e.arm)).size === 1, `braço de preço sticky (${ev[0].arm})`);
+  const fbc = ev[ev.length - 1].attribution.fbc || '';
+  ok(fbc.endsWith('.TESTFBCLID'), '_fbc montado a partir do fbclid');
+
+  // oferta
+  ok((await p.textContent('h1')).includes('JOANA'), 'oferta personalizada com o nome');
+  await p.click('.mock-player');                               // play na mini VSL 2
+  await p.waitForSelector('#sales:not(.hidden)', { timeout: 15000 });
+  ok(true, 'página de vendas abriu no pitch');
+  await p.click('.mock-player');                               // pause → 20%
+  ok(!(await p.$eval('#disc20', e => e.classList.contains('hidden'))), 'pausou a mini VSL 2 → miniatura de 20%');
+  await shot(p, '02-oferta');
+
+  const before = p.url();
+  await p.click('#cta-top .cta');
+  await p.waitForTimeout(500);
+  ok(p.url() === before, 'checkout desligado: CTA não sai da página');
+  const ev2 = await events(p);
+  const cta = ev2.filter(e => e.name === 'cta_click').pop();
+  ok(cta && cta.props.platform === 'none', 'cta_click registrado (platform none)');
+  const ob = await outbox(p);
+  ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'InitiateCheckout' && o.payload.call[3].eventID === cta.event_id), 'Pixel: InitiateCheckout com eventID do clique');
+  ok(ob.some(o => o.dest === 'capi_n8n' && o.payload.event_name === 'InitiateCheckout' && o.payload.event_id === cta.event_id), 'CAPI (n8n): InitiateCheckout com o mesmo event_id');
+  ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'ViewContent'), 'Pixel: ViewContent na oferta');
+
+  await p.goBack();
+  await p.waitForTimeout(300);
+  ok(!(await p.$eval('#exit-pop', e => e.classList.contains('hidden'))), '1º voltar → pop-up de 50% na própria página');
+  await shot(p, '03-oferta-popup');
+  await p.goBack();
+  await p.waitForURL(/\/saida\//, { timeout: 5000 }).catch(() => {});
+  ok(p.url().includes('/saida/'), '2º voltar → /saida/');
+  ok((await p.textContent('#half')).length > 2, 'saída mostra preço com 50%');
+  await shot(p, '04-saida');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 1' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
+/* ---------------- Cenário 2 ---------------- */
+async function scenarioCheckout() {
+  console.log('\n— Cenário 2: checkout simulado → upsell → downsell → obrigado → app');
+  const p = await newPage();
+  await p.goto(`${BASE}/oferta/?${UTM}&ck=mock&reveal=1&arm=37`);
+  await p.click('#cta-top .cta');
+  await p.waitForURL(/\/checkout-mock\//);
+  ok(p.url().includes('utm_source=facebook') && p.url().includes('p=front'), 'checkout recebeu produto + UTMs');
+  await shot(p, '05-checkout-mock');
+  await p.click('[data-a="card"]');
+  await p.waitForURL(/\/upsell\//);
+  ok(true, 'cartão aprovado → upsell');
+  await shot(p, '06-upsell');
+  await p.click('#no');
+  await p.waitForURL(/\/downsell\//);
+  ok(true, 'recusou upsell → downsell');
+  await shot(p, '07-downsell');
+  await p.click('#yes');
+  await p.waitForURL(/\/obrigado\//);
+  ok(true, 'aceitou downsell em 1 clique (cartão) → obrigado');
+  await shot(p, '08-obrigado');
+
+  const ev = await events(p);
+  const purch = ev.filter(e => e.name === 'purchase');
+  const front = purch.filter(e => e.props.product === 'front');
+  const lista = purch.filter(e => e.props.product === 'lista');
+  ok(front.length === 2 && front[0].event_id === front[1].event_id, 'Purchase front: server + browser com o MESMO event_id (dedupe)');
+  ok(lista.length === 2 && lista[0].event_id === lista[1].event_id, 'Purchase lista: server + browser com o MESMO event_id');
+  ok(front.some(e => e.props.value === 37), 'valor do front = braço 37');
+  const ob = await outbox(p);
+  ok(ob.filter(o => o.dest === 'platform_postback' && o.payload.event === 'purchase_approved').length === 2, '2 postbacks de venda aprovada simulados');
+  ok(ob.some(o => o.dest === 'platform_postback' && o.payload.tracking.utm_campaign === 'testeA'), 'postback leva UTMs + visitor_id');
+  ok(ev.some(e => e.name === 'upsell_decline') && ev.some(e => e.name === 'downsell_accept'), 'upsell_decline e downsell_accept registrados');
+
+  await p.click('#open-app');
+  await p.waitForURL(/\/app\//);
+  await p.waitForSelector('#done');
+  ok((await p.$eval('#demo', e => e.classList.contains('hidden'))), 'app reconhece a compra (sem modo demonstração)');
+  await shot(p, '09-app-hoje');
+  await p.click('#done');
+  ok((await events(p)).some(e => e.name === 'ritual_complete'), 'ritual_complete registrado');
+  await p.click('[data-tab="bonus"]');
+  await p.click('a[href="#bonus/pose"]');
+  await p.waitForSelector('.back');
+  ok((await p.textContent('#view h2')).includes('Pose de Biquíni'), 'bônus Pose de Biquíni abre');
+  await shot(p, '10-app-bonus');
+  await p.click('[data-tab="mais"]');
+  await p.waitForSelector('.offer-card');
+  const mais = await p.textContent('#view');
+  ok(mais.includes('Acelerador') && mais.includes('Lista Bumbum Cheio') && mais.includes('dia 21'), 'aba Mais: Acelerador trancado, Lista liberada, Barriga no dia 21');
+  await shot(p, '11-app-mais');
+  await p.goto(`${BASE}/app/?dia=21#mais`);
+  await p.waitForSelector('[data-buy="barriga"]');
+  ok(true, 'dia 21 libera a oferta Barriga de Biquíni');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 2' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
+/* ---------------- Cenário 3 ---------------- */
+async function scenarioPendencias() {
+  console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
+  let md = '';
+  try { md = readFileSync(path.join(ROOT, 'PENDENCIAS.md'), 'utf8'); } catch (e) { ok(false, 'PENDENCIAS.md existe'); return; }
+  const listed = new Set([...md.matchAll(/^\|\s*#(\d+)\s*\|/gm)].map(m => +m[1]));
+  const p = await newPage();
+  const found = new Set();
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/downsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#mais', '/legal/privacidade.html', '/checkout-mock/']) {
+    await p.goto(BASE + u);
+    await p.waitForTimeout(300);
+    (await p.$$eval('[data-pend]', els => els.map(e => +e.dataset.pend))).forEach(n => found.add(n));
+  }
+  const missing = [...found].filter(n => !listed.has(n));
+  ok(missing.length === 0, `ids nas páginas (${[...found].sort((a, b) => a - b).join(',')}) estão no PENDENCIAS.md` + (missing.length ? ' — faltando: ' + missing.join(',') : ''));
+  await p.context().close();
+}
+
+try {
+  await scenarioQuiz();
+  await scenarioCheckout();
+  await scenarioPendencias();
+} catch (e) {
+  fails++;
+  console.error('❌ erro inesperado:', e.message);
+}
+await browser.close();
+console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo ✅');
+process.exit(fails ? 1 : 0);

@@ -1,0 +1,14 @@
+{
+  "name": "Efeito Biquíni",
+  "short_name": "Efeito Biquíni",
+  "description": "O ritual de 7 minutos na cama, antes de levantar, que acorda o bumbum adormecido.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#F5EFE7",
+  "theme_color": "#1F3A4D",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

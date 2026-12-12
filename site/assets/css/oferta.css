@@ -2,6 +2,22 @@
 .top { padding-top: 22px; }
 .result-pill { display: inline-block; background: var(--navy); color: #fff; font: 800 11px/1 var(--font-h); letter-spacing: .12em; padding: 7px 12px; border-radius: 99px; margin-bottom: 12px; }
 .diag { color: var(--ink-2); font-size: 15.5px; }
+.hero-h { font-size: clamp(23px, 6.6vw, 30px); text-transform: uppercase; }
+.gen-box { background: var(--green-lt); border: 2px solid var(--green); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+.vagas-age { color: var(--red); font: 800 14.5px/1.35 var(--font-h); margin: 8px 0 4px; }
+.trade h2 { color: #fff; text-transform: uppercase; font-size: clamp(20px, 5.6vw, 25px); }
+.trade-list { display: grid; gap: 8px; margin: 18px 0; text-align: left; }
+.trade-list div { display: flex; justify-content: space-between; gap: 10px; align-items: center; background: rgba(255, 255, 255, .08); border-radius: 10px; padding: 11px 12px; font-size: 14.5px; }
+.trade-list s { color: #FF8A8A; font-weight: 800; white-space: nowrap; }
+.trade-list .win { background: var(--green); font-weight: 800; }
+.trade-list .win b { font: 900 20px var(--font-h); color: var(--hl); }
+#exit-pop .card { position: relative; }
+#exit-pop .x { position: absolute; top: 6px; right: 10px; border: 0; background: none; font-size: 28px; color: var(--muted); cursor: pointer; }
+.shout-m { font: 900 22px/1.15 var(--font-h); color: var(--navy); text-transform: uppercase; margin: 6px 0 10px; }
+.pop-was { margin: 10px 0 0; color: var(--ink-2); }
+.pop-was s { color: var(--red); font-weight: 800; }
+.pop-now { font: 900 22px var(--font-h); color: var(--navy); }
+.pop-now b { font-size: 40px; color: var(--green); }
 .play-hl { font: 700 15px/1.35 var(--font-h); color: var(--navy); margin: 14px 0 12px; }
 .player-wrap { position: relative; margin-bottom: 16px; }
 .disc20 { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: 86%; max-width: 320px; z-index: 5; border: 0; border-radius: 14px; padding: 14px; background: var(--hl); color: var(--ink); cursor: pointer; box-shadow: 0 10px 30px #0006; animation: pop .25s; }

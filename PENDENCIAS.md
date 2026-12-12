@@ -1,0 +1,76 @@
+# Pendências: Efeito Biquíni
+
+Cada item abaixo já tem um **mock no lugar exato** do site, com a etiqueta `PENDENTE #n`.
+Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `site/assets/js/config.js`.
+
+**Status:** 🟦 mock por decisão (12/12) · 🟥 bloqueia ir ao ar · 🟨 melhora conversão · ⬜ depois
+
+## Vídeos
+
+| # | O que é | Onde aparece | Formato | Onde trocar | Status |
+|---|---|---|---|---|---|
+| #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | vturb, 9:16, locução humana | `config.videos.vturbAccount` + `videos.vsl1.vturbId` + `pitchSeconds` | 🟦 mock |
+| #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
+| #3 | Miniatura de pausa "20% de desconto" | Oferta, sobre o player | imagem ou configurar no vturb | hoje é botão HTML (`#disc20`) | ⬜ |
+| #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.vturbId` | 🟦 sem por enquanto |
+| #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto, revisar |
+
+## Prova social
+
+| # | O que é | Onde aparece | Formato | Onde trocar | Status |
+|---|---|---|---|---|---|
+| #6 | Relatos do beta (prints do WhatsApp, dia 7) + % de satisfação | Oferta, bloco "Prova" | print 9:14, nome + idade + frase **real e autorizada** | `oferta/index.html` (`.proof`) + `config.satisfacao` | 🟨 |
+| #7 | Fotos de roupa/praia (antes × depois) | Oferta, bloco "Prova" | autorizadas, sem close | `oferta/index.html` | 🟨 |
+| #8 | Nº real de alunas | Capa do quiz | número | `config.alunas` | 🟨 |
+
+## Imagens e identidade
+
+| # | O que é | Onde aparece | Formato | Onde trocar | Status |
+|---|---|---|---|---|---|
+| #9 | Logo / identidade | Cabeçalho do quiz e do app | SVG/PNG horizontal | `.logo` nas páginas | ⬜ |
+| #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `oferta/index.html` (`.mock-app`) | 🟨 |
+| #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta, upsell, downsell, app | 4:3 e quadrada | `assets/img/` | ⬜ |
+| #12 | Ilustrações das perguntas (escada, silhuetas, canga) | Quiz | 16:9, sem close | `quiz-data.js` (`img`) | ⬜ |
+| #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | 🟨 |
+| #14 | Ícone do app (PWA) | App instalado | 512×512 PNG | `assets/img/icon.svg` + `app/manifest.webmanifest` | ⬜ |
+
+## Negócio
+
+| # | O que é | Onde aparece | Onde trocar | Status |
+|---|---|---|---|---|
+| #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links` | 🟦 botões só rastreiam |
+| #16 | Data real da turma + nº de vagas | Barra de urgência, "restam N vagas" | `config.turma` | 🟦 mock (urgência ligada) |
+| #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 — a capa do ângulo *academia* diz "R$100/mês": validar |
+| #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
+| #19 | Razão social + CNPJ | Rodapé, páginas legais | `config.empresa` | 🟦 mock |
+| #20 | E-mail e WhatsApp de suporte | Rodapé, obrigado | `config.empresa.email/whatsapp` | 🟦 mock |
+| #21 | Domínio próprio | Deploy | Easypanel → domínio | ⬜ |
+
+## Rastreamento
+
+| # | O que é | Onde trocar | Status |
+|---|---|---|---|
+| #22 | Meta Pixel ID | `config.tracking.meta.pixelId` + `tracking.mode: 'live'` | 🟦 mock |
+| #23 | Token da Meta CAPI | **só no n8n** (nunca no site nem no chat) | 🟦 mock |
+| #24 | GTM ID | `config.tracking.gtm.id` | 🟦 mock |
+| #25 | PostHog key/host | `config.tracking.posthog` | 🟦 mock |
+| #26 | Clarity ID | `config.tracking.clarity.id` | 🟦 mock |
+| #27 | Utmify: conta + integração com a plataforma + conferir o snippet | `config.tracking.utmify.enabled` + `adapters/utmify.js` | 🟦 mock |
+| #28 | Webhooks n8n (eventos, lead, postback, whatsapp) | `config.n8n` — contratos em `docs/n8n-contratos.md` | ⬜ próxima fase |
+
+## Texto a validar
+
+| # | O que é | Onde | Status |
+|---|---|---|---|
+| #29 | Referências científicas **reais**, conferidas por você | Oferta, "Por que funciona" | ⬜ (sem isso, esconda o bloco) |
+| #30 | Política de privacidade e termos (LGPD) | `legal/` | 🟥 antes de ir ao ar |
+| #31 | Frase de segurança | Quiz, oferta, app, rodapé | ✅ escrita, validar |
+| #34 | Conteúdo do Acelerador e da Lista (cardápio 21 dias, lista de compras) | App, aba Mais (quando comprado) | ⬜ |
+| #35 | Conteúdo do Barriga de Biquíni | App, aba Mais (dia 21) | ⬜ |
+
+## Deploy
+
+| # | O que é | Status |
+|---|---|---|
+| #32 | Secret `EASYPANEL_DEPLOY_HOOK` no GitHub (Settings → Secrets → Actions) | ⬜ |
+| #33 | Pacote `ghcr.io/mateus-mkt/bumbum-biquini` público, ou registry com token no Easypanel | ⬜ |

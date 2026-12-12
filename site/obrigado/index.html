@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Seu bumbum acorda amanhã — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#2F7A4A">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<body>
+  <main class="wrap sec center thanks">
+    <div class="steps-done"><span class="on">✓ Compra</span><span class="on">✓ Pedido</span><span class="now">3 · App</span></div>
+    <div class="big-ico">🎉</div>
+    <h1><span class="nm">Linda</span>, acabou o tempo de esconder o bumbum.</h1>
+    <p class="lead">Hoje você fez o que a maioria das mulheres nunca faz: <b>parou de aceitar</b>. Parou de achar que é genética. Parou de amarrar a canga e fingir que tá tudo bem.</p>
+    <p class="lead"><b>Amanhã de manhã, antes de levantar, o seu bumbum começa a acordar.</b></p>
+
+    <div class="card">
+      <ol class="next-steps">
+        <li><b>Abra o seu app agora</b> e veja o resultado do seu teste.</li>
+        <li><b>Hoje à noite</b>, deixe o celular do lado da cama.</li>
+        <li><b>Amanhã cedo</b>, antes de levantar: aperte play no ritual de 7 minutos.</li>
+        <li>No <b>dia 3</b>, repara na escada. Você vai sentir.</li>
+      </ol>
+      <a class="btn pulse" id="open-app" href="/app/">ABRIR MEU APP AGORA →</a>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>📲 Receba o seu ritual no WhatsApp</h3>
+      <p class="small">Um lembrete por dia, de manhã, pra você não esquecer. Você pode sair quando quiser respondendo “pare”.</p>
+      <button class="btn wa" id="wa">RECEBER MEU RITUAL NO WHATSAPP</button>
+      <p class="small muted pend-inline hidden" data-pend="20" id="wa-pend">[número do WhatsApp de suporte: PENDENTE #20]</p>
+    </div>
+
+    <p class="small muted" style="margin-top:18px">Você também recebeu o acesso no seu e-mail. Garantia de 7 dias: qualquer coisa, fala com a gente e uma pessoa de verdade te atende.</p>
+  </main>
+  <div id="foot"></div>
+  <script type="module">
+    import { CONFIG } from '/assets/js/config.js';
+    import { initTracking, track } from '/assets/js/track.js';
+    import { fireBrowserPurchases, orders } from '/assets/js/purchase.js';
+    import { visitorId } from '/assets/js/attribution.js';
+    import { postJSON } from '/assets/js/outbox.js';
+    import { $, $$, applyFlags, footer, nome } from '/assets/js/ui.js';
+
+    applyFlags();
+    initTracking('obrigado');
+    fireBrowserPurchases();   // Purchase browser com o mesmo event_id que a plataforma mandou pro n8n
+    $$('.nm').forEach(e => { e.textContent = nome(); });
+    $('#foot').innerHTML = footer();
+    track('thankyou_view', { orders: orders().map(o => o.product) });
+
+    $('#open-app').addEventListener('click', () => track('app_open_click', { from: 'obrigado' }));
+    $('#wa').addEventListener('click', () => {
+      track('whatsapp_optin', { from: 'obrigado' });
+      postJSON(CONFIG.n8n.whatsapp, { visitor_id: visitorId(), nome: nome(), orders: orders().map(o => o.order_id) });
+      const num = CONFIG.empresa.whatsapp;
+      if (num) location.href = `https://wa.me/${num}?text=${encodeURIComponent('Quero receber meu ritual do Efeito Biquíni 🍑')}`;
+      else $('#wa-pend').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

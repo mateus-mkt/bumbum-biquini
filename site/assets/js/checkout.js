@@ -1,8 +1,16 @@
-/* Adapter de checkout: monta a URL certa por plataforma com UTMs, ids e cupom. */
+/* Adapter de checkout: monta a URL certa por plataforma com UTMs, ids e cupom.
+   platform 'none' (decisão atual): o clique dispara o evento e NÃO navega.
+   ?ck=mock|none|hotmart|kiwify|payt sobrepõe o config (fica na sessão) — útil p/ testar. */
 import { CONFIG } from './config.js';
 import { decorate, visitorId, getAttribution } from './attribution.js';
 import { getArm, price } from './ab.js';
-import { track } from './track.js';
+import { track, isDebug } from './track.js';
+
+export function platform() {
+  const q = new URLSearchParams(location.search).get('ck');
+  if (q) sessionStorage.setItem('eb_ck', q);
+  return sessionStorage.getItem('eb_ck') || CONFIG.checkout.platform;
+}
 
 export function finalPrice(product, coupon) {
   const p = price(product);
@@ -12,29 +20,37 @@ export function finalPrice(product, coupon) {
 
 export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
   const arm = getArm();
-  const platform = CONFIG.checkout.platform;
+  const pf = platform();
   const vid = visitorId();
   const a = getAttribution();
-  if (platform === 'mock') {
-    return decorate('/checkout-mock/', { p: product, arm, coupon, from: source });
-  }
-  const base = (CONFIG.checkout.links[platform] || {})[product]?.[arm];
-  if (!base) { console.error('[checkout] link ausente', platform, product, arm, '— PENDENTE #15'); return decorate('/checkout-mock/', { p: product, arm, coupon, from: source, missing: 1 }); }
+  if (pf === 'none') return '';
+  if (pf === 'mock') return decorate('/checkout-mock/', { p: product, arm, coupon, from: source });
+  const base = (CONFIG.checkout.links[pf] || {})[product]?.[arm];
+  if (!base) { console.error('[checkout] link ausente', pf, product, arm, '— PENDENTE #15'); return ''; }
   const extra = {};
   // src/sck: Hotmart/Kiwify usam p/ atribuição; xcod (Hotmart) carrega o visitor_id → volta no postback
   extra.src = a.src || a.utm_source || 'direct';
   extra.sck = a.sck || [a.utm_campaign, a.utm_content].filter(Boolean).join('|') || vid;
-  if (platform === 'hotmart') extra.xcod = vid;
+  if (pf === 'hotmart') extra.xcod = vid;
   else extra.vid = vid;
-  if (coupon) extra[CONFIG.checkout.couponParam[platform]] = coupon;
+  if (coupon) extra[CONFIG.checkout.couponParam[pf]] = coupon;
   return decorate(base, extra);
 }
 
-/* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega */
+/* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega (se houver checkout) */
 export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click' } = {}) {
   const url = buildCheckoutUrl(product, { coupon, source });
-  const evt = track(eventName, { product, value: finalPrice(product, coupon), coupon, source, checkout_url: url });
+  const evt = track(eventName, { product, value: finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);
-  setTimeout(() => { location.href = url; }, 120);   // dá tempo do beacon sair
+  if (url) setTimeout(() => { location.href = url; }, 120);   // dá tempo do beacon sair
+  else if (isDebug()) toast(`Checkout desligado (PENDENTE #15). Evento ${eventName} registrado.`);
   return url;
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99998;background:#1B1B1B;color:#FFE7A8;font:600 13px/1.3 system-ui;padding:10px 14px;border-radius:10px;max-width:92vw;box-shadow:0 8px 24px #0006';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
 }

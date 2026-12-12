@@ -34,6 +34,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = 
     state.playing = true; box.classList.add('playing'); msg.textContent = 'reproduzindo (simulação)…';
     emit('vsl_play'); onPlay && onPlay();
     timer = setInterval(() => {
+      if (!box.isConnected) { clearInterval(timer); state.playing = false; return; }   // saiu da tela
       const t = Math.min(dur, state.t + 0.25 * speed);
       bar.style.width = (t / dur * 100) + '%';
       tick(t, dur);

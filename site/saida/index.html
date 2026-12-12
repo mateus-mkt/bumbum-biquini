@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Espera! — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#D7263D">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<body class="page-saida">
+  <div class="urgency">⏰ Esse desconto some em <span class="cd" id="cd">--:--:--</span> e não volta</div>
+  <main class="wrap sec center">
+    <div class="big-ico">✋</div>
+    <p class="shout">ESPERA, <span class="nm">LINDA</span>!<br><span class="red">Antes de você ir embora…</span></p>
+    <p class="lead">Você vai fechar essa página e amanhã vai acordar, levantar no susto, vestir a blusa comprida… e <b>esconder o bumbum de novo</b>.</p>
+    <p class="lead">Mais um verão de canga amarrada. Mais uma foto de costas apagada. Mais um “não, hoje eu não vou na praia”.</p>
+    <p class="lead"><b>Eu não vou deixar o dinheiro ser o motivo.</b> Só agora, só nesta página:</p>
+
+    <div class="card offer-box">
+      <span class="kicker">METADE DO PREÇO · SÓ NESTA PÁGINA</span>
+      <ul class="check left">
+        <li>App Efeito Biquíni + o resultado do seu teste</li>
+        <li>Ritual de 7 minutos na cama, antes de levantar</li>
+        <li>Bônus 1: Pose de Biquíni</li>
+        <li>Bônus 2: Bumbum na Rua</li>
+        <li>Bônus 3: Biquíni Certo</li>
+        <li>Garantia incondicional de 7 dias</li>
+      </ul>
+      <p class="was">De <s data-price="front"></s> por apenas</p>
+      <p class="now" id="half"></p>
+      <p class="inst" id="half-inst"></p>
+      <span class="badge">✂️ CUPOM METADE JÁ APLICADO</span>
+      <button class="btn pulse" id="go-half">QUERO 50% DE DESCONTO AGORA →</button>
+      <p class="secure">🔒 Pix, cartão ou boleto · Acesso imediato no app</p>
+    </div>
+    <button class="no-thanks" id="go-full">Não, prefiro pagar o preço cheio</button>
+
+    <div class="expired hidden" id="expired">
+      <h2>Esse desconto expirou.</h2>
+      <p>Ainda dá tempo de entrar na turma, no preço normal.</p>
+      <button class="btn" id="go-normal">Quero acordar meu bumbum →</button>
+    </div>
+  </main>
+  <div id="foot"></div>
+  <script type="module">
+    import { CONFIG } from '/assets/js/config.js';
+    import { initTracking, track } from '/assets/js/track.js';
+    import { goCheckout, finalPrice } from '/assets/js/checkout.js';
+    import { brl, installment } from '/assets/js/ab.js';
+    import { store } from '/assets/js/attribution.js';
+    import { $, $$, applyFlags, fillPrices, footer, countdown, nome } from '/assets/js/ui.js';
+
+    applyFlags();
+    initTracking('saida');
+    $$('.nm').forEach(e => { e.textContent = nome().toUpperCase(); });
+    fillPrices();
+    $('#foot').innerHTML = footer();
+
+    const c = CONFIG.coupons.metade;
+    const half = finalPrice('front', c.code);
+    $('#half').textContent = brl(half);
+    $('#half-inst').textContent = `ou ${CONFIG.products.front.installments}x de ${installment(half, CONFIG.products.front.installments)}`;
+
+    /* validade REAL de 24h a partir da 1ª vez que ela viu a saída */
+    let until = store.get('eb_metade_until');
+    if (!until) { until = Date.now() + c.hours * 3600e3; store.set('eb_metade_until', until); }
+    const expire = () => {
+      $('.offer-box').classList.add('hidden');
+      $('#go-full').classList.add('hidden');
+      $('#expired').classList.remove('hidden');
+      track('exit_offer_expired');
+    };
+    if (until <= Date.now()) expire(); else countdown($('#cd'), until, expire);
+
+    track('exit_offer_view', { coupon: c.code, value: half, expires_at: new Date(until).toISOString() });
+    $('#go-half').onclick = () => goCheckout('front', { coupon: c.code, source: 'saida', eventName: 'exit_offer_click' });
+    $('#go-full').onclick = () => { track('exit_offer_decline'); goCheckout('front', { source: 'saida_cheio' }); };
+    $('#go-normal').onclick = () => goCheckout('front', { source: 'saida_expirada' });
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Espera! Seu pedido ainda não terminou — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#D7263D">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<body>
+  <div class="urgency">⚠️ <b>NÃO FECHE ESTA PÁGINA.</b> Seu pedido ainda não terminou.</div>
+  <main class="wrap sec center">
+    <div class="steps-done"><span class="on">✓ Compra</span><span class="now">2 · Último passo</span><span>3 · App</span></div>
+    <p class="shout">ESPERA, <span class="nm">LINDA</span>!<br>SEU BUMBUM VAI ACORDAR…<br><span class="red">MAS COM O QUE ELE VAI ENCHER?</span></p>
+    <p class="lead">Parabéns: o seu Efeito Biquíni está garantido. Em 7 minutos por dia, na cama, o seu bumbum <b>acorda</b>.</p>
+    <p class="lead">Mas presta atenção no que vou te falar, porque <b>quase ninguém te conta isso</b>:</p>
+    <div class="card" style="text-align:left">
+      <h3>Músculo acordado sem comida vira músculo acordado… e <span class="red">VAZIO</span>.</h3>
+      <p>O ritual liga o bumbum. Mas o que faz ele <b>encher</b>, ganhar volume e preencher a calça é o que está no seu prato.</p>
+      <p>E aí vem a armadilha: você come mais pra “dar volume”… e quem enche é a <b>barriga</b>. Não o bumbum.</p>
+      <p class="quote-s"><b>O ritual acorda. O prato enche.</b> Sem um, o outro não funciona inteiro.</p>
+    </div>
+
+    <div class="pend pend-box cover-prod" data-pend="11"><span class="pend-tag">PENDENTE #11 — capa do Acelerador Bumbum Cheio</span>capa 4:3 do Acelerador</div>
+
+    <p class="shout" style="font-size:22px">APRESENTANDO O<br><span class="red">ACELERADOR BUMBUM CHEIO</span></p>
+    <ul class="check" style="text-align:left">
+      <li><b>O que pôr no prato</b> em cada refeição pra o bumbum encher, <b>sem engordar a barriga</b></li>
+      <li><b>Cardápio pronto de 21 dias</b>, o mesmo tempo do seu ritual</li>
+      <li><b>Lista de compras</b> de supermercado comum. Nada de suplemento caro</li>
+      <li>Entra como <b>nova aba no seu app</b>, do lado do ritual</li>
+    </ul>
+
+    <div class="vs">
+      <div class="bad"><h4>Só o ritual</h4><ul><li>Bumbum acorda</li><li>Volume vem devagar</li><li>Risco de “encher” a barriga</li></ul></div>
+      <div class="good"><h4>Ritual + Acelerador</h4><ul><li>Bumbum acorda <b>e enche</b></li><li>Calça preenche mais rápido</li><li>Barriga não vai junto</li></ul></div>
+    </div>
+
+    <div class="card offer-box">
+      <span class="kicker">SÓ AGORA · NESTA PÁGINA</span>
+      <p class="was">Adicione ao seu pedido por apenas</p>
+      <p class="now" data-price="acelerador"></p>
+      <p class="inst">ou <span data-inst="acelerador"></span></p>
+      <button class="btn pulse" id="yes">SIM! QUERO MEU BUMBUM CHEIO →</button>
+      <p class="secure" id="oneclick-note">Um clique: entra no mesmo pagamento. Garantia de 7 dias.</p>
+    </div>
+    <button class="no-thanks" id="no">Não, quero só acordar o meu bumbum. Aceito que ele vai ficar vazio.</button>
+  </main>
+  <div id="foot"></div>
+  <script type="module">
+    import { initTracking } from '/assets/js/track.js';
+    import { offerPage } from '/assets/js/oneclick.js';
+    import { lastMethod } from '/assets/js/purchase.js';
+    import { $, $$, applyFlags, fillPrices, footer, nome } from '/assets/js/ui.js';
+
+    applyFlags();
+    initTracking('upsell', { product: 'acelerador' });
+    $$('.nm').forEach(e => { e.textContent = nome().toUpperCase(); });
+    fillPrices();
+    $('#foot').innerHTML = footer();
+    if (lastMethod() === 'pix') $('#oneclick-note').textContent = 'Você pagou no Pix: é só gerar mais um Pix rapidinho. Garantia de 7 dias.';
+    const o = offerPage('upsell', 'acelerador', '/downsell/');
+    $('#yes').onclick = () => o.accept();
+    $('#no').onclick = () => o.decline();
+  </script>
+</body>
+</html>

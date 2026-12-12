@@ -12,11 +12,14 @@ export function mountDebugPanel() {
       #eb-debug ol{margin:0;padding:6px 8px 8px 26px;overflow:auto}
       #eb-debug li{margin:2px 0;word-break:break-all}
       #eb-debug .d{color:#7fb3d5}#eb-debug .n{color:#a5e3a1;font-weight:700}
-      #eb-debug.min ol{display:none}
+      #eb-debug.min ol,#eb-debug.min .eb-nav{display:none}
+      #eb-debug .eb-nav{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid #253240}
+      #eb-debug .eb-nav a{color:#f2b38f;text-decoration:none;background:#1a2632;padding:2px 6px;border-radius:5px}
     </style>
     <header><b>EB debug · <span id="eb-dbg-mode"></span></b>
       <button data-f="track">eventos</button><button data-f="outbox">destinos</button>
       <button data-x="clear">limpar</button><button data-x="min">_</button></header>
+    <nav class="eb-nav">${[['/', 'quiz'], ['/oferta/?reveal=1', 'oferta'], ['/saida/', 'saída'], ['/checkout-mock/?p=front', 'ck mock'], ['/upsell/', 'upsell'], ['/downsell/', 'downsell'], ['/obrigado/', 'obrigado'], ['/app/', 'app'], ['/app/?dia=21', 'app d21']].map(([h, l]) => `<a href="${h}${h.includes('?') ? '&' : '?'}debug=1">${l}</a>`).join('')}</nav>
     <ol></ol>`;
   document.body.appendChild(el);
   const list = el.querySelector('ol');

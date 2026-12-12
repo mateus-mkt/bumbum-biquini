@@ -18,10 +18,12 @@
   <!-- ===== BLOCO 1: resultado + mini VSL 2 (resolve sozinho) ===== -->
   <section class="sec top">
     <div class="wrap center">
-      <div class="result-pill">RESULTADO DO SEU TESTE</div>
-      <h1><span class="nm">Linda</span>, seu bumbum está <span class="red">ADORMECIDO.</span></h1>
+      <div class="result-pill">✅ RESULTADO DO SEU TESTE</div>
+      <h1 class="hero-h"><span class="nm-up">LINDA</span>, SEU BUMBUM NÃO É GENÉTICA.<br><span class="red">ELE ESTÁ DORMINDO.</span></h1>
       <p class="diag" id="diag">Você passa horas demais sentada e o agachamento está trabalhando a sua coxa.</p>
-      <p class="play-hl">▶ Seu ritual de 7 minutos está pronto. <b>Assista antes que o vídeo saia do ar:</b></p>
+      <div class="gen-box">✨ Seu ritual de 21 dias foi <b>gerado com sucesso</b>. Ele é exclusivo e gerado <b>uma única vez</b>: <u>não saia desta página</u>.</div>
+      <p class="vagas-age">🔥 Restam <b class="vg">--</b> vagas da turma para mulheres de <b id="faixa">25 a 45 anos</b> hoje</p>
+      <p class="play-hl">▶ Assista antes que o vídeo saia do ar:</p>
       <div class="player-wrap">
         <div id="pl"></div>
         <button class="disc20 hidden" id="disc20">
@@ -48,6 +50,20 @@
         <p>E músculo desligado não trabalha. Então, em todo agachamento, quem faz a força é a <b>coxa</b>. <b class="red">Por isso a coxa cresce e o bumbum não.</b></p>
         <div class="quote">“Seu bumbum virou o funcionário que dorme no expediente, e a coxa faz o trabalho dele.”</div>
         <p>Não adianta treinar mais pesado um músculo que está dormindo. <b>Primeiro você ACORDA. Depois ele trabalha.</b></p>
+      </div>
+    </section>
+
+    <section class="sec dark trade">
+      <div class="wrap center">
+        <h2>AS MULHERES QUE PASSAM O DIA SENTADAS ESTÃO <mark style="color:#1B1B1B">TROCANDO TUDO ISSO</mark> POR 7 MINUTOS NA CAMA</h2>
+        <div class="trade-list">
+          <div><span>🏋️‍♀️ Academia todo mês</span><s class="pend-inline" data-pend="17" id="tr-gym">R$ ??/mês</s></div>
+          <div><span>🦵 Agachamento todo dia</span><s>só cresce a coxa</s></div>
+          <div><span>🧴 Creme “empina bumbum”</span><s class="pend-inline" data-pend="17" id="tr-creme">R$ ??</s></div>
+          <div><span>💉 Procedimento de clínica</span><s class="pend-inline" data-pend="17" id="tr-clin">R$ ??</s></div>
+          <div class="win"><span>🛏️ 7 minutos na cama, antes de levantar</span><b data-price="front"></b></div>
+        </div>
+        <p>Sem academia. Sem creme. Sem dieta. <b>Sem sair da cama.</b></p>
       </div>
     </section>
 
@@ -149,6 +165,24 @@
 
   <div class="sticky-cta hidden" id="sticky"><a class="btn cta" data-src="sticky" href="#">Quero meu Efeito Biquíni · <span data-price="front"></span></a></div>
   <div class="closed hidden" id="closed"><div class="wrap center"><h2>Vagas desta turma encerradas</h2><p>A próxima turma abre em breve. Fique de olho no seu WhatsApp.</p></div></div>
+
+  <!-- pop-up de saída in-page (estilo Marina): aparece no "voltar" depois de ver o preço -->
+  <div class="modal hidden" id="exit-pop">
+    <div class="card">
+      <button class="x" id="exit-x" aria-label="Fechar">×</button>
+      <p class="shout-m">ESPERA, <span class="nm-up">LINDA</span>!<br><span class="red">Antes de você ir embora…</span></p>
+      <p>Você vai amarrar a canga de novo? Não deixa o dinheiro decidir isso por você.</p>
+      <ul class="check" style="text-align:left">
+        <li>App + ritual de 7 minutos na cama</li>
+        <li>Os 3 bônus: Pose de Biquíni, Bumbum na Rua, Biquíni Certo</li>
+        <li>Garantia incondicional de 7 dias</li>
+      </ul>
+      <p class="pop-was">Antes: <s data-price="front"></s></p>
+      <p class="pop-now">Agora só: <b id="pop-half"></b></p>
+      <button class="btn pulse" id="exit-yes">QUERO 50% DE DESCONTO AGORA</button>
+      <button class="btn ghost" id="exit-no">Não, prefiro pagar o preço cheio</button>
+    </div>
+  </div>
 
   <div id="foot"></div>
   <script type="module" src="/assets/js/oferta.js"></script>

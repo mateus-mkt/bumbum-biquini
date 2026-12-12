@@ -61,7 +61,7 @@ export const CONFIG = {
 
   /* ---------- Checkout (PENDENTE #15) ---------- */
   checkout: {
-    platform: 'mock',     // 'mock' | 'hotmart' | 'kiwify' | 'payt'
+    platform: 'none',     // 'none' (botões só rastreiam) | 'mock' | 'hotmart' | 'kiwify' | 'payt'
     // Links por produto e braço. Cupom: a plataforma precisa aceitar o param (ver docs/plugar.md).
     links: {
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
@@ -108,16 +108,18 @@ export const CONFIG = {
   },
 };
 
-/* Ângulos (anúncio de origem → headline da etapa 1). ?a=<chave> ou utm_content contendo a chave. */
+/* Ângulos (anúncio de origem → capa do quiz). ?a=<chave> ou utm_content contendo a chave.
+   h = manchete (caixa alta, estilo "AS MULHERES … ESTÃO TROCANDO …") · s = promessa · p = selos */
+const P = ['7 min por dia', 'na cama', 'sem academia'];
 export const ANGLES = {
-  paradoxo:  { h: 'Por que a <mark>coxa cresce</mark> e o bumbum <mark>não</mark>?', s: 'Não é genética. Não é falta de agachamento. Seu bumbum <b>dormiu</b> — e dá pra acordar ele em 7 minutos, na cama.' },
-  academia:  { h: 'Você treina, treina, treina… e o bumbum <mark>continua igual</mark>?', s: 'O agachamento tá trabalhando a sua COXA. Seu bumbum dormiu de tanto você ficar sentada.' },
-  praia:     { h: 'Cansou de passar o dia inteiro <mark>sem tirar a canga</mark>?', s: 'Seu bumbum não sumiu. Ele está dormindo. 7 minutos na cama, antes de levantar, acordam ele.' },
-  parceiro:  { h: 'Ainda inventa desculpa pra ele <mark>não te ver por trás</mark>?', s: 'Luz apagada, blusa comprida, canga amarrada… O problema tem nome: Bumbum Adormecido.' },
-  zombaria:  { h: '“Tábua”, “reta”, “sem bunda”… <mark>você riu junto.</mark> Mas doeu.', s: 'Ninguém te contou: seu bumbum não é feio. Ele está DORMINDO.' },
-  olhar:     { h: 'Você nunca sobe a escada <mark>na frente de ninguém</mark>?', s: 'Esse medo do olhar de trás tem solução — e começa na sua cama, amanhã de manhã.' },
-  liberdade: { h: 'Chegou a hora de <mark>voltar a se sentir bonita</mark> de biquíni.', s: 'Depois de anos cuidando de todo mundo, seu bumbum dormiu. 7 minutos por dia acordam ele.' },
-  mae:       { h: 'Depois dos filhos, <mark>seu bumbum sumiu</mark>?', s: 'Ele não sumiu. Ele dormiu. E dá pra acordar ele sem academia, sem creme, sem dieta.' },
-  roupa:     { h: 'A legging <mark>sobra atrás</mark>? O jeans fica sem forma?', s: 'Isso tem nome: Bumbum Adormecido. E não se resolve com mais agachamento.' },
-  idade:     { h: 'Acha que <mark>depois dos 40 acabou</mark> pro seu bumbum?', s: 'Mentira. Ele só dormiu. 7 minutos na cama, antes de levantar, acordam ele.' },
+  paradoxo:  { h: 'AS MULHERES QUE PASSAM O DIA SENTADAS ESTÃO TROCANDO O <mark>AGACHAMENTO</mark> POR ESSE RITUAL DE <mark>7 MINUTOS NA CAMA</mark>', s: 'Por que a coxa cresce e o bumbum não? Não é genética. Seu bumbum <b>DORMIU</b>. E acorda antes de você levantar.', p: P },
+  academia:  { h: 'MULHERES ESTÃO TROCANDO A <mark>ACADEMIA DE R$100 POR MÊS</mark> POR 7 MINUTOS NA CAMA, <mark>ANTES DE LEVANTAR</mark>', s: 'Você paga, treina, agacha… e só a COXA cresce. Seu bumbum dormiu de tanto você ficar sentada.', p: ['sem academia', 'sem peso', '7 min por dia'] },
+  praia:     { h: 'O RITUAL DE 7 MINUTOS NA CAMA QUE FAZ MULHERES <mark>TIRAREM A CANGA</mark> NO CARNAVAL', s: 'Chega de passar o dia inteiro na praia com a canga amarrada. Seu bumbum não sumiu: ele está <b>DORMINDO</b>.', p: ['21 dias', 'antes do Carnaval', 'na cama'] },
+  parceiro:  { h: 'ELE NUNCA MAIS VAI TE VER <mark>SÓ COM A LUZ APAGADA</mark>', s: 'Blusa comprida, desculpa pra não ir na praia, luz apagada… O problema tem nome: <b>Bumbum Adormecido</b>. E acorda em 7 minutos por dia.', p: P },
+  zombaria:  { h: '“TÁBUA”, “RETA”, “SEM BUNDA”… <mark>VOCÊ RIU JUNTO.</mark> MAS DOEU.', s: 'Ninguém te contou: seu bumbum não é feio e não é genética. Ele está <b>DORMINDO</b>. E dá pra acordar.', p: P },
+  olhar:     { h: 'VOCÊ DEIXA TODO MUNDO <mark>SUBIR A ESCADA NA FRENTE</mark> PRA NINGUÉM OLHAR O SEU BUMBUM?', s: 'Esse medo do olhar de trás acaba na sua cama: 7 minutos, antes de levantar, acordam o bumbum adormecido.', p: P },
+  liberdade: { h: 'DEPOIS DE ANOS CUIDANDO DE TODO MUNDO, MULHERES ESTÃO <mark>VOLTANDO A USAR BIQUÍNI</mark> COM 7 MINUTOS NA CAMA', s: 'Você não acabou. Seu bumbum só <b>dormiu</b>. É a sua vez de se sentir livre e bonita de novo.', p: P },
+  mae:       { h: 'MÃES QUE <mark>PERDERAM O BUMBUM</mark> DEPOIS DOS FILHOS ESTÃO FAZENDO ESSE RITUAL DE 7 MINUTOS NA CAMA', s: 'Ele não sumiu. Ele <b>DORMIU</b>. E acorda sem academia, sem creme e sem dieta, antes das crianças acordarem.', p: ['7 min', 'antes das crianças acordarem', 'na cama'] },
+  roupa:     { h: 'A LEGGING <mark>SOBRA ATRÁS</mark>? O JEANS FICA SEM FORMA? <mark>NÃO É GENÉTICA.</mark>', s: 'Seu bumbum dormiu de tanto você ficar sentada. 7 minutos na cama, antes de levantar, acordam ele.', p: P },
+  idade:     { h: 'MULHERES <mark>ACIMA DE 40</mark> ESTÃO TROCANDO A ACADEMIA POR ESSE RITUAL DE <mark>7 MINUTOS NA CAMA</mark>', s: 'Acha que depois dos 40 acabou pro seu bumbum? Mentira. Ele só <b>DORMIU</b>. E acorda antes de você levantar.', p: ['40+', '7 min por dia', 'sem academia'] },
 };

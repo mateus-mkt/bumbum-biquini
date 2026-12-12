@@ -10,8 +10,12 @@
 
 /* capa (etapa 1: tudo acima da dobra) */
 .cover h1 { margin-top: 4px; }
+.cover-h { font-size: clamp(22px, 6.3vw, 28px); line-height: 1.12; text-transform: uppercase; letter-spacing: -.01em; }
+.pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 12px; }
+.pills span { background: var(--navy); color: #fff; font: 800 11.5px var(--font-h); padding: 6px 10px; border-radius: 99px; }
+.test-cta { font-size: 14.5px; margin: 0 0 10px; color: var(--navy); }
 .cover .lead { font-size: 16.5px; color: var(--ink-2); margin-bottom: 14px; }
-.cover .cover-img { min-height: 150px; aspect-ratio: 4 / 3; max-height: 26vh; margin-bottom: 14px; }
+.cover .cover-img { min-height: 120px; aspect-ratio: 16 / 9; max-height: 20vh; margin-bottom: 12px; }
 .cover .ticks { margin: 10px 0 6px; color: var(--green); font-weight: 700; }
 .cover .social { font-size: 14px; margin: 8px 0; }
 .cover .once { font-size: 12.5px; color: var(--muted); margin-top: 10px; }

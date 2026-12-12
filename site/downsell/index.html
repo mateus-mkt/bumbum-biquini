@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Última chance — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#D7263D">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<body>
+  <div class="urgency">⏳ Esta oferta <b>não aparece de novo</b> depois que você sair</div>
+  <main class="wrap sec center">
+    <div class="steps-done"><span class="on">✓ Compra</span><span class="now">2 · Último passo</span><span>3 · App</span></div>
+    <p class="shout">TÁ BOM, <span class="nm">LINDA</span>.<br><span class="red">ENTÃO LEVA SÓ A LISTA.</span></p>
+    <p class="lead">Eu entendo. Talvez agora não dê pra levar o Acelerador completo.</p>
+    <p class="lead">Mas eu não vou te deixar acordar o bumbum e <b>encher a barriga no lugar dele</b>. Então separei só o essencial:</p>
+
+    <div class="pend pend-box cover-prod" data-pend="11"><span class="pend-tag">PENDENTE #11 — capa da Lista Bumbum Cheio</span>capa 4:3 da Lista</div>
+
+    <div class="card" style="text-align:left">
+      <h3>Lista Bumbum Cheio</h3>
+      <ul class="check">
+        <li><b>A lista do que pôr no prato</b> pra o bumbum encher</li>
+        <li>O que <b>cortar</b> porque vai direto pra barriga</li>
+        <li>Compras de supermercado comum</li>
+        <li>Nova aba no seu app, na hora</li>
+      </ul>
+      <p class="small muted">Diferença pro Acelerador: aqui não vem o cardápio pronto de 21 dias. Você monta o prato com a lista.</p>
+    </div>
+
+    <div class="card offer-box">
+      <p class="was">De <s data-price="acelerador"></s> por apenas</p>
+      <p class="now" data-price="lista"></p>
+      <p class="inst">ou <span data-inst="lista"></span></p>
+      <button class="btn pulse" id="yes">QUERO SÓ A LISTA →</button>
+      <p class="secure">Um clique · Garantia de 7 dias</p>
+    </div>
+    <button class="no-thanks" id="no">Não, obrigada. Vou descobrir sozinha o que pôr no prato.</button>
+  </main>
+  <div id="foot"></div>
+  <script type="module">
+    import { initTracking } from '/assets/js/track.js';
+    import { offerPage } from '/assets/js/oneclick.js';
+    import { $, $$, applyFlags, fillPrices, footer, nome } from '/assets/js/ui.js';
+
+    applyFlags();
+    initTracking('downsell', { product: 'lista' });
+    $$('.nm').forEach(e => { e.textContent = nome().toUpperCase(); });
+    fillPrices();
+    $('#foot').innerHTML = footer();
+    const o = offerPage('downsell', 'lista', '/obrigado/');
+    $('#yes').onclick = () => o.accept();
+    $('#no').onclick = () => o.decline();
+  </script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Checkout (simulação) — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<!-- Só pra testar o funil inteiro (?ck=mock). Em produção a plataforma real substitui esta página. -->
+<body class="page-ck">
+  <div class="mock-banner">⚙️ CHECKOUT SIMULADO · PENDENTE #15: aqui entra a plataforma real (Hotmart / Kiwify / Payt)</div>
+  <main class="wrap sec">
+    <div class="card">
+      <div class="ck-head"><span class="ck-ico">📱</span><div><b id="pname">Efeito Biquíni</b><p class="small muted">Acesso imediato no app</p></div></div>
+      <div class="ck-total"><span>Total</span><b id="ptotal">R$37</b></div>
+      <p class="small green hidden" id="pcoupon"></p>
+    </div>
+    <div class="card form">
+      <label>Nome<input id="c-name" value="Cliente Teste"></label>
+      <label>E-mail<input id="c-email" value="teste@exemplo.com"></label>
+      <label>WhatsApp<input id="c-phone" value="11912345678"></label>
+    </div>
+    <div class="card">
+      <h3>Simular o que a plataforma faria</h3>
+      <button class="btn" data-a="card">💳 Cartão aprovado</button>
+      <button class="btn terra" data-a="pix">⚡ Gerar Pix</button>
+      <button class="btn ghost" data-a="refused">Simular cartão recusado</button>
+      <div class="pix hidden" id="pix">
+        <div class="pend pend-box" data-pend="15"><span class="pend-tag">QR Code Pix (simulado)</span>QR Pix</div>
+        <button class="btn" data-a="pixpaid">✅ Simular Pix pago</button>
+        <button class="btn ghost" data-a="pixexpired">Simular Pix expirado</button>
+      </div>
+      <p class="msg" id="msg"></p>
+    </div>
+    <p class="secure">Saiu sem pagar = carrinho abandonado → recuperação (4 e-mails + 1 WhatsApp, cupom só no fim).</p>
+  </main>
+  <script type="module">
+    import { CONFIG } from '/assets/js/config.js';
+    import { initTracking, track } from '/assets/js/track.js';
+    import { finalPrice } from '/assets/js/checkout.js';
+    import { brl } from '/assets/js/ab.js';
+    import { decorate } from '/assets/js/attribution.js';
+    import { approve, platformPostback } from '/assets/js/purchase.js';
+    import { armBackRedirect, disarmBackRedirect } from '/assets/js/backredirect.js';
+    import { $, $$ } from '/assets/js/ui.js';
+
+    const q = new URLSearchParams(location.search);
+    const product = q.get('p') || 'front';
+    const coupon = q.get('coupon') || '';
+    const from = q.get('from') || '';
+    const fromApp = from.startsWith('app');
+    initTracking('checkout', { product });
+
+    const value = finalPrice(product, coupon);
+    $('#pname').textContent = CONFIG.products[product].name;
+    $('#ptotal').textContent = brl(value);
+    if (coupon) { $('#pcoupon').textContent = `Cupom ${coupon} aplicado`; $('#pcoupon').classList.remove('hidden'); }
+    track('checkout_view', { product, value, coupon, from });
+
+    const customer = () => ({ name: $('#c-name').value, email: $('#c-email').value, phone: '55' + $('#c-phone').value.replace(/\D/g, '') });
+    const base = { product, value, coupon };
+    let paid = false;
+
+    /* voltou sem pagar: front sem cupom de saída → /saida; resto → volta de onde veio */
+    armBackRedirect('checkout', () => {
+      if (paid) return;
+      track('checkout_abandon', { product });
+      platformPostback('abandoned', { ...base, customer: customer() });
+      const back = product === 'front' && coupon !== CONFIG.coupons.metade.code ? '/saida/' : (fromApp ? '/app/' : '/oferta/');
+      location.href = decorate(back);
+      return false;
+    });
+
+    const NEXT = { front: '/upsell/', acelerador: '/obrigado/', lista: '/obrigado/', barriga: '/app/' };
+    const done = method => {
+      paid = true;
+      disarmBackRedirect();
+      approve({ ...base, method, customer: customer() });
+      location.href = decorate(fromApp ? '/app/' : NEXT[product], { pm: method });
+    };
+    const say = t => { $('#msg').textContent = t; };
+
+    $$('[data-a]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.a;
+      if (a === 'card') done('card');
+      if (a === 'pixpaid') done('pix');
+      if (a === 'pix') {
+        track('checkout_pix_generated', base);
+        platformPostback('pix_generated', { ...base, method: 'pix', customer: customer() });
+        $('#pix').classList.remove('hidden');
+        say('Pix gerado. Recuperação: SMS/WhatsApp/e-mail em 2-3 min, 30 min e 24h (o último com cupom de 50%).');
+      }
+      if (a === 'pixexpired') {
+        track('checkout_pix_expired', base);
+        platformPostback('pix_expired', { ...base, method: 'pix', customer: customer() });
+        say('Pix expirado → n8n dispara recuperação com cupom METADE.');
+      }
+      if (a === 'refused') {
+        track('checkout_card_refused', base);
+        platformPostback('card_refused', { ...base, method: 'card', customer: customer() });
+        say('Cartão recusado → em 5-15 min, WhatsApp + e-mail com link de Pix pronto.');
+      }
+    }));
+  </script>
+</body>
+</html>

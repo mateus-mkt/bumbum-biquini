@@ -38,6 +38,7 @@ function go(i) {
   $('#progress').classList.toggle('hidden', s.type === 'cover');
   root.innerHTML = '';
   root.className = 'screen t-' + s.type;
+  delete root.dataset.locked;   // trava anti-duplo-clique é por tela
   RENDER[s.type](s);
   window.scrollTo(0, 0);
   if (s.type !== 'cover') track('quiz_step_view', { step: idx, id: s.id, total: list.length });
@@ -56,9 +57,10 @@ const RENDER = {
     const a = ANGLES[getAngle()] || ANGLES.paradoxo;
     root.innerHTML = `
       <div class="cover">
-        <div class="eyebrow center">Teste do Bumbum Adormecido</div>
-        <h1 class="center">${a.h}</h1>
+        <h1 class="center cover-h">${a.h}</h1>
         <p class="center lead">${a.s}</p>
+        <div class="pills">${(a.p || []).map(x => `<span>✓ ${x}</span>`).join('')}</div>
+        <p class="center test-cta">👇 Faça o <b>Teste do Bumbum Adormecido</b> e descubra em 60 segundos se o seu bumbum está dormindo</p>
         <div class="pend pend-box cover-img sensitive" data-pend="13"><span class="pend-tag">PENDENTE #13 — imagem da etapa 1 (ângulo: ${esc(getAngle())})</span>imagem 4:3 · cena do dia a dia do ângulo (sem close)</div>
         <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
         <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>

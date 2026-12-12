@@ -18,6 +18,10 @@ export const SCREENS = [
     options: [['25-29', '🌸', '25 a 29 anos'], ['30-34', '🌺', '30 a 34 anos'], ['35-39', '🌷', '35 a 39 anos'], ['40-45', '💐', '40 a 45 anos'], ['46+', '🌼', '46 anos ou mais']] },
   { id: 'horas', type: 'single', q: 'Quantas horas por dia você passa <mark>sentada</mark>?', sub: 'Trabalho, carro, sofá, celular… soma tudo.',
     options: [['<4', '🙂', 'Menos de 4 horas'], ['4-6', '😐', 'De 4 a 6 horas'], ['6-8', '😕', 'De 6 a 8 horas'], ['8+', '😩', 'Mais de 8 horas']] },
+  { id: 'sozinha', type: 'info', html: r => `<div class="info-ico">🫂</div>
+      <h2>Você <mark>não está sozinha.</mark></h2>
+      <p>${r.horas === '<4' ? 'Mesmo com menos horas sentada, o' : 'Passar ' + ({ '4-6': 'de 4 a 6 horas', '6-8': 'de 6 a 8 horas', '8+': 'mais de 8 horas' }[r.horas] || 'horas') + ' sentada por dia é a rotina de quase toda mulher que trabalha, dirige e cuida da casa. E o'} seu bumbum paga essa conta <b>calado</b>.</p>
+      <p>Não é preguiça. Não é falta de força de vontade. <b>É o músculo que desligou.</b></p>`, cta: 'Entendi, quero continuar' },
   { id: 'filhos', type: 'single', q: 'Você tem filhos?',
     options: [['nao', '🙋‍♀️', 'Não tenho'], ['maiores', '👧', 'Tenho, já estão maiores'], ['pequeno', '👶', 'Tenho filho pequeno'], ['recente', '🍼', 'Tive bebê há menos de 6 meses']] },
 
@@ -53,7 +57,8 @@ export const SCREENS = [
   { id: 'quebra', type: 'info', html: r => `<div class="info-ico">😴</div>
       <h2>{nome}, seu bumbum <mark>não sumiu</mark>.<br>Ele está <span class="red">DORMINDO.</span></h2>
       <p>Você passa <b>{horasTxt}</b> sentada por dia. Tempo demais em cima dele. O músculo <b>desligou</b>.</p>
-      <p>E com ele desligado, todo agachamento que você faz vai pra… <b>coxa</b>. Por isso ela cresce e o bumbum não.</p>
+      <p>E com ele desligado, todo agachamento que você fez foi pra… <b>coxa</b>. Por isso ela cresce e o bumbum não.</p>
+      <p><b>Todas as vezes que você amarrou a canga, puxou a blusa pra baixo ou pediu pra apagar a luz</b>, não era o seu corpo que estava errado. Era um músculo dormindo.</p>
       <div class="analogy">Seu bumbum virou o <b>funcionário que dorme no expediente</b> — e a coxa faz o trabalho dele.</div>`, cta: 'Faz todo sentido. Continuar' },
 
   /* ---------- 8. PROBLEMA E IMPACTO ---------- */

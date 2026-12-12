@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Efeito Biquíni — App</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#1F3A4D">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Efeito Biquíni">
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/img/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="icon" href="/assets/img/icon.svg">
+</head>
+<body class="app">
+  <header class="app-head">
+    <div class="logo pend-inline" data-pend="9">Efeito <b>Biquíni</b></div>
+    <div class="day-pill" id="day-pill">Dia 1 de 21</div>
+  </header>
+  <div class="demo hidden" id="demo">Modo demonstração: nenhuma compra registrada neste aparelho.</div>
+  <main class="wrap app-main" id="view"></main>
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="hoje"><span>🌅</span>Hoje</button>
+    <button data-tab="resultado"><span>📋</span>Resultado</button>
+    <button data-tab="bonus"><span>🎁</span>Bônus</button>
+    <button data-tab="mais"><span>🔥</span>Mais</button>
+  </nav>
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>
