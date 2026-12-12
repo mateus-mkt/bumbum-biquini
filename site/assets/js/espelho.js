@@ -1,12 +1,19 @@
 /* Espelho do Dia 21: câmera ao vivo + efeito que dá volume ao bumbum (simulação do resultado).
    - Pose (MediaPipe Pose Landmarker lite) roda NO CELULAR, a partir de /assets/vendor/mediapipe (nada de CDN).
    - A imagem nunca sai do aparelho: nada é enviado nem salvo. Só eventos de uso são rastreados.
-   - Efeito: shader WebGL que amplia e levanta a região atrás do quadril (vista de lado).
+   - Efeito: shader WebGL. De lado: empurra só a parte de TRÁS do quadril em forma de gota
+     (pico no terço inferior, emenda suave na lombar e na coxa) e sobe a dobra. Frente do corpo não mexe.
+     De costas: arredonda e sobe cada glúteo, de leve. Proporcional: ~+1 número de calça, não balão.
+   - ?bb=1.3 na URL multiplica a força (0.3–1.7) pra calibrar no celular sem deploy.
    - Sem pose detectada: ela toca no bumbum na tela e o efeito vai pra lá. */
 
 const VENDOR = '/assets/vendor/mediapipe';
 const LEVELS = [['Hoje', 0], ['Dia 7', 0.4], ['Dia 14', 0.7], ['Dia 21', 1]];
 const ASPECT = 3 / 4;   // sempre em pé: câmera deitada (iPhone) é recortada no centro em 3:4
+const BB = Math.min(1.7, Math.max(0.3, parseFloat(new URLSearchParams(location.search).get('bb')) || 1));
+const PROJ = 0.09 * BB;  // de lado: quanto o bumbum vai pra trás no Dia 21 (fração da coxa)
+const UP = 0.025 * BB;   // de lado: quanto a dobra do bumbum sobe
+const BLOAT = 0.17 * BB, LIFT = 0.045 * BB;   // de costas / toque manual
 
 /* ---------- carga do modelo (lazy, uma vez só) ---------- */
 let landmarkerP = null;
@@ -29,20 +36,35 @@ export function preloadPose() {
 /* ---------- WebGL ---------- */
 const VS = `attribute vec2 a; varying vec2 uv; void main(){ uv = vec2((a.x+1.0)*0.5, 1.0-(a.y+1.0)*0.5); gl_Position = vec4(a,0.0,1.0); }`;
 const FS = `precision mediump float;
-varying vec2 uv; uniform sampler2D tex; uniform vec2 c; uniform float R; uniform float k; uniform float asp; uniform float mir;
-uniform vec2 dir; uniform vec4 crop;
-void main(){
-  vec2 p = uv;
-  vec2 q = vec2((p.x - c.x) * asp, p.y - c.y);
+varying vec2 uv; uniform sampler2D tex; uniform vec4 crop;
+uniform float k; uniform float asp; uniform float mir; uniform float mode; uniform float L; uniform float two;
+uniform vec2 c; uniform vec2 c2; uniform vec2 ax; uniform vec2 dir;
+uniform float proj; uniform float up; uniform float bloat; uniform float lift;
+vec2 round1(vec2 q, float R) {             // arredonda + sobe um glúteo (de costas)
   float d = length(q);
-  vec2 sq = q;
-  if (k > 0.0 && d < R) {
-    float t = d / R;
-    float w = 1.0 - t*t; w = w*w;
-    sq = q * (1.0 - 0.42 * k * w);      // volume
-    sq -= dir * (0.30 * R * k * w);     // empurra a curva pra trás (de lado)
-    sq.y += 0.22 * R * k * w;           // levanta
+  if (d >= R) return vec2(0.0);
+  float t = d / R; float w = 1.0 - t*t; w = w*w;
+  return q * (bloat * k * w) - vec2(0.0, lift * L * k * w);
+}
+void main(){
+  vec2 q = vec2((uv.x - c.x) * asp, uv.y - c.y);
+  vec2 delta = vec2(0.0);                   // pra onde o conteúdo andou (espaço isotrópico)
+  if (k > 0.0 && L > 0.0) {
+    if (mode > 0.5) {                       // de lado, referencial do corpo ancorado no quadril
+      float v = dot(q, ax) / L;             // ao longo do corpo (+ = pro joelho)
+      float u = dot(q, dir) / L;            // pra trás (+ = atrás do eixo do quadril)
+      float sg = v < 0.12 ? 0.22 : 0.15;    // gota: emenda longa na lombar, curta na dobra
+      float a = (v - 0.12) / sg; float f = exp(-a*a);
+      float g = smoothstep(0.0, 0.24, u) * (1.0 - smoothstep(0.32, 0.58, u));
+      float b = (v - 0.32) / 0.12; float fold = exp(-b*b);
+      delta = dir * (proj * k * L * f * g) - ax * (up * k * L * fold * g);
+    } else {
+      float R = 0.32 * L;
+      delta = round1(q, R);
+      if (two > 0.5) delta += round1(vec2((uv.x - c2.x) * asp, uv.y - c2.y), R);
+    }
   }
+  vec2 sq = q - delta;
   vec2 s = vec2(c.x + sq.x / asp, c.y + sq.y);
   if (mir > 0.5) s.x = 1.0 - s.x;
   gl_FragColor = texture2D(tex, crop.xy + s * crop.zw);
@@ -62,10 +84,10 @@ function glSetup(canvas) {
   [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
   [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
   const U = n => gl.getUniformLocation(pr, n);
-  return { gl, u: { c: U('c'), R: U('R'), k: U('k'), asp: U('asp'), mir: U('mir'), dir: U('dir'), crop: U('crop') } };
+  return { gl, u: Object.fromEntries(['c', 'c2', 'ax', 'dir', 'k', 'asp', 'mir', 'mode', 'L', 'two', 'crop', 'proj', 'up', 'bloat', 'lift'].map(n => [n, U(n)])) };
 }
 
-/* ---------- pose → centro do bumbum (coordenadas da tela, 0..1) ---------- */
+/* ---------- pose → referencial do quadril (coordenadas da tela, 0..1; vetores em espaço isotrópico) ---------- */
 function glutePoint(lm, toX, toY, asp) {
   const P = i => ({ x: toX(lm[i].x), y: toY(lm[i].y), v: lm[i].visibility ?? 1 });
   const avg = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.max(a.v, b.v) });
@@ -77,28 +99,23 @@ function glutePoint(lm, toX, toY, asp) {
   const n = { x: ax.x / L, y: ax.y / L };
   const shoulderW = Math.abs(P(11).x - P(12).x) * asp, torso = Math.abs(hip.y - sh.y);
   const deLado = shoulderW < torso * 0.45;
-  let back = { x: 0, y: 0 };
   if (deLado) {
     // pra que lado ela olha: ponta do pé × calcanhar (mais confiável); sem pé visível, nariz × quadril
     const toe = avg(P(31), P(32)), heel = avg(P(29), P(30));
     const frente = (toe.v > 0.5 && heel.v > 0.5 && Math.abs(toe.x - heel.x) > 0.01)
       ? Math.sign(toe.x - heel.x) : ((nose.v > 0.3 ? nose.x : sh.x) >= hip.x ? 1 : -1);
-    back = frente > 0 ? { x: -n.y, y: n.x } : { x: n.y, y: -n.x };   // perpendicular à coxa, pro lado de trás
+    const back = frente > 0 ? { x: -n.y, y: n.x } : { x: n.y, y: -n.x };   // perpendicular à coxa, pro lado de trás
+    return { deLado, c: { x: hip.x, y: hip.y }, c2: { x: hip.x, y: hip.y }, n, dir: back, L, two: 0 };
   }
-  const off = deLado ? 0.3 : 0, down = deLado ? 0.18 : 0.25;
-  return {
-    x: hip.x + (back.x * off * L + n.x * down * L) / asp,
-    y: hip.y + back.y * off * L + n.y * down * L,
-    R: L * (deLado ? 0.62 : 0.8),
-    dir: back,
-    deLado,
-  };
+  // de costas/frente: um centro por glúteo, um pouco abaixo de cada quadril
+  const gl = i => { const h = P(i); return { x: h.x + n.x * 0.22 * L / asp, y: h.y + n.y * 0.22 * L }; };
+  return { deLado, c: gl(23), c2: gl(24), n, dir: { x: 0, y: 0 }, L, two: 1 };
 }
 
 /* ---------- tela ---------- */
 export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext }) {
   let stream = null, raf = 0, facing = 'user', alive = true;
-  const st = { c: { x: 0.5, y: 0.55 }, R: 0.2, k: 0, dir: { x: 0, y: 0 }, crop: [0, 0, 1, 1], kTarget: LEVELS[3][1], manual: false, found: false, hold: false, lastT: -1, frame: 0 };
+  const st = { c: { x: 0.5, y: 0.55 }, c2: { x: 0.5, y: 0.55 }, n: { x: 0, y: 1 }, L: 0.6, two: 0, side: false, k: 0, dir: { x: 0, y: 0 }, crop: [0, 0, 1, 1], kTarget: LEVELS[3][1], manual: false, found: false, hold: false, lastT: -1, frame: 0 };
   let lmk = null;
   preloadPose().then(x => { lmk = x; track('espelho_model_ready'); }).catch(() => track('espelho_model_error'));   // baixa enquanto ela lê
   track('espelho_view');
@@ -189,7 +206,7 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
   canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect();
     st.c = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-    st.R = 0.2; st.manual = true;
+    st.c2 = st.c; st.two = 0; st.side = false; st.L = 0.6; st.manual = true;
     status('✓ Pronto: esse é o seu bumbum no dia 21');
     track('espelho_manual_tap');
   });
@@ -221,9 +238,11 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
     const { gl, u } = G;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
-    gl.uniform2f(u.c, st.c.x, st.c.y); gl.uniform1f(u.R, st.R); gl.uniform1f(u.k, k);
+    gl.uniform2f(u.c, st.c.x, st.c.y); gl.uniform2f(u.c2, st.c2.x, st.c2.y); gl.uniform1f(u.k, k);
     gl.uniform1f(u.asp, canvas.width / canvas.height); gl.uniform1f(u.mir, facing === 'user' ? 1 : 0);
-    gl.uniform2f(u.dir, st.dir.x, st.dir.y); gl.uniform4f(u.crop, ...st.crop);
+    gl.uniform2f(u.ax, st.n.x, st.n.y); gl.uniform2f(u.dir, st.dir.x, st.dir.y); gl.uniform4f(u.crop, ...st.crop);
+    gl.uniform1f(u.mode, st.side ? 1 : 0); gl.uniform1f(u.L, st.L); gl.uniform1f(u.two, st.two);
+    gl.uniform1f(u.proj, PROJ); gl.uniform1f(u.up, UP); gl.uniform1f(u.bloat, BLOAT); gl.uniform1f(u.lift, LIFT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   function render(k) { draw(G0, k); const url = canvas.toDataURL('image/jpeg', 0.9); draw(G0, st.hold ? 0 : st.k); return url; }
@@ -248,11 +267,11 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
         const toX = x => { const d = (x - ox) / sx; return mirror ? 1 - d : d; }, toY = y => (y - oy) / sy;
         const g = res && res.landmarks && res.landmarks[0] && glutePoint(res.landmarks[0], toX, toY, canvas.width / canvas.height);
         if (g) {
-          const a = st.found ? 0.35 : 1;
-          st.dir = { x: st.dir.x + (g.dir.x - st.dir.x) * a, y: st.dir.y + (g.dir.y - st.dir.y) * a };
+          const a = (st.found && st.side === g.deLado) ? 0.35 : 1;   // troca lado↔costas: pula direto
+          const mix = (o, t) => ({ x: o.x + (t.x - o.x) * a, y: o.y + (t.y - o.y) * a });
           if (!st.manual) {
-            st.c = { x: st.c.x + (g.x - st.c.x) * a, y: st.c.y + (g.y - st.c.y) * a };
-            st.R = st.R + (g.R - st.R) * a;
+            st.c = mix(st.c, g.c); st.c2 = mix(st.c2, g.c2); st.n = mix(st.n, g.n); st.dir = mix(st.dir, g.dir);
+            st.L = st.L + (g.L - st.L) * a; st.two = g.two; st.side = g.deLado;
             status(g.deLado ? '✓ Achei. Esse é o seu bumbum no dia 21' : 'Vira de LADO pra ver melhor');
           }
           if (!st.found) { st.found = true; track('espelho_pose_found', { de_lado: g.deLado }); }
