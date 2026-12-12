@@ -4,9 +4,12 @@
    Cenário 1 (checkout 'none'): quiz inteiro → oferta → CTA só rastreia → back → pop-up → back → /saida.
    Cenário 2 (?ck=mock): oferta → checkout simulado → upsell (recusa) → downsell (aceita 1 clique) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
+   Cenário 6: espelho do dia 21 (câmera falsa, pose, efeito, foto local).
    Cenário 5: app — token, ritual guiado (?speed), check-in, Acelerador, Lista, Barriga. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
+import { tmpdir } from 'os';
+import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path';
 
@@ -59,10 +62,12 @@ async function scenarioQuiz() {
   await collectProofs(p, 'capa');
   await p.click('#start');
 
+  let espelhoVisto = false;
   for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
     await p.waitForTimeout(150);
     if (p.url().includes('/oferta/')) break;
     if (await p.$('.info .provas')) await collectProofs(p, 'quiz:' + (await p.textContent('.info h2')).slice(0, 40));
+    if (await p.$('#esp-skip')) { espelhoVisto = true; await p.click('#esp-skip'); continue; }
     if (await p.$('#wa')) { await p.fill('#wa', '11912345678'); await p.click('#cont'); continue; }
     if (await p.$('#nm')) { await p.fill('#nm', 'Joana'); await p.click('#cont'); continue; }
     if (await p.$('#pl')) { await p.click('.mock-player'); await p.waitForSelector('#cont:not(.hidden)', { timeout: 15000 }); await p.click('#cont'); continue; }
@@ -71,6 +76,7 @@ async function scenarioQuiz() {
     if (await p.$('.load')) { await p.waitForURL(/\/oferta\//, { timeout: 15000 }); break; }
     if (await p.$('#cont')) { await p.click('#cont'); continue; }
   }
+  ok(espelhoVisto, 'quiz mostrou a tela do espelho do dia 21 (e dá pra pular)');
   ok(p.url().includes('/oferta/'), 'quiz terminou e caiu na /oferta/');
   ok(p.url().includes('utm_campaign=testeA'), 'UTMs atravessaram o quiz até a oferta');
 
@@ -286,6 +292,54 @@ async function scenarioApp() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 6 ---------------- */
+async function scenarioEspelho() {
+  console.log('\n— Cenário 6: espelho do dia 21 (câmera falsa → pose → efeito → foto hoje × dia 21)');
+  /* vídeo falso da câmera: foto de perfil do quiz (precisa de ffmpeg); sem ffmpeg, padrão de teste do Chrome */
+  let y4m = '';
+  try {
+    y4m = path.join(tmpdir(), 'eb-perfil.y4m');
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-loop', '1', '-i', path.join(ROOT, 'site/assets/img/quiz/silhueta.webp'), '-t', '2', '-vf', 'scale=720:540,format=yuv420p', '-r', '10', y4m]);
+  } catch (e) { y4m = ''; }
+  const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+  if (y4m) args.push(`--use-file-for-fake-video-capture=${y4m}`);
+  const b = await chromium.launch({ args });
+  const ctx = await b.newContext({ ...ctxOpts, permissions: ['camera'] });
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', e => p.errors.push(e.message));
+  await p.goto(`${BASE}/`);
+  await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Ana', r: {} })));
+  await p.evaluate(async () => {
+    const m = await import('/assets/js/espelho.js');
+    const root = document.querySelector('#quiz'); root.className = 'screen t-espelho';
+    window.__next = false;
+    m.mountEspelho(root, { nome: 'Ana', track: (n, pr) => import('/assets/js/track.js').then(t => t.track(n, pr)), onNext: () => { window.__next = true; } });
+  });
+  ok((await p.textContent('.esp-intro')).includes('não é enviada nem salva'), 'avisa que a imagem fica só no celular');
+  await p.click('#esp-go');
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem('eb_events') || '[]')).some(e => e.name === 'espelho_model_ready'), null, { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(4000);
+  let names = (await events(p)).map(e => e.name);
+  ok(names.includes('espelho_camera_ok'), 'câmera abriu');
+  ok(names.includes('espelho_model_ready'), 'modelo de pose carregou do próprio site (/assets/vendor)');
+  if (y4m) ok(names.includes('espelho_pose_found'), 'achou a pose na foto de perfil');
+  const px = await p.$eval('.esp-stage canvas', c => c.width);
+  ok(px > 0, `efeito renderizando no canvas (${px}px)`);
+  if (!names.includes('espelho_pose_found')) { await p.click('.esp-stage canvas', { position: { x: 120, y: 200 } }); }
+  await p.click('#esp-photo');
+  await p.waitForSelector('.esp-shot:not(.hidden) img[src^="data:image/jpeg"]', { timeout: 5000 });
+  ok(true, 'foto hoje × dia 21 gerada no aparelho');
+  await shot(p, '15-espelho');
+  const ob = await outbox(p);
+  ok(!JSON.stringify(ob).includes('data:image'), 'nenhuma imagem sai do aparelho (outbox sem imagem)');
+  await p.click('#esp-next');
+  ok(await p.evaluate(() => window.__next), 'botão segue o quiz');
+  ok(await p.$eval('.esp-stage video', v => !v.srcObject || v.srcObject.getTracks().every(t => t.readyState === 'ended')).catch(() => true), 'câmera desligada ao sair');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 6' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await b.close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -309,6 +363,7 @@ try {
   await scenarioCheckout();
   await scenarioDor();
   await scenarioApp();
+  await scenarioEspelho();
   await scenarioPendencias();
 } catch (e) {
   fails++;

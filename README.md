@@ -4,7 +4,7 @@ Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e 
 
 | rota | o que é |
 |---|---|
-| `/` | Quiz "Teste do Bumbum Adormecido" (capa por ângulo: `?a=paradoxo|academia|praia|parceiro|zombaria|olhar|liberdade|mae|roupa|idade`) |
+| `/` | Quiz "Teste do Bumbum Adormecido" (capa por ângulo: `?a=paradoxo|academia|praia|parceiro|zombaria|olhar|liberdade|mae|roupa|idade`) . Inclui o **Espelho do Dia 21**: câmera + efeito no bumbum, tudo no celular (`CONFIG.quiz.espelho`) |
 | `/oferta/` | Resultado + mini VSL 2 + página de vendas (abre no pitch; `?reveal=1` força) |
 | `/saida/` | Oferta de saída 50% (cupom METADE, 24 h) |
 | `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |

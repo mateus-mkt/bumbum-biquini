@@ -122,6 +122,7 @@ export const CONFIG = {
   /* ---------- Quiz ---------- */
   quiz: {
     captureWhatsapp: false,   // Teste D: pede WhatsApp antes do resultado
+    espelho: true,            // tela "veja seu bumbum no dia 21" (câmera + efeito, roda só no celular dela)
     nameFallback: 'Linda',
   },
 };

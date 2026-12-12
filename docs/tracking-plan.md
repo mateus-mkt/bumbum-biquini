@@ -83,3 +83,22 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
    Quebrar por `arm` e ler **receita por visitante**, não taxa de conversão.
 3. **Recuperação:** `backredirect_trigger` → `exit_offer_view` → `exit_offer_click`; `discount20_view` → `discount20_click`.
 4. **Pós-venda:** `purchase(front)` → `upsell_view` → `upsell_accept`/`downsell_accept`; `app_open` → `ritual_complete` por `day`.
+
+## Espelho do Dia 21 (quiz, tela `espelho`) e app
+
+Nenhuma imagem é enviada: a câmera, a pose (MediaPipe em `/assets/vendor/mediapipe`) e o efeito rodam no celular. Só vão os eventos abaixo.
+
+| Evento | Quando | props |
+|---|---|---|
+| `espelho_view` | tela aparece | — |
+| `espelho_model_ready` / `espelho_model_error` | modelo de pose carregou / falhou | — |
+| `espelho_start` | tocou "Ver meu bumbum no dia 21" | — |
+| `espelho_camera_ok` / `espelho_camera_denied` | câmera abriu / negada | `facing` / `err` |
+| `espelho_pose_found` | achou o corpo | `de_lado` |
+| `espelho_manual_tap` | tocou no bumbum (sem pose) | — |
+| `espelho_level` | trocou Hoje / Dia 7 / 14 / 21 | `level` |
+| `espelho_flip` | trocou câmera | `facing` |
+| `espelho_capture` / `espelho_save` | gerou / salvou a foto hoje × dia 21 | `found`, `manual` |
+| `espelho_skip` / `espelho_next` | pulou / seguiu | `how`, `found`, `manual` |
+
+App: `ritual_start`, `ritual_step` (`step`, `n`, `skipped`), `ritual_pause`/`ritual_resume`, `ritual_abandon`, `ritual_complete` (`how`: player/manual), `checkin_submit`, `reminder_add`, `app_check`, `shopping_list_share`, `app_ascension_view`/`app_ascension_click`, `app_offer_view`, `app_locked_cta`, `app_token_access`.
