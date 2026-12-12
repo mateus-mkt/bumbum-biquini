@@ -1,1 +1,36 @@
-# bumbum-biquini
+# Efeito Biquíni · funil (quiz → oferta → checkout → upsell → app)
+
+Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e pronto para plugar.
+
+| rota | o que é |
+|---|---|
+| `/` | Quiz "Teste do Bumbum Adormecido" (capa por ângulo: `?a=paradoxo|academia|praia|parceiro|zombaria|olhar|liberdade|mae|roupa|idade`) |
+| `/oferta/` | Resultado + mini VSL 2 + página de vendas (abre no pitch; `?reveal=1` força) |
+| `/saida/` | Oferta de saída 50% (cupom METADE, 24 h) |
+| `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |
+| `/upsell/`, `/downsell/`, `/obrigado/` | Pós-venda |
+| `/app/` | App PWA (ritual 21 dias, bônus, ofertas; `?dia=21` simula o dia) |
+
+## Rodar local
+```bash
+cd site && python3 -m http.server 8765
+# abrir http://localhost:8765/?debug=1  (painel de eventos + atalhos para todas as páginas)
+```
+
+Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app).
+
+## Testar
+```bash
+npm i playwright   # se ainda não tiver
+BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs   # SHOTS=./shots salva prints
+```
+
+## Documentos
+- `PENDENCIAS.md`: tudo o que falta mandar/decidir. Cada caixa `PENDENTE #n` nas páginas aponta para cá.
+- `docs/tracking-plan.md`: eventos, destinos e mapeamento Meta.
+- `docs/n8n-contratos.md`: payloads dos webhooks e fluxos sugeridos.
+- `docs/plugar.md`: checklist para ir ao ar + riscos.
+
+## Deploy
+Push → GitHub Actions (`.github/workflows/deploy.yml`): e2e → imagem `ghcr.io/mateus-mkt/bumbum-biquini` → webhook do Easypanel (projeto `sites`).
+Configuração central: `site/assets/js/config.js`.

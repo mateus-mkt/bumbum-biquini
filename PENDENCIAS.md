@@ -74,3 +74,10 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|
 | #32 | Secret `EASYPANEL_DEPLOY_HOOK` no GitHub (Settings → Secrets → Actions) | ⬜ |
 | #33 | Pacote `ghcr.io/mateus-mkt/bumbum-biquini` público, ou registry com token no Easypanel | ⬜ |
+
+## Técnico (quando a plataforma de checkout for definida)
+
+| # | O que é | Onde | Status |
+|---|---|---|---|
+| #36 | Acesso ao app por token gerado pelo n8n por compra (hoje é `localStorage`, aberto para qualquer um) | `assets/js/entitlements.js` | ⬜ antes de vender |
+| #37 | Dedupe do Purchase real: `event_id = "purchase_" + transaction_id` dos dois lados (n8n + redirect da plataforma) | `assets/js/purchase.js` | ⬜ depende de #15 |
