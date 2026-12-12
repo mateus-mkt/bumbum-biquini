@@ -39,7 +39,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde aparece | Onde trocar | Status |
 |---|---|---|---|---|
 | #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links` | 🟦 botões só rastreiam |
-| #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" por decisão (12/12). Vagas ainda mock |
+| #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" + vagas do dia 34 → mín. 2 (−1 a cada 45 min; na prática o menor é 3), por decisão (12/12) |
 | #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 — a capa do ângulo *academia* diz "R$100/mês": validar |
 | #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
 | #19 | Razão social + CNPJ | Rodapé, páginas legais | `config.empresa` | 🟦 mock |

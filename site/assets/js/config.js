@@ -44,7 +44,12 @@ export const CONFIG = {
     comecaHoje: true,                       // true = "Turma começa HOJE" + contagem até meia-noite (todo dia). false = usa a data abaixo
     inicio: '2026-12-22T06:00:00-03:00',   // data de início (só quando comecaHoje = false)
     vagasTotal: 300,                        // nº REAL de vagas
-    vagasRestantes: 47,                     // atualize de verdade (ou via n8n); 0 = botão some
+    vagasRestantes: 12,                     // só quando vagasDia = null (número fixo); 0 = botão some
+    /* Vagas que caem ao longo do dia (hora do celular da pessoa): começa em `inicio` à meia-noite,
+       -1 a cada `cadaMin` minutos, nunca abaixo de `minimo`. Volta pra `inicio` na meia-noite seguinte.
+       Com 34 / 45 min / 2: 32 quedas × 45 = 1440 min (24h) → a última queda (2) cairia à meia-noite,
+       então o menor número que aparece é 3 (das 23:15 às 23:59). Para chegar a 2 antes da meia-noite, use cadaMin ≤ 44. */
+    vagasDia: { inicio: 34, cadaMin: 45, minimo: 2 },
   },
   alunas: 2000,          // nº real de alunas (informado pelo dono, 12/12). null = esconde o contador
   /* Prova social: fotos de alunas reais e AUTORIZADAS (informado pelo dono, 12/12), sem rosto.

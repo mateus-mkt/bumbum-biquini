@@ -98,6 +98,9 @@ async function scenarioQuiz() {
     const rep = [...SEEN].filter(([, where]) => where.size > 1).map(([src, where]) => `${src} em ${[...where].join(' + ')}`);
     ok(rep.length === 0, rep.length ? `foto repetida: ${rep.join('; ')}` : `cada foto aparece em uma tela só (${SEEN.size} fotos distintas no funil)`); }
   ok((await p.textContent('#urg')).includes('HOJE') && (await p.textContent('.vagas-age')).includes('HOJE'), 'turma começa HOJE (barra e aviso de vagas)');
+  { const shown = +(await p.textContent('#vagas'));
+    const exp = await p.evaluate(() => { const n = new Date(); return Math.max(2, 34 - Math.floor((n.getHours() * 60 + n.getMinutes()) / 45)); });
+    ok(shown === exp, `vagas do dia: ${shown} (34 → 2, −1 a cada 45 min)`); }
   { const cd = await p.textContent('#cd'); ok(/^\d\d:\d\d:\d\d$/.test(cd), `contagem até meia-noite (${cd})`); }
   ok((await p.textContent('#prova-h')).includes('canga') && (await p.textContent('#pre-preco-provas h3')).includes('canga'), 'dor = canga (marcou praia/canga) → "tirou a canga" na prova e antes do preço');
   ok((await p.textContent('#dor')).includes('canga'), 'topo do resultado: "Chega de…" com a dor dela');

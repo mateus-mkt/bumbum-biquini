@@ -18,7 +18,12 @@ export function fillPrices(root = document) {
 }
 export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0); }
 
-export function vagas() { return Math.max(0, CONFIG.turma.vagasRestantes | 0); }
+export function vagas(now = new Date()) {
+  const d = CONFIG.turma.vagasDia;
+  if (!d) return Math.max(0, CONFIG.turma.vagasRestantes | 0);
+  const min = now.getHours() * 60 + now.getMinutes();
+  return Math.max(d.minimo, d.inicio - Math.floor(min / d.cadaMin));
+}
 export function turmaDate() { return new Date(CONFIG.turma.inicio); }
 /* Fim da contagem: meia-noite de hoje (turma começa HOJE) ou a data da turma */
 export function turmaFim() {

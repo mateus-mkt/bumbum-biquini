@@ -46,8 +46,9 @@ $('#foot').innerHTML = footer();
 const v = vagas();
 $('#turma-d').textContent = turmaLabel();
 $$('.turma-l').forEach(e => { e.textContent = turmaLabel(); });
-$('#vagas').textContent = v;
-$$('.vg').forEach(e => { e.textContent = v; });
+const paintVagas = n => { $('#vagas').textContent = n; $$('.vg').forEach(e => { e.textContent = n; }); };
+paintVagas(v);
+if (CONFIG.turma.vagasDia) setInterval(() => paintVagas(vagas()), 30000);   // cai ao vivo com a página aberta
 countdown($('#cd'), turmaFim().getTime());
 if (v <= 0) {
   $$('.cta').forEach(e => e.classList.add('hidden'));
