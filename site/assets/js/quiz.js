@@ -1,0 +1,206 @@
+/* Engine do quiz: renderiza SCREENS, salva respostas, rastreia cada passo. */
+import { CONFIG, ANGLES } from './config.js';
+import { SCREENS, LABELS } from './quiz-data.js';
+import { initTracking, track } from './track.js';
+import { getAngle } from './ab.js';
+import { armBackRedirect, disarmBackRedirect } from './backredirect.js';
+import { mountPlayer } from './player.js';
+import { decorate, visitorId } from './attribution.js';
+import { postJSON } from './outbox.js';
+import { $, applyFlags } from './ui.js';
+
+const FAST = new URLSearchParams(location.search).has('fast');
+const KEY = 'eb_quiz';
+const S = load();
+let idx = 0;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY) || 'null') || fresh(); } catch (e) { return fresh(); }
+}
+function fresh() { return { nome: '', r: {}, started: null, completed: null }; }
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+
+const visible = () => SCREENS.filter(s => !s.cond || s.cond(S.r));
+const nm = () => (S.nome || CONFIG.quiz.nameFallback).split(' ')[0];
+const fill = t => (t || '')
+  .replace(/\{nome\}/g, esc(nm()))
+  .replace(/\{horasTxt\}/g, LABELS.horas[S.r.horas] || 'horas demais');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const root = $('#quiz');
+const bar = $('#progress i');
+
+function go(i) {
+  const list = visible();
+  idx = Math.max(0, Math.min(i, list.length - 1));
+  const s = list[idx];
+  bar.style.width = Math.round(idx / (list.length - 1) * 100) + '%';
+  $('#progress').classList.toggle('hidden', s.type === 'cover');
+  root.innerHTML = '';
+  root.className = 'screen t-' + s.type;
+  RENDER[s.type](s);
+  window.scrollTo(0, 0);
+  if (s.type !== 'cover') track('quiz_step_view', { step: idx, id: s.id, total: list.length });
+  if (s.track) track(s.track, { id: s.id, triagem: S.r.triagem, filhos: S.r.filhos });
+}
+function next() { go(idx + 1); }
+
+function answer(s, value) {
+  S.r[s.id] = value; save();
+  track('quiz_answer', { step: idx, id: s.id, value });
+}
+
+/* ---------------- renderizadores ---------------- */
+const RENDER = {
+  cover() {
+    const a = ANGLES[getAngle()] || ANGLES.paradoxo;
+    root.innerHTML = `
+      <div class="cover">
+        <div class="eyebrow center">Teste do Bumbum Adormecido</div>
+        <h1 class="center">${a.h}</h1>
+        <p class="center lead">${a.s}</p>
+        <div class="pend pend-box cover-img sensitive" data-pend="13"><span class="pend-tag">PENDENTE #13 — imagem da etapa 1 (ângulo: ${esc(getAngle())})</span>imagem 4:3 · cena do dia a dia do ângulo (sem close)</div>
+        <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
+        <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
+        ${CONFIG.alunas ? `<p class="center social">⭐⭐⭐⭐⭐ <b>+${CONFIG.alunas.toLocaleString('pt-BR')} mulheres</b> já acordaram o bumbum</p>` : `<p class="center small pend-inline" data-pend="8">[contador de alunas aparece aqui quando houver número real]</p>`}
+        <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
+      </div>`;
+    $('#start').onclick = () => {
+      S.started = S.started || new Date().toISOString(); save();
+      track('quiz_start', { angle: getAngle() });
+      armBackRedirect('quiz', onBackQuiz);
+      next();
+    };
+  },
+
+  single(s) {
+    root.innerHTML = head(s) + img(s) + `<div class="opts">${s.options.map(([v, e, l]) => `<button class="opt" data-v="${v}"><span class="e">${e}</span><span>${l}</span></button>`).join('')}</div><div class="after hidden"></div>`;
+    root.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      if (root.dataset.locked) return; root.dataset.locked = 1;
+      b.classList.add('sel'); answer(s, b.dataset.v);
+      if (s.after) { const a = $('.after', root); a.innerHTML = fill(s.after); a.classList.remove('hidden'); setTimeout(next, FAST ? 200 : 1800); }
+      else setTimeout(next, FAST ? 60 : 320);
+    });
+  },
+
+  multi(s) {
+    const sel = new Set(S.r[s.id] || []);
+    root.innerHTML = head(s) + `<div class="opts">${s.options.map(([v, e, l]) => `<button class="opt multi${sel.has(v) ? ' sel' : ''}" data-v="${v}"><span class="e">${e}</span><span>${l}</span><i class="box"></i></button>`).join('')}</div>
+      <button class="btn" id="cont" ${sel.size ? '' : 'disabled'}>Continuar</button>`;
+    const cont = $('#cont');
+    root.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const v = b.dataset.v;
+      if (sel.has(v)) sel.delete(v); else {
+        if (s.exclusive === v) sel.clear(); else sel.delete(s.exclusive);
+        sel.add(v);
+      }
+      root.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', sel.has(o.dataset.v)));
+      cont.disabled = !sel.size;
+    });
+    cont.onclick = () => { answer(s, [...sel]); next(); };
+  },
+
+  info(s) {
+    root.innerHTML = `<div class="info">${fill(s.html(S.r))}</div><button class="btn" id="cont">${s.cta || 'Continuar'}</button>`;
+    $('#cont').onclick = next;
+  },
+
+  name(s) {
+    root.innerHTML = head(s) + `<input id="nm" class="inp" autocomplete="given-name" placeholder="Seu primeiro nome" maxlength="40" value="${esc(S.nome)}"><button class="btn" id="cont">Continuar</button>`;
+    const i = $('#nm'); i.focus();
+    const go2 = () => { S.nome = i.value.trim().slice(0, 40); save(); track('quiz_answer', { step: idx, id: 'nome', value: S.nome ? 'preenchido' : 'vazio' }); next(); };
+    $('#cont').onclick = go2;
+    i.onkeydown = e => { if (e.key === 'Enter') go2(); };
+  },
+
+  video(s) {
+    root.innerHTML = head(s) + `<div id="pl"></div><button class="btn hidden" id="cont">${s.cta}</button><p class="center small muted" id="hint">Assista até o fim pra liberar a próxima pergunta.</p>`;
+    const show = () => { $('#cont').classList.remove('hidden'); $('#hint').classList.add('hidden'); };
+    mountPlayer($('#pl'), s.video, { onPitch: show, onEnd: show, label: s.label });
+    $('#cont').onclick = next;
+  },
+
+  timeline() {
+    const steps = [
+      ['Dia 3', 'Você sente o bumbum <b>trabalhar pela primeira vez</b>, subindo a escada.'],
+      ['Semana 1', 'A calça jeans começa a <b>vestir diferente atrás</b>.'],
+      ['Semana 2', 'A legging e o short <b>param de sobrar</b> atrás.'],
+      ['Dia 21', 'Você <b>para de esconder o bumbum</b>: na praia, na academia e na frente dele.'],
+    ];
+    root.innerHTML = `<div class="info"><div class="eyebrow center">Previsão do seu ritual</div>
+      <h2 class="center">{nome}, olha o que acontece quando o seu bumbum <mark>acorda</mark>:</h2>
+      <svg class="curve" viewBox="0 0 320 150" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#C4664A"/><stop offset="1" stop-color="#2F7A4A"/></linearGradient></defs>
+        <path d="M10 130 C 90 125, 120 95, 170 70 S 270 22, 310 16" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="10" cy="130" r="7" fill="#C4664A"/><circle cx="310" cy="16" r="9" fill="#2F7A4A"/>
+        <text x="14" y="146" font-size="11" fill="#7A7570">hoje: adormecido</text><text x="232" y="40" font-size="11" fill="#2F7A4A" font-weight="700">dia 21 👙</text>
+      </svg>
+      <ol class="tl">${steps.map(([d, t]) => `<li><b>${d}</b><span>${t}</span></li>`).join('')}</ol></div>
+      <button class="btn" id="cont">Quero isso pra mim</button>`.replace(/\{nome\}/g, esc(nm()));
+    $('#cont').onclick = next;
+  },
+
+  whatsapp() {
+    root.innerHTML = `<div class="info"><div class="info-ico">📲</div><h2>Pra onde eu mando o seu ritual, {nome}?</h2><p>Digite seu WhatsApp com DDD. Seu resultado também fica salvo lá.</p></div>
+      <input id="wa" class="inp" inputmode="tel" placeholder="(11) 91234-5678" maxlength="16"><button class="btn" id="cont" disabled>Ver meu resultado</button>`.replace(/\{nome\}/g, esc(nm()));
+    const i = $('#wa'), c = $('#cont');
+    i.oninput = () => { let d = i.value.replace(/\D/g, '').slice(0, 11); i.value = d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}${d.length > 7 ? '-' + d.slice(7) : ''}` : d; c.disabled = d.length < 10; };
+    c.onclick = async () => {
+      const phone = '55' + i.value.replace(/\D/g, '');
+      S.whatsapp = phone; save();
+      const ph = await sha256(phone);
+      track('lead', { user_data: { ph: [ph] }, source: 'quiz_whatsapp' });
+      postJSON(CONFIG.n8n.lead, { phone, nome: S.nome, respostas: S.r, visitor_id: visitorId() });
+      next();
+    };
+  },
+
+  loading() {
+    const r = S.r;
+    const items = [
+      `Analisando ${LABELS.horas[r.horas] || 'suas horas'} sentada por dia`,
+      `Cruzando com: ${LABELS.escada[r.escada] || 'seus sinais do dia a dia'}`,
+      `Bumbum ${LABELS.formato[r.formato] || 'adormecido'}: escolhendo os movimentos`,
+      'Encaixando 7 minutos antes de você levantar',
+      'Preparando seus 3 bônus',
+    ];
+    root.innerHTML = `<div class="info center"><div class="spinner"></div><h2>Montando o seu ritual, ${esc(nm())}…</h2>
+      <ul class="load">${items.map(t => `<li>${t}</li>`).join('')}</ul><p class="small muted">Não feche esta página.</p></div>`;
+    const lis = root.querySelectorAll('.load li');
+    const step = FAST ? 120 : 900;
+    lis.forEach((li, k) => setTimeout(() => li.classList.add('done'), step * (k + 1)));
+    setTimeout(() => {
+      S.completed = new Date().toISOString(); save();
+      track('quiz_complete', { answers: S.r, has_name: !!S.nome });
+      disarmBackRedirect();
+      location.href = decorate('/oferta/');
+    }, step * (lis.length + 1.2));
+  },
+};
+
+function head(s) { return `<h2 class="q">${fill(s.q)}</h2>${s.sub ? `<p class="sub">${fill(s.sub)}</p>` : ''}`; }
+function img(s) { return s.img ? `<div class="pend pend-box q-img sensitive" data-pend="${s.img}"><span class="pend-tag">PENDENTE #${s.img} — ${s.imgLabel}</span>${s.imgLabel}</div>` : ''; }
+
+/* Saiu no meio → "Seu resultado está quase pronto" (sem desconto) */
+function onBackQuiz() {
+  if ($('#almost')) return;
+  const m = document.createElement('div');
+  m.className = 'modal'; m.id = 'almost';
+  m.innerHTML = `<div class="card"><div class="info-ico">⏳</div><h2>Espera, ${esc(nm())}!</h2><p><b>Seu resultado está quase pronto.</b> Faltam poucas perguntas pra montar o seu ritual.</p>
+    <button class="btn" id="stay">Terminar meu teste</button></div>`;
+  document.body.appendChild(m);
+  track('quiz_abandon_intercept', { step: idx });
+  $('#stay').onclick = () => { m.remove(); track('quiz_abandon_recovered', { step: idx }); };
+}
+
+async function sha256(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* boot */
+applyFlags();
+initTracking('quiz', { angle: getAngle() });
+const startAt = new URLSearchParams(location.search).get('step');
+go(startAt ? +startAt : 0);
+if (startAt) armBackRedirect('quiz', onBackQuiz);

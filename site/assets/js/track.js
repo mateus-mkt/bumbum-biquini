@@ -1,0 +1,73 @@
+/* ============================================================
+   Camada única de rastreamento.
+   track(nome, props) → evento enriquecido → fan-out p/ todos os destinos.
+   mode 'mock': nenhum script externo; tudo vai p/ console, localStorage
+   (eb_events / eb_outbox) e painel ?debug=1.
+   ============================================================ */
+import { CONFIG } from './config.js';
+import { push, outbox } from './outbox.js';
+import { captureAttribution, getAttribution, visitorId, sessionId, uuid, decorateInternalLinks } from './attribution.js';
+import { getArm, getAngle } from './ab.js';
+import metaPixel from './adapters/meta-pixel.js';
+import capi from './adapters/capi-n8n.js';
+import gtm from './adapters/gtm.js';
+import posthog from './adapters/posthog.js';
+import clarity from './adapters/clarity.js';
+import utmify from './adapters/utmify.js';
+
+const ADAPTERS = [gtm, metaPixel, capi, posthog, clarity, utmify];
+export { outbox };
+let PAGE = 'unknown';
+let ready = false;
+
+export function context() {
+  return {
+    visitor_id: visitorId(), session_id: sessionId(),
+    arm: getArm(), angle: getAngle(), page: PAGE,
+    funnel_id: CONFIG.funnel.id, funnel_version: CONFIG.funnel.version,
+  };
+}
+
+/* opts.eventId: reaproveita id (dedupe browser × server). opts.only: limita destinos. */
+export function track(name, props = {}, opts = {}) {
+  const evt = {
+    event_id: opts.eventId || uuid(),
+    name,
+    ts: Date.now(),
+    url: location.href.split('#')[0],
+    referrer: document.referrer || '',
+    ...context(),
+    attribution: getAttribution(),
+    props,
+  };
+  push('eb_events', evt);
+  if (CONFIG.tracking.mode === 'mock' || isDebug()) console.debug('%c[track]', 'color:#C4664A;font-weight:700', name, props, evt.event_id);
+  ADAPTERS.forEach(a => {
+    if (opts.only && !opts.only.includes(a.name)) return;
+    try { a.send(evt, CONFIG); } catch (e) { console.warn('[track] adapter', a.name, e); }
+  });
+  window.dispatchEvent(new CustomEvent('eb:track', { detail: evt }));
+  return evt;
+}
+
+export function isDebug() {
+  const q = new URLSearchParams(location.search);
+  if (q.has('debug')) sessionStorage.setItem('eb_debug', q.get('debug') === '0' ? '0' : '1');
+  return sessionStorage.getItem('eb_debug') === '1';
+}
+
+/* Chamar 1x por página */
+export function initTracking(page, pageProps = {}) {
+  if (ready) return;
+  ready = true;
+  PAGE = page;
+  captureAttribution();
+  const ctx = context();
+  ADAPTERS.forEach(a => { try { a.init(CONFIG, ctx); } catch (e) { console.warn('[track] init', a.name, e); } });
+  decorateInternalLinks();
+  track('page_view', { page, ...pageProps });
+  if (isDebug()) import('./debug-panel.js').then(m => m.mountDebugPanel());
+  // tempo na página e saída (sinal p/ diagnóstico de queda)
+  const t0 = Date.now();
+  addEventListener('pagehide', () => track('page_leave', { page, seconds: Math.round((Date.now() - t0) / 1000) }, { only: ['gtm', 'posthog'] }), { once: true });
+}
