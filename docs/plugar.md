@@ -49,11 +49,11 @@ Para esconder as etiquetas sem remover os mocks, use `showPendingLabels: false`.
 
 ## 4. Deploy
 
-Serviço `sites/bumbum-biquini` no Easypanel: fonte **git** (este repo, branch `claude/pensive-planck-mf7omi`) + `Dockerfile`.
+Serviço `sites/bumbum-biquini` no Easypanel: fonte **git** (este repo, branch `main`) + `Dockerfile`.
 URL: https://sites-bumbum-biquini.lyv8st.easypanel.host
 GitHub Actions (`.github/workflows/deploy.yml`) a cada push: e2e → imagem `ghcr.io/mateus-mkt/bumbum-biquini` (reserva) →
 webhook de deploy do Easypanel (secret `EASYPANEL_DEPLOY_HOOK`, #32) → smoke e2e contra a URL pública.
-Ao fazer merge em `main`, trocar o branch da fonte no Easypanel para `main`.
+Push em outro branch roda só o teste. Build/deploy/smoke só na `main`.
 Domínio próprio: apontar DNS e adicionar no serviço do Easypanel (#21). Um domínio próprio é importante para
 cookies first-party (`_fbp`/`_fbc`/`eb_vid`) durarem no Safari.
 

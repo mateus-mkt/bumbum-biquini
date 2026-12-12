@@ -32,6 +32,6 @@ BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs   # SHOTS=./shots salva
 - `docs/plugar.md`: checklist para ir ao ar + riscos.
 
 ## Deploy
-Easypanel (projeto `sites`, serviço `bumbum-biquini`) builda o `Dockerfile` direto deste repo: https://sites-bumbum-biquini.lyv8st.easypanel.host
-Push → GitHub Actions (`.github/workflows/deploy.yml`): e2e → imagem GHCR (reserva) → webhook do Easypanel → smoke e2e na URL pública.
+Easypanel (projeto `sites`, serviço `bumbum-biquini`) builda o `Dockerfile` direto deste repo (branch `main`): https://sites-bumbum-biquini.lyv8st.easypanel.host
+Push → GitHub Actions (`.github/workflows/deploy.yml`): e2e (qualquer branch); só na `main`: imagem GHCR (reserva) → webhook do Easypanel → smoke e2e na URL pública.
 Configuração central: `site/assets/js/config.js`.
