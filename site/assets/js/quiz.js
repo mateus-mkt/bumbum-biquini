@@ -84,6 +84,7 @@ const RENDER = {
     $('#start').onclick = () => {
       S.started = S.started || new Date().toISOString(); save();
       track('quiz_start', { angle: getAngle() });
+      SCREENS.filter(x => x.photo).forEach(x => { const i = new Image(); i.src = x.photo; });   // pré-carrega fotos das perguntas
       armBackRedirect('quiz', onBackQuiz);
       next();
     };
@@ -195,7 +196,10 @@ const RENDER = {
 };
 
 function head(s) { return `<h2 class="q">${fill(s.q)}</h2>${s.sub ? `<p class="sub">${fill(s.sub)}</p>` : ''}`; }
-function img(s) { return s.img ? `<div class="pend pend-box q-img sensitive" data-pend="${s.img}"><span class="pend-tag">PENDENTE #${s.img} — ${s.imgLabel}</span>${s.imgLabel}</div>` : ''; }
+function img(s) {
+  if (s.photo) return `<img class="q-photo" src="${s.photo}" alt="${esc(s.imgLabel || '')}" width="720" height="540" decoding="async">`;
+  return s.img ? `<div class="pend pend-box q-img sensitive" data-pend="${s.img}"><span class="pend-tag">PENDENTE #${s.img} — ${s.imgLabel}</span>${s.imgLabel}</div>` : '';
+}
 
 /* Saiu no meio → "Seu resultado está quase pronto" (sem desconto) */
 function onBackQuiz() {

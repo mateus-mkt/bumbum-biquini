@@ -60,3 +60,5 @@
 .load li::before { content: '◻️'; position: absolute; left: 0; }
 .load li.done { color: var(--ink); font-weight: 600; }
 .load li.done::before { content: '✅'; }
+
+.q-photo { display: block; width: 100%; height: auto; max-height: 28vh; object-fit: cover; object-position: center 40%; border-radius: 14px; margin: 0 0 14px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }

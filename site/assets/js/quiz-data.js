@@ -35,7 +35,7 @@ export const SCREENS = [
     sub: 'Em 1 minuto você entende por que o agachamento nunca funcionou pra você.', cta: 'Continuar meu teste', label: 'Mini VSL 1 · o ritual (~1 min, 9:16)' },
 
   /* ---------- 5. SINAIS DO DIA A DIA ---------- */
-  { id: 'escada', type: 'single', q: 'Quando você sobe uma escada, sente mais…', img: 12, imgLabel: 'ilustração: mulher subindo escada',
+  { id: 'escada', type: 'single', q: 'Quando você sobe uma escada, sente mais…', photo: '/assets/img/quiz/escada.webp', imgLabel: 'Mulher subindo escada de jeans',
     options: [['coxa', '🦵', 'A coxa queimando'], ['igual', '🤷‍♀️', 'Os dois igual'], ['nada', '😶', 'Não sinto nada atrás'], ['nunca', '🤔', 'Nunca reparei']] },
   { id: 'agacha', type: 'single', q: 'No agachamento, <mark>onde arde</mark>?',
     options: [['coxa', '🔥', 'Na frente da coxa'], ['joelho', '🦿', 'No joelho'], ['poucobumbum', '🍑', 'Um pouquinho no bumbum'], ['naofaco', '🙅‍♀️', 'Não faço agachamento']] },
