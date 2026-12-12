@@ -45,7 +45,7 @@ export const SCREENS = [
     options: [['caido', '⬇️', 'Caído'], ['achatado', '➖', 'Achatado / reto'], ['quadrado', '⬜', '"Quadrado"'], ['semvolume', '🫥', 'Sem volume nenhum']] },
   { id: 'calca', type: 'single', q: 'E na calça jeans ou na legging?',
     options: [['sobra', '👖', 'Sobra tecido atrás'], ['semforma', '😕', 'Fica sem forma nenhuma'], ['evito', '🙈', 'Evito roupa justa'], ['blusa', '👚', 'Uso blusa comprida pra esconder']] },
-  { id: 'biquini', type: 'single', q: 'E de biquíni?', img: 12, imgLabel: 'ilustração: canga amarrada na praia',
+  { id: 'biquini', type: 'single', q: 'E de biquíni?', photo: '/assets/img/quiz/canga.webp', imgLabel: 'Mulher de costas na praia com canga amarrada',
     options: [['naouso', '🚫', 'Nem uso mais'], ['canga', '🏖️', 'Só com a canga amarrada'], ['vergonha', '😳', 'Uso, mas morro de vergonha'], ['short', '🩳', 'Coloco um shortinho por cima']] },
 
   /* ---------- 7. QUEBRA EMOCIONAL ---------- */
