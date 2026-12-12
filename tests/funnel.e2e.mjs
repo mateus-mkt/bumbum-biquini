@@ -318,8 +318,10 @@ async function scenarioEspelho() {
   });
   ok((await p.textContent('.esp-intro')).includes('não é enviada nem salva'), 'avisa que a imagem fica só no celular');
   await p.click('#esp-go');
-  await p.waitForFunction(() => (JSON.parse(localStorage.getItem('eb_events') || '[]')).some(e => e.name === 'espelho_model_ready'), null, { timeout: 60000 }).catch(() => {});
-  await p.waitForTimeout(4000);
+  const hasEv = n => p.waitForFunction(n => (JSON.parse(localStorage.getItem('eb_events') || '[]')).some(e => e.name === n), n, { timeout: 60000 }).catch(() => {});
+  await hasEv('espelho_camera_ok');
+  await hasEv('espelho_model_ready');
+  if (y4m) await hasEv('espelho_pose_found');
   let names = (await events(p)).map(e => e.name);
   ok(names.includes('espelho_camera_ok'), 'câmera abriu');
   ok(names.includes('espelho_model_ready'), 'modelo de pose carregou do próprio site (/assets/vendor)');

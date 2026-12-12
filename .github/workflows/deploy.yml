@@ -25,6 +25,7 @@ jobs:
           npm init -y >/dev/null
           npm i playwright@1 --no-audit --no-fund
           npx playwright install --with-deps chromium
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null || echo "sem ffmpeg: espelho testa sem pose"   # câmera falsa do espelho
       - name: Servidor estático
         run: |
           (cd site && python3 -m http.server 8765 >/dev/null 2>&1 &)
@@ -99,5 +100,6 @@ jobs:
           npm init -y >/dev/null
           npm i playwright@1 --no-audit --no-fund
           npx playwright install --with-deps chromium
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null || echo "sem ffmpeg: espelho testa sem pose"   # câmera falsa do espelho
       - name: E2E contra a URL pública
         run: BASE_URL="$SITE_URL" node tests/funnel.e2e.mjs
