@@ -41,7 +41,7 @@ export function footer() {
   return `<footer class="foot">
     <p><a href="/legal/privacidade.html">Política de Privacidade</a> · <a href="/legal/termos.html">Termos de Uso</a> · <a href="mailto:${e.email}">Contato</a></p>
     <p>Este site não é afiliado, associado, patrocinado ou endossado pelo Facebook, Instagram, Meta Platforms Inc., Google LLC, YouTube ou TikTok.</p>
-    <p>Os resultados variam de pessoa para pessoa. Conteúdo educacional que não substitui orientação médica, fisioterapêutica ou nutricional. Sentiu dor na lombar, no quadril ou no joelho? Pare e procure um profissional.</p>
+    <p>Conteúdo educacional que não substitui orientação médica, fisioterapêutica ou nutricional. Sentiu dor na lombar, no quadril ou no joelho? Pare e procure um profissional.</p>
     <p class="pend-inline" data-pend="19">© 2026 ${e.razao} · CNPJ ${e.cnpj}</p>
   </footer>`;
 }

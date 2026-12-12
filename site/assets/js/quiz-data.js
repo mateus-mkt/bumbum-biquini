@@ -6,7 +6,7 @@
    ============================================================ */
 import { dores } from './dor.js';
 import { CONFIG } from './config.js';
-import { provasStrip, alunasLine, resultadosVariam } from './provas.js';
+import { provasStrip, alunasLine } from './provas.js';
 
 const brl = v => (v == null ? 'R$ ??' : 'R$' + v);
 const A = CONFIG.ancoragem;
@@ -60,8 +60,7 @@ export const SCREENS = [
   { id: 'prova', type: 'info', cond: () => !!(CONFIG.provas && CONFIG.provas.length), html: r => `
       <h2>{nome}, é isso que acontece quando o bumbum <mark>ACORDA</mark></h2>
       <p>Mesma mulher. Mesmo quarto. <b>Bumbum acordado.</b> Não é genética: é músculo que voltou a trabalhar.</p>
-      ${provasStrip({ max: 3, badge: true })}
-      ${resultadosVariam}`, cta: 'Eu quero isso. Continuar' },
+      ${provasStrip({ max: 3, badge: true })}`, cta: 'Eu quero isso. Continuar' },
 
   /* ---------- 8. PROBLEMA E IMPACTO ---------- */
   { id: 'evita', type: 'multi', q: 'O que você já deixou de fazer por vergonha do bumbum?', sub: 'Pode marcar mais de uma. Ninguém vai ver.',
@@ -102,8 +101,7 @@ export const SCREENS = [
   { id: 'prova2', type: 'info', cond: () => !!(CONFIG.provas && CONFIG.provas.length), html: r => `
       <h2>Daqui a 21 dias, {nome}, <mark>pode ser você</mark></h2>
       <p>${dores(r)[0].quiz}</p>
-      ${provasStrip({ max: 3, from: 3, badge: true })}
-      ${resultadosVariam}`, cta: 'Quero ser a próxima →' },
+      ${provasStrip({ max: 3, from: 3, badge: true })}`, cta: 'Quero ser a próxima →' },
   { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:',
     options: [['amanha', '😍', 'Topo! Começo amanhã cedo'], ['hoje', '🤩', 'Topo, quero começar hoje'], ['duvida', '🙂', 'Topo, mas ainda tenho dúvidas']] },
 

@@ -21,4 +21,3 @@ export function alunasLine() {
   return CONFIG.alunas ? `<p class="center social">⭐⭐⭐⭐⭐ <b>+${CONFIG.alunas.toLocaleString('pt-BR')} alunas</b></p>` : '';
 }
 
-export const resultadosVariam = '<p class="center small muted">Resultados variam de pessoa para pessoa.</p>';

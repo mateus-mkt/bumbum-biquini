@@ -1,6 +1,6 @@
 /* Página de oferta pós-quiz: resultado + mini VSL 2 + página de vendas que abre no pitch. */
 import { dores } from './dor.js';
-import { provasStrip, alunasLine, resultadosVariam } from './provas.js';
+import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG } from './config.js';
 import { initTracking, track } from './track.js';
 import { mountPlayer } from './player.js';
@@ -107,7 +107,7 @@ d20.addEventListener('click', e => { e.stopPropagation(); goCheckout('front', { 
 /* ViewContent: resultado/oferta vista */
 /* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */
 $('#hero-provas').innerHTML = provasStrip({ max: 3, badge: true });
-$('#provas-full').innerHTML = alunasLine() + provasStrip({ max: 6, fill: true }) + resultadosVariam;
+$('#provas-full').innerHTML = alunasLine() + provasStrip({ max: 6, fill: true });
 $('#pre-preco-provas').innerHTML = provasStrip({ max: 1 }) ? `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ max: 6, from: 1, badge: true })}` : '';
 
 track('offer_view', { product: 'front', value: price('front'), dor: DOR[0].key, dores: DOR.map(d => d.key) });
