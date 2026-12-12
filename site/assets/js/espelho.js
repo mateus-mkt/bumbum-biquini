@@ -5,7 +5,8 @@
    - Sem pose detectada: ela toca no bumbum na tela e o efeito vai pra lá. */
 
 const VENDOR = '/assets/vendor/mediapipe';
-const LEVELS = [['Hoje', 0], ['Dia 7', 0.14], ['Dia 14', 0.26], ['Dia 21', 0.38]];
+const LEVELS = [['Hoje', 0], ['Dia 7', 0.4], ['Dia 14', 0.7], ['Dia 21', 1]];
+const ASPECT = 3 / 4;   // sempre em pé: câmera deitada (iPhone) é recortada no centro em 3:4
 
 /* ---------- carga do modelo (lazy, uma vez só) ---------- */
 let landmarkerP = null;
@@ -29,19 +30,22 @@ export function preloadPose() {
 const VS = `attribute vec2 a; varying vec2 uv; void main(){ uv = vec2((a.x+1.0)*0.5, 1.0-(a.y+1.0)*0.5); gl_Position = vec4(a,0.0,1.0); }`;
 const FS = `precision mediump float;
 varying vec2 uv; uniform sampler2D tex; uniform vec2 c; uniform float R; uniform float k; uniform float asp; uniform float mir;
+uniform vec2 dir; uniform vec4 crop;
 void main(){
   vec2 p = uv;
   vec2 q = vec2((p.x - c.x) * asp, p.y - c.y);
   float d = length(q);
-  vec2 s = p;
+  vec2 sq = q;
   if (k > 0.0 && d < R) {
     float t = d / R;
-    float w = (1.0 - t*t); w = w*w;
-    s = c + (p - c) * (1.0 - k * w);       // amplia (volume)
-    s.y += k * 0.35 * R * w;               // puxa de baixo pra cima (levanta)
+    float w = 1.0 - t*t; w = w*w;
+    sq = q * (1.0 - 0.42 * k * w);      // volume
+    sq -= dir * (0.30 * R * k * w);     // empurra a curva pra trás (de lado)
+    sq.y += 0.22 * R * k * w;           // levanta
   }
+  vec2 s = vec2(c.x + sq.x / asp, c.y + sq.y);
   if (mir > 0.5) s.x = 1.0 - s.x;
-  gl_FragColor = texture2D(tex, s);
+  gl_FragColor = texture2D(tex, crop.xy + s * crop.zw);
 }`;
 function glSetup(canvas) {
   const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false }) || canvas.getContext('experimental-webgl', { preserveDrawingBuffer: true });
@@ -58,12 +62,12 @@ function glSetup(canvas) {
   [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
   [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
   const U = n => gl.getUniformLocation(pr, n);
-  return { gl, u: { c: U('c'), R: U('R'), k: U('k'), asp: U('asp'), mir: U('mir') } };
+  return { gl, u: { c: U('c'), R: U('R'), k: U('k'), asp: U('asp'), mir: U('mir'), dir: U('dir'), crop: U('crop') } };
 }
 
 /* ---------- pose → centro do bumbum (coordenadas da tela, 0..1) ---------- */
-function glutePoint(lm, mirror, asp) {
-  const P = i => ({ x: mirror ? 1 - lm[i].x : lm[i].x, y: lm[i].y, v: lm[i].visibility ?? 1 });
+function glutePoint(lm, toX, toY, asp) {
+  const P = i => ({ x: toX(lm[i].x), y: toY(lm[i].y), v: lm[i].visibility ?? 1 });
   const avg = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.max(a.v, b.v) });
   const hip = avg(P(23), P(24)), knee = avg(P(25), P(26)), sh = avg(P(11), P(12)), nose = P(0);
   if (hip.v < 0.4 || knee.v < 0.3) return null;
@@ -86,6 +90,7 @@ function glutePoint(lm, mirror, asp) {
     x: hip.x + (back.x * off * L + n.x * down * L) / asp,
     y: hip.y + back.y * off * L + n.y * down * L,
     R: L * (deLado ? 0.62 : 0.8),
+    dir: back,
     deLado,
   };
 }
@@ -93,7 +98,7 @@ function glutePoint(lm, mirror, asp) {
 /* ---------- tela ---------- */
 export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext }) {
   let stream = null, raf = 0, facing = 'user', alive = true;
-  const st = { c: { x: 0.5, y: 0.55 }, R: 0.2, k: 0, kTarget: LEVELS[3][1], manual: false, found: false, hold: false, lastT: -1, frame: 0 };
+  const st = { c: { x: 0.5, y: 0.55 }, R: 0.2, k: 0, dir: { x: 0, y: 0 }, crop: [0, 0, 1, 1], kTarget: LEVELS[3][1], manual: false, found: false, hold: false, lastT: -1, frame: 0 };
   let lmk = null;
   preloadPose().then(x => { lmk = x; track('espelho_model_ready'); }).catch(() => track('espelho_model_error'));   // baixa enquanto ela lê
   track('espelho_view');
@@ -142,7 +147,7 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
   async function startCam() {
     if (stream) stream.getTracks().forEach(t => t.stop());
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     } catch (e) {
       track('espelho_camera_denied', { err: e.name });
       q('.esp-live').innerHTML = `<div class="info center"><div class="info-ico">📷</div><h2>Sem câmera agora?</h2><p>Sem problema. O seu ritual está quase pronto.</p></div><button class="btn" id="esp-next2">CONTINUAR →</button>`;
@@ -184,7 +189,7 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
   canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect();
     st.c = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-    st.R = 0.17; st.manual = true;
+    st.R = 0.2; st.manual = true;
     status('✓ Pronto: esse é o seu bumbum no dia 21');
     track('espelho_manual_tap');
   });
@@ -218,6 +223,7 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
     gl.uniform2f(u.c, st.c.x, st.c.y); gl.uniform1f(u.R, st.R); gl.uniform1f(u.k, k);
     gl.uniform1f(u.asp, canvas.width / canvas.height); gl.uniform1f(u.mir, facing === 'user' ? 1 : 0);
+    gl.uniform2f(u.dir, st.dir.x, st.dir.y); gl.uniform4f(u.crop, ...st.crop);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   function render(k) { draw(G0, k); const url = canvas.toDataURL('image/jpeg', 0.9); draw(G0, st.hold ? 0 : st.k); return url; }
@@ -228,19 +234,29 @@ export function mountEspelho(root, { nome = 'Linda', track = () => {}, onNext })
       if (!alive) return;
       raf = requestAnimationFrame(tick);
       if (video.readyState < 2 || !video.videoWidth) return;
-      if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (st.vw !== vw || st.vh !== vh) {            // em pé sempre: recorta o centro se a câmera vier deitada
+        st.vw = vw; st.vh = vh;
+        if (vw / vh > ASPECT) { const cw = Math.round(vh * ASPECT); canvas.width = cw; canvas.height = vh; st.crop = [(vw - cw) / 2 / vw, 0, cw / vw, 1]; }
+        else { canvas.width = vw; canvas.height = vh; st.crop = [0, 0, 1, 1]; }
+      }
       st.frame++;
-      if (lmk && st.frame % 2 === 0 && !st.manual && video.currentTime !== st.lastT) {
+      if (lmk && st.frame % 2 === 0 && video.currentTime !== st.lastT) {
         st.lastT = video.currentTime;
         let res = null; try { res = lmk.detectForVideo(video, performance.now()); } catch (e) { res = null; }
-        const g = res && res.landmarks && res.landmarks[0] && glutePoint(res.landmarks[0], facing === 'user', canvas.width / canvas.height);
+        const [ox, oy, sx, sy] = st.crop, mirror = facing === 'user';
+        const toX = x => { const d = (x - ox) / sx; return mirror ? 1 - d : d; }, toY = y => (y - oy) / sy;
+        const g = res && res.landmarks && res.landmarks[0] && glutePoint(res.landmarks[0], toX, toY, canvas.width / canvas.height);
         if (g) {
           const a = st.found ? 0.35 : 1;
-          st.c = { x: st.c.x + (g.x - st.c.x) * a, y: st.c.y + (g.y - st.c.y) * a };
-          st.R = st.R + (g.R - st.R) * a;
+          st.dir = { x: st.dir.x + (g.dir.x - st.dir.x) * a, y: st.dir.y + (g.dir.y - st.dir.y) * a };
+          if (!st.manual) {
+            st.c = { x: st.c.x + (g.x - st.c.x) * a, y: st.c.y + (g.y - st.c.y) * a };
+            st.R = st.R + (g.R - st.R) * a;
+            status(g.deLado ? '✓ Achei. Esse é o seu bumbum no dia 21' : 'Vira de LADO pra ver melhor');
+          }
           if (!st.found) { st.found = true; track('espelho_pose_found', { de_lado: g.deLado }); }
-          status(g.deLado ? '✓ Achei. Esse é o seu bumbum no dia 21' : 'Vira de LADO pra ver melhor');
-        } else if (!st.found) status('Procurando você… fica de lado, do ombro ao joelho');
+        } else if (!st.found && !st.manual) status('Procurando você… fica de lado, do ombro ao joelho');
       }
       const target = st.hold ? 0 : ((st.found || st.manual) ? st.kTarget : 0);
       st.k += (target - st.k) * (st.hold ? 0.5 : 0.08);

@@ -66,9 +66,9 @@
 /* ---- Espelho do Dia 21 (câmera) ---- */
 .esp-tips { list-style: none; padding: 0; margin: 14px 0 18px; }
 .esp-tips li { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 15px; }
-.esp-stage { position: relative; border-radius: 18px; overflow: hidden; background: #111; box-shadow: var(--shadow); }
+.esp-stage { position: relative; max-width: min(100%, 46vh); margin: 0 auto; border-radius: 18px; overflow: hidden; background: #111; box-shadow: var(--shadow); }
 .esp-stage video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.esp-stage canvas { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; touch-action: none; cursor: crosshair; }
+.esp-stage canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
 .esp-badge { position: absolute; top: 10px; left: 10px; background: var(--green); color: #fff; font: 900 15px var(--font-h); padding: 6px 12px; border-radius: 99px; letter-spacing: .04em; }
 .esp-badge.antes { background: var(--navy); }
 .esp-badge.antes::after { content: ' · ANTES'; }
