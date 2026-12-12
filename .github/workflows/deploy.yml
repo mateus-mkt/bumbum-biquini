@@ -95,6 +95,9 @@ jobs:
           for i in $(seq 1 30); do curl -fs "$SITE_URL/healthz" >/dev/null && break; sleep 10; done
           curl -fsSI "$SITE_URL/" | grep -iE "^HTTP|x-robots-tag"
           curl -fsS "$SITE_URL/assets/js/config.js" | grep -o "version: '[^']*'"
+          # MIME dos arquivos do espelho (módulo JS e wasm precisam do tipo certo, senão o navegador recusa)
+          curl -fsSI "$SITE_URL/assets/vendor/mediapipe/vision_bundle.js" | grep -i "^content-type: application/javascript"
+          curl -fsSI "$SITE_URL/assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm" | grep -i "^content-type: application/wasm"
       - name: Playwright
         run: |
           npm init -y >/dev/null

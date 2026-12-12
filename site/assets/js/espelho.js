@@ -12,7 +12,7 @@ let landmarkerP = null;
 export function preloadPose() {
   if (landmarkerP) return landmarkerP;
   landmarkerP = (async () => {
-    const { FilesetResolver, PoseLandmarker } = await import(`${VENDOR}/vision_bundle.mjs`);
+    const { FilesetResolver, PoseLandmarker } = await import(`${VENDOR}/vision_bundle.js`);
     const fileset = await FilesetResolver.forVisionTasks(`${VENDOR}/wasm`);
     const make = delegate => PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: `${VENDOR}/pose_landmarker_lite.task`, delegate },
