@@ -67,7 +67,15 @@ jobs:
             echo "::warning::Secret EASYPANEL_DEPLOY_HOOK não configurado (PENDENCIAS #32). Imagem publicada, deploy não disparado."
             exit 0
           fi
-          curl -fsS -X POST "$HOOK" >/dev/null && echo "deploy disparado"
+          # limpa espaço/quebra de linha, aspas e < > colados por engano
+          HOOK=$(printf '%s' "$HOOK" | tr -d '[:space:]"<>'"'")
+          case "$HOOK" in
+            http://*|https://*) ;;
+            *) echo "::error::EASYPANEL_DEPLOY_HOOK precisa começar com http:// ou https:// (tamanho ${#HOOK})"; exit 1 ;;
+          esac
+          HOST=$(printf '%s' "$HOOK" | sed -E 's#^https?://([^/]+).*#\1#')
+          echo "host do webhook: $HOST · caminho começa com /api/deploy/: $(printf '%s' "$HOOK" | grep -q '/api/deploy/' && echo sim || echo NÃO)"
+          curl -fsS --max-time 30 -X POST "$HOOK" >/dev/null && echo "deploy disparado"
 
   smoke:
     needs: deploy
