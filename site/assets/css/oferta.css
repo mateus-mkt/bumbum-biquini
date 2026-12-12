@@ -56,3 +56,10 @@
 .sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(245, 239, 231, .96) 30%); }
 .sticky-cta .btn { max-width: 460px; margin: 0 auto; min-height: 54px; font-size: 16px; }
 .closed { padding: 30px 0; background: var(--sand); }
+
+/* dores dela (vindas do quiz) */
+.dor-list { list-style: none; padding: 0; margin: 4px auto 12px; max-width: 420px; text-align: left; }
+.dor-list li { position: relative; padding: 6px 0 6px 28px; font-size: 15.5px; line-height: 1.35; }
+.dor-list li::before { content: '✖'; position: absolute; left: 4px; top: 6px; color: var(--red); font-weight: 900; }
+.dor-list:empty { display: none; }
+.pre-preco-provas h3 { font: 900 20px/1.25 var(--font-h); }

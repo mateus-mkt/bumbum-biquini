@@ -1,4 +1,5 @@
 /* Página de oferta pós-quiz: resultado + mini VSL 2 + página de vendas que abre no pitch. */
+import { dores } from './dor.js';
 import { provasStrip, alunasLine, resultadosVariam } from './provas.js';
 import { CONFIG } from './config.js';
 import { initTracking, track } from './track.js';
@@ -21,6 +22,12 @@ const FAIXA = { '25-29': '25 a 29 anos', '30-34': '30 a 34 anos', '35-39': '35 a
 if (FAIXA[ans.r.idade]) $('#faixa').textContent = FAIXA[ans.r.idade];
 const h = LABELS.horas[ans.r.horas], esc = LABELS.escada[ans.r.escada];
 if (h || esc) $('#diag').innerHTML = `Você passa <b>${h || 'horas demais'}</b> sentada por dia e ${esc ? '<b>' + esc + '</b>' : 'sente a coxa trabalhar no lugar do bumbum'}. O seu bumbum desligou, e o agachamento foi todo pra coxa.`;
+
+/* dor principal (respostas do quiz) → frases do resultado */
+const DOR = dores(ans.r);
+$('#dor').innerHTML = DOR.slice(0, 2).map(d => `<li>${d.chega}</li>`).join('');
+$('#prova-h').innerHTML = DOR[0].prova;
+$('#tl-21').innerHTML = DOR[0].dia21;
 
 /* preços, ancoragem, bônus */
 fillPrices();
@@ -101,9 +108,9 @@ d20.addEventListener('click', e => { e.stopPropagation(); goCheckout('front', { 
 /* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */
 $('#hero-provas').innerHTML = provasStrip({ max: 3, badge: true });
 $('#provas-full').innerHTML = alunasLine() + provasStrip({ max: 6, fill: true }) + resultadosVariam;
-$('#pre-preco-provas').innerHTML = provasStrip({ max: 1 }) ? `<h3 class="center">Elas já tiraram a canga. <mark>Agora é a sua vez.</mark></h3>${provasStrip({ max: 6, from: 1, badge: true })}` : '';
+$('#pre-preco-provas').innerHTML = provasStrip({ max: 1 }) ? `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ max: 6, from: 1, badge: true })}` : '';
 
-track('offer_view', { product: 'front', value: price('front') });
+track('offer_view', { product: 'front', value: price('front'), dor: DOR[0].key, dores: DOR.map(d => d.key) });
 
 /* dev: ?reveal=1 abre direto */
 if (new URLSearchParams(location.search).has('reveal')) reveal('param');

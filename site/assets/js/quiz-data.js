@@ -4,6 +4,7 @@
    Regra: nenhuma resposta deixa ela dizer "não" pra solução.
    {nome}, {horas} etc. são trocados pelas respostas dela.
    ============================================================ */
+import { dores } from './dor.js';
 import { CONFIG } from './config.js';
 import { provasStrip, alunasLine, resultadosVariam } from './provas.js';
 
@@ -107,7 +108,7 @@ export const SCREENS = [
   /* ---------- 12b. PROVA 2 antes do compromisso (fotos 4–6; sem elas, repete as primeiras) ---------- */
   { id: 'prova2', type: 'info', cond: () => !!(CONFIG.provas && CONFIG.provas.length), html: r => `
       <h2>Daqui a 21 dias, {nome}, <mark>pode ser você</mark></h2>
-      <p>Elas também acharam que era genética. Até o bumbum <b>acordar</b>.</p>
+      <p>${dores(r)[0].quiz}</p>
       ${provasStrip({ max: 3, from: 3, badge: true })}
       ${resultadosVariam}`, cta: 'Quero ser a próxima →' },
   { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:',

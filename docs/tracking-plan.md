@@ -61,7 +61,7 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`), `t` | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
 | `quiz_complete` | fim do loading | `answers`, `has_name` | quiz |
-| `offer_view` | oferta aberta | `product`, `value` | oferta |
+| `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
 | `offer_reveal` | página de vendas aberta (pitch do vídeo) | — | oferta |
 | `discount20_view` / `discount20_click` | pausou VSL 2 depois do reveal / clicou 20% | `coupon` | oferta |
 | `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |

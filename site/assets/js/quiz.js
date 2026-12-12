@@ -1,4 +1,5 @@
 /* Engine do quiz: renderiza SCREENS, salva respostas, rastreia cada passo. */
+import { dores } from './dor.js';
 import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG, ANGLES } from './config.js';
 import { SCREENS, LABELS } from './quiz-data.js';
@@ -140,7 +141,7 @@ const RENDER = {
       ['Dia 3', 'Você sente o bumbum <b>trabalhar pela primeira vez</b>, subindo a escada.'],
       ['Semana 1', 'A calça jeans começa a <b>vestir diferente atrás</b>.'],
       ['Semana 2', 'A legging e o short <b>param de sobrar</b> atrás.'],
-      ['Dia 21', 'Você <b>para de esconder o bumbum</b>: na praia, na academia e na frente dele.'],
+      ['Dia 21', dores(S.r)[0].dia21],
     ];
     root.innerHTML = `<div class="info"><div class="eyebrow center">Previsão do seu ritual</div>
       <h2 class="center">{nome}, olha o que acontece quando o seu bumbum <mark>acorda</mark>:</h2>

@@ -84,6 +84,9 @@ async function scenarioQuiz() {
   ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna no topo, antes do vídeo');
   ok(await p.$$eval('#provas-full .prova', els => els.length) === 6, 'bloco de prova com 6 espaços (fotos + mocks #7)');
   ok(await p.$$eval('#pre-preco-provas .prova', els => els.length) >= 1, 'faixa de prova antes do preço');
+  ok((await p.textContent('#prova-h')).includes('canga') && (await p.textContent('#pre-preco-provas h3')).includes('canga'), 'dor = canga (marcou praia/canga) → "tirou a canga" na prova e antes do preço');
+  ok((await p.textContent('#dor')).includes('canga'), 'topo do resultado: "Chega de…" com a dor dela');
+  ok(ev.find(e => e.name === 'offer_view')?.props.dor === 'praia' || (await events(p)).find(e => e.name === 'offer_view')?.props.dor === 'praia', 'offer_view leva a dor principal (praia)');
   await p.click('.mock-player');                               // play na mini VSL 2
   await p.waitForSelector('#sales:not(.hidden)', { timeout: 15000 });
   ok(true, 'página de vendas abriu no pitch');
@@ -174,6 +177,22 @@ async function scenarioCheckout() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 4 ---------------- */
+async function scenarioDor() {
+  console.log('\n— Cenário 4: frases do resultado seguem a dor marcada no quiz');
+  const p = await newPage();
+  await p.goto(`${BASE}/`);
+  await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Ana', r: { evita: ['luz', 'foto'], desejo: ['luz'], biquini: 'short' } })));
+  await p.goto(`${BASE}/oferta/?reveal=1`);
+  await p.waitForSelector('#prova-h');
+  ok((await p.textContent('#prova-h')).includes('luz'), 'dor = luz → título da prova fala da luz');
+  ok((await p.textContent('#pre-preco-provas h3')).includes('luz'), 'dor = luz → antes do preço fala da luz');
+  const dor = await p.textContent('#dor');
+  ok(dor.includes('luz') && dor.includes('foto de costas'), '2 maiores dores no topo (luz + foto)');
+  ok((await p.textContent('#tl-21')).includes('acesa'), 'dia 21 da linha do tempo segue a dor');
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -195,6 +214,7 @@ async function scenarioPendencias() {
 try {
   await scenarioQuiz();
   await scenarioCheckout();
+  await scenarioDor();
   await scenarioPendencias();
 } catch (e) {
   fails++;
