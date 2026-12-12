@@ -66,3 +66,27 @@ jobs:
             exit 0
           fi
           curl -fsS -X POST "$HOOK" >/dev/null && echo "deploy disparado"
+
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_URL: https://sites-bumbum-biquini.lyv8st.easypanel.host
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Esperar o deploy (Easypanel builda do git)
+        run: |
+          sleep 90
+          for i in $(seq 1 30); do curl -fs "$SITE_URL/healthz" >/dev/null && break; sleep 10; done
+          curl -fsSI "$SITE_URL/" | grep -iE "^HTTP|x-robots-tag"
+          curl -fsS "$SITE_URL/assets/js/config.js" | grep -o "version: '[^']*'"
+      - name: Playwright
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1 --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: E2E contra a URL pública
+        run: BASE_URL="$SITE_URL" node tests/funnel.e2e.mjs
