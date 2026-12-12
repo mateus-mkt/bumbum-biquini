@@ -69,7 +69,7 @@ async function scenarioQuiz() {
   const steps = ev.filter(e => e.name === 'quiz_step_view').length;
   ok(names.includes('quiz_start') && names.includes('quiz_complete'), 'quiz_start e quiz_complete registrados');
   ok(steps >= 24, `quiz_step_view em ${steps} telas (esperado ≥ 24)`);
-  ok(names.includes('quiz_triage_flag'), 'triagem disparou aviso de segurança');
+  ok(!names.includes('quiz_triage_flag') && !ev.some(e => e.props && e.props.id === 'triagem'), 'quiz sem triagem/aviso médico');
   ok(names.includes('vsl_play') && names.includes('vsl_pitch'), 'mini VSL 1 emitiu play e pitch');
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');

@@ -56,7 +56,6 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `quiz_start` | clique no botão da capa | `angle` | quiz |
 | `quiz_step_view` | cada tela exibida (exceto capa) | `step`, `id`, `total` | quiz |
 | `quiz_answer` | resposta dada | `id`, `value` (+ `multi`) | quiz |
-| `quiz_triage_flag` | marcou dor/gestante/pós-parto | `triagem`, `filhos` | quiz |
 | `quiz_abandon_intercept` / `quiz_abandon_recovered` | voltar no quiz → modal / clicou continuar | `step` | quiz |
 | `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`), `t` | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |

@@ -27,13 +27,6 @@ export const SCREENS = [
   { id: 'filhos', type: 'single', q: 'Você tem filhos?',
     options: [['nao', '🙋‍♀️', 'Não tenho'], ['maiores', '👧', 'Tenho, já estão maiores'], ['pequeno', '👶', 'Tenho filho pequeno'], ['recente', '🍼', 'Tive bebê há menos de 6 meses']] },
 
-  /* ---------- 3. TRIAGEM ---------- */
-  { id: 'triagem', type: 'multi', q: 'Alguma dessas situações é a sua hoje?', sub: 'Selecione todas que se aplicam.',
-    options: [['lombar', '⚠️', 'Dor na lombar'], ['quadril', '⚠️', 'Dor no quadril'], ['joelho', '⚠️', 'Dor no joelho'], ['gestante', '🤰', 'Estou grávida'], ['nenhuma', '✅', 'Nenhuma dessas']], exclusive: 'nenhuma' },
-  { id: 'triagem_aviso', type: 'info', cond: r => (r.triagem || []).some(x => x !== 'nenhuma') || r.filhos === 'recente',
-    html: () => `<div class="info-ico">🩺</div><h2>Antes de continuar, {nome}…</h2>
-      <p>O ritual é de <b>baixo impacto</b> e feito deitada. Mesmo assim, pelo que você marcou, <b>converse com seu médico ou fisioterapeuta antes de começar</b>.</p>
-      <p class="small muted">Sentiu dor na lombar, no quadril ou no joelho? Pare e procure um profissional.</p>`, cta: 'Entendi, continuar', track: 'quiz_triage_flag' },
 
   { id: 'nome', type: 'name', q: 'Como posso te chamar?', sub: 'Seu resultado vai sair no seu nome.' },
 
