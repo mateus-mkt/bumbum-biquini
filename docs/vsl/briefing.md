@@ -55,7 +55,7 @@ A tela promete: (a) por que o agachamento nunca acordou o bumbum; (b) o moviment
 
 ## Apresentadora (ficha para o gerador)
 
-Estilo "Humanizado (celular)", formato `apresentador`, 9:16. Uma pessoa, um enquadramento (peito para cima), mesmo cômodo do começo ao fim. Sugestão de ficha (a aprovar): mulher brasileira de cerca de 35 anos, cabelo castanho na altura dos ombros, camiseta branca lisa, sentada na beira de uma cama arrumada, luz de janela, tom caloroso e seguro. Voz: feminina, 30–40 anos, calorosa, ritmo de conversa (nada de "slowly/conspiratorial").
+Estilo "Humanizado (celular)", formato `apresentador`, 9:16. Uma pessoa, um enquadramento (peito para cima), mesmo cômodo do começo ao fim. Ficha (decisão do dono, 13/12): mulher brasileira de ~35 anos, corpo atlético e definido (o corpo que o público quer), rabo de cavalo alto, top esportivo e legging pretos, em pé num canto de treino em casa (tapete de yoga, luz de janela), plano da coxa para cima, tom caloroso e seguro. Voz: feminina, 30–40 anos, calorosa, ritmo de conversa (nada de "slowly/conspiratorial"). Regras: ela não diz que fez o ritual nem que teve esse corpo com ele (seria depoimento fabricado) e não se apresenta como personal ou profissional. Teste futuro: variante com apresentador homem (hipótese do dono, sem evidência no Ouro VTurb).
 
 ## Medição
 
