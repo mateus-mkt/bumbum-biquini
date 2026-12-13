@@ -19,6 +19,10 @@ Cada vídeo tem **1 corpo único e 3 leads (aberturas)** para teste A/B no VTurb
 - Comentários reais (#44): "Top demais essa explicação prof", "Era exatamente o que eu precisava ouvir hoje", "Já me inscrevi". Mostram audiência, **não** resultado do ritual.
 - Registro: conversa, frase curta, vocabulário de 6ª série (VTurb, copy Padrão 16). Tom "warm/confident", não locução de anúncio.
 
+## Tom: agressivo (decisão do dono, 13/12)
+
+Agressivo aqui = confronto direto ("para de agachar assim"), vilão claro (treino que ignora o glúteo dormindo), comando seco ("toca"), custo de continuar igual ("faz a conta"), zero enrolação. **Continua proibido** (derruba conta Meta/Cakto ou vira risco legal): urgência/escassez falsa, prova ou depoimento inventado, garantia de resultado, humilhar o corpo ("você é feia", "tábua") e dizer que outra coisa não funciona com número inventado. Provocar a decisão, nunca a autoestima.
+
 ## Mecanismo (já no funil; não mexer)
 
 "O seu bumbum **dormiu** de tanto você ficar sentada. É como o funcionário que dorme no expediente: a coxa faz o serviço dele. Primeiro acorda, depois treina." Nome: **Bumbum Adormecido** / **Efeito Biquíni**. É a mesma tese do quiz (`quebra`) e da oferta; os vídeos só a repetem.
