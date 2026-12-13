@@ -5,10 +5,12 @@
 import { armBackRedirect } from './backredirect.js';
 import { track } from './track.js';
 
-const FAST = new URLSearchParams(location.search).has('fast');   // testes: 1,5 s em vez de 60 s
+const Q = new URLSearchParams(location.search);
+const FAST = Q.has('fast');                       // testes: 1,5 s em vez de 60 s
+const IDLE_Q = Number(Q.get('idle')) || 0;          // testes: tempo exato (ms) do 'parado'
 const ACT = ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'scroll', 'wheel'];
 
-export function armExitIntent({ from = 'oferta', onSignal, canFire = () => true, idleMs = FAST ? 1500 : 60000 } = {}) {
+export function armExitIntent({ from = 'oferta', onSignal, canFire = () => true, idleMs = IDLE_Q || (FAST ? 1500 : 60000) } = {}) {
   /* voltar: arma já no carregamento (Safari/Firefox) e de novo no 1º toque, porque o Chrome ignora
      entradas de histórico criadas sem interação do usuário. */
   armBackRedirect(from, () => { track('exit_signal', { kind: 'back' }); return onSignal('back'); });
