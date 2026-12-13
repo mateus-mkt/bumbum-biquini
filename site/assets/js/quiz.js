@@ -29,6 +29,15 @@ const fill = t => (t || '')
   .replace(/\{horasTxt\}/g, LABELS.horas[S.r.horas] || 'horas demais');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/* Comentários estilo Instagram na capa (PENDENTE #44). SÓ comentários reais e autorizados, em CONFIG.comentarios:
+   [{ user, text, time, likes, replies: [{ user, text, time, likes, owner }] }]. Vazio = caixa marcada como pendente. */
+function comentarios() {
+  const L = CONFIG.comentarios || [];
+  if (!L.length) return `<div class="pend pend-box ig-pend" data-pend="44"><span class="pend-tag">PENDENTE #44 — comentários reais estilo Instagram (CONFIG.comentarios)</span>comentários</div>`;
+  const one = (c, sub) => `<div class="ig-c${sub ? ' ig-sub' : ''}"><span class="ig-av${c.owner ? ' ig-own' : ''}">${esc((c.user || '?').charAt(0).toUpperCase())}</span><div class="ig-b"><div><b>${esc(c.user)}</b> <span>${esc(c.text)}</span></div><small>${esc(c.time || '')}${c.likes ? ` · ${c.likes} curtida${c.likes > 1 ? 's' : ''}` : ''}</small></div></div>${(c.replies || []).map(r => one(r, true)).join('')}`;
+  return `<div class="ig-comments"><p class="ig-h"><b>${L.length} comentários</b> · veja o que estão dizendo</p>${L.map(c => one(c)).join('')}</div>`;
+}
+
 const root = $('#quiz');
 const bar = $('#progress i');
 
@@ -69,6 +78,7 @@ const RENDER = {
         ${pills}
         <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
         <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
+        ${comentarios()}
       </div>` : `
       <div class="cover">
         <h1 class="center cover-h">${a.h}</h1>
@@ -80,6 +90,7 @@ const RENDER = {
         <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
         ${alunasLine() || `<p class="center small pend-inline" data-pend="8">[contador de alunas aparece aqui quando houver número real]</p>`}
         <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
+        ${comentarios()}
       </div>`;
     $('#start').onclick = () => {
       S.started = S.started || new Date().toISOString(); save();

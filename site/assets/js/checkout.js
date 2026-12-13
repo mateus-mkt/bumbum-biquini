@@ -12,9 +12,15 @@ export function platform() {
   return sessionStorage.getItem('eb_ck') || CONFIG.checkout.platform;
 }
 
+/* cupom só vale nos produtos listados (Cakto não aceita 2 cupons com o mesmo nome: METADE existe só no front) */
+function couponFor(product, coupon) {
+  const c = coupon && Object.values(CONFIG.coupons).find(x => x.code === coupon);
+  return c && (!c.products || c.products.includes(product)) ? c : null;
+}
+
 export function finalPrice(product, coupon) {
   const p = price(product);
-  const c = coupon && Object.values(CONFIG.coupons).find(x => x.code === coupon);
+  const c = couponFor(product, coupon);
   return c ? Math.round(p * (100 - c.pct)) / 100 : p;
 }
 
@@ -40,7 +46,7 @@ export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
     extra.sck = vid;
     delete extra.vid;
   }
-  if (coupon) extra[CONFIG.checkout.couponParam[pf]] = coupon;
+  if (couponFor(product, coupon)) extra[CONFIG.checkout.couponParam[pf]] = coupon;
   return decorate(base, extra);
 }
 

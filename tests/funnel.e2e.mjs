@@ -277,6 +277,7 @@ async function scenarioDor() {
   await p.goto(`${BASE}/oferta/?reveal=1`);
   await p.waitForSelector('#prova-h');
   ok((await p.textContent('#prova-h')).includes('luz'), 'dor = luz → título da prova fala da luz');
+  ok(await p.$$eval('.refs .ref-list li', l => l.length) === 8 && !(await p.$('.refs [data-pend="29"]')), 'oferta: 8 referências científicas no ar (sem molde pendente #29)');
   ok((await p.textContent('#pre-preco-provas h3')).includes('luz'), 'dor = luz → antes do preço fala da luz');
   const dor = await p.textContent('#dor');
   ok(dor.includes('luz') && dor.includes('foto de costas'), '2 maiores dores no topo (luz + foto)');
@@ -402,6 +403,10 @@ async function scenarioSaida() {
   ok(r.treinaNao.every(x => x === false) && r.treinaSim.every(x => x === true) && r.treinaAntes, 'pergunta "você treina?" vem antes; quem não treina pula o agachamento');
   ok(r.formatoImgs === 4, 'formato do bumbum: 4 opções com foto/ilustração');
   ok(r.carla && !r.espelho, 'tela "não está sozinha" tem card de prova abaixo do botão; sem tela do espelho');
+  { const c = await p.evaluate(async () => { const m = await import('/assets/js/config.js'); return { img: m.CONFIG.depoCarla.img, txt: !!m.CONFIG.depoCarla.texto }; });
+    const q = await p.request.get(BASE + c.img); ok(c.txt && q.status() === 200 && (q.headers()['content-type'] || '').includes('image'), 'caso da Carla preenchido (foto + texto) e a imagem carrega'); }
+  { const cp = await p.evaluate(async () => { const m = await import('/assets/js/config.js'); return m.CONFIG.coupons.metade.products; });
+    ok(Array.isArray(cp) && cp.length === 1 && cp[0] === 'front', 'cupom METADE vale só no produto front (Cakto: nome de cupom único)'); }
   { const q = await p.request.get(`${BASE}/assets/vendor/mediapipe/vision_bundle.js`); ok(q.status() === 404 || !(q.headers()['content-type'] || '').includes('javascript'), 'MediaPipe/espelho não é mais servido'); }
   await p.context().close();
 

@@ -26,11 +26,15 @@ export const CONFIG = {
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47 },  installments: 6 },
   },
 
-  /* PENDENTE #42 — caso real da Carla (contadora) abaixo do botão da tela "você não está sozinha". Vazio = molde marcado pendente. */
-  depoCarla: { nome: 'Carla', profissao: 'contadora', texto: '', img: '' },
+  /* PENDENTE #44 — comentários estilo Instagram na capa do quiz. SÓ comentários REAIS e autorizados (print/DM/post de verdade).
+     Formato: [{ user:'Nome', text:'...', time:'3 h', likes:12, replies:[{ user:'Nome', text:'...', time:'2 h', likes:3, owner:true }] }] */
+  comentarios: [],
+
+  /* #42 — caso da Carla (contadora) abaixo do botão da tela "você não está sozinha". Foto enviada pelo dono (13/12). Texto escrito por mim, sem número nem prazo: conferir com a Carla. */
+  depoCarla: { nome: 'Carla', profissao: 'contadora', texto: 'Carla, contadora, passa o dia todo sentada. Esse é o antes e depois dela com o nosso método: o bumbum que estava "desligado" voltou a aparecer, de perfil.', img: '/assets/img/quiz/carla.webp' },
 
   coupons: {
-    metade: { code: 'METADE', pct: 50, hours: 24 },  // saída (viu o preço e saiu)
+    metade: { code: 'METADE', pct: 50, hours: 24, products: ['front'] },  // saída (viu o preço e saiu). Cakto: nome de cupom é ÚNICO na conta -> 1 cupom só, no produto front (vale p/ as 2 ofertas dele). Os outros produtos não usam cupom.
   },
 
   /* PENDENTE #18 — valores "de" (ancoragem) dos bônus. Placeholder até você definir. */

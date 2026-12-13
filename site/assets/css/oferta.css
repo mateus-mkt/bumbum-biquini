@@ -49,7 +49,8 @@
 .vagas-note { font-size: 13px; color: var(--red); font-weight: 700; margin: 12px 0 0; }
 .seal { width: 118px; height: 118px; margin: 0 auto 14px; border-radius: 50%; background: radial-gradient(circle, #FFE07A, #E9B536); border: 5px dashed #fff; outline: 4px solid #E9B536; display: flex; flex-direction: column; justify-content: center; font: 900 40px/0.9 var(--font-h); color: var(--navy); }
 .seal small { font-size: 14px; letter-spacing: .1em; }
-.refs .pend-box { min-height: 110px; }
+.ref-list { margin: 12px 0; padding-left: 20px; text-align: left; line-height: 1.45; color: var(--muted, #5b6672); }
+.ref-list li { margin-bottom: 8px; }
 .sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(245, 239, 231, .96) 30%); }
 .sticky-cta .btn { max-width: 460px; margin: 0 auto; min-height: 54px; font-size: 16px; }
 .closed { padding: 30px 0; background: var(--sand); }

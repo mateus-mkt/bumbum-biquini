@@ -71,3 +71,13 @@
 .depo-h { margin: 0 0 10px; font: 800 14px var(--font-h); color: var(--navy); text-align: center; }
 .depo-img { display: block; width: 100%; border-radius: 12px; min-height: 150px; }
 .depo-t { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
+
+/* comentários estilo Instagram (capa) */
+.ig-comments { margin: 18px 0 0; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 16px; text-align: left; }
+.ig-h { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); text-align: center; }
+.ig-c { display: flex; gap: 10px; margin: 0 0 12px; font-size: 14px; line-height: 1.35; }
+.ig-sub { margin-left: 42px; }
+.ig-av { flex: 0 0 32px; height: 32px; border-radius: 50%; background: #F4D9C6; color: #7A4A2A; display: flex; align-items: center; justify-content: center; font: 800 14px var(--font-h); }
+.ig-own { background: #1B1B1B; color: #FFE7A8; }
+.ig-b small { color: var(--muted); font-size: 12px; }
+.ig-pend { min-height: 90px; margin-top: 18px; }
