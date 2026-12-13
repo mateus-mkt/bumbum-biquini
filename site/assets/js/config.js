@@ -26,6 +26,9 @@ export const CONFIG = {
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47 },  installments: 6 },
   },
 
+  /* PENDENTE #42 — caso real da Carla (contadora) abaixo do botão da tela "você não está sozinha". Vazio = molde marcado pendente. */
+  depoCarla: { nome: 'Carla', profissao: 'contadora', texto: '', img: '' },
+
   coupons: {
     metade: { code: 'METADE', pct: 50, hours: 24 },  // saída (viu o preço e saiu)
   },

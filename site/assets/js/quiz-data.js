@@ -11,6 +11,19 @@ import { provasStrip, provasDe } from './provas.js';
 const brl = v => (v == null ? 'R$ ??' : 'R$' + v);
 const A = CONFIG.ancoragem;
 
+
+/* Prova social abaixo do botão da tela "você não está sozinha" (PENDENTE #42: caso real da Carla + antes/depois).
+   Sem texto/imagem em CONFIG.depoCarla, mostra o molde marcado como pendente (nada inventado como real). */
+function depoCarla() {
+  const d = CONFIG.depoCarla || {};
+  const nome = d.nome || 'Carla', prof = d.profissao || 'contadora';
+  const media = d.img
+    ? `<img class="depo-img" src="${d.img}" alt="Antes e depois da ${nome}" loading="lazy" decoding="async">`
+    : `<div class="pend pend-box depo-img" data-pend="42"><span class="pend-tag">PENDENTE #42 — foto/gif antes × depois da ${nome}</span>[ANTES / DEPOIS]</div>`;
+  const texto = d.texto || `${nome}, ${prof}, passa o dia todo sentada. Depois do nosso método, ela <span class="pend-inline" data-pend="42">[resultado real da ${nome}]</span>.`;
+  return `<div class="depo"><p class="depo-h">Quem também passa o dia sentada:</p>${media}<p class="depo-t">${texto}</p></div>`;
+}
+
 export const SCREENS = [
   /* ---------- 1. ABERTURA (renderizada à parte: capa com ângulo) ---------- */
   { id: 'capa', type: 'cover' },
@@ -23,7 +36,8 @@ export const SCREENS = [
   { id: 'sozinha', type: 'info', html: r => `<div class="info-ico">🫂</div>
       <h2>Você <mark>não está sozinha.</mark></h2>
       <p>${r.horas === '<4' ? 'Mesmo com menos horas sentada, o' : 'Passar ' + ({ '4-6': 'de 4 a 6 horas', '6-8': 'de 6 a 8 horas', '8+': 'mais de 8 horas' }[r.horas] || 'horas') + ' sentada por dia é a rotina de quase toda mulher que trabalha, dirige e cuida da casa. E o'} seu bumbum paga essa conta <b>calado</b>.</p>
-      <p>Não é preguiça. Não é falta de força de vontade. <b>É o músculo que desligou.</b></p>`, cta: 'Entendi, quero continuar' },
+      <p>Não é preguiça. Não é falta de força de vontade. <b>É o músculo que desligou.</b></p>`, cta: 'Entendi, quero continuar',
+    below: () => depoCarla() },
   { id: 'filhos', type: 'single', q: 'Você tem filhos?',
     options: [['nao', '🙋‍♀️', 'Não tenho'], ['maiores', '👧', 'Tenho, já estão maiores'], ['pequeno', '👶', 'Tenho filho pequeno'], ['recente', '🍼', 'Tive bebê há menos de 6 meses']] },
 
@@ -31,18 +45,23 @@ export const SCREENS = [
   { id: 'nome', type: 'name', q: 'Como posso te chamar?', sub: 'Seu resultado vai sair no seu nome.' },
 
   /* ---------- 4. MINI VSL 1 — o ritual ---------- */
+  { id: 'compromisso', type: 'single', q: '{nome}, você se compromete a <mark>assistir 1 minutinho</mark> e me dar uma resposta sincera?',
+    sub: 'No próximo vídeo você vai descobrir:<br>✓ por que o agachamento nunca acordou o seu bumbum<br>✓ o movimento de 7 minutos, feito na cama<br>✓ o que muda no dia 3, no dia 7 e no dia 21',
+    options: [['sim', '🤝', 'Eu me comprometo'], ['olhar', '👀', 'Vou só dar uma olhada rápida']] },
   { id: 'vsl1', type: 'video', video: 'vsl1', q: '{nome}, não precisa fazer agora. <mark>Só olha.</mark>',
     sub: 'Em 1 minuto você entende por que o agachamento nunca funcionou pra você.', cta: 'Continuar meu teste', label: 'Mini VSL 1 · o ritual (~1 min, 9:16)' },
 
   /* ---------- 5. SINAIS DO DIA A DIA ---------- */
-  { id: 'escada', type: 'single', q: 'Quando você sobe uma escada, sente mais…', photo: '/assets/img/quiz/escada.webp', imgLabel: 'Mulher subindo escada de jeans',
-    options: [['coxa', '🦵', 'A coxa queimando'], ['igual', '🤷‍♀️', 'Os dois igual'], ['nada', '😶', 'Não sinto nada atrás'], ['nunca', '🤔', 'Nunca reparei']] },
-  { id: 'agacha', type: 'single', q: 'No agachamento, <mark>onde arde</mark>?',
+  { id: 'escada', type: 'single', q: 'De costas, subindo a escada de jeans, <mark>o que a sua calça mostra</mark>?', photo: '/assets/img/quiz/escada.webp', imgLabel: 'Mulher subindo escada de jeans',
+    options: [['coxa', '🦵', 'Só a coxa aparece, o bumbum some'], ['igual', '👖', 'Sobra tecido, fica sem forma'], ['nada', '🫥', 'Não mostra volume nenhum'], ['nunca', '🤔', 'Nunca reparei']] },
+  { id: 'treina', type: 'single', q: 'Você treina hoje?', sub: 'Pra eu adaptar o seu ritual.',
+    options: [['regular', '🏋️‍♀️', 'Treino 3x ou mais por semana'], ['asvezes', '🚶‍♀️', 'Treino às vezes'], ['nao', '🛋️', 'Não treino']] },
+  { id: 'agacha', type: 'single', cond: r => r.treina !== 'nao', q: 'No agachamento, <mark>onde arde</mark>?',
     options: [['coxa', '🔥', 'Na frente da coxa'], ['joelho', '🦿', 'No joelho'], ['poucobumbum', '🍑', 'Um pouquinho no bumbum'], ['naofaco', '🙅‍♀️', 'Não faço agachamento']] },
 
   /* ---------- 6. ONDE INCOMODA ---------- */
-  { id: 'formato', type: 'single', q: 'Como você descreveria o seu bumbum hoje?', photo: '/assets/img/quiz/silhueta.webp', imgLabel: 'Mulher de perfil olhando pela janela',
-    options: [['caido', '⬇️', 'Caído'], ['achatado', '➖', 'Achatado / reto'], ['quadrado', '⬜', '"Quadrado"'], ['semvolume', '🫥', 'Sem volume nenhum']] },
+  { id: 'formato', type: 'single', q: 'Qual formato é mais parecido com o <mark>seu bumbum hoje</mark>?', lock: '🔒 Responda o teste e receba o seu ritual de 21 dias no seu nome', gridPend: 43,
+    options: [['caido', '⬇️', 'Caído', '/assets/img/quiz/formato-caido.svg'], ['achatado', '➖', 'Achatado / reto', '/assets/img/quiz/formato-achatado.svg'], ['quadrado', '⬜', '"Quadrado"', '/assets/img/quiz/formato-quadrado.svg'], ['semvolume', '🫥', 'Sem volume nenhum', '/assets/img/quiz/formato-semvolume.svg']] },
   { id: 'calca', type: 'single', q: 'E na calça jeans ou na legging?',
     options: [['sobra', '👖', 'Sobra tecido atrás'], ['semforma', '😕', 'Fica sem forma nenhuma'], ['evito', '🙈', 'Evito roupa justa'], ['blusa', '👚', 'Uso blusa comprida pra esconder']] },
   { id: 'biquini', type: 'single', q: 'E de biquíni?', photo: '/assets/img/quiz/canga.webp', imgLabel: 'Mulher de costas na praia com canga amarrada',
@@ -52,7 +71,7 @@ export const SCREENS = [
   { id: 'quebra', type: 'info', html: r => `<div class="info-ico">😴</div>
       <h2>{nome}, seu bumbum <mark>não sumiu</mark>.<br>Ele está <span class="red">DORMINDO.</span></h2>
       <p>Você passa <b>{horasTxt}</b> sentada por dia. Tempo demais em cima dele. O músculo <b>desligou</b>.</p>
-      <p>E com ele desligado, todo agachamento que você fez foi pra… <b>coxa</b>. Por isso ela cresce e o bumbum não.</p>
+      <p>${r.treina === 'nao' ? 'E com ele desligado, qualquer agachamento que você fizesse iria pra… <b>coxa</b>.' : 'E com ele desligado, todo agachamento que você fez foi pra… <b>coxa</b>. Por isso ela cresce e o bumbum não.'}</p>
       <p><b>Todas as vezes que você amarrou a canga, puxou a blusa pra baixo ou pediu pra apagar a luz</b>, não era o seu corpo que estava errado. Era um músculo dormindo.</p>
       <div class="analogy">Seu bumbum virou o <b>funcionário que dorme no expediente</b> — e a coxa faz o trabalho dele.</div>`, cta: 'Faz todo sentido. Continuar' },
 
@@ -80,7 +99,7 @@ export const SCREENS = [
       <p class="big">7 minutos na cama, antes de levantar: <b class="green">sem academia, sem creme, sem dieta.</b></p>`, cta: 'Quero saber como' },
 
   /* ---------- 9. OBJEÇÕES ---------- */
-  { id: 'obj_agacha', type: 'single', q: '“Mas eu já faço agachamento…”', sub: 'Qual é a sua?',
+  { id: 'obj_agacha', type: 'single', cond: r => r.treina !== 'nao', q: '“Mas eu já faço agachamento…”', sub: 'Qual é a sua?',
     options: [['coxa', '😤', 'Faço, e só a coxa cresce'], ['asvezes', '🙃', 'Faço de vez em quando'], ['parei', '😮‍💨', 'Parei porque não via resultado'], ['nunca', '🆕', 'Nunca fiz direito']] },
   { id: 'tempo', type: 'single', q: 'Quanto tempo livre você tem por dia, de verdade?',
     options: [['zero', '⏳', 'Quase nenhum'], ['15', '⏱️', 'Uns 15 minutos'], ['30', '🕐', 'Uns 30 minutos'], ['1h', '🕒', '1 hora ou mais']], after: 'Perfeito: o ritual leva <b>7 minutos</b> e você faz <b>antes de levantar da cama</b>. Não precisa de tempo extra.' },
@@ -102,7 +121,7 @@ export const SCREENS = [
       <h2>Daqui a 21 dias, {nome}, <mark>pode ser você</mark></h2>
       <p>${dores(r)[0].quiz}</p>
       ${provasStrip({ place: 'prova2', badge: true })}`, cta: 'Quero ser a próxima →' },
-  { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:',
+  { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:', lock: '✅🔓 Seu ritual está pronto e prestes a ser liberado!',
     options: [['amanha', '😍', 'Topo! Começo amanhã cedo'], ['hoje', '🤩', 'Topo, quero começar hoje'], ['duvida', '🙂', 'Topo, mas ainda tenho dúvidas']] },
 
   /* ---------- Teste D: captura WhatsApp ---------- */
@@ -115,6 +134,6 @@ export const SCREENS = [
 /* rótulos legíveis p/ personalização */
 export const LABELS = {
   horas: { '<4': 'menos de 4 horas', '4-6': 'de 4 a 6 horas', '6-8': 'de 6 a 8 horas', '8+': 'mais de 8 horas' },
-  escada: { coxa: 'sente a coxa queimar na escada', igual: 'sente coxa e bumbum igual na escada', nada: 'não sente nada atrás na escada', nunca: 'nunca reparou o bumbum trabalhando' },
+  escada: { coxa: 've só a coxa aparecer e o bumbum sumir na calça', igual: 'vê a calça sobrando atrás, sem forma', nada: 'não vê volume nenhum atrás', nunca: 'nunca reparou como o bumbum aparece na calça' },
   formato: { caido: 'caído', achatado: 'achatado', quadrado: '"quadrado"', semvolume: 'sem volume' },
 };

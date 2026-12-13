@@ -91,7 +91,11 @@ const RENDER = {
   },
 
   single(s) {
-    root.innerHTML = head(s) + img(s) + `<div class="opts">${s.options.map(([v, e, l]) => `<button class="opt" data-v="${v}"><span class="e">${e}</span><span>${l}</span></button>`).join('')}</div><div class="after hidden"></div>`;
+    const grid = s.options.some(o => o[3]);   // 4º item = imagem: opções viram fotos clicáveis (grade 2×2)
+    const btn = ([v, e, l, im]) => im
+      ? `<button class="opt has-img" data-v="${v}"><img src="${im}" alt="${esc(l)}" width="160" height="200" decoding="async"><span>${l}</span></button>`
+      : `<button class="opt" data-v="${v}"><span class="e">${e}</span><span>${l}</span></button>`;
+    root.innerHTML = head(s) + img(s) + `<div class="opts${grid ? ' grid' : ''}"${grid && s.gridPend ? ` data-pend="${s.gridPend}"` : ''}>${s.options.map(btn).join('')}</div>${grid && s.gridPend ? `<p class="small muted center pend-inline" data-pend="${s.gridPend}">[PENDENTE #${s.gridPend} — ilustração provisória: trocar por 4 fotos reais, sem rosto]</p>` : ''}<div class="after hidden"></div>`;
     root.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (root.dataset.locked) return; root.dataset.locked = 1;
       b.classList.add('sel'); answer(s, b.dataset.v);
@@ -118,7 +122,7 @@ const RENDER = {
   },
 
   info(s) {
-    root.innerHTML = `<div class="info">${fill(s.html(S.r))}</div><button class="btn" id="cont">${s.cta || 'Continuar'}</button>`;
+    root.innerHTML = `<div class="info">${fill(s.html(S.r))}</div><button class="btn" id="cont">${s.cta || 'Continuar'}</button>${s.below ? fill(s.below(S.r)) : ''}`;
     $('#cont').onclick = next;
   },
 
@@ -195,7 +199,7 @@ const RENDER = {
   },
 };
 
-function head(s) { return `<h2 class="q">${fill(s.q)}</h2>${s.sub ? `<p class="sub">${fill(s.sub)}</p>` : ''}`; }
+function head(s) { return `${s.lock ? `<p class="lock">${s.lock}</p>` : ''}<h2 class="q">${fill(s.q)}</h2>${s.sub ? `<p class="sub">${fill(s.sub)}</p>` : ''}`; }
 function img(s) {
   if (s.photo) return `<img class="q-photo" src="${s.photo}" alt="${esc(s.imgLabel || '')}" width="720" height="540" decoding="async">`;
   return s.img ? `<div class="pend pend-box q-img sensitive" data-pend="${s.img}"><span class="pend-tag">PENDENTE #${s.img} — ${s.imgLabel}</span>${s.imgLabel}</div>` : '';

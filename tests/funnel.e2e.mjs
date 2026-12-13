@@ -332,6 +332,22 @@ async function scenarioSaida() {
   ok((await p.textContent('#exit-yes')).includes('50%') && await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), '?exit=1 abre o popup de 50% direto (revisão)');
   await p.context().close();
 
+  /* ajustes do quiz: quem não treina pula o agachamento; formato vira 4 fotos; card da Carla abaixo do botão */
+  p = await newPage();
+  await p.goto(`${BASE}/`);
+  const r = await p.evaluate(async () => {
+    const m = await import('/assets/js/quiz-data.js');
+    const by = id => m.SCREENS.find(x => x.id === id);
+    return { treinaNao: ['agacha', 'obj_agacha'].map(id => by(id).cond({ treina: 'nao' })), treinaSim: ['agacha', 'obj_agacha'].map(id => by(id).cond({ treina: 'regular' })),
+      treinaAntes: m.SCREENS.findIndex(x => x.id === 'treina') < m.SCREENS.findIndex(x => x.id === 'agacha'),
+      formatoImgs: by('formato').options.filter(o => o[3]).length, carla: !!by('sozinha').below, espelho: !!by('espelho') };
+  });
+  ok(r.treinaNao.every(x => x === false) && r.treinaSim.every(x => x === true) && r.treinaAntes, 'pergunta "você treina?" vem antes; quem não treina pula o agachamento');
+  ok(r.formatoImgs === 4, 'formato do bumbum: 4 opções com foto/ilustração');
+  ok(r.carla && !r.espelho, 'tela "não está sozinha" tem card de prova abaixo do botão; sem tela do espelho');
+  { const q = await p.request.get(`${BASE}/assets/vendor/mediapipe/vision_bundle.js`); ok(q.status() === 404 || !(q.headers()['content-type'] || '').includes('javascript'), 'MediaPipe/espelho não é mais servido'); }
+  await p.context().close();
+
   p = await newPage();
   for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/downsell/', '/obrigado/', '/app/']) {
     await p.goto(BASE + u);

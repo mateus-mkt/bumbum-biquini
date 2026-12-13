@@ -70,6 +70,8 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #38 | **Revisão profissional** do ritual (`assets/js/ritual-data.js`), do cardápio/lista e do protocolo da barriga. Escrito pela equipe com movimentos de baixo impacto e comida de mercado | App | ⬜ antes de escalar |
 | #40 | Copy de pós-venda (WhatsApp + e-mail por evento) | `docs/pos-venda.md` | ✅ escrita, revisar e subir no n8n |
 | #41 | Vídeo curto do popup de saída 50% (30–60 s, 9:16: "espera, metade do preço só agora") | Oferta, popup | vturb, 9:16 | `videos.popup.vturbId` (mesma conta) + `pitchSeconds` | 🟦 mock |
+| #42 | Caso real da **Carla (contadora, passa o dia sentada)**: texto do resultado + foto/gif antes × depois | Quiz, tela "Você não está sozinha", abaixo do botão | texto curto + imagem 4:3 ou gif | `config.depoCarla = {nome, profissao, texto, img}` | 🟦 molde marcado |
+| #43 | **4 fotos do formato do bumbum** (caído, achatado, quadrado, sem volume), de perfil, sem rosto | Quiz, pergunta "Qual formato é mais parecido com o seu" | 4 imagens 4:5 | `assets/img/quiz/formato-*.svg` (hoje ilustração provisória) → trocar os arquivos ou apontar em `quiz-data.js` | 🟦 ilustração provisória |
 
 ## Deploy
 
