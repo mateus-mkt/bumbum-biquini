@@ -70,7 +70,7 @@ Ordem (VTurb Padrão 18): connect rate → play rate (piso 60–70%) → retenç
 
 ## Resultado do piloto de voz (13/12)
 
-Projeto "Efeito Biquíni · Piloto de voz" no gerador: ficha da Bia (fit, roupa de academia, versão 4), cena base (canto de treino em casa, plano da coxa para cima) e 3 clipes de 8 s aprovados pelo dono (VSL1 abertura A, T1, T2). Custo total do piloto: US$1,05 (ficha, 2 versões extras da ficha, imagem base, 4 clipes incluindo 1 regeneração).
+Projeto "Efeito Biquíni · Piloto de voz" no gerador: ficha da Bia (fit, roupa de academia, versão 4), cena base (canto de treino em casa, plano da coxa para cima) e 3 clipes de 8 s aprovados pelo dono (VSL1 abertura A, T1, T2). Custo total do piloto: US$1,85 (ficha, 2 versões extras da ficha, imagem base, 4 clipes de 8 s incluindo 1 regeneração).
 
 - Voz consistente entre os 3 clipes, boa sincronia labial, sem fala inventada (avaliação do dono ao assistir; a IA não ouve o áudio).
 - Problema: ênfase estranha em "dormindo" ("dor-MINDO"). Corrigido regerando com "ritmo casual, sem ênfase nem sílaba esticada" no prompt. Repetir essa instrução nos próximos prompts.
