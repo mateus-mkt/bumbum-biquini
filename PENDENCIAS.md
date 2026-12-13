@@ -27,7 +27,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
-| #9 | Logo / identidade | Cabeçalho do quiz e do app | SVG | `assets/img/icon.svg` + `.logo` (ícone pêssego + nome) | ✅ feito (13/12), trocar quando houver logo definitiva |
+| #9 | Logo / identidade | Cabeçalho do quiz e do app, favicon, ícone do app instalado | PNG | `assets/img/logo-mark.png` (pêssego do cabeçalho), `icon-192/512/maskable-512.png` (favicon + PWA) | ✅ **logo nova do Gemini aplicada (13/12)**, recortada de uma imagem pequena (~3× ampliada): se quiser nitidez em tamanho grande, peça versão em alta resolução/SVG. Originais em `logo-efeito-biquini/` |
 | #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `assets/img/mockup-app.webp` (screenshot real do `/app/` em moldura de celular) | ✅ feito (13/12) |
 | #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta (bônus), upsell, downsell | 4:3 | `assets/img/capa-*.webp` (geradas no estilo da marca, sem foto) | ✅ feito (13/12), podem ser trocadas por arte do designer |
 | #12 | Ilustrações das perguntas | Quiz | 4:3, sem close | `quiz-data.js` (`photo` = foto pronta em `assets/img/quiz/`, `img` = mock) | ✅ escada, formato (silhueta) e biquíni (canga na praia) no ar (12/12) |
