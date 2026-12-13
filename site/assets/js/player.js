@@ -16,6 +16,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = 
     if (!state.pitched && t >= v.pitchSeconds) { state.pitched = true; emit('vsl_pitch'); onPitch && onPitch(); }
   };
 
+  if (v.src && !fast) return mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd });   // vídeo próprio (?fast = QA/e2e, usa a simulação)
   if (v.vturbId && CONFIG.videos.vturbAccount) return mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd });
 
   /* ---------- MOCK ---------- */
@@ -51,6 +52,24 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = 
   const destroy = () => { clearInterval(timer); state.playing = false; el.innerHTML = ''; };
   if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === 0) play(); }, 0);   // autoplay
   return { play, pause, destroy, state };
+}
+
+/* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
+   <video> nativo, 9:16, sem barra de progresso/seek (estilo VSL). Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
+function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd }) {
+  el.innerHTML = `<div class="native-player"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span></div>`;
+  const box = el.querySelector('.native-player');
+  const video = el.querySelector('video');
+  const dur = () => (isFinite(video.duration) && video.duration) || v.mockSeconds;
+  video.addEventListener('play', () => { state.playing = true; box.classList.remove('paused'); emit('vsl_play'); onPlay && onPlay(); });
+  video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; box.classList.add('paused'); emit('vsl_pause'); onPause && onPause(); });
+  video.addEventListener('timeupdate', () => tick(video.currentTime, dur()));
+  video.addEventListener('ended', () => { state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
+  box.addEventListener('click', () => { if (el.querySelector('.snd-badge')) return; video.paused ? video.play().catch(() => {}) : video.pause(); });
+  if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit);
+  else box.classList.add('paused');
+  const destroy = () => { try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {} state.playing = false; el.innerHTML = ''; };
+  return { state, destroy, play: () => video.play().catch(() => {}), pause: () => video.pause() };
 }
 
 /* ---------- VTURB (smartplayer v4) ----------

@@ -9,7 +9,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
-| #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | vturb, 9:16, locução humana | `config.videos.vturbAccount` + `videos.vsl1.vturbId` + `pitchSeconds` | 🟦 mock |
+| #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | 9:16, apresentadora IA (Bia), lead A | ✅ **no ar com vídeo próprio (13/12)**: `site/assets/video/vsl1.mp4` (68 s, 4,8 MB) + pôster, via `config.videos.vsl1.src` (sem vturb; mesmos eventos `vsl_*`, pitch em 61 s = CTA). Roteiro/produção em `docs/vsl/`. Só a lead A; testes A/B de lead ficam pra depois. Trocar o vídeo = sobrescrever o mp4 (cache 1 dia). Para voltar ao vturb: esvaziar `src` e preencher `vturbId` |
 | #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
 | #3 | ~~Miniatura de pausa "20% de desconto"~~ | — | ❌ removida a pedido (13/12): popup de saída é só 50% (voltar ou 60 s parado) | — | ❌ |
 | #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.src` | 🟦 opcional: o app já guia por voz + ilustração (ver #39) |
