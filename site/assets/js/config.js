@@ -72,7 +72,7 @@ export const CONFIG = {
   satisfacao: null,      // PENDENTE #6 — % real do beta. null = esconde
 
   /* ---------- Ancoragem (PENDENTE #17) ---------- */
-  ancoragem: { academiaMes: 110, creme: 110, clinica: null },   // R$ (13/12, ver PENDENCIAS #17: fontes e ressalvas). null = mostra "R$ ??"
+  ancoragem: { academiaMes: 110, creme: 110, clinica: 5000 },   // R$ (13/12; clínica = número dado pelo dono, R$ 5.000; academia/creme: ver PENDENCIAS #17). null = mostra "R$ ??"
 
   /* ---------- Vídeos (vturb). id vazio = player MOCK ---------- */
   videos: {

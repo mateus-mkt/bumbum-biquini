@@ -244,11 +244,15 @@ async function scenarioCakto() {
   await p.waitForSelector('#cta-top .cta');
   const url = await p.evaluate(async () => {
     const cfg = await import('/assets/js/config.js');
-    cfg.CONFIG.checkout.links.cakto.front['37'] = 'https://pay.cakto.com.br/TESTE01';
     sessionStorage.setItem('eb_ck', 'cakto');
     const ck = await import('/assets/js/checkout.js');
-    return { plain: ck.buildCheckoutUrl('front', {}), coupon: ck.buildCheckoutUrl('front', { coupon: 'METADE' }), vid: localStorage.getItem('eb_vid') };
+    // config real guarda só o ID da oferta: tem que virar link completo (bug 13/12: virava URL relativa → tela inicial)
+    const real = { '37': ck.buildCheckoutUrl('front', {}), id: cfg.CONFIG.checkout.links.cakto.front['37'] };
+    cfg.CONFIG.checkout.links.cakto.front['37'] = 'https://pay.cakto.com.br/TESTE01';
+    return { real, plain: ck.buildCheckoutUrl('front', {}), coupon: ck.buildCheckoutUrl('front', { coupon: 'METADE' }), vid: localStorage.getItem('eb_vid') };
   });
+  ok(url.real['37'].startsWith('https://pay.cakto.com.br/' + url.real.id + '?'), 'ID da oferta no config vira https://pay.cakto.com.br/<ID> (não relativo)');
+  ok(!/[?&](ck|debug)=/.test(url.real['37']), 'flags de dev não vão pro checkout externo');
   const u = new URL(url.coupon);
   ok(u.origin === 'https://pay.cakto.com.br' && u.pathname === '/TESTE01', 'link Cakto usa pay.cakto.com.br/<oferta>');
   ok(u.searchParams.get('coupon') === 'METADE', 'cupom vai em ?coupon= (art. 61 da central Cakto)');

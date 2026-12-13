@@ -33,7 +33,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
    [{ user, text, time, likes, replies: [{ user, text, time, likes, owner }] }]. Vazio = caixa marcada como pendente. */
 function comentarios() {
   const L = CONFIG.comentarios || [];
-  if (!L.length) return `<div class="pend pend-box ig-pend" data-pend="44"><span class="pend-tag">PENDENTE #44 — comentários reais estilo Instagram (CONFIG.comentarios)</span>comentários</div>`;
+  if (!L.length) return '';   // PENDENTE #44: sem comentários reais, o bloco não aparece
   const one = (c, sub) => `<div class="ig-c${sub ? ' ig-sub' : ''}"><span class="ig-av${c.owner ? ' ig-own' : ''}">${esc((c.user || '?').charAt(0).toUpperCase())}</span><div class="ig-b"><div><b>${esc(c.user)}</b> <span>${esc(c.text)}</span></div><small>${esc(c.time || '')}${c.likes ? ` · ${c.likes} curtida${c.likes > 1 ? 's' : ''}` : ''}</small></div></div>${(c.replies || []).map(r => one(r, true)).join('')}`;
   return `<div class="ig-comments"><p class="ig-h"><b>${L.length} comentários</b> · veja o que estão dizendo</p>${L.map(c => one(c)).join('')}</div>`;
 }

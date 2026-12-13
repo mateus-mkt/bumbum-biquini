@@ -31,8 +31,10 @@ export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
   const a = getAttribution();
   if (pf === 'none') return '';
   if (pf === 'mock') return decorate('/checkout-mock/', { p: product, arm, coupon, from: source });
-  const base = (CONFIG.checkout.links[pf] || {})[product]?.[arm];
+  let base = (CONFIG.checkout.links[pf] || {})[product]?.[arm];
   if (!base) { console.error('[checkout] link ausente', pf, product, arm, '— PENDENTE #15'); return ''; }
+  // Cakto: o config guarda só o ID da oferta (ex.: 3e5gaxo) → link completo pay.cakto.com.br/<ID>
+  if (pf === 'cakto' && !/^https?:\/\//.test(base)) base = 'https://pay.cakto.com.br/' + base;
   const extra = {};
   // src/sck: Hotmart/Kiwify usam p/ atribuição; xcod (Hotmart) carrega o visitor_id → volta no postback
   extra.src = a.src || a.utm_source || 'direct';
