@@ -29,6 +29,12 @@ let fails = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '✅' : '❌'} ${msg}`); if (!cond) fails++; };
 const events = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_events') || '[]'));
 const outbox = p => p.evaluate(() => JSON.parse(localStorage.getItem('eb_outbox') || '[]'));
+/* ?unlock= só existe em localhost; em produção (smoke) libera gravando o acesso como o app grava (eb_ent) */
+const liberar = (p, produto) => p.evaluate(prod => {
+  const e = JSON.parse(localStorage.getItem('eb_ent') || 'null') || { products: {}, startedAt: null };
+  e.products[prod] = { at: new Date().toISOString(), method: 'test' };
+  localStorage.setItem('eb_ent', JSON.stringify(e));
+}, produto);
 const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); } };
 
 const browser = await chromium.launch();
@@ -412,12 +418,14 @@ async function scenarioApp() {
   ok((await p.$$('.asc')).length === 1, 'dia 3: banner do Acelerador aparece');
 
   await p.goto(`${BASE}/app/?dia=7`);
+  await p.waitForSelector('.asc.big', { timeout: 10000 }).catch(() => {});
   ok((await p.$$('.asc.big[data-asc="acelerador"]')).length === 1, 'dia 7: card grande do Acelerador');
   await p.click('[data-tab="prato"]');
   await p.waitForSelector('[data-buy="acelerador"]');
   ok((await p.$$('[data-buy="lista"]')).length === 1, 'aba Prato trancada abre oferta do Acelerador com saída pra Lista');
 
-  await p.goto(`${BASE}/app/?unlock=acelerador&dia=4#prato/cardapio`);
+  await liberar(p, 'acelerador');
+  await p.goto(`${BASE}/app/?dia=4#prato/cardapio`);
   await p.waitForSelector('.dia.today .refeicao');
   ok((await p.$$('.refeicao')).length === 84, 'cardápio com 84 refeições (21 dias × 4)');
   ok((await p.textContent('.dia.today summary')).includes('Dia 4'), 'cardápio abre no dia do ritual');
@@ -431,7 +439,8 @@ async function scenarioApp() {
   await p.waitForSelector('.receita', { state: 'attached' });
   ok((await p.$$('.receita')).length === 10, '10 receitas (presente do Acelerador)');
 
-  await p.goto(`${BASE}/app/?unlock=barriga&dia=22#barriga`);
+  await liberar(p, 'barriga');
+  await p.goto(`${BASE}/app/?dia=22#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8 && (await p.$$('.dots.d14 i')).length === 14, 'Barriga: checklist de 8 hábitos e 14 dias');
   await shot(p, '14-app-barriga');
