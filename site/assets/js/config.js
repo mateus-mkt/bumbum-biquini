@@ -13,10 +13,11 @@ export const CONFIG = {
   /* strict = esconde slots sensíveis p/ revisão da Meta (antes/depois, fotos de corpo). */
   compliance: { strict: false },
 
-  /* ---------- Preço: Teste A R$37 × R$67 (braço sticky por visitante) ---------- */
+  /* ---------- Preço: braços R$37 × R$67 (sticky por visitante). Decisão 13/12: vender só a R$67 (peso 0 no braço 37).
+     Para voltar ao teste A/B: { '37': 50, '67': 50 }. ?arm=37 ainda força o braço 37 (QA). ---------- */
   ab: {
-    arms: { '37': 50, '67': 50 },            // peso de cada braço
-    defaultArm: '37',
+    arms: { '37': 0, '67': 100 },            // peso de cada braço
+    defaultArm: '67',
   },
 
   products: {
