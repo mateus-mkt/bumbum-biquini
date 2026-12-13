@@ -136,8 +136,8 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 Tabelas (Data tables): `EB · Config`, `EB · Visitantes`, `EB · Vendas`, `EB · Acessos`, `EB · Formulários`. `EB · Config` e `EB · Acessos` ainda não são usadas por nenhum workflow.
 
 **O que NÃO está feito (e por quê):**
-- Nada publicado: o webhook de produção só existe depois de publicar, então `CONFIG.n8n.*` segue vazio.
-- Sem Pixel/token do Efeito Biquíni: a instância só tem credenciais CAPI de outros negócios (Amar Saber, TT). Não foram reutilizadas.
+- **Publicados em 13/12** e `CONFIG.n8n.*` preenchido (menos `postback`). O token CAPI está dentro dos 2 nós HTTP (decisão do dono), não no repo.
+- Pixel `29533713639628194` configurado e validado com 1 PageView de teste (`events_received:1`); credenciais CAPI de outros negócios (Amar Saber, TT) não foram reutilizadas. A Meta avisou que `v21.0` está depreciada.
 - **E-mail de acesso (AWS SES) montado, não ligado.** O workflow da Cakto tem um ramo `Compra aprovada com e-mail?` → `Montar e-mail de acesso` → `Enviar acesso por AWS SES` (link `/app/?t=<pedido>`). Falta criar no n8n a credencial **AWS** chamada `AWS SES · Efeito Biquíni` (região `sa-east-1`; as chaves já existem no Easypanel, em `sites/case-salao-app`: `SES_ACCESS_KEY_ID` e `SES_SECRET_ACCESS_KEY`; o n8n MCP não cria credencial). Remetente padrão `Efeito Biquíni <acesso@msg.automato.pro>` (domínio verificado no SES; trocar quando houver domínio próprio, #21). O envio real a partir do n8n não foi testado; um e-mail de teste com o mesmo HTML saiu direto pelo SES e foi aceito. Reenvio do mesmo webhook pela Cakto pode mandar o e-mail 2x (mesmo link, sem dano).
 - Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados.
 - Sem validação por assinatura HMAC (`X-Cakto-Signature`); só o `secret` do corpo.

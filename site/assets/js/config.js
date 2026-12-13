@@ -96,8 +96,8 @@ export const CONFIG = {
 
   /* ---------- Rastreamento ---------- */
   tracking: {
-    mode: 'mock',          // 'mock' = nada externo carrega, tudo vai pro log/painel | 'live' = liga os destinos com ID
-    meta:    { pixelId: '' },                        // PENDENTE #22
+    mode: 'live',          // 'mock' = nada externo carrega, tudo vai pro log/painel | 'live' = liga os destinos com ID (ligado em 13/12: Pixel + PostHog + n8n/CAPI)
+    meta:    { pixelId: '29533713639628194' },       // Pixel do Efeito Biquíni (não validado no Gerenciador; a CAPI aceitou o ID+token em 13/12)
     gtm:     { id: '' },                             // PENDENTE #24
     posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ Efeito Biquíni em 13/12; chave pública). Só envia com mode:'live'
     clarity: { id: '' },                             // PENDENTE #26
@@ -115,12 +115,12 @@ export const CONFIG = {
 
   /* ---------- n8n (PENDENTE #23/#28) ---------- */
   n8n: {
-    events:   '',   // webhook eventos server-side (→ Meta CAPI, PostHog server, planilha)
-    lead:     '',   // webhook lead (Teste D: WhatsApp no quiz)
+    events:   'https://n8n.automato.pro/webhook/eb-events',   // webhook eventos server-side (→ Meta CAPI, PostHog server, planilha)
+    lead:     'https://n8n.automato.pro/webhook/eb-form',   // webhook lead (Teste D: WhatsApp no quiz)
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
-    whatsapp: '',   // webhook opt-in "receber meu ritual no WhatsApp"
-    acesso:   '',   // GET ?t=TOKEN → {ok, products[], startedAt, nome}. Vazio = token mock (base64). PENDENTE #36
-    relato:   '',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
+    whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"
+    acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?t=TOKEN → {ok, products[], startedAt, nome}. Vazio = token mock (base64). PENDENTE #36
+    relato:   'https://n8n.automato.pro/webhook/eb-form',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },
 
   /* ---------- Contato / empresa ---------- */

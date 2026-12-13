@@ -37,7 +37,26 @@ delete ctxOpts.defaultBrowserType;
 
 async function newPage() {
   const ctx = await browser.newContext(ctxOpts);
+  /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
+  await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com/, r => r.abort());
+  const ext = [];
+  await ctx.route('https://n8n.automato.pro/webhook/**', async r => {
+    const u = new URL(r.request().url());
+    ext.push({ path: u.pathname, t: u.searchParams.get('t'), body: r.request().postData() || '' });
+    const cors = { 'access-control-allow-origin': '*' };
+    if (u.pathname.endsWith('/eb-acesso')) {
+      const t = u.searchParams.get('t') || '';
+      let resp = { ok: false };
+      if (t === 'pedido-teste') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
+      else {   // token do checkout simulado (base64 de {p,s,n}): o n8n real devolveria o que a venda guardou
+        try { const j = JSON.parse(Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()); if (Array.isArray(j.p)) resp = { ok: true, products: j.p, startedAt: j.s, nome: j.n }; } catch (e) { /* inválido */ }
+      }
+      return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
+    }
+    return r.fulfill({ status: 204, headers: cors });
+  });
   const p = await ctx.newPage();
+  p.ext = ext;
   p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) p.errors.push(m.text()); });
@@ -129,6 +148,7 @@ async function scenarioQuiz() {
   const ob = await outbox(p);
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'InitiateCheckout' && o.payload.call[3].eventID === cta.event_id), 'Pixel: InitiateCheckout com eventID do clique');
   ok(ob.some(o => o.dest === 'capi_n8n' && o.payload.event_name === 'InitiateCheckout' && o.payload.event_id === cta.event_id), 'CAPI (n8n): InitiateCheckout com o mesmo event_id');
+  ok(p.ext.some(x => x.path.endsWith('/eb-events') && x.body.includes(cta.event_id)), 'evento do clique chegou no endpoint eb-events (interceptado)');
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'ViewContent'), 'Pixel: ViewContent na oferta');
 
   await p.goBack();
@@ -189,7 +209,8 @@ async function scenarioCheckout() {
   await p.waitForURL(/\/app\//);
   await p.waitForSelector('#start');
   ok((await p.$eval('#demo', e => e.classList.contains('hidden'))), 'app reconhece a compra (sem modo demonstração)');
-  ok(!p.url().includes('t='), 'app abriu pelo link com token e limpou a URL');
+  await p.waitForFunction(() => !/[?&]t=/.test(location.search), null, { timeout: 5000 }).catch(() => {});   // a validação no n8n é assíncrona
+  ok(!/[?&]t=/.test(p.url()), 'app abriu pelo link com token e limpou a URL');
   await shot(p, '09-app-hoje');
   await p.click('#done');
   ok((await events(p)).some(e => e.name === 'ritual_complete'), 'ritual_complete registrado');
@@ -269,11 +290,15 @@ async function scenarioApp() {
   const p = await newPage();
   await p.goto(`${BASE}/`);
   await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Bia', r: { evita: ['praia'], desejo: ['canga'], horas: '8+', escada: 'coxa', formato: 'achatado', acorda: '6-7' } })));
-  const tok = await p.evaluate(() => btoa(JSON.stringify({ p: ['front'], s: new Date().toISOString(), n: 'Bia' })).replace(/=+$/, ''));
-  await p.goto(`${BASE}/app/?t=${tok}`);
+  await p.goto(`${BASE}/app/?t=token-invalido`);
+  await p.waitForTimeout(600);
+  ok(!(await p.$eval('#demo', e => e.classList.contains('hidden'))), 'token inválido (n8n responde ok:false): app continua em demo');
+  await p.evaluate(() => localStorage.removeItem('eb_token'));
+  await p.goto(`${BASE}/app/?t=pedido-teste`);
   await p.waitForSelector('#start');
-  ok(await p.$eval('#demo', e => e.classList.contains('hidden')), 'token libera o app (front)');
-  ok(await p.evaluate(() => !location.search.includes('t=')), 'token sai da URL');
+  ok(await p.$eval('#demo', e => e.classList.contains('hidden')), 'token libera o app (front) via n8n (eb-acesso interceptado)');
+  ok(p.ext.some(x => x.path.endsWith('/eb-acesso') && x.t === 'pedido-teste'), 'app consultou eb-acesso?t=<pedido>');
+  ok(await p.evaluate(() => !/[?&]t=/.test(location.search)), 'token sai da URL');
   ok((await p.$$('.asc')).length === 0, 'dia 1: nenhuma oferta (primeiro a vitória)');
   ok((await p.textContent('.dor-line')).includes('canga'), 'Hoje fala a dor dela (canga)');
 
