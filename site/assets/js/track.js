@@ -61,6 +61,7 @@ export function initTracking(page, pageProps = {}) {
   if (ready) return;
   ready = true;
   PAGE = page;
+  if (['upsell', 'downsell', 'obrigado', 'app'].includes(page)) sessionStorage.removeItem('eb_ck_out');   // comprou: não mostrar o 50% de "voltou do checkout"
   captureAttribution();
   const ctx = context();
   ADAPTERS.forEach(a => { try { a.init(CONFIG, ctx); } catch (e) { console.warn('[track] init', a.name, e); } });

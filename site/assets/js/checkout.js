@@ -57,7 +57,10 @@ export function goCheckout(product, { coupon = '', source = '', eventName = 'cta
   const url = buildCheckoutUrl(product, { coupon, source });
   const evt = track(eventName, { product, value: finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);
-  if (url) setTimeout(() => { location.href = url; }, 120);   // dá tempo do beacon sair
+  if (url) {
+    sessionStorage.setItem('eb_ck_out', JSON.stringify({ ts: Date.now(), product, coupon }));   // oferta.js: voltou do checkout sem comprar → pop-up 50%
+    setTimeout(() => { location.href = url; }, 120);   // dá tempo do beacon sair
+  }
   else if (isDebug()) toast(`Checkout desligado (PENDENTE #15). Evento ${eventName} registrado.`);
   return url;
 }

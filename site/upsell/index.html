@@ -89,6 +89,12 @@
         else track('upsell_decline', { product: 'acelerador', value: price('acelerador') });
       });
       const sc = document.createElement('script'); sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc);
+      // script da Cakto bloqueado/fora do ar: sem ele os botões viram texto morto → volta pros nossos (checkout normal da oferta)
+      setTimeout(() => {
+        if (customElements.get('cakto-upsell-accept')) return;
+        $('#cakto-box').classList.add('hidden'); $('#yes').classList.remove('hidden'); $('#no').classList.remove('hidden');
+        track('cakto_upsell_fallback', { page: 'upsell' });
+      }, 5000);
     }
   </script>
 </body>

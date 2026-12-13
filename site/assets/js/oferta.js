@@ -108,6 +108,19 @@ armExitIntent({
     if (!popOpen) openExitPop(kind);
   },
 });
+/* voltou do checkout (botão voltar do navegador) sem comprar → abre o 50% na hora, sem depender de um 2º "voltar".
+   Se já tinha entrado no checkout com o cupom METADE, não repete a oferta. */
+function backFromCheckout() {
+  let o = null;
+  try { o = JSON.parse(sessionStorage.getItem('eb_ck_out') || 'null'); } catch (e) { /* ok */ }
+  if (!o || Date.now() - o.ts > 3600e3) return;
+  sessionStorage.removeItem('eb_ck_out');
+  track('checkout_return', { product: o.product, coupon: o.coupon || '' });
+  if (o.coupon !== C.code && !popOpen) openExitPop('checkout_return');
+}
+const navEntry = performance.getEntriesByType('navigation')[0];
+if (navEntry && navEntry.type === 'back_forward') backFromCheckout();
+addEventListener('pageshow', e => { if (e.persisted) backFromCheckout(); });   // bfcache: a página volta sem recarregar
 if (new URLSearchParams(location.search).has('exit')) openExitPop('param');   // dev: ?exit=1 abre o popup direto
 
 /* ViewContent: resultado/oferta vista */

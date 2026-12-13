@@ -39,6 +39,7 @@ async function newPage() {
   const ctx = await browser.newContext(ctxOpts);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
   await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
+  await ctx.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout cakto (stub)</h1>' }));
   const ext = [];
   await ctx.route('https://n8n.automato.pro/webhook/**', async r => {
     const u = new URL(r.request().url());
@@ -236,6 +237,30 @@ async function scenarioCheckout() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 10: voltar do checkout ---------------- */
+async function scenarioVoltaCheckout() {
+  console.log('\n— Cenário 10: voltou do checkout sem comprar → pop-up 50% na hora');
+  let p = await newPage();
+  await p.goto(`${BASE}/oferta/?ck=cakto&idle=600000`);
+  await p.waitForSelector('#cta-top .cta');
+  await p.click('#cta-top .cta');
+  await p.waitForURL(/pay\.cakto\.com\.br/);
+  ok(/^https:\/\/pay\.cakto\.com\.br\/[a-z0-9]+\?/.test(p.url()), 'CTA abre o checkout da Cakto (pay.cakto.com.br/<oferta>)');
+  await p.goBack();
+  await p.waitForSelector('#exit-pop:not(.hidden)', { timeout: 4000 }).catch(() => {});
+  ok(await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), 'voltar do checkout abre o pop-up de 50% sem precisar de outro voltar');
+  ok((await events(p)).some(e => e.name === 'checkout_return'), 'evento checkout_return registrado');
+  await p.context().close();
+  // entrou no checkout com o cupom 50% e voltou: não repete a oferta
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/?ck=cakto&idle=600000`);
+  await p.evaluate(async () => { const c = await import('/assets/js/checkout.js'); c.goCheckout('front', { coupon: 'METADE', source: 'teste' }); });
+  await p.waitForURL(/pay\.cakto\.com\.br/);
+  await p.goBack(); await p.waitForTimeout(800);
+  ok(await p.$eval('#exit-pop', e => e.classList.contains('hidden')), 'quem já estava com o 50% e voltou não vê o pop-up de novo');
+  await p.context().close();
+}
+
 /* ---------------- Cenário 8: Cakto + privacidade do tracking ---------------- */
 async function scenarioCakto() {
   console.log('\n— Cenário 8: link do checkout Cakto + hash do WhatsApp só no CAPI');
@@ -281,6 +306,9 @@ async function scenarioUpsellCakto() {
   const a = await p.evaluate(() => { const e = document.querySelector('cakto-upsell-accept'); return e && { offer: e.getAttribute('offer-id'), ok: e.getAttribute('upsell-accept-url'), no: e.getAttribute('upsell-reject-url'), box: !document.querySelector('#cakto-box').classList.contains('hidden'), ours: document.querySelector('#yes').classList.contains('hidden') }; });
   ok(a && a.offer === 'gqnkamg' && a.ok === 'https://escoladobumbum.com.br/obrigado/' && a.no === 'https://escoladobumbum.com.br/downsell/', 'upsell: botão Cakto da oferta do Acelerador (aceita → obrigado, recusa → downsell)');
   ok(a && a.box && a.ours, 'com platform cakto os botões da Cakto aparecem e os nossos somem');
+  await p.waitForTimeout(5300);   // script da Cakto está bloqueado no teste → cai no fallback (botões nossos)
+  const fb = await p.evaluate(() => ({ box: document.querySelector('#cakto-box').classList.contains('hidden'), yes: !document.querySelector('#yes').classList.contains('hidden'), no: !document.querySelector('#no').classList.contains('hidden') }));
+  ok(fb.box && fb.yes && fb.no, 'upsell: se o script da Cakto não carregar, os botões nossos voltam (fallback em 5 s)');
   await p.goto(`${BASE}/downsell/?ck=cakto`);
   await p.waitForTimeout(500);
   const d = await p.evaluate(() => { const e = document.querySelector('cakto-upsell-accept'); return e && { offer: e.getAttribute('offer-id'), ok: e.getAttribute('upsell-accept-url'), no: e.getAttribute('upsell-reject-url'), box: !document.querySelector('#cakto-box').classList.contains('hidden') }; });
@@ -471,6 +499,7 @@ try {
   await scenarioSaida();
   await scenarioCakto();
   await scenarioUpsellCakto();
+  await scenarioVoltaCheckout();
   await scenarioPendencias();
 } catch (e) {
   fails++;

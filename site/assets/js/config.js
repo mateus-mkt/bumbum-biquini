@@ -108,7 +108,7 @@ export const CONFIG = {
     clarity: { id: '' },                             // PENDENTE #26
     utmify:  { enabled: false },                     // PENDENTE #27 — script de UTMs da Utmify
     // Eventos que vão server-side (n8n → Meta CAPI). Mesmo event_id do browser = dedupe.
-    capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click'],
+    capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click', 'quiz_complete'],
     // Mapa evento interno → evento padrão Meta
     metaMap: {
       page_view: 'PageView', offer_view: 'ViewContent', cta_click: 'InitiateCheckout',
