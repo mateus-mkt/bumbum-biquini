@@ -99,7 +99,7 @@ export const CONFIG = {
     mode: 'mock',          // 'mock' = nada externo carrega, tudo vai pro log/painel | 'live' = liga os destinos com ID
     meta:    { pixelId: '' },                        // PENDENTE #22
     gtm:     { id: '' },                             // PENDENTE #24
-    posthog: { key: '', host: 'https://us.i.posthog.com' }, // PENDENTE #25
+    posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ Efeito Biquíni em 13/12; chave pública). Só envia com mode:'live'
     clarity: { id: '' },                             // PENDENTE #26
     utmify:  { enabled: false },                     // PENDENTE #27 — script de UTMs da Utmify
     // Eventos que vão server-side (n8n → Meta CAPI). Mesmo event_id do browser = dedupe.
