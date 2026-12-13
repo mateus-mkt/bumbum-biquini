@@ -1,6 +1,6 @@
 /* Service worker do app: network-first, cai pro cache offline. Só GET do mesmo domínio. */
-const CACHE = 'eb-app-v6';
-const SHELL = ['/app/', '/app/manifest.webmanifest', '/assets/css/base.css', '/assets/css/app.css', '/assets/img/logo-wordmark.png',
+const CACHE = 'eb-app-v7';
+const SHELL = ['/app/', '/app/manifest.webmanifest', '/assets/css/base.css', '/assets/css/app.css', '/assets/img/logo-wordmark-claro.png',
   '/assets/js/app.js', '/assets/js/app-main.js', '/assets/js/gate.js', '/assets/js/ritual-data.js', '/assets/js/ritual-player.js', '/assets/js/ritual-audio-map.js', '/assets/js/jornada.js',
   '/assets/js/bonus-content.js', '/assets/js/produtos/acelerador.js', '/assets/js/produtos/lista.js', '/assets/js/produtos/barriga.js'];
 
