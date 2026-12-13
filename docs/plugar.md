@@ -26,11 +26,11 @@ Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com
 2. **Cupom `METADE` (50%)**: criar UM só, no produto **Efeito Biquíni (front)**, valendo para as 2 ofertas dele (R$37 e R$67). A Cakto não aceita dois cupons com o mesmo nome, nem em produtos diferentes, e o site só usa o cupom no front (o código ignora cupom nos outros produtos). Por URL: `?coupon=METADE` (central, art. 61). Cupom inválido/vencido: checkout segue sem desconto.
    Se o comprador aplicar cupom, o desconto "Pix à vista"/"cartão à vista" do produto sai: **não ligue os dois**.
 3. `checkout.platform = 'cakto'`. O site manda `utm_*`, `src` e `sck=<visitor_id>`; a Cakto devolve `utm_*` e `sck` no webhook
-   (campos listados em docs.cakto.com.br/conceitos/webhooks). **Não** manda `fbp/fbc` (não achei parâmetro na doc): o n8n recupera pelo `sck`.
+   (campos listados em docs.cakto.com.br/conceitos/webhooks). O webhook também traz `fbc` e `fbp` (conferido na doc em 13/12; vêm do navegador do comprador no checkout e podem vir vazios): o n8n usa os do payload e, se faltarem, recupera os do visitante pelo `sck`.
 4. **Webhook** Cakto -> n8n `.../webhook/eb-cakto` com os eventos `purchase_approved, pix_gerado, pix_expirado, purchase_refused,
    refund, refund_requested, chargeback, checkout_abandonment`. O `secret` vem no corpo e no header `X-Cakto-Signature`
-   (HMAC-SHA256 de `{timestamp}.{corpo cru}`). O workflow atual confere só o `secret` do corpo (HTTPS obrigatório); validar a assinatura exigiria
-   `crypto` no Code node, que não verifiquei. A Cakto **não reenvia** se a resposta for não-2xx (só em erro de rede/timeout de 8 s): responder rápido.
+   (HMAC-SHA256 de `{timestamp}.{corpo cru}`). O workflow atual confere só o `secret` do corpo (HTTPS obrigatório; a doc aceita); validar a assinatura exigiria
+   `crypto` no Code node, que não verifiquei. A Cakto **não reenvia** se a resposta for não-2xx (só em erro de rede/timeout de 8 s): o webhook do n8n responde 200 na hora (modo "respond immediately") e os erros vão para `EB · Alertas`.
 5. **Upsell/downsell de 1 clique da Cakto:** os botões vêm do *Gerador de Upsell* (painel: produto > Upsell/Downsell), que gera HTML que precisa ser
    colado na página **como bloco HTML direto**. Hoje `/upsell/` e `/downsell/` têm botões próprios (`oneclick.js`), que não fazem a cobrança de 1 clique
    da Cakto: **ligar isso é um passo manual de painel + troca do botão** (não feito). Pix cai no checkout comum de qualquer forma.

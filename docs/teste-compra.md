@@ -1,0 +1,35 @@
+# Roteiro da compra de teste
+
+Objetivo: provar o que nenhum teste automático prova (webhook real, Purchase, e-mail, app com token, upsell/downsell 1-clique).
+Quem paga é o dono (Pix). Quem confere é o Claude, no n8n e na Cakto.
+
+## Antes de pagar (uma vez, no painel da Cakto)
+1. Produto **Efeito Biquíni** → aba Upsell/Downsell → ligar "página de agradecimento personalizada ou upsell" com `https://escoladobumbum.com.br/upsell/`.
+2. Produtos **Lista**, **Acelerador** e **Barriga**: URL de obrigado/upsell `https://escoladobumbum.com.br/obrigado/`.
+3. Nenhum produto com **Pixel Meta** configurado (senão o Purchase duplica com o do n8n).
+4. Conferir que o upsell (Acelerador, oferta `gqnkamg`) e o downsell (Lista, oferta `3fevky3`) estão ativos.
+
+## O teste
+Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 67**.
+Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/3e5gaxo?sck=teste-compra-001&utm_source=teste`.
+
+Depois de pagar: aceitar ou recusar o upsell, ver o downsell e a página de obrigado. Abrir o link do e-mail no celular.
+Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupom 100% não guarda meio de pagamento).
+
+## O que o Claude confere
+| # | O quê | Onde |
+|---|---|---|
+| a | webhook chegou e rodou sem erro | n8n, execuções de `EB · Cakto → vendas + Purchase CAPI`; Cakto, histórico de entregas do webhook 94725 |
+| b | venda gravada (pedido, produto, valor, `visitor_id` = `sck`) | tabela `EB · Vendas` |
+| c | Purchase aceito pela Meta | resposta da CAPI `events_received:1`; no Gerenciador de Eventos, Purchase com `event_id purchase_<pedido>` (só o dono vê) |
+| d | e-mail de acesso entregue | caixa de entrada do comprador de teste; execução do nó SES |
+| e | app libera o produto | `eb-acesso?t=<pedido>` → `ok:true, products:['front']`; abrir `/app/?t=<pedido>` |
+| f | upsell/downsell | aceitar o upsell gera 2º pedido `offer_type: upsell` (Acelerador) e novo e-mail; o app deve liberar o produto novo (`eb-acesso` devolve `front` + `acelerador`) |
+| g | alertas | `EB · Alertas` sem linha nova (ignorar as 2 linhas `TESTE`) |
+| h | rastreio do funil | PostHog (`cta_click`, `quiz_step_view`…) e eventos CAPI do clique |
+
+## Se algo falhar
+- Webhook não chegou: Cakto → Apps/Webhooks → histórico; reenviar o evento (doc da Cakto: "Reenviar Evento do Webhook").
+- Purchase recusado: ver linha `purchase_capi_recusou` em `EB · Alertas` (traz a resposta da Meta).
+- E-mail não saiu: linha `email_acesso_falhou`; reenviar à mão o link `/app/?t=<pedido>`.
+- Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund` e o app deve perder o acesso (conferir `eb-acesso`).

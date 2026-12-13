@@ -124,22 +124,24 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 
 ---
 
-## Workflows criados em 13/12 (rascunhos INATIVOS, n8n.automato.pro, projeto pessoal)
+## Workflows no n8n (n8n.automato.pro, projeto pessoal) — todos PUBLICADOS em 13/12
 
-| Workflow | Webhook (produção, depois de publicar) | Serve a | Faz |
+| Workflow | Webhook | Serve a | Faz |
 |---|---|---|---|
-| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | guarda fbp/fbc/IP/UA por `visitor_id`; com `PIXEL_ID` + credencial, envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration à CAPI. **Purchase é descartado aqui.** |
-| `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (não é do site) | confere `secret` (falha fechado), grava em `EB · Vendas` (upsert por pedido+evento), envia Purchase com `event_id = purchase_<pedido>` |
-| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | `/webhook/eb-acesso` | `n8n.acesso` | `GET ?t=<pedido>` -> `{ok, products, startedAt, nome}`; reembolso/chargeback revogam |
-| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL; o tipo é deduzido do formato) | guarda em `EB · Formulários` |
+| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | rejeita `Origin` fora do nosso domínio e ids fora do formato; guarda fbp/fbc/IP/UA por `visitor_id`; envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration/`quiz_complete` à CAPI; se a Meta recusar, grava em `EB · Alertas`. **Purchase é descartado aqui.** |
+| `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (id 94725) | responde 200 na hora; confere `secret` (falha fechado); grava em `EB · Vendas` (upsert por pedido+evento); `purchase_approved` envia Purchase com `event_id = purchase_<pedido>` e o e-mail de acesso por AWS SES; recusas e falhas viram linha em `EB · Alertas` |
+| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `n8n.acesso` | `?t=<pedido>` → `{ok, products, startedAt, nome}` somando todas as compras do mesmo e-mail; reembolso/chargeback revogam |
+| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL) | exige `Origin` permitido (e telefone de 10–13 dígitos no `lead`); guarda em `EB · Formulários` |
+| `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | — (Error Trigger) | os 4 acima | grava a execução que falhou em `EB · Alertas` |
 
-Tabelas (Data tables): `EB · Config`, `EB · Visitantes`, `EB · Vendas`, `EB · Acessos`, `EB · Formulários`. `EB · Config` e `EB · Acessos` ainda não são usadas por nenhum workflow.
+Tabelas (Data tables): `EB · Visitantes`, `EB · Formulários`, `EB · Acessos`, `EB · Vendas`, `EB · Config`, `EB · Alertas`. `EB · Config` e `EB · Acessos` não são usadas por nenhum workflow. `EB · Alertas` tem `origem`, `tipo`, `detalhe`, `criado_em`; **não há e-mail/WhatsApp de alerta (decisão do dono)**: olhar a tabela.
 
-**O que NÃO está feito (e por quê):**
-- **Publicados em 13/12** e `CONFIG.n8n.*` preenchido (menos `postback`). O token CAPI está dentro dos 2 nós HTTP (decisão do dono), não no repo.
-- Pixel `29533713639628194` configurado e validado com 1 PageView de teste (`events_received:1`); credenciais CAPI de outros negócios (Amar Saber, TT) não foram reutilizadas. A Meta avisou que `v21.0` está depreciada.
-- **E-mail de acesso (AWS SES) montado, não ligado.** O workflow da Cakto tem um ramo `Compra aprovada com e-mail?` → `Montar e-mail de acesso` → `Enviar acesso por AWS SES` (link `/app/?t=<pedido>`). Falta criar no n8n a credencial **AWS** chamada `AWS SES · Efeito Biquíni` (região `sa-east-1`; as chaves já existem no Easypanel, em `sites/case-salao-app`: `SES_ACCESS_KEY_ID` e `SES_SECRET_ACCESS_KEY`; o n8n MCP não cria credencial). Remetente padrão `Efeito Biquíni <acesso@msg.automato.pro>` (domínio verificado no SES; trocar quando houver domínio próprio, #21). O envio real a partir do n8n não foi testado; um e-mail de teste com o mesmo HTML saiu direto pelo SES e foi aceito. Reenvio do mesmo webhook pela Cakto pode mandar o e-mail 2x (mesmo link, sem dano).
+Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks): `{secret, event, data}`; `data.id` é a chave de dedupe; upsell/downsell chegam como `purchase_approved` com `offer_type` `upsell|downsell` e `parent_order`; `sck`, `utm_*`, `fbc`, `fbp` voltam; webhook V2 manda `data` como lista (o normalizador aceita os dois). Resposta não-2xx não é reenviada; timeout é 8 s.
+
+**Limites conhecidos:**
+- O token da CAPI está dentro dos 2 nós HTTP (decisão do dono) e o `CAKTO_SECRET` no Code `Normalizar Cakto`: visíveis a quem abre/exporta o workflow. Não vão para o repo.
+- A checagem de `Origin` não é autenticação: `curl` forja o header. Não há validação por assinatura (`X-Cakto-Signature`).
+- A Meta avisou que a Graph `v21.0` está depreciada (versão atual não verificada por mim).
+- Reenvio do mesmo webhook pela Cakto manda o e-mail de acesso 2x (mesmo link, sem dano); o Purchase não duplica (`event_id` fixo, janela de ~48 h da Meta, não verificada por mim).
 - Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados.
-- Sem validação por assinatura HMAC (`X-Cakto-Signature`); só o `secret` do corpo.
-- Nenhum workflow foi executado ponta a ponta: foram validados pelo n8n e a lógica dos Code nodes foi testada fora dele.
-- Dedupe de entrega: a Cakto pode reenviar o mesmo evento; o upsert por (pedido, evento) evita linha duplicada e o `event_id` fixo evita Purchase duplicado na Meta (janela de ~48 h da Meta, não verificada por mim).
+- Nenhuma compra real passou por aqui ainda: roteiro em `docs/teste-compra.md`.
