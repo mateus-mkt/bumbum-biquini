@@ -66,7 +66,7 @@ CLIPS = {
         'São sete minutos, deitada na cama, antes de levantar.',
         'Sem academia, sem peso, sem equipamento.',
         'Cabe na sua manhã.'], inserts=[
-        dict(kind='img', img='mockup-app.webp', t0=0.04, t1=0.5, scale=0.78, title='7 MINUTOS NA CAMA')]),
+        dict(kind='img', src='scripts/vsl-edit/assets/mockup-app-novo.png', t0=0.04, t1=0.5, scale=0.88, title='7 MINUTOS NA CAMA')]),
     'T5': dict(part=8, sentences=[
         'Olha o primeiro movimento: deitada, joelhos dobrados, aperta o bumbum por três segundos e solta.',
         'Só ele.',
@@ -103,27 +103,41 @@ def duration(path):
     return float(r.stdout.strip())
 
 
-def detect(path, noise_db):
-    """Retorna (dur, fala_ini, fala_fim, silencios[(ini, fim)])."""
+def detect(path, loud_db):
+    """Retorna (dur, fala_ini, fala_fim, pausas[(ini, fim)]), por energia RMS em janelas de 20 ms.
+
+    Fala = trechos acima de `loud_db` (padrão -30 dB; a fala dos clipes fica entre -12 e -25 dB e o ruído
+    de sala abaixo de -34). Trechos de fala com menos de 0,25 s (cliques, respiração) são ignorados.
+    (silencedetect não serve: olha o pico das amostras e o ruído de sala passa do limiar.)"""
+    import numpy as np
     dur = duration(path)
-    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(path), '-af',
-                        f'silencedetect=noise={noise_db}dB:d=0.12', '-f', 'null', '-'],
-                       capture_output=True, text=True)
-    starts = [float(x) for x in re.findall(r'silence_start: (-?[\d.]+)', r.stderr)]
-    ends = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', r.stderr)]
-    sil = []
-    for i, s in enumerate(starts):
-        e = ends[i] if i < len(ends) else dur
-        sil.append((max(0.0, s), e))
-    ini = 0.0
-    if sil and sil[0][0] <= 0.05:
-        ini = sil[0][1]
-    fim = dur
-    if sil and sil[-1][1] >= dur - 0.05:
-        fim = sil[-1][0]
-    if fim <= ini:  # nada detectado: usa o clipe inteiro
-        ini, fim = 0.0, dur
-    inner = [(a, b) for a, b in sil if a > ini + 0.05 and b < fim - 0.05]
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', '16000',
+                          '-f', 's16le', '-'], capture_output=True).stdout
+    x = np.frombuffer(raw, dtype=np.int16).astype(float) / 32768
+    win = 320  # 20 ms
+    n = len(x) // win
+    rms = np.sqrt((x[:n * win].reshape(n, win) ** 2).mean(axis=1)) + 1e-9
+    loud = 20 * np.log10(rms) > loud_db
+    # une buracos de até 2 janelas (80 ms) entre sílabas
+    k = 2
+    pad = np.pad(loud, k)
+    loud = np.array([pad[i:i + 2 * k + 1].any() for i in range(n)])
+    runs, i = [], 0
+    while i < n:
+        if loud[i]:
+            j = i
+            while j < n and loud[j]:
+                j += 1
+            if (j - i) * 0.02 >= 0.25:
+                runs.append((i * 0.02, j * 0.02))
+            i = j
+        else:
+            i += 1
+    if not runs:
+        return dur, 0.0, dur, []
+    ini, fim = runs[0][0], runs[-1][1]
+    inner = [(runs[m][1], runs[m + 1][0]) for m in range(len(runs) - 1)
+             if runs[m + 1][0] - runs[m][1] >= 0.10]
     return dur, ini, fim, inner
 
 
@@ -237,7 +251,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
             chain.append(f'[{cur}]drawbox=0:0:iw:ih:color=black@0.78:t=fill:{en}[{nxt}]')
             cur = nxt
         if kind == 'img':
-            path = IMG / ins['img']
+            path = (REPO / ins['src']) if 'src' in ins else (IMG / ins['img'])
             inputs += ['-loop', '1', '-framerate', str(FPS), '-t', f'{clip_len:.3f}', '-i', str(path)]
             w = int(W * ins.get('scale', 0.9)) // 2 * 2
             n += 1
@@ -293,7 +307,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         '-t', f'{clip_len:.3f}', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
         '-pix_fmt', 'yuv420p', '-r', str(FPS), '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', str(out)]
     run(cmd, cwd=work)
-    print(f'{key}: parte {spec["part"]:02d} {dur:.2f}s -> {clip_len:.2f}s (fala {ini:.2f}-{fim:.2f}s)')
+    print(f'{key}: parte {spec["part"]:02d} {dur:.2f}s -> {clip_len:.2f}s (fala {ini:.2f}-{fim:.2f}s, {len(inner)} pausas)')
     return clip_len
 
 
@@ -302,7 +316,7 @@ def main():
     ap.add_argument('--clips', required=True, help='pasta com cena-01-parte-NN.mp4')
     ap.add_argument('--lead', default='A', choices=['A', 'B', 'C'])
     ap.add_argument('--out', required=True)
-    ap.add_argument('--noise', type=float, default=-38, help='limiar de silêncio em dB (padrão -38)')
+    ap.add_argument('--noise', type=float, default=-30, help='nível (dB RMS) acima do qual conta como fala (padrão -30)')
     a = ap.parse_args()
     clips_dir = Path(a.clips)
     seq = [a.lead] + BODY
