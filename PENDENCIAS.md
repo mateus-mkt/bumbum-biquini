@@ -13,7 +13,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
 | #3 | ~~Miniatura de pausa "20% de desconto"~~ | — | ❌ removida a pedido (13/12): popup de saída é só 50% (voltar ou 60 s parado) | — | ❌ |
 | #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.src` | 🟦 opcional: o app já guia por voz + ilustração (ver #39) |
-| #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto, revisar |
+| #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto no app (revisão profissional no #38) |
 
 ## Prova social
 
@@ -27,12 +27,12 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
-| #9 | Logo / identidade | Cabeçalho do quiz e do app | SVG/PNG horizontal | `.logo` nas páginas | ⬜ |
-| #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `oferta/index.html` (`.mock-app`) | 🟨 |
-| #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta, upsell, downsell, app | 4:3 e quadrada | `assets/img/` | ⬜ |
+| #9 | Logo / identidade | Cabeçalho do quiz e do app | SVG | `assets/img/icon.svg` + `.logo` (ícone pêssego + nome) | ✅ feito (13/12), trocar quando houver logo definitiva |
+| #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `assets/img/mockup-app.webp` (screenshot real do `/app/` em moldura de celular) | ✅ feito (13/12) |
+| #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta (bônus), upsell, downsell | 4:3 | `assets/img/capa-*.webp` (geradas no estilo da marca, sem foto) | ✅ feito (13/12), podem ser trocadas por arte do designer |
 | #12 | Ilustrações das perguntas | Quiz | 4:3, sem close | `quiz-data.js` (`photo` = foto pronta em `assets/img/quiz/`, `img` = mock) | ✅ escada, formato (silhueta) e biquíni (canga na praia) no ar (12/12) |
-| #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | 🟨 (com foto de aluna em `config.provas`, a capa usa a foto no lugar desta imagem) |
-| #14 | Ícone do app (PWA) | App instalado | 512×512 PNG | `assets/img/icon.svg` + `app/manifest.webmanifest` | ⬜ |
+| #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | ✅ a capa usa foto de aluna (`config.provas`); o mock só aparece se não houver foto |
+| #14 | Ícone do app (PWA) | App instalado | PNG 192/512/maskable | `assets/img/icon-*.png` + `app/manifest.webmanifest` + apple-touch-icon | ✅ feito (13/12) |
 
 ## Negócio
 
@@ -40,7 +40,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|---|---|
 | #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links` | 🟦 botões só rastreiam |
 | #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" + vagas do dia 34 → mín. 2 (−1 a cada 45 min; na prática o menor é 3), por decisão (12/12) |
-| #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 — a capa do ângulo *academia* diz "R$100/mês": validar |
+| #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 **academia R$110** e **creme R$110** preenchidos (13/12); **procedimento: sem número confiável, segue "R$ ??"**. Fontes (vindas de busca, eu não abri as páginas, **conferir**): mensalidade média R$110,85 (CupomValido, com base Numbeo; fonte fraca) × R$229–262 em grandes redes de SP/RJ/POA/BSB (Proteste, mar/2024) × Smart Fit a R$99,90 (Diário do Comércio); creme "Bumbum Cream" R$109,99 (Araújo) a R$129,90 (Drogasil), faixa de farmácia R$25–130; procedimento: preenchimento com ácido hialurônico R$800–1.500 **por ml** (Catraca Livre 2026), sem total por protocolo. A capa do ângulo *academia* diz "R$100/mês": bate com rede popular, não com a média de grandes redes |
 | #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
 | #19 | Razão social + CNPJ | Páginas legais (rodapé removido em 13/12) | `config.empresa` | 🟦 mock |
 | #20 | E-mail e WhatsApp de suporte | Obrigado, app (rodapé removido em 13/12) | `config.empresa.email/whatsapp` | 🟦 mock |
@@ -62,7 +62,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde | Status |
 |---|---|---|---|
-| #29 | Referências científicas **reais**, conferidas por você | Oferta, "Por que funciona" | ⬜ (sem isso, esconda o bloco) |
+| #29 | Referências científicas **reais**, conferidas por você | Oferta, "Por que funciona" | ⬜ **não preenchi: não consegui abrir os estudos** (PubMed barra bot). Candidatos achados na busca, **não verificados por mim**: PubMed 26214739 (EMG glúteo × agachamento × hip thrust, 13 mulheres treinadas, 2015), PubMed 31356511 (Delgado et al., 2019, hip thrust × agachamento × RDL a 1RM), PMC10349977 (ensaio de 9 semanas, 34 pessoas, 2023: hip thrust e agachamento deram crescimento de glúteo parecido; Frontiers in Physiology 2023, doi 10.3389/fphys.2023.1279170). **Aviso honesto:** a busca não achou estudo bom ligando "ficar sentada" a glúteo "desligado"; um trabalho pequeno (CUNY, 2015, 22 adultos) não achou diferença. O texto do funil ("bumbum dorme") é **explicação de marketing**, não achado científico. Sem isso, esconda o bloco |
 | #30 | Política de privacidade e termos (LGPD) | `legal/` (sem link nas páginas: rodapé removido a pedido em 13/12) | 🟥 antes de ir ao ar |
 | #31 | ~~Frase de segurança~~ | — | ❌ removida a pedido (12/12): sem aviso médico no quiz, oferta, app e rodapé. Correção de dor virou dica de técnica dentro do ritual |
 | #34 | Conteúdo do Acelerador e da Lista (regra do prato, 3 leis, cardápio 21 dias = 84 refeições, compras por semana, trocas, 10 receitas) | App, aba 🍽️ Prato · `assets/js/produtos/acelerador.js`, `lista.js` | ✅ escrito, revisar (#38) |

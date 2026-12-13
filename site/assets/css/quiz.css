@@ -1,7 +1,6 @@
 /* ============ Quiz ============ */
 .quiz-body { background: var(--cream); min-height: 100vh; }
 .qhead { position: sticky; top: 0; z-index: 20; background: var(--cream); padding: 12px 18px 8px; max-width: 480px; margin: 0 auto; }
-.logo { font: 800 17px var(--font-h); color: var(--navy); text-align: center; letter-spacing: -.01em; }
 .logo b { color: var(--terra); font-weight: 900; }
 .progress { height: 7px; background: var(--sand); border-radius: 9px; margin-top: 10px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--terra), var(--hl)); border-radius: 9px; transition: width .35s; }

@@ -35,9 +35,9 @@ export const CONFIG = {
 
   /* PENDENTE #18 — valores "de" (ancoragem) dos bônus. Placeholder até você definir. */
   bonus: [
-    { key: 'pose',   name: 'Pose de Biquíni',  desc: '5 jeitos de ficar em pé e sentar na praia e na foto que valorizam o bumbum NA HORA.', value: 47, pend: 11 },
-    { key: 'rua',    name: 'Bumbum na Rua',    desc: '3 gatilhos do dia a dia (escada, fila, pia) que fazem o glúteo trabalhar sem tempo extra.', value: 37, pend: 11 },
-    { key: 'certo',  name: 'Biquíni Certo',    desc: 'Qual modelo, corte e cor valorizam o SEU formato de bumbum.', value: 27, pend: 11 },
+    { key: 'pose',   name: 'Pose de Biquíni',  desc: '5 jeitos de ficar em pé e sentar na praia e na foto que valorizam o bumbum NA HORA.', value: 47 },
+    { key: 'rua',    name: 'Bumbum na Rua',    desc: '3 gatilhos do dia a dia (escada, fila, pia) que fazem o glúteo trabalhar sem tempo extra.', value: 37 },
+    { key: 'certo',  name: 'Biquíni Certo',    desc: 'Qual modelo, corte e cor valorizam o SEU formato de bumbum.', value: 27 },
   ],
   appValue: 97,   // PENDENTE #18 — valor "de" do app/ritual na ancoragem
 
@@ -67,7 +67,7 @@ export const CONFIG = {
   satisfacao: null,      // PENDENTE #6 — % real do beta. null = esconde
 
   /* ---------- Ancoragem (PENDENTE #17) ---------- */
-  ancoragem: { academiaMes: null, creme: null, clinica: null },   // R$ pesquisados; null = mostra "R$ ??"
+  ancoragem: { academiaMes: 110, creme: 110, clinica: null },   // R$ (13/12, ver PENDENCIAS #17: fontes e ressalvas). null = mostra "R$ ??"
 
   /* ---------- Vídeos (vturb). id vazio = player MOCK ---------- */
   videos: {

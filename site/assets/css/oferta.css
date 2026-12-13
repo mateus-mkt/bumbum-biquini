@@ -23,7 +23,7 @@
 .player-wrap { position: relative; margin-bottom: 16px; }
 .quote { font: 800 18px/1.35 var(--font-h); color: var(--terra-3); background: #fff; border-left: 5px solid var(--terra); padding: 14px 16px; border-radius: 12px; margin: 16px 0; }
 .check.big li { font-size: 16.5px; padding-top: 8px; padding-bottom: 8px; }
-.mock-app { margin-top: 18px; aspect-ratio: 4 / 5; min-height: 240px; }
+.mock-app { display: block; width: 100%; max-width: 380px; height: auto; margin: 18px auto 0; aspect-ratio: 4 / 5; border-radius: 16px; }
 .tl { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 12px; }
 .tl li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: start; font-size: 15.5px; }
 .tl li b:first-child { font: 900 13px/1.6 var(--font-h); color: var(--ink); background: var(--hl); border-radius: 8px; text-align: center; padding: 3px 0; }

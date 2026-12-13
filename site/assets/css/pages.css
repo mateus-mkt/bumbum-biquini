@@ -21,7 +21,7 @@
 .vs .bad h4 { color: var(--red); } .vs .good h4 { color: var(--green); }
 .vs ul { margin: 0; padding-left: 16px; }
 .quote-s { background: var(--cream); border-left: 5px solid var(--terra); padding: 12px 14px; border-radius: 10px; font: 700 16px var(--font-h); color: var(--terra-3); margin: 0; }
-.cover-prod { aspect-ratio: 4 / 3; min-height: 180px; margin: 14px 0; }
+.cover-prod { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 16px; margin: 14px 0; box-shadow: var(--shadow); }
 .no-thanks { display: block; text-align: center; margin-top: 12px; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; background: none; border: 0; width: 100%; }
 .steps-done { display: flex; justify-content: center; gap: 6px; margin-bottom: 16px; font: 700 11px var(--font-h); color: var(--muted); }
 .steps-done span { padding: 5px 8px; border-radius: 99px; background: var(--sand); }

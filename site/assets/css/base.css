@@ -107,3 +107,7 @@ details.faq p { color: var(--ink-2); }
 .cover.has-proof .provas .prova img { max-height: 30vh; object-position: center top; }
 .cover.has-proof .test-cta { margin: 4px 0 8px; }
 .cover.has-proof .pills { margin: 12px 0 6px; }
+
+/* logo (ícone + nome) */
+.logo { display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 17px var(--font-h); color: var(--navy); letter-spacing: -.01em; }
+.logo img { width: 26px; height: 26px; border-radius: 7px; flex: none; }
