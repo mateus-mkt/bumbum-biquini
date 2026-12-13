@@ -21,7 +21,9 @@ Cada vídeo tem **1 corpo único e 3 leads (aberturas)** para teste A/B no VTurb
 
 ## Tom: agressivo (decisão do dono, 13/12)
 
-Agressivo aqui = confronto direto ("para de agachar assim"), vilão claro (treino que ignora o glúteo dormindo), comando seco ("toca"), custo de continuar igual ("faz a conta"), zero enrolação. **Continua proibido** (derruba conta Meta/Cakto ou vira risco legal): urgência/escassez falsa, prova ou depoimento inventado, garantia de resultado, humilhar o corpo ("você é feia", "tábua") e dizer que outra coisa não funciona com número inventado. Provocar a decisão, nunca a autoestima.
+Confronto direto, vilão claro (treino que ignora o glúteo dormindo), comando seco, custo de continuar igual, zero enrolação. Pedido do dono: foco em conversão, sem travar o tom.
+
+Três coisas ficam FORA mesmo assim, porque derrubam a operação e não vendem mais: contagem/vagas/"última chance" inventadas, depoimento ou antes/depois gerado por IA, e garantia de resultado. O que dá para ser agressivo sem elas já está nos roteiros v3.
 
 ## Mecanismo (já no funil; não mexer)
 
