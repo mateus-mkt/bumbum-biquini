@@ -482,6 +482,18 @@ async function scenarioSaida() {
   ok(p.errors.length === 0, 'sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
   await p.context().close();
 
+  /* Chrome Android só respeita entrada de histórico criada com ativação: rolar não conta, tocar conta */
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/`);
+  const h0 = await p.evaluate(() => history.length);
+  await p.evaluate(() => window.scrollTo(0, 800));
+  await p.waitForTimeout(300);
+  ok(await p.evaluate(() => history.length) === h0, 'rolar sem tocar não empilha a entrada do voltar (não conta como ativação no Chrome)');
+  await p.tap('h1');
+  await p.waitForTimeout(200);
+  ok(await p.evaluate(() => history.length) === h0 + 1, 'o 1º toque empilha a entrada do voltar (com ativação do usuário)');
+  await p.context().close();
+
   p = await newPage();
   await p.goto(`${BASE}/oferta/?exit=1`);
   await p.waitForTimeout(300);

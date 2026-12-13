@@ -14,14 +14,18 @@ export function armExitIntent({ from = 'oferta', onSignal, canFire = () => true,
   /* voltar: arma já no carregamento (Safari/Firefox) e de novo no 1º toque, porque o Chrome ignora
      entradas de histórico criadas sem interação do usuário. */
   armBackRedirect(from, () => { track('exit_signal', { kind: 'back' }); return onSignal('back'); });
+  /* Chrome Android: entrada de histórico criada SEM ativação do usuário é "pulável" e o voltar passa direto.
+     Só contam como ativação: pointerup/touchend/click/keydown. pointerdown, touchstart e scroll NÃO contam. */
   let repushed = false;
+  const ACTIVATING = ['pointerup', 'touchend', 'click', 'keydown'];
   const repush = () => {
     if (repushed) return;
     repushed = true;
     history.pushState({ eb_trap: 1 }, '', location.href);
-    ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(ev => removeEventListener(ev, repush, true));
+    ACTIVATING.forEach(ev => removeEventListener(ev, repush, true));
   };
-  ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, repush, { passive: true, capture: true }));
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) repush();
+  else ACTIVATING.forEach(ev => addEventListener(ev, repush, { passive: true, capture: true }));
 
   /* parado: qualquer interação zera o relógio; dispara uma vez só */
   let timer = null, done = false;
