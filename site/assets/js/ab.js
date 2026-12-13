@@ -7,7 +7,7 @@ export function getArm() {
   const arms = Object.keys(CONFIG.ab.arms);
   if (q && arms.includes(q)) { store.set('eb_arm', q); return q; }
   let a = store.get('eb_arm');
-  if (a && arms.includes(a)) return a;
+  if (a && arms.includes(a) && CONFIG.ab.arms[a] > 0) return a;   // braço salvo com peso 0 (ex.: '67' de quem já visitou antes) é descartado: só ?arm= força
   const total = arms.reduce((s, k) => s + CONFIG.ab.arms[k], 0);
   let r = Math.random() * total;
   a = arms.find(k => (r -= CONFIG.ab.arms[k]) < 0) || CONFIG.ab.defaultArm;
