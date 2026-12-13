@@ -19,15 +19,18 @@ Cada vídeo tem **1 corpo único e 3 leads (aberturas)** para teste A/B no VTurb
 - Comentários reais (#44): "Top demais essa explicação prof", "Era exatamente o que eu precisava ouvir hoje", "Já me inscrevi". Mostram audiência, **não** resultado do ritual.
 - Registro: conversa, frase curta, vocabulário de 6ª série (VTurb, copy Padrão 16). Tom "warm/confident", não locução de anúncio.
 
-## Tom: agressivo (decisão do dono, 13/12)
+## Tom: agressivo, com o alvo certo (v4)
 
-Confronto direto, vilão claro (treino que ignora o glúteo dormindo), comando seco, custo de continuar igual, zero enrolação. Pedido do dono: foco em conversão, sem travar o tom.
+Evidência (Ouro VTurb, Copy Padrão 6): "mecanismo do problema tira a culpa — se você tira a culpa, a pessoa sente permissão pra comprar" (Filipe Santana); trio vilão oculto + absolvição + mecanismo (PH, Ícaro); "por que o que você tentou não funcionou tira a culpa e vira prova do mecanismo" (João Campos); inimigo comum validado ("você tá frango porque treina na Smart Fit", Slender). O material não traz teste de culpar a espectadora.
 
-Decisões do dono (13/12): os vídeos falam em **vagas acabando** e **última chance**, sem número (o contador da página muda pelo relógio, então o vídeo não crava valor), e usam os **antes e depois reais** do repo (`provas/p1–p6`, autorizados pelo dono) como inserts em tela cheia.
+Regra dos roteiros:
+1. **Vilão externo, atacado sem dó:** o treino que ignora o bumbum dormindo, ficar sentada 8 h, creme, clínica, "quem te mandou agachar".
+2. **Absolvição explícita:** "não é genética, não é preguiça, não é culpa sua". É congruente com o quiz (tela `sozinha`).
+3. **Confronto direto só na decisão:** pitch, vagas, última chance, "ou entra agora ou fica igual, você decide".
 
-Ficam fora: depoimento ou antes/depois gerado por IA, e garantia de resultado.
+Decisões do dono (13/12): falar em **vagas acabando** e **última chance**, sem número (o contador da página muda pelo relógio), e usar os **antes e depois reais** do repo (`provas/p1–p6`, autorizados pelo dono) como inserts em tela cheia. Ficam fora: depoimento ou antes/depois gerado por IA, e garantia de resultado.
 
-Observação: estes vídeos são para a página (quiz/oferta). Antes e depois lado a lado em **anúncio** costuma reprovar na Meta; não reutilizar estes cortes como criativo.
+Estes vídeos são para a página (quiz/oferta). Antes e depois lado a lado em **anúncio** costuma reprovar na Meta; não reutilizar estes cortes como criativo.
 
 ## Mecanismo (já no funil; não mexer)
 

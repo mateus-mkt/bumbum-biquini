@@ -1,6 +1,8 @@
-# Vídeo do popup de saída 50% (#41) · v3 agressiva
+# Vídeo do popup de saída 50% (#41) · v4
 
 Rascunho. ~42 s. Abre ao clicar em voltar ou 60 s parada em `/oferta/`. Cupom `METADE` (50%, só no front).
+
+Tom: absolve primeiro ("não foi culpa sua"), cobra só a decisão.
 
 ## Ganchos (1 por A/B, clipe de 4 s)
 
@@ -14,7 +16,7 @@ Rascunho. ~42 s. Abre ao clicar em voltar ou 60 s parada em `/oferta/`. Cupom `M
 
 | # | Fala | Pal. |
 |---|---|---|
-| T1 | "Eu sei o que você tá pensando: será que funciona pra mim? Você já tentou de tudo, e nada acordou esse bumbum." | 22 |
+| T1 | "Você pensa: será que funciona pra mim? Já tentou de tudo e nada acordou esse bumbum. Não foi culpa sua." | 20 |
 | T2 | "Então eu libero metade do preço pra você parar de enrolar e começar, com o app, o ritual e os três bônus." | 22 |
 | T3 | "E ainda tem os sete dias de garantia. Você faz o ritual, e se não sentir o bumbum acordar, devolvemos tudo." | 21 |
 | T4 | "Pensa: o risco de tentar é pequeno. As vagas tão acabando. Depois, é mais um mês com o bumbum dormindo." | 20 |
