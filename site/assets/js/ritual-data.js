@@ -15,8 +15,7 @@ export const CLIPS = {
   segura:  { src: '/assets/video/ritual/segura.mp4',  reps: 2, dur: 4.83 },
   concha:  { src: '/assets/video/ritual/concha.mp4',  reps: 2, dur: 5.08 },
   abducao: { src: '/assets/video/ritual/abducao.mp4', reps: 2, dur: 5.67 },
-  /* marcha.mp4 ainda não existe (clipe da cena 6 gerado depois do zip): o passo cai no texto + contagem */
-  marcha:  { src: '/assets/video/ritual/marcha.mp4',  reps: 2, dur: 6 },
+  marcha:  { src: '/assets/video/ritual/marcha.mp4',  reps: 2, dur: 5.0 },
 };
 
 /* ritmo = lista de [fala, segundos], repetida em loop durante o passo */
