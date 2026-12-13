@@ -7,11 +7,11 @@ Quem paga é o dono (Pix). Quem confere é o Claude, no n8n e na Cakto.
 1. Produto **Efeito Biquíni** → aba Upsell/Downsell → ligar "página de agradecimento personalizada ou upsell" com `https://escoladobumbum.com.br/upsell/`.
 2. Produtos **Lista**, **Acelerador** e **Barriga**: URL de obrigado/upsell `https://escoladobumbum.com.br/obrigado/`.
 3. Nenhum produto com **Pixel Meta** configurado (senão o Purchase duplica com o do n8n).
-4. Conferir que o upsell (Acelerador, oferta `gqnkamg`) e o downsell (Lista, oferta `3fevky3`) estão ativos.
+4. Conferir que o upsell (Acelerador R$97, oferta `4dks4u3`) e o downsell (Lista R$47, oferta `x7tv2b3`) estão ativos, e que o cupom `METADE` vale para a oferta do front R$47 (`z3eh8ft`).
 
 ## O teste
-Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 67**.
-Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/3e5gaxo?sck=teste-compra-001&utm_source=teste`.
+Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 47**.
+Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/z3eh8ft?sck=teste-compra-001&utm_source=teste`.
 
 Depois de pagar: aceitar ou recusar o upsell, ver o downsell e a página de obrigado. Abrir o link do e-mail no celular.
 Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupom 100% não guarda meio de pagamento).

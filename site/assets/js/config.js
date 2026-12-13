@@ -13,18 +13,18 @@ export const CONFIG = {
   /* strict = esconde slots sensíveis p/ revisão da Meta (antes/depois, fotos de corpo). */
   compliance: { strict: false },
 
-  /* ---------- Preço: braços R$37 × R$67 (sticky por visitante). Decisão 13/12: vender só a R$67 (peso 0 no braço 37).
-     Para voltar ao teste A/B: { '37': 50, '67': 50 }. ?arm=37 ainda força o braço 37 (QA). ---------- */
+  /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 13/12: vender só a R$47 (braço '47').
+     Os braços '37' e '67' ficam com peso 0: ?arm=37 / ?arm=67 ainda os forçam (QA). Para voltar ao A/B: { '37': 50, '67': 50, '47': 0 }. ---------- */
   ab: {
-    arms: { '37': 0, '67': 100 },            // peso de cada braço
-    defaultArm: '67',
+    arms: { '37': 0, '67': 0, '47': 100 },   // peso de cada braço
+    defaultArm: '47',
   },
 
   products: {
-    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67 }, installments: 6 },
-    acelerador:{ name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 167 }, installments: 12 },
-    lista:     { name: 'Lista Bumbum Cheio',      price: { '37': 47, '67': 87 },  installments: 6 },
-    barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47 },  installments: 6 },
+    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6 },
+    acelerador:{ name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 167, '47': 97 }, installments: 12 },
+    lista:     { name: 'Lista Bumbum Cheio',      price: { '37': 47, '67': 87, '47': 47 },  installments: 6 },
+    barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },
   },
 
   /* PENDENTE #44 — comentários estilo Instagram na capa do quiz. SÓ comentários REAIS e autorizados (print/DM/post de verdade).
@@ -95,7 +95,7 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo' }, acelerador: { '37': '4dks4u3', '67': 'gqnkamg' }, lista: { '37': 'x7tv2b3', '67': '3fevky3' }, barriga: { '37': '34vuznk', '67': '34vuznk' } },
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '4dks4u3', '67': 'gqnkamg', '47': '4dks4u3' }, lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' } },
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

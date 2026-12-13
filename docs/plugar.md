@@ -7,7 +7,7 @@ Quase tudo fica em **`site/assets/js/config.js`**. Itens com `#n` estão detalha
 1. Preencher os IDs: `tracking.meta.pixelId` (#22), `tracking.gtm.id` (#24), `tracking.posthog.key` (#25),
    `tracking.clarity.id` (#26) e `tracking.utmify.enabled = true` (#27).
 2. Trocar `tracking.mode` de `'mock'` para `'live'`. Só então os scripts externos carregam.
-3. Os 4 workflows do n8n já existem como **rascunho inativo** (ver `docs/n8n-contratos.md`, seção "Workflows criados"). Publicar e colar as URLs em `CONFIG.n8n` (#23/#28).
+3. Os workflows do n8n já estão **publicados** e as URLs em `CONFIG.n8n` (ver `docs/n8n-contratos.md`, seção "Workflows no n8n").
    O **token da CAPI fica só no n8n**, nunca no site ou no repositório.
 4. Testar com `?debug=1`: o painel mostra cada evento e o payload de cada destino.
    No Meta, usar o *Test Events* (código de teste passado pelo n8n) e conferir o dedupe Pixel × CAPI.
@@ -23,7 +23,7 @@ Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com
 1. **Produtos e ofertas (feito na Cakto, não no código).** 4 produtos (front, acelerador, lista, barriga). Cada produto tem
    uma oferta por braço de preço (front 37/67, acelerador 97/167, lista 47/87, barriga 47). O link é
    `https://pay.cakto.com.br/<ID DA OFERTA>` (aba *Links* do produto). Colar em `checkout.links.cakto[produto][braço]` (#15).
-2. **Cupom `METADE` (50%)**: criar UM só, no produto **Efeito Biquíni (front)**, valendo para as 2 ofertas dele (R$37 e R$67). A Cakto não aceita dois cupons com o mesmo nome, nem em produtos diferentes, e o site só usa o cupom no front (o código ignora cupom nos outros produtos). Por URL: `?coupon=METADE` (central, art. 61). Cupom inválido/vencido: checkout segue sem desconto.
+2. **Cupom `METADE` (50%)**: criar UM só, no produto **Efeito Biquíni (front)**, valendo para as ofertas dele (R$37, R$67 e a R$47 `z3eh8ft`, que é a que recebe tráfego desde 13/12). A Cakto não aceita dois cupons com o mesmo nome, nem em produtos diferentes, e o site só usa o cupom no front (o código ignora cupom nos outros produtos). Por URL: `?coupon=METADE` (central, art. 61). Cupom inválido/vencido: checkout segue sem desconto.
    Se o comprador aplicar cupom, o desconto "Pix à vista"/"cartão à vista" do produto sai: **não ligue os dois**.
 3. `checkout.platform = 'cakto'`. O site manda `utm_*`, `src` e `sck=<visitor_id>`; a Cakto devolve `utm_*` e `sck` no webhook
    (campos listados em docs.cakto.com.br/conceitos/webhooks). O webhook também traz `fbc` e `fbp` (conferido na doc em 13/12; vêm do navegador do comprador no checkout e podem vir vazios): o n8n usa os do payload e, se faltarem, recupera os do visitante pelo `sck`.
