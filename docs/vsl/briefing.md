@@ -67,3 +67,12 @@ Ordem (VTurb Padrão 18): connect rate → play rate (piso 60–70%) → retenç
 - Cupom METADE expira de verdade? (item 3)
 - Referência a Carnaval na lead C da VSL 2: sazonal; trocar depois de fevereiro/2027.
 - Legendas e inserts: você, editor externo ou montador do sistema?
+
+## Resultado do piloto de voz (13/12)
+
+Projeto "Efeito Biquíni · Piloto de voz" no gerador: ficha da Bia (fit, roupa de academia, versão 4), cena base (canto de treino em casa, plano da coxa para cima) e 3 clipes de 8 s aprovados pelo dono (VSL1 abertura A, T1, T2). Custo total do piloto: US$1,05 (ficha, 2 versões extras da ficha, imagem base, 4 clipes incluindo 1 regeneração).
+
+- Voz consistente entre os 3 clipes, boa sincronia labial, sem fala inventada (avaliação do dono ao assistir; a IA não ouve o áudio).
+- Problema: ênfase estranha em "dormindo" ("dor-MINDO"). Corrigido regerando com "ritmo casual, sem ênfase nem sílaba esticada" no prompt. Repetir essa instrução nos próximos prompts.
+- Cada clipe nasce do mesmo primeiro quadro (corte seco). O dono considera que a edição resolve a naturalidade dos cortes: cortar começo/fim ocioso (respiração, meio sorriso final), cobrir emendas com inserts (app, antes e depois reais) e legenda.
+- Para manter a mesma Bia, os próximos clipes devem sair da mesma cena/imagem base (mesmo projeto), não de um projeto novo.
