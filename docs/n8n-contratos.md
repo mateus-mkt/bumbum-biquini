@@ -112,6 +112,8 @@ GET {CONFIG.n8n.acesso}?t=TOKEN
 Precisa de CORS liberado para o domínio do site (header `Access-Control-Allow-Origin`).
 O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` configurado, o token é base64 de `{p,s,n}` (mock).
 
+**Entrada do app (13/12):** sem compra no aparelho o `/app/` NÃO abre mais em "modo demonstração": mostra a tela de entrada (`gate.js`) com o aviso do e-mail e o formulário "me mandar o link" (`n8n.recuperar`). Motivo: o app instalado na tela inicial do iPhone não herda o que o Safari guardou, e quem trocar de celular ficaria sem acesso. Se `eb-acesso` responder `{ok:false}` para o token guardado (reembolso, chargeback, token inválido), o app remove o acesso daquele aparelho. `?unlock=` só funciona em localhost ou com tracking `mock`.
+
 ## 6. `n8n.relato` — check-ins do app (prova)
 
 Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
@@ -131,10 +133,11 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 | `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | rejeita `Origin` fora do nosso domínio e ids fora do formato; guarda fbp/fbc/IP/UA por `visitor_id`; envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration/`quiz_complete` à CAPI; se a Meta recusar, grava em `EB · Alertas`. **Purchase é descartado aqui.** |
 | `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (id 94725) | responde 200 na hora; confere `secret` (falha fechado); grava em `EB · Vendas` (upsert por pedido+evento); `purchase_approved` envia Purchase com `event_id = purchase_<pedido>` e o e-mail de acesso por AWS SES; recusas e falhas viram linha em `EB · Alertas` |
 | `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `n8n.acesso` | `?t=<pedido>` → `{ok, products, startedAt, nome}` somando todas as compras do mesmo e-mail; reembolso/chargeback revogam |
+| `EB · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=<email>` | `n8n.recuperar` (tela de entrada do app) | responde `{ok:true}` **sempre** (não revela se o e-mail tem compra); se houver compra aprovada sem reembolso, manda o link `/app/?t=<pedido>` por AWS SES (`acesso@msg.automato.pro`); no máximo 1 envio a cada 10 min por e-mail (controle em `EB · Acessos`). **Não testado com compra real** |
 | `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL) | exige `Origin` permitido (e telefone de 10–13 dígitos no `lead`); guarda em `EB · Formulários` |
 | `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | — (Error Trigger) | os 4 acima | grava a execução que falhou em `EB · Alertas` |
 
-Tabelas (Data tables): `EB · Visitantes`, `EB · Formulários`, `EB · Acessos`, `EB · Vendas`, `EB · Config`, `EB · Alertas`. `EB · Config` e `EB · Acessos` não são usadas por nenhum workflow. `EB · Alertas` tem `origem`, `tipo`, `detalhe`, `criado_em`; **não há e-mail/WhatsApp de alerta (decisão do dono)**: olhar a tabela.
+Tabelas (Data tables): `EB · Visitantes`, `EB · Formulários`, `EB · Acessos`, `EB · Vendas`, `EB · Config`, `EB · Alertas`. `EB · Config` não é usada por nenhum workflow; `EB · Acessos` guarda só o último envio de link por e-mail (limite de 10 min). `EB · Alertas` tem `origem`, `tipo`, `detalhe`, `criado_em`; **não há e-mail/WhatsApp de alerta (decisão do dono)**: olhar a tabela.
 
 Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks): `{secret, event, data}`; `data.id` é a chave de dedupe; upsell/downsell chegam como `purchase_approved` com `offer_type` `upsell|downsell` e `parent_order`; `sck`, `utm_*`, `fbc`, `fbp` voltam; webhook V2 manda `data` como lista (o normalizador aceita os dois). Resposta não-2xx não é reenviada; timeout é 8 s.
 

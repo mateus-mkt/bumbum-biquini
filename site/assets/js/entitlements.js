@@ -17,6 +17,19 @@ export function grant(product, info = {}) {
   return e;
 }
 export function has(product) { return !!entitlements().products[product]; }
+export function hasAny() { return Object.keys(entitlements().products).length > 0; }
+/* ?unlock= (liberar aba de teste) só em localhost ou com tracking 'mock'. Em produção qualquer um poderia liberar o que não pagou. */
+export function canUnlock() {
+  return ['localhost', '127.0.0.1'].includes(location.hostname) || CONFIG.tracking.mode === 'mock';
+}
+/* Reembolso/chargeback/token inválido: tira o que veio de token e esquece o token (liberações de teste ficam). */
+function revokeToken() {
+  const e = entitlements();
+  Object.keys(e.products).forEach(k => { if (/^token/.test(e.products[k].method || '')) delete e.products[k]; });
+  if (!Object.keys(e.products).length) e.startedAt = null;
+  store.set(KEY, e);
+  store.set('eb_token', null);
+}
 export function dayOfRitual() {
   const q = new URLSearchParams(location.search).get('dia');
   if (q) return Math.max(1, parseInt(q, 10) || 1);
@@ -60,6 +73,7 @@ export async function syncAccess() {
       const r = await fetch(`${CONFIG.n8n.acesso}?t=${encodeURIComponent(t)}`, { cache: 'no-store' });
       const j = await r.json();
       if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome }, 'token'); res = { ok: true, source: 'n8n' }; }
+      else if (j && j.ok === false) { revokeToken(); res = { ok: false, source: 'recusado' }; }   // n8n disse que não vale (inválido ou reembolsado)
     } else {
       const j = JSON.parse(unb64u(t));
       apply({ products: j.p || [], startedAt: j.s, nome: j.n }, 'token_mock');

@@ -43,17 +43,18 @@ async function newPage() {
   const ext = [];
   await ctx.route('https://n8n.automato.pro/webhook/**', async r => {
     const u = new URL(r.request().url());
-    ext.push({ path: u.pathname, t: u.searchParams.get('t'), body: r.request().postData() || '' });
+    ext.push({ path: u.pathname, t: u.searchParams.get('t'), e: u.searchParams.get('e'), body: r.request().postData() || '' });
     const cors = { 'access-control-allow-origin': '*' };
     if (u.pathname.endsWith('/eb-acesso')) {
       const t = u.searchParams.get('t') || '';
       let resp = { ok: false };
-      if (t === 'pedido-teste') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
+      if (t === 'pedido-teste' && !globalThis.__revogado) resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
       else {   // token do checkout simulado (base64 de {p,s,n}): o n8n real devolveria o que a venda guardou
         try { const j = JSON.parse(Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()); if (Array.isArray(j.p)) resp = { ok: true, products: j.p, startedAt: j.s, nome: j.n }; } catch (e) { /* inválido */ }
       }
       return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
     }
+    if (u.pathname.endsWith('/eb-recuperar')) return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: '{"ok":true}' });
     return r.fulfill({ status: 204, headers: cors });
   });
   const p = await ctx.newPage();
@@ -211,7 +212,7 @@ async function scenarioCheckout() {
   await p.click('#open-app');
   await p.waitForURL(/\/app\//);
   await p.waitForSelector('#start');
-  ok((await p.$eval('#demo', e => e.classList.contains('hidden'))), 'app reconhece a compra (sem modo demonstração)');
+  ok(!(await p.$('#gate')), 'app reconhece a compra (sem tela de entrada nem modo demonstração)');
   await p.waitForFunction(() => !/[?&]t=/.test(location.search), null, { timeout: 5000 }).catch(() => {});   // a validação no n8n é assíncrona
   ok(!/[?&]t=/.test(p.url()), 'app abriu pelo link com token e limpou a URL');
   await shot(p, '09-app-hoje');
@@ -362,12 +363,30 @@ async function scenarioApp() {
   await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Bia', r: { evita: ['praia'], desejo: ['canga'], horas: '8+', escada: 'coxa', formato: 'achatado', acorda: '6-7' } })));
   await p.goto(`${BASE}/app/?t=token-invalido`);
   await p.waitForTimeout(600);
-  ok(!(await p.$eval('#demo', e => e.classList.contains('hidden'))), 'token inválido (n8n responde ok:false): app continua em demo');
+  ok(!!(await p.$('#gate')) && !(await p.$('#start')), 'token inválido (n8n responde ok:false): app mostra a tela de entrada, sem ritual');
   await p.evaluate(() => localStorage.removeItem('eb_token'));
   await p.goto(`${BASE}/app/?t=pedido-teste`);
   await p.waitForSelector('#start');
-  ok(await p.$eval('#demo', e => e.classList.contains('hidden')), 'token libera o app (front) via n8n (eb-acesso interceptado)');
+  ok(!(await p.$('#gate')), 'token libera o app (front) via n8n (eb-acesso interceptado)');
   ok(p.ext.some(x => x.path.endsWith('/eb-acesso') && x.t === 'pedido-teste'), 'app consultou eb-acesso?t=<pedido>');
+  /* reembolso/chargeback: o n8n passa a responder ok:false pro mesmo token, e o app tira o acesso na próxima abertura */
+  globalThis.__revogado = true;
+  await p.goto(`${BASE}/app/`);
+  await p.waitForSelector('#gate');
+  ok(!(await p.$('#start')), 'token revogado no n8n: app volta pra tela de entrada (acesso saiu do aparelho)');
+  globalThis.__revogado = false;
+  /* tela de entrada: e-mail inválido não chama o n8n; e-mail válido chama eb-recuperar?e= e a resposta não revela se há compra */
+  await p.fill('#rec-mail', 'sem-arroba');
+  await p.click('#rec-btn');
+  ok((await p.textContent('#rec-msg')).includes('incompleto') && !p.ext.some(x => x.path.endsWith('/eb-recuperar')), 'e-mail inválido: avisa e não chama o n8n');
+  await p.fill('#rec-mail', 'Maria@Exemplo.com');
+  await p.click('#rec-btn');
+  await p.waitForSelector('#rec-msg.ok');
+  ok(p.ext.some(x => x.path.endsWith('/eb-recuperar') && x.e === 'maria@exemplo.com'), 'recuperar acesso: chama eb-recuperar?e=<e-mail em minúsculas>');
+  ok(!(await p.textContent('#rec-msg')).toLowerCase().includes('não encontr'), 'resposta é genérica (não revela se o e-mail tem compra)');
+  await shot(p, '10-app-entrada');
+  await p.goto(`${BASE}/app/?t=pedido-teste`);
+  await p.waitForSelector('#start');
   ok(await p.evaluate(() => !/[?&]t=/.test(location.search)), 'token sai da URL');
   ok((await p.$$('.asc')).length === 0, 'dia 1: nenhuma oferta (primeiro a vitória)');
   ok((await p.textContent('.dor-line')).includes('canga'), 'Hoje fala a dor dela (canga)');
@@ -375,6 +394,7 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/?dia=2&speed=60`);
   await p.click('#start');
   await p.waitForSelector('.rplayer');
+  ok((await p.$$('.pose-svg')).length === 0, 'player sem boneco palito (ilustração SVG removida)');
   await shot(p, '12-app-player');
   await p.waitForSelector('.rplayer', { state: 'detached', timeout: 30000 });
   const ev = await events(p);

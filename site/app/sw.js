@@ -1,7 +1,7 @@
 /* Service worker do app: network-first, cai pro cache offline. Só GET do mesmo domínio. */
-const CACHE = 'eb-app-v4';
+const CACHE = 'eb-app-v5';
 const SHELL = ['/app/', '/app/manifest.webmanifest', '/assets/css/base.css', '/assets/css/app.css', '/assets/img/logo-wordmark.png',
-  '/assets/js/app.js', '/assets/js/ritual-data.js', '/assets/js/ritual-player.js', '/assets/js/ritual-svg.js', '/assets/js/jornada.js',
+  '/assets/js/app.js', '/assets/js/app-main.js', '/assets/js/gate.js', '/assets/js/ritual-data.js', '/assets/js/ritual-player.js', '/assets/js/ritual-audio-map.js', '/assets/js/jornada.js',
   '/assets/js/bonus-content.js', '/assets/js/produtos/acelerador.js', '/assets/js/produtos/lista.js', '/assets/js/produtos/barriga.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -11,6 +11,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (/^\/assets\/(video|audio)\//.test(u.pathname)) return;   // mídia vai direto pra rede (Range/206 não cabe no cache e o Safari engasga)
   e.respondWith(
     fetch(e.request)
       .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })

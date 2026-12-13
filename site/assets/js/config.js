@@ -129,6 +129,7 @@ export const CONFIG = {
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"
     acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?t=TOKEN → {ok, products[], startedAt, nome}. Vazio = token mock (base64). PENDENTE #36
+    recuperar:'https://n8n.automato.pro/webhook/eb-recuperar',   // GET ?e=EMAIL → manda o link do app por e-mail se houver compra (resposta sempre {ok:true}). Vazio = só instruções
     relato:   'https://n8n.automato.pro/webhook/eb-form',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },
 

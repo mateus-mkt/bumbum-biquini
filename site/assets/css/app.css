@@ -3,7 +3,17 @@ body.app { background: var(--cream); padding-bottom: calc(76px + env(safe-area-i
 .app-head { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: var(--navy); }
 .app-head .logo { color: #fff; }
 .day-pill { background: var(--hl); color: var(--ink); font: 800 12px var(--font-h); padding: 6px 10px; border-radius: 99px; }
-.demo { background: #1B1B1B; color: #FFE7A8; font: 600 12px ui-monospace, Menlo, monospace; text-align: center; padding: 6px; }
+/* ---- Entrada (sem compra neste aparelho) ---- */
+.gate { text-align: center; padding-top: 8px; }
+.gate .big-ico { font-size: 44px; }
+.gate .next-steps { counter-reset: s; list-style: none; padding: 0; text-align: left; margin: 4px 0 12px; }
+.gate .next-steps li { counter-increment: s; position: relative; padding: 10px 0 10px 44px; border-bottom: 1px dashed var(--line); }
+.gate .next-steps li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--terra); color: #fff; font: 900 15px/30px var(--font-h); text-align: center; }
+.gate form { text-align: left; margin-top: 12px; }
+.gate label { display: block; font: 700 14px var(--font-b); margin-bottom: 6px; }
+.gate input[type="email"] { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; font: 16px var(--font-b); margin-bottom: 10px; }
+.gate .ok { background: #EAF6EE; border: 1px solid #BFE0C9; color: #1F5A33; border-radius: 12px; padding: 12px; font-size: 15px; margin-top: 10px; }
+.gate .err { background: #FDECEC; border: 1px solid #F3C4C4; color: #8A1F1F; border-radius: 12px; padding: 12px; font-size: 15px; margin-top: 10px; }
 .app-main { padding-top: 18px; padding-bottom: 20px; }
 .dots { display: grid; grid-template-columns: repeat(21, 1fr); gap: 3px; margin: 12px 0 6px; }
 .dots i { height: 10px; border-radius: 3px; background: var(--sand); }
@@ -62,7 +72,7 @@ body.app { background: var(--cream); padding-bottom: calc(76px + env(safe-area-i
 /* ---- Hoje ---- */
 .ritual-card { background: linear-gradient(180deg, #fff, #FFF7EC); border: 2px solid var(--terra); border-radius: 20px; padding: 14px 16px 16px; box-shadow: var(--shadow); margin: 14px 0; }
 .ritual-card.is-done { border-color: var(--green); }
-.rc-art .pose-svg { width: 100%; height: auto; display: block; max-height: 150px; }
+.rc-art img { width: 100%; height: auto; display: block; border-radius: 12px; margin-bottom: 10px; }
 .rc-eye { display: block; font: 800 11px var(--font-h); letter-spacing: .1em; color: var(--terra); margin-bottom: 4px; }
 .rc-title { display: block; font: 900 20px/1.15 var(--font-h); color: var(--navy); }
 .rc-sub { font-size: 14px; color: var(--ink-2); margin: 6px 0 12px; }
@@ -160,7 +170,9 @@ body.rp-open { overflow: hidden; }
 .rp-prog i { display: block; height: 100%; width: 0; background: var(--hl); transition: width .2s linear; }
 .rp-left { font: 700 13px var(--font-h); text-align: right; opacity: .85; }
 .rp-stage { position: relative; margin: 14px 0 8px; background: #FFFDF9; border-radius: 18px; padding: 10px; }
-.rp-art .pose-svg, .rp-art video { width: 100%; height: auto; display: block; max-height: 30vh; border-radius: 12px; }
+.rp-art video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; max-height: 34vh; border-radius: 12px; background: #1F3A4D; }
+.rp-stage.no-art { background: transparent; padding: 0; min-height: 34px; }
+.rp-stage.no-art .rp-phase { position: static; display: inline-block; }
 .rp-phase { position: absolute; top: 10px; left: 10px; background: var(--terra); color: #fff; font: 900 12px var(--font-h); letter-spacing: .08em; padding: 5px 10px; border-radius: 99px; }
 .rplayer[data-phase="work"] .rp-phase { background: var(--green); }
 .rp-info { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; }

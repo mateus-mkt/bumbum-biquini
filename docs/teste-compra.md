@@ -24,6 +24,7 @@ Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupo
 | c | Purchase aceito pela Meta | resposta da CAPI `events_received:1`; no Gerenciador de Eventos, Purchase com `event_id purchase_<pedido>` (só o dono vê) |
 | d | e-mail de acesso entregue | caixa de entrada do comprador de teste; execução do nó SES |
 | e | app libera o produto | `eb-acesso?t=<pedido>` → `ok:true, products:['front']`; abrir `/app/?t=<pedido>` |
+| e2 | tela de entrada e recuperação | abrir `/app/` numa aba anônima: deve mostrar a tela de entrada (não o app); pedir o link pelo e-mail da compra: chega e-mail novo (`EB · Recuperar acesso`); pedir 2x seguidas: só o primeiro envia |
 | f | upsell/downsell | aceitar o upsell gera 2º pedido `offer_type: upsell` (Acelerador) e novo e-mail; o app deve liberar o produto novo (`eb-acesso` devolve `front` + `acelerador`) |
 | g | alertas | `EB · Alertas` sem linha nova (ignorar as 2 linhas `TESTE`) |
 | h | rastreio do funil | PostHog (`cta_click`, `quiz_step_view`…) e eventos CAPI do clique |
@@ -32,4 +33,4 @@ Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupo
 - Webhook não chegou: Cakto → Apps/Webhooks → histórico; reenviar o evento (doc da Cakto: "Reenviar Evento do Webhook").
 - Purchase recusado: ver linha `purchase_capi_recusou` em `EB · Alertas` (traz a resposta da Meta).
 - E-mail não saiu: linha `email_acesso_falhou`; reenviar à mão o link `/app/?t=<pedido>`.
-- Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund` e o app deve perder o acesso (conferir `eb-acesso`).
+- Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund`: `eb-acesso` passa a responder `ok:false` e o app perde o acesso na próxima abertura (conferir também que `EB · Recuperar acesso` deixa de mandar e-mail).

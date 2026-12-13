@@ -1,39 +1,42 @@
-/* Player guiado do ritual: tela cheia, contagem por passo, voz em pt-BR, bip, vibração e tela sempre acesa.
-   Sem vídeo: ilustração + voz. Se CONFIG.videos.ritual.src existir, mostra o vídeo no lugar da ilustração.
-   ?speed=N acelera o relógio (testes). */
-import { CONFIG } from './config.js';
-import { RITUAL, PREP, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
-import { poseSVG } from './ritual-svg.js';
+/* Player guiado do ritual: tela cheia, contagem por passo, vídeo do movimento (IA, 3D, em loop), voz pré-gravada, bip,
+   vibração e tela sempre acesa. Sem voz do navegador (speechSynthesis) e sem boneco: se faltar o vídeo ou o áudio, o passo
+   segue só com texto e contagem. ?speed=N acelera o relógio (testes, sem som). */
+import { RITUAL, CLIPS, PREP, semana, INTENSIDADE, ENCERRAMENTO } from './ritual-data.js';
+import { AUDIO } from './ritual-audio-map.js';
 import { store } from './attribution.js';
 
 const SPEED = Math.max(1, +new URLSearchParams(location.search).get('speed') || 1);
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const AUDIO_DIR = '/assets/audio/ritual/';
+/* WAV vazio: tocado dentro do clique que abre o ritual para o iPhone liberar o áudio dos passos seguintes */
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
-/* ---------- voz ---------- */
-let voice = null;
-function pickVoice() {
-  try {
-    const vs = speechSynthesis.getVoices();
-    voice = vs.find(v => /pt-BR/i.test(v.lang) && /female|luciana|francisca|maria|vit[oó]ria|google/i.test(v.name)) || vs.find(v => /pt(-|_)BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
-  } catch (e) { voice = null; }
-}
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const prepLen = p => Math.max(PREP, (AUDIO[p.fala]?.d || 0) + 0.8);   // dá tempo da instrutora terminar de falar
+const cycleSec = (p, sem) => p.ritmo(sem).reduce((s, r) => s + r[1], 0);
 
 export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = {}) {
   const sem = semana(day);
+  const TOTAL = RITUAL.reduce((s, p) => s + prepLen(p) + p.work, 0);
   let muted = !!store.get('eb_mute');
   let i = 0, phase = 'prep', t = 0, paused = false, beat = 0, beatT = 0, lastCount = -1, done = false, lock = null;
   const audio = (() => { try { return new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } })();
+  try { audio && audio.resume(); } catch (e) { /* ok */ }
 
+  /* voz: um <audio> só, reaproveitado (o iOS só deixa tocar depois de um toque do usuário nesse mesmo elemento) */
+  const voz = new Audio();
+  voz.preload = 'auto';
+  try { voz.src = SILENCE; voz.play().catch(() => {}); } catch (e) { /* ok */ }
   const say = (txt, force = false) => {
-    if (muted || SPEED > 1 || !('speechSynthesis' in window)) return;
+    const a = AUDIO[txt];
+    if (muted || SPEED > 1 || !a) return;
     try {
-      if (force) speechSynthesis.cancel(); else if (speechSynthesis.speaking) return;
-      const u = new SpeechSynthesisUtterance(txt);
-      u.lang = 'pt-BR'; u.rate = 1.05; if (voice) u.voice = voice;
-      speechSynthesis.speak(u);
+      if (!force && !voz.paused && !voz.ended) return;   // não corta a fala que está tocando
+      voz.src = AUDIO_DIR + a.f;
+      voz.currentTime = 0;
+      voz.play().catch(() => {});
     } catch (e) { /* sem voz: segue com texto */ }
   };
+  const warm = () => Object.values(AUDIO).forEach(a => fetch(AUDIO_DIR + a.f).catch(() => {}));   // deixa os áudios no cache antes dos passos
   const beep = (f = 880, d = 0.14) => {
     if (muted || !audio || SPEED > 1) return;
     try {
@@ -52,7 +55,7 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     <div class="rp-top">
       <button class="rp-x" aria-label="Fechar">✕</button>
       <div class="rp-prog"><i></i></div>
-      <span class="rp-left">${fmt(RITUAL_TOTAL)}</span>
+      <span class="rp-left">${fmt(TOTAL)}</span>
     </div>
     <div class="rp-stage"><div class="rp-art"></div><div class="rp-phase"></div></div>
     <div class="rp-info">
@@ -73,10 +76,31 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
   const ring = q('.rp-ring'), C = 2 * Math.PI * 52;
   ring.style.strokeDasharray = C;
 
-  const video = CONFIG.videos?.ritual?.src;
+  /* vídeo do passo: loop mudo; a velocidade acompanha o ritmo da semana (reps do clipe × ciclo falado) */
+  let vid = null;
+  function showArt(p) {
+    const c = CLIPS[p.clip];
+    const art = q('.rp-art');
+    art.innerHTML = '';
+    vid = null;
+    q('.rp-stage').classList.toggle('no-art', !c);
+    if (!c) return;
+    const v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.setAttribute('aria-label', `Demonstração: ${p.nome}`);
+    if (p.flip) v.style.transform = 'scaleX(-1)';
+    v.addEventListener('error', () => { q('.rp-stage').classList.add('no-art'); v.remove(); vid = null; });
+    v.src = c.src;
+    art.appendChild(v);
+    const natural = c.dur / c.reps;                       // segundos por repetição no clipe
+    v.defaultPlaybackRate = v.playbackRate = Math.min(1.25, Math.max(0.5, natural / cycleSec(p, sem)));
+    vid = v;
+    if (!paused) v.play().catch(() => {});
+  }
   function showStep() {
     const p = RITUAL[i];
-    q('.rp-art').innerHTML = video ? `<video src="${video}" playsinline muted autoplay loop></video>` : poseSVG(p.pos, p.flip);
+    showArt(p);
     q('.rp-step').textContent = `PASSO ${i + 1} DE ${RITUAL.length} · ${INTENSIDADE[sem].t.split(' · ')[1].toUpperCase()}`;
     q('.rp-name').textContent = p.nome;
     q('.rp-como').textContent = p.como;
@@ -92,18 +116,18 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
       showStep();
       q('.rp-phase').textContent = 'SE POSICIONA';
       q('.rp-beat').textContent = p.cue;
-      say(`${p.nome}. ${p.fala}`, true);
       beep(660);
+      say(p.fala, true);
     } else {
       q('.rp-phase').textContent = 'VAI!';
       beep(990, 0.22); buzz(120);
       const r = p.ritmo(sem);
       q('.rp-beat').textContent = r[0][0];
-      say(r[0][0], true);
+      say(r[0][0]);
     }
   }
-  const dur = () => (phase === 'prep' ? PREP : RITUAL[i].work);
-  const elapsedTotal = () => RITUAL.slice(0, i).reduce((s, p) => s + p.work + PREP, 0) + (phase === 'work' ? PREP : 0) + t;
+  const dur = () => (phase === 'prep' ? prepLen(RITUAL[i]) : RITUAL[i].work);
+  const elapsedTotal = () => RITUAL.slice(0, i).reduce((s, p) => s + prepLen(p) + p.work, 0) + (phase === 'work' ? prepLen(RITUAL[i]) : 0) + t;
 
   function tick(dt) {
     if (paused || done) return;
@@ -111,10 +135,10 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     const d = dur();
     const left = Math.max(0, d - t);
     q('.rp-sec').textContent = Math.ceil(left);
-    ring.style.strokeDashoffset = C * (t / d);
+    ring.style.strokeDashoffset = C * Math.min(1, t / d);
     const tot = elapsedTotal();
-    q('.rp-prog i').style.width = Math.min(100, (tot / RITUAL_TOTAL) * 100) + '%';
-    q('.rp-left').textContent = fmt(Math.max(0, RITUAL_TOTAL - tot));
+    q('.rp-prog i').style.width = Math.min(100, (tot / TOTAL) * 100) + '%';
+    q('.rp-left').textContent = fmt(Math.max(0, TOTAL - tot));
     if (phase === 'work') {
       const r = RITUAL[i].ritmo(sem);
       beatT += dt;
@@ -145,18 +169,18 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
   function finish() {
     done = true; clearInterval(iv);
     beep(990, 0.3); setTimeout(() => beep(1320, 0.4), 250); buzz([100, 60, 200]);
-    say('Pronto! Seu bumbum está acordado. Pode levantar.', true);
+    setTimeout(() => say(ENCERRAMENTO, true), 600);
     close(true);
     onComplete && onComplete();
   }
   function close(completed = false) {
     clearInterval(iv);
-    try { speechSynthesis.cancel(); } catch (e) { /* ok */ }
+    if (!completed) { try { voz.pause(); } catch (e) { /* ok */ } }   // ao concluir, a frase final termina de tocar
+    try { vid && vid.pause(); } catch (e) { /* ok */ }
     try { lock && lock.release(); } catch (e) { /* ok */ }
-    try { audio && audio.close(); } catch (e) { /* ok */ }
     el.remove();
     document.body.classList.remove('rp-open');
-    if (!completed) { track('ritual_abandon', { step: RITUAL[i].id, n: i + 1, day }); onClose && onClose(); }
+    if (!completed) { try { audio && audio.close(); } catch (e) { /* ok */ } track('ritual_abandon', { step: RITUAL[i].id, n: i + 1, day }); onClose && onClose(); }
   }
 
   q('.rp-x').onclick = () => close(false);
@@ -166,18 +190,19 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     paused = !paused;
     q('.rp-play').textContent = paused ? '▶' : '⏸';
     el.classList.toggle('paused', paused);
-    if (paused) { try { speechSynthesis.cancel(); } catch (e) { /* ok */ } } else last = performance.now();
+    if (paused) { try { voz.pause(); vid && vid.pause(); } catch (e) { /* ok */ } } else { last = performance.now(); try { vid && vid.play(); } catch (e) { /* ok */ } }
     track(paused ? 'ritual_pause' : 'ritual_resume', { step: RITUAL[i].id });
   };
   q('.rp-mute').onclick = () => {
     muted = !muted; store.set('eb_mute', muted);
     q('.rp-mute').textContent = muted ? '🔇' : '🔊';
-    if (muted) { try { speechSynthesis.cancel(); } catch (e) { /* ok */ } }
+    if (muted) { try { voz.pause(); } catch (e) { /* ok */ } }
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !done) wake(); });
 
   wake();
+  if (!muted && SPEED === 1) warm();
   enter('prep');
-  track('ritual_start', { day, semana: sem, speed: SPEED });
+  track('ritual_start', { day, semana: sem, speed: SPEED, voz: Object.keys(AUDIO).length > 0, video: RITUAL.some(p => !!CLIPS[p.clip]) });
   return { close };
 }

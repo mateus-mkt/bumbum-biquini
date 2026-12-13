@@ -5,6 +5,18 @@
 
 export const PREP = 6;   // segundos de preparação antes de cada passo
 
+/* Vídeos (IA, 3D) dos movimentos: clipes MUDOS de ~6 s em loop, com `reps` repetições do movimento em `dur` segundos.
+   O player toca em loop durante o passo e ajusta a velocidade ao ritmo da semana. Passo com `flip` espelha o clipe (outro lado do corpo).
+   Sem o arquivo (ou sem rede), o player mostra só o texto e a contagem: não existe mais ilustração de boneco palito. */
+export const CLIPS = {
+  costas:  { src: '/assets/video/ritual/costas.mp4',  reps: 2, dur: 6 },
+  ponte:   { src: '/assets/video/ritual/ponte.mp4',   reps: 2, dur: 6 },
+  segura:  { src: '/assets/video/ritual/segura.mp4',  reps: 2, dur: 6 },
+  concha:  { src: '/assets/video/ritual/concha.mp4',  reps: 2, dur: 6 },
+  abducao: { src: '/assets/video/ritual/abducao.mp4', reps: 2, dur: 6 },
+  marcha:  { src: '/assets/video/ritual/marcha.mp4',  reps: 2, dur: 6 },
+};
+
 /* ritmo = lista de [fala, segundos], repetida em loop durante o passo */
 const ponteRitmo = sem => sem === 1 ? [['Sobe e aperta', 2], ['Desce', 2]]
   : sem === 2 ? [['Sobe', 1], ['Segura e aperta', 2], ['Desce', 2]]
@@ -16,7 +28,7 @@ const abduRitmo = conchaRitmo;
 
 export const RITUAL = [
   {
-    id: 'acordar', pos: 'costas', work: 30,
+    id: 'acordar', clip: 'costas', work: 30,
     nome: 'Acorda o bumbum',
     fala: 'Deitada de barriga pra cima, joelhos dobrados, pés na cama. Aperta o bumbum e solta.',
     como: 'Deitada de barriga pra cima, joelhos dobrados, pés apoiados na cama na largura do quadril. Aperta o bumbum com toda a força por 3 segundos e solta. Só o bumbum: a barriga e a coxa ficam soltas.',
@@ -25,7 +37,7 @@ export const RITUAL = [
     ritmo: () => [['Aperta', 3], ['Solta', 2]],
   },
   {
-    id: 'ponte', pos: 'ponte', work: 55,
+    id: 'ponte', clip: 'ponte', work: 55,
     nome: 'Ponte na cama',
     fala: 'Mesma posição. Empurra pelo calcanhar, sobe o quadril e aperta lá em cima.',
     como: 'Mesma posição. Empurra a cama com os CALCANHARES e sobe o quadril até o corpo fazer uma rampa do ombro até o joelho. Lá em cima, aperta o bumbum. Desce sem desabar.',
@@ -34,7 +46,7 @@ export const RITUAL = [
     ritmo: ponteRitmo,
   },
   {
-    id: 'ponte-segura', pos: 'ponte', work: 40,
+    id: 'ponte-segura', clip: 'segura', work: 40,
     nome: 'Ponte segurando',
     fala: 'Sobe a ponte e fica lá em cima, apertando. Não desce.',
     como: 'Sobe a ponte e FICA lá em cima. Aperta o bumbum como se fosse segurar uma moeda entre ele. Respira normal, quadril alto.',
@@ -43,7 +55,7 @@ export const RITUAL = [
     ritmo: sem => sem === 1 ? [['Segura', 5], ['Aperta mais', 5]] : [['Segura', 4], ['Aperta mais forte', 4], ['Não desce', 4]],
   },
   {
-    id: 'concha-d', pos: 'concha', work: 45,
+    id: 'concha-d', clip: 'concha', work: 45,
     nome: 'Concha · lado direito',
     fala: 'Deita de lado, joelhos dobrados, pés juntos. Abre o joelho de cima sem separar os pés.',
     como: 'Deita sobre o lado ESQUERDO, joelhos dobrados e pés juntos, cabeça apoiada no braço. Sem separar os pés, abre o joelho de cima como uma concha abrindo. Fecha devagar.',
@@ -52,7 +64,7 @@ export const RITUAL = [
     ritmo: conchaRitmo,
   },
   {
-    id: 'concha-e', pos: 'concha', work: 45, flip: true,
+    id: 'concha-e', clip: 'concha', work: 45, flip: true,
     nome: 'Concha · lado esquerdo',
     fala: 'Vira pro outro lado. Mesma coisa: abre o joelho de cima.',
     como: 'Vira e deita sobre o lado DIREITO. Mesma coisa: pés juntos, abre o joelho de cima, fecha devagar.',
@@ -61,7 +73,7 @@ export const RITUAL = [
     ritmo: conchaRitmo,
   },
   {
-    id: 'abdu-d', pos: 'abducao', work: 40,
+    id: 'abdu-d', clip: 'abducao', work: 40,
     nome: 'Perna pro alto · lado direito',
     fala: 'Deita de lado de novo, perna de cima esticada. Sobe a perna e desce devagar.',
     como: 'Deita sobre o lado ESQUERDO, a perna de baixo dobrada pra dar apoio e a de cima ESTICADA. Sobe a perna de cima até a altura do quadril, com o pé apontando pra frente, e desce devagar.',
@@ -70,7 +82,7 @@ export const RITUAL = [
     ritmo: abduRitmo,
   },
   {
-    id: 'abdu-e', pos: 'abducao', work: 40, flip: true,
+    id: 'abdu-e', clip: 'abducao', work: 40, flip: true,
     nome: 'Perna pro alto · lado esquerdo',
     fala: 'Vira. Mesma coisa do outro lado.',
     como: 'Vira pro lado DIREITO. Perna de cima esticada, sobe até a altura do quadril e desce devagar.',
@@ -79,7 +91,7 @@ export const RITUAL = [
     ritmo: abduRitmo,
   },
   {
-    id: 'marcha', pos: 'marcha', work: 50,
+    id: 'marcha', clip: 'marcha', work: 50,
     nome: 'Ponte marchando',
     fala: 'De barriga pra cima. Sobe a ponte e, lá em cima, tira um pé da cama de cada vez.',
     como: 'Volta de barriga pra cima e sobe a ponte. Lá em cima, sem deixar o quadril cair, tira um pé da cama, apoia, e tira o outro. Como se estivesse marchando deitada.',
@@ -88,15 +100,18 @@ export const RITUAL = [
     ritmo: sem => sem === 3 ? [['Direito', 3], ['Esquerdo', 3]] : [['Direito', 2], ['Esquerdo', 2]],
   },
   {
-    id: 'final', pos: 'costas', work: 25,
+    id: 'final', clip: 'costas', work: 25,
     nome: 'Aperto final',
     fala: 'Última. Aperta o bumbum com toda a força e segura até eu mandar soltar.',
     como: 'Ainda deitada, joelhos dobrados: aperta o bumbum com TODA a força e segura 15 segundos. Solta, se espreguiça inteira e levanta. Seu bumbum já está acordado pro dia.',
-    cue: 'Você acabou de fazer o que 9 em cada 10 mulheres não fazem: começou o dia pelo bumbum.',
+    cue: 'Você começou o dia pelo bumbum, e não pelo celular.',
     tecnica: 'Respira enquanto segura. Apertar não é prender o ar.',
     ritmo: () => [['Aperta tudo', 5], ['Segura', 5], ['Mais forte', 5], ['Solta e se espreguiça', 10]],
   },
 ];
+
+/* Frase falada ao terminar o ritual (áudio pré-gravado). */
+export const ENCERRAMENTO = 'Pronto! Seu bumbum está acordado. Pode levantar.';
 
 export const RITUAL_TOTAL = RITUAL.reduce((s, p) => s + p.work + PREP, 0);   // ≈ 7 min
 
