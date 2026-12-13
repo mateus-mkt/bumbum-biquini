@@ -9,11 +9,13 @@ export const PREP = 6;   // segundos de preparação antes de cada passo
    O player toca em loop durante o passo e ajusta a velocidade ao ritmo da semana. Passo com `flip` espelha o clipe (outro lado do corpo).
    Sem o arquivo (ou sem rede), o player mostra só o texto e a contagem: não existe mais ilustração de boneco palito. */
 export const CLIPS = {
-  costas:  { src: '/assets/video/ritual/costas.mp4',  reps: 2, dur: 6 },
-  ponte:   { src: '/assets/video/ritual/ponte.mp4',   reps: 2, dur: 6 },
-  segura:  { src: '/assets/video/ritual/segura.mp4',  reps: 2, dur: 6 },
-  concha:  { src: '/assets/video/ritual/concha.mp4',  reps: 2, dur: 6 },
-  abducao: { src: '/assets/video/ritual/abducao.mp4', reps: 2, dur: 6 },
+  /* reps = quantas repetições do movimento cabem no arquivo; dur = segundos do arquivo (já cortado onde volta à pose inicial) */
+  costas:  { src: '/assets/video/ritual/costas.mp4',  reps: 1, dur: 2.17 },
+  ponte:   { src: '/assets/video/ritual/ponte.mp4',   reps: 1, dur: 4.33 },
+  segura:  { src: '/assets/video/ritual/segura.mp4',  reps: 2, dur: 4.83 },
+  concha:  { src: '/assets/video/ritual/concha.mp4',  reps: 2, dur: 5.08 },
+  abducao: { src: '/assets/video/ritual/abducao.mp4', reps: 2, dur: 5.67 },
+  /* marcha.mp4 ainda não existe (clipe da cena 6 gerado depois do zip): o passo cai no texto + contagem */
   marcha:  { src: '/assets/video/ritual/marcha.mp4',  reps: 2, dur: 6 },
 };
 
