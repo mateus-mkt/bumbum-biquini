@@ -110,4 +110,4 @@ details.faq p { color: var(--ink-2); }
 
 /* logo (ícone + nome) */
 .logo { display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 17px var(--font-h); color: var(--navy); letter-spacing: -.01em; }
-.logo img { width: auto; height: 26px; flex: none; }
+.logo img { width: auto; height: 40px; flex: none; }
