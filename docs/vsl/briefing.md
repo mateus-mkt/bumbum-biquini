@@ -23,7 +23,11 @@ Cada vídeo tem **1 corpo único e 3 leads (aberturas)** para teste A/B no VTurb
 
 Confronto direto, vilão claro (treino que ignora o glúteo dormindo), comando seco, custo de continuar igual, zero enrolação. Pedido do dono: foco em conversão, sem travar o tom.
 
-Três coisas ficam FORA mesmo assim, porque derrubam a operação e não vendem mais: contagem/vagas/"última chance" inventadas, depoimento ou antes/depois gerado por IA, e garantia de resultado. O que dá para ser agressivo sem elas já está nos roteiros v3.
+Decisões do dono (13/12): os vídeos falam em **vagas acabando** e **última chance**, sem número (o contador da página muda pelo relógio, então o vídeo não crava valor), e usam os **antes e depois reais** do repo (`provas/p1–p6`, autorizados pelo dono) como inserts em tela cheia.
+
+Ficam fora: depoimento ou antes/depois gerado por IA, e garantia de resultado.
+
+Observação: estes vídeos são para a página (quiz/oferta). Antes e depois lado a lado em **anúncio** costuma reprovar na Meta; não reutilizar estes cortes como criativo.
 
 ## Mecanismo (já no funil; não mexer)
 

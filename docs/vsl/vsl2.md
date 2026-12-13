@@ -23,12 +23,13 @@ Tom: ultimato, "faz a conta", sem desculpa, custo de continuar igual, risco zero
 | T3 | "Tudo num app. Aperta o play e a voz te guia em cada movimento. Sem academia, sem equipamento, sem desculpa." | 20 | gravação de tela do ritual |
 | T4 | "O plano: dia três, você sente o bumbum trabalhar na escada. Primeira semana, a calça veste diferente atrás." | 18 | linha do tempo |
 | T5 | "Segunda semana, legging e short param de sobrar. Dia vinte e um, a meta: parar de esconder o bumbum." | 19 | linha do tempo |
-| T6 | "Cada corpo responde de um jeito. O caminho é o mesmo: acordar primeiro, treinar depois. Quem pula essa etapa repete o erro." | 22 | foto real (`provas/p2`) |
+| T6 | "Cada corpo responde de um jeito. O caminho é o mesmo: acordar primeiro, treinar depois. Quem pula essa etapa repete o erro." | 22 | **sequência de antes e depois reais** (`provas/p2`, `p3`, `p4`), legenda **ELAS ACORDARAM. SUA VEZ.** |
 | **pitch** | | | |
 | T7 | "E você leva três bônus: Pose de Biquíni, Bumbum na Rua, e Biquíni Certo, pro modelo que valoriza o seu formato." | 21 | capas dos 3 bônus |
 | T8 | "Faz a conta: academia, creme, clínica. Você já gastou quanto sem o bumbum acordar? Aqui é menos que um mês de academia." | 22 | só se preço < mensalidade citada |
 | T9 | "E o risco é todo nosso: sete dias de garantia. Não sentiu o bumbum acordar, ou não gostou? Devolvemos tudo." | 20 | selo "7 dias" |
-| T10 | "Sem risco, a única coisa que você perde é mais um mês com o bumbum dormindo. Toca no botão aí embaixo. Agora." | 22 | seta para o botão |
+| T10 | "Sem risco, a única coisa que você perde é a vaga. Tá acabando. Última chance dessa turma. Toca no botão aí embaixo." | 22 | seta para o botão; legenda **ÚLTIMA CHANCE DA TURMA** |
+| T11 | "Ou você entra agora, ou fica mais um mês com o bumbum dormindo. Você decide." | 15 | `provas/p5`, `p6` rápido ao fundo |
 
 ## Direção para o gerador
 

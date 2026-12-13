@@ -21,9 +21,9 @@ Tom: confronto, vilão claro, perda, comando seco. Entrega as 3 promessas da tel
 | T3 | "Cada agachamento num bumbum dormindo é dinheiro e tempo jogados fora. Primeiro acorda. Depois treina. Quem inverte a ordem se frustra." | 21 | **PRIMEIRO ACORDA. DEPOIS TREINA.** |
 | T4 | "São sete minutos, deitada na cama, antes de levantar. Sem academia, sem peso, sem desculpa. Você enrola mais que isso no celular." | 22 | tela do app (`/app/`) |
 | T5 | "Olha o primeiro movimento: deitada, joelhos dobrados, aperta o bumbum por três segundos e solta. Só ele. Coxa e barriga soltas." | 21 | ilustração do passo "Acorda o bumbum" (`ritual-svg.js`) |
-| T6 | "Dia três: você sente o bumbum trabalhar na escada. Primeira semana: a calça veste diferente atrás. Esse é o plano." | 20 | foto real autorizada (`provas/p1`) ao fundo |
+| T6 | "Dia três: você sente o bumbum trabalhar na escada. Primeira semana: a calça veste diferente atrás. Esse é o plano." | 20 | **antes e depois real em tela cheia** (`provas/p1`, depois `p2`), legenda **MESMA MULHER. BUMBUM ACORDADO.** |
 | T7 | "Dia vinte e um: a meta é você parar de se esconder. Cada corpo responde de um jeito. Ninguém muda sem começar." | 22 | linha do tempo |
-| T8 | "Então para de adiar. Toca em continuar meu teste e acorda esse bumbum hoje." | 14 | seta para o botão |
+| T8 | "As vagas dessa turma estão acabando. Para de adiar: toca em continuar meu teste e acorda esse bumbum hoje." | 19 | seta para o botão; legenda **VAGAS ACABANDO** |
 
 ## Direção para o gerador
 
