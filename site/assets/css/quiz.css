@@ -66,8 +66,8 @@
 
 .lock { margin: 0 0 8px; font: 700 12.5px/1.35 var(--font-h); color: var(--navy); background: #fff; border: 1px dashed var(--line); border-radius: 10px; padding: 7px 10px; text-align: center; }
 .opts.grid { grid-template-columns: 1fr 1fr; }
-.opt.has-img { flex-direction: column; align-items: stretch; text-align: center; gap: 6px; padding: 8px 8px 10px; font: 800 14px var(--font-h); }
-.opt.has-img img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; border-radius: 10px; background: #F4EADF; }
+.opt.has-img { flex-direction: column; align-items: stretch; padding: 5px; }
+.opt.has-img img { width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px; }
 .depo { margin: 18px 0 6px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
 .depo-h { margin: 0 0 10px; font: 800 14px var(--font-h); color: var(--navy); text-align: center; }
 .depo-img { display: block; width: 100%; border-radius: 12px; min-height: 150px; }

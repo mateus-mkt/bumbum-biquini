@@ -93,9 +93,9 @@ const RENDER = {
   single(s) {
     const grid = s.options.some(o => o[3]);   // 4º item = imagem: opções viram fotos clicáveis (grade 2×2)
     const btn = ([v, e, l, im]) => im
-      ? `<button class="opt has-img" data-v="${v}"><img src="${im}" alt="${esc(l)}" width="160" height="200" decoding="async"><span>${l}</span></button>`
+      ? `<button class="opt has-img" data-v="${v}"><img src="${im}" alt="${esc(l)}" width="420" height="420" decoding="async"></button>`
       : `<button class="opt" data-v="${v}"><span class="e">${e}</span><span>${l}</span></button>`;
-    root.innerHTML = head(s) + img(s) + `<div class="opts${grid ? ' grid' : ''}"${grid && s.gridPend ? ` data-pend="${s.gridPend}"` : ''}>${s.options.map(btn).join('')}</div>${grid && s.gridPend ? `<p class="small muted center pend-inline" data-pend="${s.gridPend}">[PENDENTE #${s.gridPend} — ilustração provisória: trocar por 4 fotos reais, sem rosto]</p>` : ''}<div class="after hidden"></div>`;
+    root.innerHTML = head(s) + img(s) + `<div class="opts${grid ? ' grid' : ''}">${s.options.map(btn).join('')}</div><div class="after hidden"></div>`;
     root.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (root.dataset.locked) return; root.dataset.locked = 1;
       b.classList.add('sel'); answer(s, b.dataset.v);

@@ -71,7 +71,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #40 | Copy de pós-venda (WhatsApp + e-mail por evento) | `docs/pos-venda.md` | ✅ escrita, revisar e subir no n8n |
 | #41 | Vídeo curto do popup de saída 50% (30–60 s, 9:16: "espera, metade do preço só agora") | Oferta, popup | vturb, 9:16 | `videos.popup.vturbId` (mesma conta) + `pitchSeconds` | 🟦 mock |
 | #42 | Caso real da **Carla (contadora, passa o dia sentada)**: texto do resultado + foto/gif antes × depois | Quiz, tela "Você não está sozinha", abaixo do botão | texto curto + imagem 4:3 ou gif | `config.depoCarla = {nome, profissao, texto, img}` | 🟦 molde marcado |
-| #43 | **4 fotos do formato do bumbum** (caído, achatado, quadrado, sem volume), de perfil, sem rosto | Quiz, pergunta "Qual formato é mais parecido com o seu" | 4 imagens 4:5 | `assets/img/quiz/formato-*.svg` (hoje ilustração provisória) → trocar os arquivos ou apontar em `quiz-data.js` | 🟦 ilustração provisória |
+| #43 | ~~4 fotos do formato do bumbum~~ | Quiz, pergunta "Qual formato é mais parecido com o seu" | 4 imagens | `assets/img/quiz/formato-*.webp` | ✅ fotos recebidas (13/12), recortadas da grade 2×2 |
 
 ## Deploy
 

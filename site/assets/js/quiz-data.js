@@ -60,8 +60,8 @@ export const SCREENS = [
     options: [['coxa', '🔥', 'Na frente da coxa'], ['joelho', '🦿', 'No joelho'], ['poucobumbum', '🍑', 'Um pouquinho no bumbum'], ['naofaco', '🙅‍♀️', 'Não faço agachamento']] },
 
   /* ---------- 6. ONDE INCOMODA ---------- */
-  { id: 'formato', type: 'single', q: 'Qual formato é mais parecido com o <mark>seu bumbum hoje</mark>?', lock: '🔒 Responda o teste e receba o seu ritual de 21 dias no seu nome', gridPend: 43,
-    options: [['caido', '⬇️', 'Caído', '/assets/img/quiz/formato-caido.svg'], ['achatado', '➖', 'Achatado / reto', '/assets/img/quiz/formato-achatado.svg'], ['quadrado', '⬜', '"Quadrado"', '/assets/img/quiz/formato-quadrado.svg'], ['semvolume', '🫥', 'Sem volume nenhum', '/assets/img/quiz/formato-semvolume.svg']] },
+  { id: 'formato', type: 'single', q: 'Qual formato é mais parecido com o <mark>seu bumbum hoje</mark>?', lock: '🔒 Responda o teste e receba o seu ritual de 21 dias no seu nome',
+    options: [['caido', '⬇️', 'Caído', '/assets/img/quiz/formato-caido.webp'], ['achatado', '➖', 'Achatado / reto', '/assets/img/quiz/formato-achatado.webp'], ['quadrado', '⬜', '"Quadrado"', '/assets/img/quiz/formato-quadrado.webp'], ['semvolume', '🫥', 'Sem volume nenhum', '/assets/img/quiz/formato-semvolume.webp']] },
   { id: 'calca', type: 'single', q: 'E na calça jeans ou na legging?',
     options: [['sobra', '👖', 'Sobra tecido atrás'], ['semforma', '😕', 'Fica sem forma nenhuma'], ['evito', '🙈', 'Evito roupa justa'], ['blusa', '👚', 'Uso blusa comprida pra esconder']] },
   { id: 'biquini', type: 'single', q: 'E de biquíni?', photo: '/assets/img/quiz/canga.webp', imgLabel: 'Mulher de costas na praia com canga amarrada',
