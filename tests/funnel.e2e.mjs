@@ -133,11 +133,18 @@ async function scenarioQuiz() {
 
   await p.goBack();
   await p.waitForTimeout(300);
-  ok(!(await p.$eval('#exit-pop', e => e.classList.contains('hidden'))), '1º voltar → pop-up de 50% na própria página');
+  const popOn = () => p.$eval('#exit-pop', e => !e.classList.contains('hidden'));
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('20%'), '1º sinal (voltar) → popup de 20% na própria página, sem precisar assistir o vídeo todo');
+  ok((await p.textContent('#pop-half')).length > 2, 'popup 20% mostra o preço com desconto');
   await shot(p, '03-oferta-popup');
+  await p.click('#exit-no');
+  await p.waitForTimeout(8500);                                // cooldown entre sinais
+  await p.evaluate(() => document.dispatchEvent(new MouseEvent('mouseout', { clientY: -1, bubbles: true })));
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), '2º sinal (mouse saindo pelo topo) → popup de 50%');
+  await shot(p, '03b-oferta-popup-50');
   await p.goBack();
   await p.waitForURL(/\/saida\//, { timeout: 5000 }).catch(() => {});
-  ok(p.url().includes('/saida/'), '2º voltar → /saida/');
+  ok(p.url().includes('/saida/'), 'voltar com o 50% já visto → /saida/');
   ok((await p.textContent('#half')).length > 2, 'saída mostra preço com 50%');
   await shot(p, '04-saida');
   ok(p.errors.length === 0, 'sem erro de JS no cenário 1' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
@@ -342,6 +349,53 @@ async function scenarioEspelho() {
   await b.close();
 }
 
+/* ---------------- Cenário 7: sinais de saída + rodapé ---------------- */
+async function scenarioSaida() {
+  console.log('\n— Cenário 7: sinais de saída (aba, rolagem, ?exit) e sem rodapé');
+  let p = await newPage();
+  await p.goto(`${BASE}/oferta/?reveal=1&fast=1`);
+  await p.mouse.click(8, 8);
+  await p.waitForTimeout(600);
+  const popOn = () => p.$eval('#exit-pop', e => !e.classList.contains('hidden'));
+  ok(!(await popOn()), 'sem sinal de saída: popup fechado');
+  await p.evaluate(() => {
+    const vis = v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); };
+    vis('hidden'); vis('visible');
+  });
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('20%'), 'trocou de aba e voltou → popup de 20%');
+  await p.click('#exit-no');
+  await p.waitForTimeout(600);
+  await p.evaluate(() => window.scrollTo(0, 1600));
+  await p.waitForTimeout(90);
+  await p.evaluate(() => window.scrollTo(0, 1000));
+  await p.waitForTimeout(200);
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'rolou rápido pra cima → popup de 50%');
+  const ev = await events(p);
+  ok(['tab', 'scroll'].every(k => ev.some(e => e.name === 'exit_signal' && e.props.kind === k)), 'exit_signal rastreado com o tipo (tab, scroll)');
+  ok(ev.filter(e => e.name === 'exit_offer_view').map(e => e.props.level).join() === '1,2', 'exit_offer_view com level 1 e 2');
+  await p.click('#exit-yes');
+  ok((await events(p)).some(e => e.name === 'exit_offer_click' && e.props.coupon === 'METADE'), 'clicou no 50% → exit_offer_click com cupom METADE');
+  ok(p.errors.length === 0, 'sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/?exit=1`);
+  await p.waitForTimeout(300);
+  ok((await p.textContent('#exit-yes')).includes('20%') && await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), '?exit=1 abre o popup de 20% direto (revisão)');
+  await p.click('#exit-yes');
+  ok((await events(p)).some(e => e.name === 'discount20_click' && e.props.coupon === 'VINTE'), 'clicou no 20% → discount20_click com cupom VINTE');
+  await p.context().close();
+
+  p = await newPage();
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/downsell/', '/obrigado/', '/app/']) {
+    await p.goto(BASE + u);
+    await p.waitForTimeout(400);
+    const t = await p.evaluate(() => document.body.innerText);
+    ok(!(await p.$('footer')) && !/CNPJ|Política de Privacidade|Termos de Uso|não é afiliado/i.test(t), `sem rodapé de avisos/CNPJ/política em ${u.split('?')[0]}`);
+  }
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -366,6 +420,7 @@ try {
   await scenarioDor();
   await scenarioApp();
   await scenarioEspelho();
+  await scenarioSaida();
   await scenarioPendencias();
 } catch (e) {
   fails++;

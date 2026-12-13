@@ -47,14 +47,8 @@ export function countdown(el, until, onEnd) {
   return () => clearInterval(iv);
 }
 
-export function footer() {
-  const e = CONFIG.empresa;
-  return `<footer class="foot">
-    <p><a href="/legal/privacidade.html">Política de Privacidade</a> · <a href="/legal/termos.html">Termos de Uso</a> · <a href="mailto:${e.email}">Contato</a></p>
-    <p>Este site não é afiliado, associado, patrocinado ou endossado pelo Facebook, Instagram, Meta Platforms Inc., Google LLC, YouTube ou TikTok.</p>
-    <p class="pend-inline" data-pend="19">© 2026 ${e.razao} · CNPJ ${e.cnpj}</p>
-  </footer>`;
-}
+/* Sem rodapé de avisos/CNPJ/política (decisão 13/12). Só um respiro embaixo pro CTA fixo não cobrir o fim da página. */
+export function footer() { return '<div class="foot"></div>'; }
 
 export function answers() {
   try { return JSON.parse(localStorage.getItem('eb_quiz') || 'null') || { nome: '', r: {} }; } catch (e) { return { nome: '', r: {} }; }

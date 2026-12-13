@@ -11,7 +11,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|---|---|---|
 | #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | vturb, 9:16, locução humana | `config.videos.vturbAccount` + `videos.vsl1.vturbId` + `pitchSeconds` | 🟦 mock |
 | #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
-| #3 | Miniatura de pausa "20% de desconto" | Oferta, sobre o player | imagem ou configurar no vturb | hoje é botão HTML (`#disc20`) | ⬜ |
+| #3 | Miniatura de pausa "20% de desconto" | Oferta, sobre o player | imagem ou configurar no vturb | hoje é botão HTML (`#disc20`); o popup de saída 20% → 50% já está no ar | ⬜ |
 | #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.src` | 🟦 opcional: o app já guia por voz + ilustração (ver #39) |
 | #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto, revisar |
 
@@ -42,8 +42,8 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" + vagas do dia 34 → mín. 2 (−1 a cada 45 min; na prática o menor é 3), por decisão (12/12) |
 | #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 — a capa do ângulo *academia* diz "R$100/mês": validar |
 | #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
-| #19 | Razão social + CNPJ | Rodapé, páginas legais | `config.empresa` | 🟦 mock |
-| #20 | E-mail e WhatsApp de suporte | Rodapé, obrigado | `config.empresa.email/whatsapp` | 🟦 mock |
+| #19 | Razão social + CNPJ | Páginas legais (rodapé removido em 13/12) | `config.empresa` | 🟦 mock |
+| #20 | E-mail e WhatsApp de suporte | Obrigado, app (rodapé removido em 13/12) | `config.empresa.email/whatsapp` | 🟦 mock |
 | #21 | Domínio próprio | Deploy | Easypanel → domínio | ⬜ |
 
 ## Rastreamento
@@ -63,7 +63,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde | Status |
 |---|---|---|---|
 | #29 | Referências científicas **reais**, conferidas por você | Oferta, "Por que funciona" | ⬜ (sem isso, esconda o bloco) |
-| #30 | Política de privacidade e termos (LGPD) | `legal/` | 🟥 antes de ir ao ar |
+| #30 | Política de privacidade e termos (LGPD) | `legal/` (sem link nas páginas: rodapé removido a pedido em 13/12) | 🟥 antes de ir ao ar |
 | #31 | ~~Frase de segurança~~ | — | ❌ removida a pedido (12/12): sem aviso médico no quiz, oferta, app e rodapé. Correção de dor virou dica de técnica dentro do ritual |
 | #34 | Conteúdo do Acelerador e da Lista (regra do prato, 3 leis, cardápio 21 dias = 84 refeições, compras por semana, trocas, 10 receitas) | App, aba 🍽️ Prato · `assets/js/produtos/acelerador.js`, `lista.js` | ✅ escrito, revisar (#38) |
 | #35 | Conteúdo do Barriga de Biquíni (14 dias, 8 hábitos diários, respiração na cama, estufa × desincha, cardápio 3 dias) | App, aba 🔥 Barriga · `assets/js/produtos/barriga.js` | ✅ escrito, revisar (#38) |

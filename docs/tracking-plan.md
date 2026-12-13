@@ -62,10 +62,11 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `quiz_complete` | fim do loading | `answers`, `has_name` | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
 | `offer_reveal` | página de vendas aberta (pitch do vídeo) | — | oferta |
-| `discount20_view` / `discount20_click` | pausou VSL 2 depois do reveal / clicou 20% | `coupon` | oferta |
+| `discount20_view` / `discount20_click` | pausou a VSL 2 (em qualquer momento) / clicou no 20% (miniatura da pausa **ou** popup de saída nível 1) | `coupon`, `source` | oferta |
 | `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
-| `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% e `/saida` | `where`, `coupon`, `value`, `expires_at` | oferta, saída |
+| `exit_signal` | sinal de saída na oferta (liga desde o carregamento, sem esperar o vídeo) | `kind`: `back` (voltar), `mouse` (mouse saiu pelo topo), `tab` (trocou de aba e voltou), `scroll` (rolou rápido pra cima) | oferta |
+| `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | escada de saída: popup 20% (`level` 1, cupom VINTE) → popup 50% (`level` 2, cupom METADE) → `/saida` | `where`, `level`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
 | `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Acelerador | `product`, `value`, `method_prev` | upsell |

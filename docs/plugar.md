@@ -21,7 +21,8 @@ Quase tudo fica em **`site/assets/js/config.js`**. Itens com `#n` estão detalha
 1. Escolher a plataforma e preencher `checkout.links[plataforma][produto][braço]` (#15).
    São 4 produtos × 2 braços, e cupom não muda link.
 2. **Conferir o nome do parâmetro de cupom** em `checkout.couponParam`. Os valores atuais **não foram
-   verificados**. Se a plataforma não aceitar cupom por URL, criar links/ofertas separados para 50% e 20%.
+   verificados**. Se a plataforma não aceitar cupom por URL, criar links/ofertas separados para 50% (`METADE`) e 20% (`VINTE`).
+   A escada de saída usa os dois: 1º sinal de saída = popup 20%, 2º = popup 50%, depois `/saida` (50%).
 3. `checkout.platform = '<plataforma>'`.
 4. Configurar na plataforma: postback/webhook → `n8n.postback`, integração Utmify e
    **redirect pós-compra** → `/upsell/` (front) e `/obrigado/` (upsell/downsell).
@@ -77,3 +78,4 @@ cookies first-party (`_fbp`/`_fbc`/`eb_vid`) durarem no Safari.
 7. **App sem login (mock).** Ver item 2.7 (#36): precisa de token antes de vender de verdade.
 8. **Back-redirect** (`history.pushState`) funciona na maioria dos navegadores in-app, mas não em todos.
    O popup e a `/saida` são complemento, não garantia.
+   Os sinais de saída extras (mouse no topo, trocar de aba, rolar rápido pra cima) cobrem quem não usa o botão voltar. Teste com `?exit=1` (abre o 20%) e `?exit=2` (abre o 50%) na oferta.
