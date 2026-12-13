@@ -71,6 +71,10 @@ mark { background: linear-gradient(180deg, transparent 52%, var(--hl) 52%); colo
 
 /* ---------- player mock ---------- */
 .mock-player { aspect-ratio: 9 / 16; max-height: 68vh; margin: 0 auto; width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: linear-gradient(160deg, #2C5068, #1F3A4D); border-color: #6F8EA3; color: #fff; }
+.native-player { position: relative; aspect-ratio: 9 / 16; max-height: 68vh; margin: 0 auto; width: 100%; max-width: 380px; border-radius: 14px; overflow: hidden; background: #000; cursor: pointer; }
+.native-player video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.native-player .np-pause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 78px; height: 78px; border-radius: 50%; background: rgba(196, 102, 74, .92); color: #fff; font-size: 32px; display: none; align-items: center; justify-content: center; padding-left: 6px; box-sizing: border-box; pointer-events: none; }
+.native-player.paused .np-pause { display: flex; }
 .mock-player .mp-play { width: 84px; height: 84px; border-radius: 50%; border: 0; background: var(--terra); color: #fff; font-size: 34px; cursor: pointer; box-shadow: 0 0 0 10px rgba(196, 102, 74, .25); }
 .mock-player.playing .mp-play { opacity: .35; }
 .mock-player .mp-msg { margin-top: 14px; font: 700 13px var(--font-h); opacity: .9; }
