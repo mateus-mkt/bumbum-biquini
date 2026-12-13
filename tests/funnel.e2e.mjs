@@ -1,15 +1,12 @@
 /* E2E do funil Efeito Biquíni (Playwright, viewport de celular).
    Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
          SHOTS=./shots  → salva screenshot de cada página
-   Cenário 1 (checkout 'none'): quiz inteiro → oferta → CTA só rastreia → back → pop-up → back → /saida.
+   Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.
    Cenário 2 (?ck=mock): oferta → checkout simulado → upsell (recusa) → downsell (aceita 1 clique) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
-   Cenário 6: espelho do dia 21 (câmera falsa, pose, efeito, foto local).
    Cenário 5: app — token, ritual guiado (?speed), check-in, Acelerador, Lista, Barriga. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
-import { tmpdir } from 'os';
-import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path';
 
@@ -62,21 +59,19 @@ async function scenarioQuiz() {
   await collectProofs(p, 'capa');
   await p.click('#start');
 
-  let espelhoVisto = false;
+  let vslBtn = false;
   for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
     await p.waitForTimeout(150);
     if (p.url().includes('/oferta/')) break;
     if (await p.$('.info .provas')) await collectProofs(p, 'quiz:' + (await p.textContent('.info h2')).slice(0, 40));
-    if (await p.$('#esp-skip')) { espelhoVisto = true; await p.click('#esp-skip'); continue; }
     if (await p.$('#wa')) { await p.fill('#wa', '11912345678'); await p.click('#cont'); continue; }
     if (await p.$('#nm')) { await p.fill('#nm', 'Joana'); await p.click('#cont'); continue; }
-    if (await p.$('#pl')) { await p.click('.mock-player'); await p.waitForSelector('#cont:not(.hidden)', { timeout: 15000 }); await p.click('#cont'); continue; }
+    if (await p.$('#pl')) { vslBtn = await p.$eval('#cont', e => !e.classList.contains('hidden')); await p.waitForTimeout(500); await p.click('#cont'); continue; }
     if (await p.$('.opt.multi')) { await p.click('.opt.multi >> nth=0'); await p.click('#cont'); continue; }
     if (await p.$('.opt')) { await p.click('.opt >> nth=0'); await p.waitForTimeout(250); continue; }
     if (await p.$('.load')) { await p.waitForURL(/\/oferta\//, { timeout: 15000 }); break; }
     if (await p.$('#cont')) { await p.click('#cont'); continue; }
   }
-  ok(espelhoVisto, 'quiz mostrou a tela do espelho do dia 21 (e dá pra pular)');
   ok(p.url().includes('/oferta/'), 'quiz terminou e caiu na /oferta/');
   ok(p.url().includes('utm_campaign=testeA'), 'UTMs atravessaram o quiz até a oferta');
 
@@ -86,7 +81,8 @@ async function scenarioQuiz() {
   ok(names.includes('quiz_start') && names.includes('quiz_complete'), 'quiz_start e quiz_complete registrados');
   ok(steps >= 24, `quiz_step_view em ${steps} telas (esperado ≥ 24)`);
   ok(!names.includes('quiz_triage_flag') && !ev.some(e => e.props && e.props.id === 'triagem'), 'quiz sem triagem/aviso médico');
-  ok(names.includes('vsl_play') && names.includes('vsl_pitch'), 'mini VSL 1 emitiu play e pitch');
+  ok(vslBtn, 'mini VSL 1: botão de continuar já liberado, sem assistir');
+  ok(ev.some(e => e.name === 'vsl_play' && e.props.vsl === 'vsl1'), 'mini VSL 1 deu play sozinha (autoplay)');
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
   ok(new Set(ev.map(e => e.arm)).size === 1, `braço de preço sticky (${ev[0].arm})`);
@@ -112,11 +108,15 @@ async function scenarioQuiz() {
   ok((await p.textContent('#prova-h')).includes('canga') && (await p.textContent('#pre-preco-provas h3')).includes('canga'), 'dor = canga (marcou praia/canga) → "tirou a canga" na prova e antes do preço');
   ok((await p.textContent('#dor')).includes('canga'), 'topo do resultado: "Chega de…" com a dor dela');
   ok(ev.find(e => e.name === 'offer_view')?.props.dor === 'praia' || (await events(p)).find(e => e.name === 'offer_view')?.props.dor === 'praia', 'offer_view leva a dor principal (praia)');
-  await p.click('.mock-player');                               // play na mini VSL 2
-  await p.waitForSelector('#sales:not(.hidden)', { timeout: 15000 });
-  ok(true, 'página de vendas abriu no pitch');
-  await p.click('.mock-player');                               // pause → 20%
-  ok(!(await p.$eval('#disc20', e => e.classList.contains('hidden'))), 'pausou a mini VSL 2 → miniatura de 20%');
+  /* nada trava: botão e página inteira já abertos no load; vídeo toca sozinho */
+  ok(await p.$eval('#cta-top', e => !e.classList.contains('hidden')) && await p.$eval('#sales', e => !e.classList.contains('hidden')), 'botão e página de vendas abertos de cara, sem assistir');
+  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')), 'botão fixo aparece de cara');
+  ok(!(await p.$('#wait')) && !(await p.$('#disc20')), 'sem aviso "botão aparece durante o vídeo" e sem miniatura de 20%');
+  await p.waitForTimeout(800);
+  ok((await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'vsl2'), 'VSL 2 deu play sozinha (autoplay)');
+  await p.click('.mock-player');                               // pausa manual
+  await p.waitForTimeout(200);
+  ok((await events(p)).some(e => e.name === 'vsl_pause' && e.props.vsl === 'vsl2'), 'clique no player pausa');
   await shot(p, '02-oferta');
 
   const before = p.url();
@@ -134,14 +134,14 @@ async function scenarioQuiz() {
   await p.goBack();
   await p.waitForTimeout(300);
   const popOn = () => p.$eval('#exit-pop', e => !e.classList.contains('hidden'));
-  ok(await popOn() && (await p.textContent('#exit-yes')).includes('20%'), '1º sinal (voltar) → popup de 20% na própria página, sem precisar assistir o vídeo todo');
-  ok((await p.textContent('#pop-half')).length > 2, 'popup 20% mostra o preço com desconto');
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%') && !(await p.textContent('#exit-pop')).includes('20%'), '1º voltar → popup de 50% (sem 20%), sem precisar assistir o vídeo');
+  ok((await p.textContent('#pop-half')).length > 2, 'popup 50% mostra o preço com desconto');
+  await p.waitForTimeout(700);
+  ok(await p.$('#pop-pl .mock-player') !== null && (await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'popup'), 'popup tem vídeo e ele toca sozinho (vsl popup)');
+  ok(await p.$eval('#exit-yes', e => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; }), 'botão do popup liberado de cara');
   await shot(p, '03-oferta-popup');
   await p.click('#exit-no');
-  await p.waitForTimeout(8500);                                // cooldown entre sinais
-  await p.evaluate(() => document.dispatchEvent(new MouseEvent('mouseout', { clientY: -1, bubbles: true })));
-  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), '2º sinal (mouse saindo pelo topo) → popup de 50%');
-  await shot(p, '03b-oferta-popup-50');
+  ok(!(await popOn()) && (await p.$('#pop-pl .mock-player')) === null, 'fechar o popup tira o vídeo');
   await p.goBack();
   await p.waitForURL(/\/saida\//, { timeout: 5000 }).catch(() => {});
   ok(p.url().includes('/saida/'), 'voltar com o 50% já visto → /saida/');
@@ -299,80 +299,28 @@ async function scenarioApp() {
   await p.context().close();
 }
 
-/* ---------------- Cenário 6 ---------------- */
-async function scenarioEspelho() {
-  console.log('\n— Cenário 6: espelho do dia 21 (câmera falsa → pose → efeito → foto hoje × dia 21)');
-  /* vídeo falso da câmera: foto de perfil do quiz (precisa de ffmpeg); sem ffmpeg, padrão de teste do Chrome */
-  let y4m = '';
-  try {
-    y4m = path.join(tmpdir(), 'eb-perfil.y4m');
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-loop', '1', '-i', path.join(ROOT, 'site/assets/img/quiz/silhueta.webp'), '-t', '2', '-vf', 'scale=720:540,format=yuv420p', '-r', '10', y4m]);
-  } catch (e) { y4m = ''; }
-  const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
-  if (y4m) args.push(`--use-file-for-fake-video-capture=${y4m}`);
-  const b = await chromium.launch({ args });
-  const ctx = await b.newContext({ ...ctxOpts, permissions: ['camera'] });
-  const p = await ctx.newPage();
-  p.errors = [];
-  p.on('pageerror', e => p.errors.push(e.message));
-  await p.goto(`${BASE}/`);
-  await p.evaluate(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Ana', r: {} })));
-  await p.evaluate(async () => {
-    const m = await import('/assets/js/espelho.js');
-    const root = document.querySelector('#quiz'); root.className = 'screen t-espelho';
-    window.__next = false;
-    m.mountEspelho(root, { nome: 'Ana', track: (n, pr) => import('/assets/js/track.js').then(t => t.track(n, pr)), onNext: () => { window.__next = true; } });
-  });
-  ok((await p.textContent('.esp-intro')).includes('não é enviada nem salva'), 'avisa que a imagem fica só no celular');
-  await p.click('#esp-go');
-  const hasEv = n => p.waitForFunction(n => (JSON.parse(localStorage.getItem('eb_events') || '[]')).some(e => e.name === n), n, { timeout: 60000 }).catch(() => {});
-  await hasEv('espelho_camera_ok');
-  await hasEv('espelho_model_ready');
-  if (y4m) await hasEv('espelho_pose_found');
-  let names = (await events(p)).map(e => e.name);
-  ok(names.includes('espelho_camera_ok'), 'câmera abriu');
-  ok(names.includes('espelho_model_ready'), 'modelo de pose carregou do próprio site (/assets/vendor)');
-  if (y4m) ok(names.includes('espelho_pose_found'), 'achou a pose na foto de perfil');
-  const px = await p.$eval('.esp-stage canvas', c => c.width);
-  ok(px > 0, `efeito renderizando no canvas (${px}px)`);
-  if (!names.includes('espelho_pose_found')) { await p.click('.esp-stage canvas', { position: { x: 120, y: 200 } }); }
-  await p.click('#esp-photo');
-  await p.waitForSelector('.esp-shot:not(.hidden) img[src^="data:image/jpeg"]', { timeout: 5000 });
-  ok(true, 'foto hoje × dia 21 gerada no aparelho');
-  await shot(p, '15-espelho');
-  const ob = await outbox(p);
-  ok(!JSON.stringify(ob).includes('data:image'), 'nenhuma imagem sai do aparelho (outbox sem imagem)');
-  await p.click('#esp-next');
-  ok(await p.evaluate(() => window.__next), 'botão segue o quiz');
-  ok(await p.$eval('.esp-stage video', v => !v.srcObject || v.srcObject.getTracks().every(t => t.readyState === 'ended')).catch(() => true), 'câmera desligada ao sair');
-  ok(p.errors.length === 0, 'sem erro de JS no cenário 6' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
-  await b.close();
-}
-
-/* ---------------- Cenário 7: sinais de saída + rodapé ---------------- */
+/* ---------------- Cenário 7: popup 50% só em 2 casos (voltar, 60 s parado) + sem rodapé ---------------- */
 async function scenarioSaida() {
-  console.log('\n— Cenário 7: sinais de saída (aba, rolagem, ?exit) e sem rodapé');
+  console.log('\n— Cenário 7: popup 50% só por voltar/parado, e sem rodapé');
   let p = await newPage();
-  await p.goto(`${BASE}/oferta/?reveal=1&fast=1`);
-  await p.mouse.click(8, 8);
-  await p.waitForTimeout(600);
+  await p.goto(`${BASE}/oferta/?fast=1`);
   const popOn = () => p.$eval('#exit-pop', e => !e.classList.contains('hidden'));
-  ok(!(await popOn()), 'sem sinal de saída: popup fechado');
+  /* sinais que NÃO abrem mais: trocar de aba, mouse no topo, rolar rápido pra cima */
   await p.evaluate(() => {
     const vis = v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); };
     vis('hidden'); vis('visible');
+    document.dispatchEvent(new MouseEvent('mouseout', { clientY: -1, bubbles: true }));
+    window.scrollTo(0, 1600);
   });
-  ok(await popOn() && (await p.textContent('#exit-yes')).includes('20%'), 'trocou de aba e voltou → popup de 20%');
-  await p.click('#exit-no');
-  await p.waitForTimeout(600);
-  await p.evaluate(() => window.scrollTo(0, 1600));
   await p.waitForTimeout(90);
   await p.evaluate(() => window.scrollTo(0, 1000));
-  await p.waitForTimeout(200);
-  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'rolou rápido pra cima → popup de 50%');
+  await p.waitForTimeout(400);
+  ok(!(await popOn()), 'aba / mouse no topo / rolar pra cima NÃO abrem o popup');
+  await p.waitForTimeout(2600);                                // sem tocar em nada (?fast: 1,5 s em vez de 60 s)
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'parado (sem interação) → popup de 50%');
   const ev = await events(p);
-  ok(['tab', 'scroll'].every(k => ev.some(e => e.name === 'exit_signal' && e.props.kind === k)), 'exit_signal rastreado com o tipo (tab, scroll)');
-  ok(ev.filter(e => e.name === 'exit_offer_view').map(e => e.props.level).join() === '1,2', 'exit_offer_view com level 1 e 2');
+  ok(ev.some(e => e.name === 'exit_signal' && e.props.kind === 'idle') && !ev.some(e => e.name === 'exit_signal' && ['tab', 'scroll', 'mouse'].includes(e.props.kind)), 'exit_signal rastreado como idle (e nenhum tab/scroll/mouse)');
+  ok(ev.filter(e => e.name === 'exit_offer_view').length === 1, 'popup abriu uma vez só');
   await p.click('#exit-yes');
   ok((await events(p)).some(e => e.name === 'exit_offer_click' && e.props.coupon === 'METADE'), 'clicou no 50% → exit_offer_click com cupom METADE');
   ok(p.errors.length === 0, 'sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
@@ -381,9 +329,7 @@ async function scenarioSaida() {
   p = await newPage();
   await p.goto(`${BASE}/oferta/?exit=1`);
   await p.waitForTimeout(300);
-  ok((await p.textContent('#exit-yes')).includes('20%') && await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), '?exit=1 abre o popup de 20% direto (revisão)');
-  await p.click('#exit-yes');
-  ok((await events(p)).some(e => e.name === 'discount20_click' && e.props.coupon === 'VINTE'), 'clicou no 20% → discount20_click com cupom VINTE');
+  ok((await p.textContent('#exit-yes')).includes('50%') && await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), '?exit=1 abre o popup de 50% direto (revisão)');
   await p.context().close();
 
   p = await newPage();
@@ -419,7 +365,6 @@ try {
   await scenarioCheckout();
   await scenarioDor();
   await scenarioApp();
-  await scenarioEspelho();
   await scenarioSaida();
   await scenarioPendencias();
 } catch (e) {

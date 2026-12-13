@@ -9,14 +9,12 @@ import { armBackRedirect, disarmBackRedirect } from './backredirect.js';
 import { mountPlayer } from './player.js';
 import { decorate, visitorId } from './attribution.js';
 import { postJSON } from './outbox.js';
-import { mountEspelho } from './espelho.js';
 import { $, applyFlags } from './ui.js';
 
 const FAST = new URLSearchParams(location.search).has('fast');
 const KEY = 'eb_quiz';
 const S = load();
 let idx = 0;
-let esp = null;   // câmera do espelho: desliga ao sair da tela
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null') || fresh(); } catch (e) { return fresh(); }
@@ -38,7 +36,6 @@ function go(i) {
   const list = visible();
   idx = Math.max(0, Math.min(i, list.length - 1));
   const s = list[idx];
-  if (esp) { esp.stop(); esp = null; }
   bar.style.width = Math.round(idx / (list.length - 1) * 100) + '%';
   $('#progress').classList.toggle('hidden', s.type === 'cover');
   root.innerHTML = '';
@@ -134,9 +131,9 @@ const RENDER = {
   },
 
   video(s) {
-    root.innerHTML = head(s) + `<div id="pl"></div><button class="btn hidden" id="cont">${s.cta}</button><p class="center small muted" id="hint">Assista até o fim pra liberar a próxima pergunta.</p>`;
-    const show = () => { $('#cont').classList.remove('hidden'); $('#hint').classList.add('hidden'); };
-    mountPlayer($('#pl'), s.video, { onPitch: show, onEnd: show, label: s.label });
+    /* autoplay, nada travado: o botão já vem liberado */
+    root.innerHTML = head(s) + `<div id="pl"></div><button class="btn" id="cont">${s.cta}</button>`;
+    mountPlayer($('#pl'), s.video, { label: s.label });
     $('#cont').onclick = next;
   },
 
@@ -158,10 +155,6 @@ const RENDER = {
       <ol class="tl">${steps.map(([d, t]) => `<li><b>${d}</b><span>${t}</span></li>`).join('')}</ol></div>
       <button class="btn" id="cont">Quero isso pra mim</button>`.replace(/\{nome\}/g, esc(nm()));
     $('#cont').onclick = next;
-  },
-
-  espelho() {
-    esp = mountEspelho(root, { nome: esc(nm()), track, onNext: next });
   },
 
   whatsapp() {

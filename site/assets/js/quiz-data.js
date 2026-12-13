@@ -95,8 +95,6 @@ export const SCREENS = [
   { id: 'desejo', type: 'multi', q: 'O que você quer <mark>primeiro</mark>?', sub: 'Selecione todas.',
     options: [['canga', '👙', 'Tirar a canga no Carnaval'], ['jeans', '👖', 'Jeans e legging sem sobrar atrás'], ['academia', '💪', 'Treinar sem vergonha'], ['luz', '💡', 'Luz acesa, sem desculpa'], ['foto', '📸', 'Foto de costas sem apagar'], ['bonita', '✨', 'Me sentir bonita de novo']] },
   { id: 'previsao', type: 'timeline' },
-  /* Espelho do Dia 21: câmera + efeito no bumbum (opcional, tudo no celular) */
-  { id: 'espelho', type: 'espelho', cond: () => CONFIG.quiz.espelho },
 
   /* ---------- 11. PRÉ-PITCH ---------- */
   /* ---------- 12b. PROVA 2 antes do compromisso (fotos 4–6; sem elas, repete as primeiras) ---------- */

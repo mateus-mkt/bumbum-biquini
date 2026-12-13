@@ -4,9 +4,9 @@ Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e 
 
 | rota | o que é |
 |---|---|
-| `/` | Quiz "Teste do Bumbum Adormecido" (capa por ângulo: `?a=paradoxo|academia|praia|parceiro|zombaria|olhar|liberdade|mae|roupa|idade`) . Inclui o **Espelho do Dia 21**: câmera + efeito no bumbum, tudo no celular (`CONFIG.quiz.espelho`) |
-| `/oferta/` | Resultado + mini VSL 2 + página de vendas (abre no pitch; `?reveal=1` força) |
-| `/saida/` | Oferta de saída 50% (cupom METADE, 24 h). Na oferta, 1º sinal de saída = popup 20% (VINTE), 2º = popup 50%; `?exit=1`/`?exit=2` abre direto |
+| `/` | Quiz "Teste do Bumbum Adormecido" (capa por ângulo: `?a=paradoxo|academia|praia|parceiro|zombaria|olhar|liberdade|mae|roupa|idade`) . |
+| `/oferta/` | Resultado + mini VSL 2 + página de vendas (aberta de cara; vídeo com autoplay) |
+| `/saida/` | Oferta de saída 50% (cupom METADE, 24 h). Na oferta, popup 50% com vídeo ao clicar em voltar ou ficar 60 s parado; `?exit=1` abre direto |
 | `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |
 | `/upsell/`, `/downsell/`, `/obrigado/` | Pós-venda |
 | `/app/` | App PWA: ritual guiado por voz (7 min), jornada 21 dias com check-ins, bônus, aba Prato (Acelerador/Lista), aba Barriga (14 dias), ofertas in-app. Acesso por `?t=TOKEN` (#36) |

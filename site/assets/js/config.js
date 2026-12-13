@@ -28,7 +28,6 @@ export const CONFIG = {
 
   coupons: {
     metade: { code: 'METADE', pct: 50, hours: 24 },  // saída (viu o preço e saiu)
-    vinte:  { code: 'VINTE',  pct: 20 },              // pausou a mini VSL 2
   },
 
   /* PENDENTE #18 — valores "de" (ancoragem) dos bônus. Placeholder até você definir. */
@@ -70,8 +69,10 @@ export const CONFIG = {
   /* ---------- Vídeos (vturb). id vazio = player MOCK ---------- */
   videos: {
     vturbAccount: '',                                      // PENDENTE #1/#2 — id da conta vturb (UUID do script)
-    vsl1:   { vturbId: '', mockSeconds: 60,  pitchSeconds: 50 },   // PENDENTE #1 — botão "continuar" libera no pitch
-    vsl2:   { vturbId: '', mockSeconds: 100, pitchSeconds: 85 },   // PENDENTE #2 — página abre no pitch
+    autoplay: true,                                        // vídeos tocam sozinhos (mock e vturb; sem som se o navegador exigir)
+    vsl1:   { vturbId: '', mockSeconds: 60,  pitchSeconds: 50 },   // PENDENTE #1 — botão "continuar" já liberado (pitch só vira evento)
+    vsl2:   { vturbId: '', mockSeconds: 100, pitchSeconds: 85 },   // PENDENTE #2 — página de vendas já aberta no load (pitch só vira evento)
+    popup:  { vturbId: '', mockSeconds: 40,  pitchSeconds: 30 },   // PENDENTE #41 — vídeo curto do popup de saída (50%)
     ritual: { vturbId: '', mockSeconds: 420, src: '' },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
   },
 
@@ -96,11 +97,11 @@ export const CONFIG = {
     clarity: { id: '' },                             // PENDENTE #26
     utmify:  { enabled: false },                     // PENDENTE #27 — script de UTMs da Utmify
     // Eventos que vão server-side (n8n → Meta CAPI). Mesmo event_id do browser = dedupe.
-    capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click', 'discount20_click'],
+    capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click'],
     // Mapa evento interno → evento padrão Meta
     metaMap: {
       page_view: 'PageView', offer_view: 'ViewContent', cta_click: 'InitiateCheckout',
-      exit_offer_click: 'InitiateCheckout', discount20_click: 'InitiateCheckout',
+      exit_offer_click: 'InitiateCheckout',
       lead: 'Lead', purchase: 'Purchase', quiz_complete: 'CompleteRegistration',
     },
     sendCustomToMeta: false,   // true = demais eventos viram trackCustom no Pixel
@@ -122,7 +123,6 @@ export const CONFIG = {
   /* ---------- Quiz ---------- */
   quiz: {
     captureWhatsapp: false,   // Teste D: pede WhatsApp antes do resultado
-    espelho: true,            // tela "veja seu bumbum no dia 21" (câmera + efeito, roda só no celular dela)
     nameFallback: 'Linda',
   },
 };

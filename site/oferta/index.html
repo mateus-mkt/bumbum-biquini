@@ -28,19 +28,15 @@
       <p class="play-hl">▶ Assista antes que o vídeo saia do ar:</p>
       <div class="player-wrap">
         <div id="pl"></div>
-        <button class="disc20 hidden" id="disc20">
-          <b>O preço é um problema?</b><span>Toque aqui: tem <u>20% de desconto</u> pra você</span>
-        </button>
       </div>
       <div id="cta-top" class="hidden">
         <a class="btn pulse cta" data-src="topo" href="#">Quero acordar meu bumbum →<small>Acesso imediato no app · <span data-price="front"></span></small></a>
         <p class="secure">🔒 Pix, cartão ou boleto · Garantia de 7 dias</p>
       </div>
-      <p class="small muted wait" id="wait">⏳ O botão aparece durante o vídeo.</p>
     </div>
   </section>
 
-  <!-- ===== BLOCO 2: página de vendas (abre no pitch) ===== -->
+  <!-- ===== BLOCO 2: página de vendas (aberta de cara) ===== -->
   <div id="sales" class="hidden">
 
     <section class="sec alt">
@@ -170,11 +166,12 @@
   <div class="sticky-cta hidden" id="sticky"><a class="btn cta" data-src="sticky" href="#">Quero meu Efeito Biquíni · <span data-price="front"></span></a></div>
   <div class="closed hidden" id="closed"><div class="wrap center"><h2>Vagas desta turma encerradas</h2><p>A próxima turma abre em breve. Fique de olho no seu WhatsApp.</p></div></div>
 
-  <!-- pop-up de saída in-page, em 2 níveis: 1º sinal de saída = 20% (VINTE), 2º = 50% (METADE). Textos preenchidos em oferta.js -->
+  <!-- pop-up de saída in-page, só 50% (METADE), com vídeo; gatilhos: voltar ou 60 s parado. Textos preenchidos em oferta.js -->
   <div class="modal hidden" id="exit-pop">
     <div class="card">
       <button class="x" id="exit-x" aria-label="Fechar">×</button>
       <p class="shout-m">ESPERA, <span class="nm-up">LINDA</span>!<br><span class="red" id="pop-sub"></span></p>
+      <div id="pop-pl" class="pop-pl"></div>
       <p id="pop-lead"></p>
       <ul class="check" style="text-align:left">
         <li>App + ritual de 7 minutos na cama</li>

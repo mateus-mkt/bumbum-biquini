@@ -3,6 +3,8 @@
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 
+const PEND = { vsl1: 1, vsl2: 2, popup: 41 };
+
 export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = '' } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
@@ -19,8 +21,8 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = 
   /* ---------- MOCK ---------- */
   const dur = v.mockSeconds;
   el.innerHTML = `
-    <div class="mock-player pend" data-pend="${key === 'vsl1' ? 1 : key === 'vsl2' ? 2 : 4}">
-      <span class="pend-tag">PENDENTE #${key === 'vsl1' ? 1 : key === 'vsl2' ? 2 : 4} — ${label || 'vídeo vturb'}</span>
+    <div class="mock-player pend" data-pend="${PEND[key] || 4}">
+      <span class="pend-tag">PENDENTE #${PEND[key] || 4} — ${label || 'vídeo vturb'}</span>
       <button class="mp-play" aria-label="Assistir">▶</button>
       <div class="mp-msg">Clique para assistir</div>
       <div class="mp-bar"><i></i></div>
@@ -46,7 +48,9 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, label = 
     emit('vsl_pause'); onPause && onPause();
   };
   box.addEventListener('click', () => (state.playing ? pause() : (state.t < dur && play())));
-  return { play, pause, state };
+  const destroy = () => { clearInterval(timer); state.playing = false; el.innerHTML = ''; };
+  if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === 0) play(); }, 0);   // autoplay
+  return { play, pause, destroy, state };
 }
 
 /* ---------- VTURB (smartplayer v4) ----------
@@ -67,6 +71,27 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd }) {
     video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; emit('vsl_pause'); onPause && onPause(); });
     video.addEventListener('timeupdate', () => tick(video.currentTime, video.duration || v.mockSeconds));
     video.addEventListener('ended', () => { emit('vsl_end'); onEnd && onEnd(); });
+    if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit);
   }, 500);
-  return { state };
+  const destroy = () => { clearInterval(iv); try { const inst = (window.smartplayer && window.smartplayer.instances || []).find(i => i.instance && i.instance.id === `vid-${v.vturbId}`); const vd = inst && (inst.video || inst.instance.querySelector('video')); vd && vd.pause(); } catch (e) {} el.innerHTML = ''; };
+  return { state, destroy };
+}
+
+/* Autoplay: tenta com som; se o navegador recusar (iPhone/Chrome sem toque prévio), toca mudo e mostra o selo pra ligar o som. */
+function autoplay(el, video, emit) {
+  const badge = () => {
+    if (el.querySelector('.snd-badge')) return;
+    el.style.position = 'relative';
+    const b = document.createElement('button');
+    b.className = 'snd-badge'; b.type = 'button'; b.textContent = '🔊 Toque para ativar o som';
+    b.onclick = e => { e.stopPropagation(); video.muted = false; video.volume = 1; b.remove(); emit('vsl_unmute'); };
+    el.appendChild(b);
+  };
+  const p = video.play();
+  if (p && p.catch) p.catch(() => {
+    video.muted = true;
+    const q = video.play();
+    (q && q.then ? q : Promise.resolve()).then(badge).catch(() => {});
+    emit('vsl_autoplay_muted');
+  });
 }

@@ -25,7 +25,6 @@ jobs:
           npm init -y >/dev/null
           npm i playwright@1 --no-audit --no-fund
           npx playwright install --with-deps chromium
-          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null || echo "sem ffmpeg: espelho testa sem pose"   # câmera falsa do espelho
       - name: Servidor estático
         run: |
           (cd site && python3 -m http.server 8765 >/dev/null 2>&1 &)
@@ -95,14 +94,10 @@ jobs:
           for i in $(seq 1 30); do curl -m 10 -fs "$SITE_URL/healthz" >/dev/null && break; sleep 10; done
           curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/" | grep -iE "^HTTP|x-robots-tag"
           curl -m 20 --retry 3 --retry-all-errors -fsS "$SITE_URL/assets/js/config.js" | grep -o "version: '[^']*'"
-          # MIME dos arquivos do espelho (módulo JS e wasm precisam do tipo certo, senão o navegador recusa)
-          curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/assets/vendor/mediapipe/vision_bundle.js" | grep -i "^content-type: application/javascript"
-          curl -m 20 --retry 3 --retry-all-errors -fsSI "$SITE_URL/assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm" | grep -i "^content-type: application/wasm"
       - name: Playwright
         run: |
           npm init -y >/dev/null
           npm i playwright@1 --no-audit --no-fund
           npx playwright install --with-deps chromium
-          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) >/dev/null || echo "sem ffmpeg: espelho testa sem pose"   # câmera falsa do espelho
       - name: E2E contra a URL pública
         run: BASE_URL="$SITE_URL" node tests/funnel.e2e.mjs

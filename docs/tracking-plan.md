@@ -37,7 +37,7 @@ Modo `mock` (padrão): nenhum script externo carrega. Tudo vai para o console, p
 |---|---|---|---|
 | `page_view` | PageView | ✔ | ✔ |
 | `offer_view` | ViewContent | ✔ | ✔ |
-| `cta_click`, `exit_offer_click`, `discount20_click` | InitiateCheckout | ✔ | ✔ |
+| `cta_click`, `exit_offer_click` | InitiateCheckout | ✔ | ✔ |
 | `quiz_complete` | CompleteRegistration | ✔ | — |
 | `lead` | Lead | ✔ | ✔ |
 | `purchase` | Purchase | ✔ (side browser) | ✔ (side server) |
@@ -57,16 +57,15 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `quiz_step_view` | cada tela exibida (exceto capa) | `step`, `id`, `total` | quiz |
 | `quiz_answer` | resposta dada | `id`, `value` (+ `multi`) | quiz |
 | `quiz_abandon_intercept` / `quiz_abandon_recovered` | voltar no quiz → modal / clicou continuar | `step` | quiz |
-| `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`), `t` | quiz, oferta |
+| `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`/`popup`), `t`. Também `vsl_autoplay_muted` (navegador recusou som) e `vsl_unmute` (tocou no selo de som) | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
 | `quiz_complete` | fim do loading | `answers`, `has_name` | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
-| `offer_reveal` | página de vendas aberta (pitch do vídeo) | — | oferta |
-| `discount20_view` / `discount20_click` | pausou a VSL 2 (em qualquer momento) / clicou no 20% (miniatura da pausa **ou** popup de saída nível 1) | `coupon`, `source` | oferta |
+| `offer_reveal` | página de vendas aberta (hoje: no carregamento, `reason: load`) | `reason` | oferta |
 | `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
-| `exit_signal` | sinal de saída na oferta (liga desde o carregamento, sem esperar o vídeo) | `kind`: `back` (voltar), `mouse` (mouse saiu pelo topo), `tab` (trocou de aba e voltou), `scroll` (rolou rápido pra cima) | oferta |
-| `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | escada de saída: popup 20% (`level` 1, cupom VINTE) → popup 50% (`level` 2, cupom METADE) → `/saida` | `where`, `level`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
+| `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar) | oferta |
+| `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
 | `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Acelerador | `product`, `value`, `method_prev` | upsell |
@@ -80,26 +79,11 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 
 1. **Etapa 1 → oferta:** `page_view(quiz)` → `quiz_start` → `quiz_step_view` por `id` → `quiz_complete` → `offer_view`.
    Quebrar por `angle` e `utm_content` (criativo). É aqui que fica 80% do jogo.
-2. **Oferta → compra:** `offer_view` → `vsl_play(vsl2)` → `vsl_pitch` → `offer_reveal` → `cta_click` → `purchase`.
+2. **Oferta → compra:** `offer_view` → `offer_reveal` (load) → `vsl_play(vsl2)` (autoplay) → `vsl_pitch` → `cta_click` → `purchase`.
    Quebrar por `arm` e ler **receita por visitante**, não taxa de conversão.
-3. **Recuperação:** `backredirect_trigger` → `exit_offer_view` → `exit_offer_click`; `discount20_view` → `discount20_click`.
+3. **Recuperação:** `backredirect_trigger` → `exit_offer_view` → `exit_offer_click`.
 4. **Pós-venda:** `purchase(front)` → `upsell_view` → `upsell_accept`/`downsell_accept`; `app_open` → `ritual_complete` por `day`.
 
-## Espelho do Dia 21 (quiz, tela `espelho`) e app
-
-Nenhuma imagem é enviada: a câmera, a pose (MediaPipe em `/assets/vendor/mediapipe`) e o efeito rodam no celular. Só vão os eventos abaixo.
-
-| Evento | Quando | props |
-|---|---|---|
-| `espelho_view` | tela aparece | — |
-| `espelho_model_ready` / `espelho_model_error` | modelo de pose carregou / falhou | — |
-| `espelho_start` | tocou "Ver meu bumbum no dia 21" | — |
-| `espelho_camera_ok` / `espelho_camera_denied` | câmera abriu / negada | `facing` / `err` |
-| `espelho_pose_found` | achou o corpo | `de_lado` |
-| `espelho_manual_tap` | tocou no bumbum (sem pose) | — |
-| `espelho_level` | trocou Hoje / Dia 7 / 14 / 21 | `level` |
-| `espelho_flip` | trocou câmera | `facing` |
-| `espelho_capture` / `espelho_save` | gerou / salvou a foto hoje × dia 21 | `found`, `manual` |
-| `espelho_skip` / `espelho_next` | pulou / seguiu | `how`, `found`, `manual` |
+## App
 
 App: `ritual_start`, `ritual_step` (`step`, `n`, `skipped`), `ritual_pause`/`ritual_resume`, `ritual_abandon`, `ritual_complete` (`how`: player/manual), `checkin_submit`, `reminder_add`, `app_check`, `shopping_list_share`, `app_ascension_view`/`app_ascension_click`, `app_offer_view`, `app_locked_cta`, `app_token_access`.

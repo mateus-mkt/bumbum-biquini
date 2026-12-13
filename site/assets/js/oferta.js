@@ -1,4 +1,4 @@
-/* Página de oferta pós-quiz: resultado + mini VSL 2 + página de vendas que abre no pitch. */
+/* Página de oferta pós-quiz: resultado + mini VSL 2 (autoplay) + página de vendas aberta de cara. */
 import { dores } from './dor.js';
 import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG } from './config.js';
@@ -59,67 +59,56 @@ if (v <= 0) {
 /* CTAs → checkout */
 $$('.cta').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goCheckout('front', { source: 'oferta_' + a.dataset.src }); }));
 
-/* revelar página no pitch (VTurb: abrir a página inteira, não só o botão) */
+/* página inteira aberta desde o carregamento (nada trava): botão, bônus, garantia, FAQ e botão fixo */
 let revealed = false;
 function reveal(reason) {
   if (revealed) return;
   revealed = true;
   $('#cta-top').classList.remove('hidden');
-  $('#wait').classList.add('hidden');
   $('#sales').classList.remove('hidden');
   $('#sticky').classList.toggle('hidden', v <= 0);
   track('offer_reveal', { reason });
 }
+reveal('load');
 
-/* pop-up de saída em 2 níveis. Qualquer sinal de saída (voltar, mouse no topo, trocar de aba, rolar pra cima):
-   1º → 20% (VINTE) · 2º → 50% (METADE) · "voltar" com o 50% já visto → /saida (50%). Liga desde o carregamento. */
-const POP = {
-  1: { c: CONFIG.coupons.vinte,  sub: 'Antes de você ir embora…', yes: 'QUERO 20% DE DESCONTO AGORA', ev: 'discount20_click', src: 'popup_saida_20',
-       lead: 'Você vai amarrar a canga de novo? Não deixa o dinheiro decidir isso por você: <b>20% de desconto</b> só pra fechar agora.' },
-  2: { c: CONFIG.coupons.metade, sub: 'Última chance', yes: 'QUERO 50% DE DESCONTO AGORA', ev: 'exit_offer_click', src: 'popup_saida',
-       lead: 'Então vai a <b>metade do preço</b>. Só aqui, só agora: quando você fechar essa página, volta pro valor cheio.' },
-};
-let level = 0, popOpen = false;
+/* VSL 2 (autoplay). Pitch e fim só viram evento. */
+const vsl = mountPlayer($('#pl'), 'vsl2', { label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)' });
+
+/* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou 60 s parado.
+   "voltar" depois que o popup já apareceu → /saida (50%). Liga desde o carregamento. */
+const C = CONFIG.coupons.metade;
+let shown = false, popOpen = false, popPl = null;
 const pop = $('#exit-pop');
 function openExitPop(kind) {
-  level = Math.min(2, level + 1);
-  const L = POP[level], value = finalPrice('front', L.c.code);
-  $('#pop-sub').textContent = L.sub;
-  $('#pop-lead').innerHTML = L.lead;
+  shown = true;
+  const value = finalPrice('front', C.code);
+  $('#pop-sub').textContent = 'Última chance';
+  $('#pop-lead').innerHTML = 'Vai a <b>metade do preço</b>. Só aqui, só agora: quando você fechar essa página, volta pro valor cheio.';
   $('#pop-half').textContent = brl(value);
-  $('#exit-yes').textContent = L.yes;
+  $('#exit-yes').textContent = 'QUERO 50% DE DESCONTO AGORA';
   popOpen = true;
   pop.classList.remove('hidden');
-  track('exit_offer_view', { where: 'popup', level, kind, coupon: L.c.code, value });
+  try { vsl.pause(); } catch (e) {}                                              // só um vídeo tocando
+  popPl = mountPlayer($('#pop-pl'), 'popup', { label: 'Vídeo do popup · 50%' });   // autoplay
+  track('exit_offer_view', { where: 'popup', kind, coupon: C.code, value });
 }
-const closePop = () => { popOpen = false; pop.classList.add('hidden'); track('exit_offer_decline', { where: 'popup', level }); };
+const closePop = () => {
+  popOpen = false; pop.classList.add('hidden');
+  if (popPl) { popPl.destroy(); popPl = null; }
+  track('exit_offer_decline', { where: 'popup' });
+};
 $('#exit-x').onclick = closePop;
 $('#exit-no').onclick = closePop;
-$('#exit-yes').onclick = () => { const L = POP[level]; goCheckout('front', { coupon: L.c.code, source: L.src, eventName: L.ev }); };
+$('#exit-yes').onclick = () => goCheckout('front', { coupon: C.code, source: 'popup_saida', eventName: 'exit_offer_click' });
 armExitIntent({
   from: 'oferta',
   canFire: () => !popOpen,
   onSignal: kind => {
-    if (kind === 'back' && level >= 2) { location.href = decorate('/saida/'); return false; }   // já viu 50% e ainda quer sair
-    if (kind === 'back' && popOpen) { closePop(); }
-    if (level < 2) openExitPop(kind);
+    if (kind === 'back' && shown) { location.href = decorate('/saida/'); return false; }   // já viu o 50% e ainda quer sair
+    if (!popOpen) openExitPop(kind);
   },
 });
-{ const ex = +new URLSearchParams(location.search).get('exit'); if (ex) { level = Math.min(2, ex) - 1; openExitPop('param'); } }   // dev: ?exit=1 abre o 20%, ?exit=2 o 50%
-
-/* pausou a mini VSL 2 → miniatura com 20% */
-let d20shown = false;
-const d20 = $('#disc20');
-mountPlayer($('#pl'), 'vsl2', {
-  label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)',
-  onPitch: () => reveal('pitch'),
-  onEnd: () => reveal('end'),
-  onPause: () => {
-    if (v > 0) { d20.classList.remove('hidden'); if (!d20shown) { d20shown = true; track('discount20_view'); } }
-  },
-  onPlay: () => d20.classList.add('hidden'),
-});
-d20.addEventListener('click', e => { e.stopPropagation(); goCheckout('front', { coupon: CONFIG.coupons.vinte.code, source: 'pause20', eventName: 'discount20_click' }); });
+if (new URLSearchParams(location.search).has('exit')) openExitPop('param');   // dev: ?exit=1 abre o popup direto
 
 /* ViewContent: resultado/oferta vista */
 /* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */

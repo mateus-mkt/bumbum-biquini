@@ -11,7 +11,8 @@
 .trade-list s { color: #FF8A8A; font-weight: 800; white-space: nowrap; }
 .trade-list .win { background: var(--green); font-weight: 800; }
 .trade-list .win b { font: 900 20px var(--font-h); color: var(--hl); }
-#exit-pop .card { position: relative; }
+#exit-pop .card { position: relative; max-height: 94vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.pop-pl { max-width: 260px; margin: 6px auto 10px; }
 #exit-pop .x { position: absolute; top: 6px; right: 10px; border: 0; background: none; font-size: 28px; color: var(--muted); cursor: pointer; }
 .shout-m { font: 900 22px/1.15 var(--font-h); color: var(--navy); text-transform: uppercase; margin: 6px 0 10px; }
 .pop-was { margin: 10px 0 0; color: var(--ink-2); }
@@ -20,10 +21,6 @@
 .pop-now b { font-size: 40px; color: var(--green); }
 .play-hl { font: 700 15px/1.35 var(--font-h); color: var(--navy); margin: 14px 0 12px; }
 .player-wrap { position: relative; margin-bottom: 16px; }
-.disc20 { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: 86%; max-width: 320px; z-index: 5; border: 0; border-radius: 14px; padding: 14px; background: var(--hl); color: var(--ink); cursor: pointer; box-shadow: 0 10px 30px #0006; animation: pop .25s; }
-.disc20 b { display: block; font: 900 17px var(--font-h); }
-.disc20 span { font-size: 14px; }
-.wait { margin-top: 4px; }
 .quote { font: 800 18px/1.35 var(--font-h); color: var(--terra-3); background: #fff; border-left: 5px solid var(--terra); padding: 14px 16px; border-radius: 12px; margin: 16px 0; }
 .check.big li { font-size: 16.5px; padding-top: 8px; padding-bottom: 8px; }
 .mock-app { margin-top: 18px; aspect-ratio: 4 / 5; min-height: 240px; }
@@ -63,3 +60,5 @@
 .dor-list li::before { content: '✖'; position: absolute; left: 4px; top: 6px; color: var(--red); font-weight: 900; }
 .dor-list:empty { display: none; }
 .pre-preco-provas h3 { font: 900 20px/1.25 var(--font-h); }
+.pop-pl .mock-player { max-height: 32vh; width: auto; }
+.snd-badge { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; border: 0; border-radius: 99px; padding: 9px 14px; background: rgba(0,0,0,.78); color: #fff; font: 800 13px var(--font-h); cursor: pointer; white-space: nowrap; }

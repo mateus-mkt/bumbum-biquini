@@ -11,7 +11,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|---|---|---|
 | #1 | Mini VSL 1: o ritual (~1 min) | Quiz, tela do vídeo | vturb, 9:16, locução humana | `config.videos.vturbAccount` + `videos.vsl1.vturbId` + `pitchSeconds` | 🟦 mock |
 | #2 | Mini VSL 2: só a oferta (1–2 min) | Oferta, topo | vturb, 9:16, + segundo do pitch | `videos.vsl2.vturbId` + `pitchSeconds` | 🟦 mock |
-| #3 | Miniatura de pausa "20% de desconto" | Oferta, sobre o player | imagem ou configurar no vturb | hoje é botão HTML (`#disc20`); o popup de saída 20% → 50% já está no ar | ⬜ |
+| #3 | ~~Miniatura de pausa "20% de desconto"~~ | — | ❌ removida a pedido (13/12): popup de saída é só 50% (voltar ou 60 s parado) | — | ❌ |
 | #4 | Vídeo do ritual de 7 min | App, aba Hoje | vturb, 9:16 | `videos.ritual.src` | 🟦 opcional: o app já guia por voz + ilustração (ver #39) |
 | #5 | Conteúdo dos bônus em vídeo/PDF | App, aba Bônus | opcional | `assets/js/bonus-content.js` (texto já escrito) | ✅ texto pronto, revisar |
 
@@ -69,6 +69,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #35 | Conteúdo do Barriga de Biquíni (14 dias, 8 hábitos diários, respiração na cama, estufa × desincha, cardápio 3 dias) | App, aba 🔥 Barriga · `assets/js/produtos/barriga.js` | ✅ escrito, revisar (#38) |
 | #38 | **Revisão profissional** do ritual (`assets/js/ritual-data.js`), do cardápio/lista e do protocolo da barriga. Escrito pela equipe com movimentos de baixo impacto e comida de mercado | App | ⬜ antes de escalar |
 | #40 | Copy de pós-venda (WhatsApp + e-mail por evento) | `docs/pos-venda.md` | ✅ escrita, revisar e subir no n8n |
+| #41 | Vídeo curto do popup de saída 50% (30–60 s, 9:16: "espera, metade do preço só agora") | Oferta, popup | vturb, 9:16 | `videos.popup.vturbId` (mesma conta) + `pitchSeconds` | 🟦 mock |
 
 ## Deploy
 
