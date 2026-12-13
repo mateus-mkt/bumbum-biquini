@@ -38,7 +38,7 @@ delete ctxOpts.defaultBrowserType;
 async function newPage() {
   const ctx = await browser.newContext(ctxOpts);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
-  await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com/, r => r.abort());
+  await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
   const ext = [];
   await ctx.route('https://n8n.automato.pro/webhook/**', async r => {
     const u = new URL(r.request().url());
@@ -268,6 +268,23 @@ async function scenarioCakto() {
   await p.context().close();
 }
 
+/* botões 1-clique da Cakto na página de upsell (só com platform cakto) */
+async function scenarioUpsellCakto() {
+  console.log('\n— Cenário 9: upsell com botões 1-clique da Cakto');
+  let p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=cakto`);
+  await p.waitForTimeout(500);
+  const a = await p.evaluate(() => { const e = document.querySelector('cakto-upsell-accept'); return e && { offer: e.getAttribute('offer-id'), ok: e.getAttribute('upsell-accept-url'), no: e.getAttribute('upsell-reject-url'), box: !document.querySelector('#cakto-box').classList.contains('hidden'), ours: document.querySelector('#yes').classList.contains('hidden') }; });
+  ok(a && a.offer === 'gqnkamg' && a.ok === 'https://escoladobumbum.com.br/obrigado/' && a.no === 'https://escoladobumbum.com.br/downsell/', 'upsell: botão Cakto da oferta do Acelerador (aceita → obrigado, recusa → downsell)');
+  ok(a && a.box && a.ours, 'com platform cakto os botões da Cakto aparecem e os nossos somem');
+  await p.context().close();
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=mock`);
+  await p.waitForTimeout(300);
+  ok(await p.$eval('#cakto-box', e => e.classList.contains('hidden')) && !(await p.$eval('#yes', e => e.classList.contains('hidden'))), 'sem platform cakto (mock/none) os botões nossos seguem');
+  await p.context().close();
+}
+
 /* ---------------- Cenário 4 ---------------- */
 async function scenarioDor() {
   console.log('\n— Cenário 4: frases do resultado seguem a dor marcada no quiz');
@@ -445,6 +462,7 @@ try {
   await scenarioApp();
   await scenarioSaida();
   await scenarioCakto();
+  await scenarioUpsellCakto();
   await scenarioPendencias();
 } catch (e) {
   fails++;
