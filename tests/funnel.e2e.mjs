@@ -277,6 +277,10 @@ async function scenarioUpsellCakto() {
   const a = await p.evaluate(() => { const e = document.querySelector('cakto-upsell-accept'); return e && { offer: e.getAttribute('offer-id'), ok: e.getAttribute('upsell-accept-url'), no: e.getAttribute('upsell-reject-url'), box: !document.querySelector('#cakto-box').classList.contains('hidden'), ours: document.querySelector('#yes').classList.contains('hidden') }; });
   ok(a && a.offer === 'gqnkamg' && a.ok === 'https://escoladobumbum.com.br/obrigado/' && a.no === 'https://escoladobumbum.com.br/downsell/', 'upsell: botão Cakto da oferta do Acelerador (aceita → obrigado, recusa → downsell)');
   ok(a && a.box && a.ours, 'com platform cakto os botões da Cakto aparecem e os nossos somem');
+  await p.goto(`${BASE}/downsell/?ck=cakto`);
+  await p.waitForTimeout(500);
+  const d = await p.evaluate(() => { const e = document.querySelector('cakto-upsell-accept'); return e && { offer: e.getAttribute('offer-id'), ok: e.getAttribute('upsell-accept-url'), no: e.getAttribute('upsell-reject-url'), box: !document.querySelector('#cakto-box').classList.contains('hidden') }; });
+  ok(d && d.offer === '3fevky3' && d.ok === 'https://escoladobumbum.com.br/obrigado/' && d.no === d.ok && d.box, 'downsell: botão Cakto da Lista (aceita e recusa → obrigado)');
   await p.context().close();
   p = await newPage();
   await p.goto(`${BASE}/upsell/?ck=mock`);

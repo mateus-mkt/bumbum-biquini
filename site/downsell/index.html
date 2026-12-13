@@ -40,11 +40,20 @@
       <button class="btn pulse" id="yes">QUERO SÓ A LISTA →</button>
       <p class="secure">Um clique · Garantia de 7 dias</p>
     </div>
+    <!-- Botões 1-clique da Cakto (Gerador de Upsell, 13/12). Só aparecem com checkout.platform = 'cakto'; o script da Cakto é carregado aí. -->
+    <div class="hidden" id="cakto-box">
+      <cakto-upsell-buttons>
+        <cakto-upsell-accept bg-color="#0f7865" text-color="#ffffff" upsell-accept-url="https://escoladobumbum.com.br/obrigado/" offer-id="3fevky3" app-base-url="https://app.cakto.com.br" offer-type="downsell" upsell-reject-url="https://escoladobumbum.com.br/obrigado/">QUERO SÓ A LISTA →</cakto-upsell-accept>
+        <cakto-upsell-reject upsell-reject-url="https://escoladobumbum.com.br/obrigado/">Não, obrigada. Vou descobrir sozinha o que pôr no prato.</cakto-upsell-reject>
+      </cakto-upsell-buttons>
+    </div>
     <button class="no-thanks" id="no">Não, obrigada. Vou descobrir sozinha o que pôr no prato.</button>
   </main>
   <div id="foot"></div>
   <script type="module">
-    import { initTracking } from '/assets/js/track.js';
+    import { initTracking, track } from '/assets/js/track.js';
+    import { platform } from '/assets/js/checkout.js';
+    import { price } from '/assets/js/ab.js';
     import { offerPage } from '/assets/js/oneclick.js';
     import { $, $$, applyFlags, fillPrices, footer, nome } from '/assets/js/ui.js';
 
@@ -56,6 +65,17 @@
     const o = offerPage('downsell', 'lista', '/obrigado/');
     $('#yes').onclick = () => o.accept();
     $('#no').onclick = () => o.decline();
+    if (platform() === 'cakto') {
+      // aceitar/recusar passam a ser os botões da Cakto (compra em 1 clique)
+      $('#yes').classList.add('hidden'); $('#no').classList.add('hidden'); $('#cakto-box').classList.remove('hidden');
+      $('#cakto-box').addEventListener('click', e => {
+        const el = e.target.closest && e.target.closest('cakto-upsell-accept, cakto-upsell-reject');
+        if (!el) return;
+        if (el.localName === 'cakto-upsell-accept') track('downsell_accept', { product: 'lista', value: price('lista'), source: 'cakto_1click' });
+        else track('downsell_decline', { product: 'lista', value: price('lista') });
+      });
+      const sc = document.createElement('script'); sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc);
+    }
   </script>
 </body>
 </html>
