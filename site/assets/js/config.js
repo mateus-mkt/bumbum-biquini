@@ -86,7 +86,7 @@ export const CONFIG = {
 
   /* ---------- Checkout (PENDENTE #15) ---------- */
   checkout: {
-    platform: 'none',     // 'none' (botões só rastreiam) | 'mock' | 'cakto' | 'hotmart' | 'kiwify' | 'payt'
+    platform: 'cakto',    // 'none' (botões só rastreiam) | 'mock' | 'cakto' | 'hotmart' | 'kiwify' | 'payt'
     // Links por produto e braço. Cupom: a plataforma precisa aceitar o param (ver docs/plugar.md).
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).

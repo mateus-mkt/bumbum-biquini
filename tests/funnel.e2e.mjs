@@ -67,7 +67,7 @@ async function newPage() {
 async function scenarioQuiz() {
   console.log('\n— Cenário 1: quiz → oferta (checkout desligado)');
   const p = await newPage();
-  await p.goto(`${BASE}/?${UTM}&fast=1&idle=600000`);   // idle alto: o popup de 'parado' não corre com os cliques do teste
+  await p.goto(`${BASE}/?${UTM}&fast=1&idle=600000&ck=none`);   // idle alto: o popup de 'parado' não corre com os cliques do teste
   await shot(p, '01-quiz-capa');
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
   await p.waitForLoadState('load');

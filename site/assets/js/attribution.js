@@ -89,7 +89,7 @@ export function decorate(url, extra = {}) {
   Object.entries(all).forEach(([k, v]) => { if (v != null && v !== '' && !u.searchParams.has(k)) u.searchParams.set(k, v); });
   // flags de dev atravessam o funil
   const q = new URLSearchParams(location.search);
-  ['debug', 'fast', 'idle'].forEach(k => { if (q.has(k) && !u.searchParams.has(k)) u.searchParams.set(k, q.get(k)); });
+  ['debug', 'fast', 'idle', 'ck'].forEach(k => { if (q.has(k) && !u.searchParams.has(k)) u.searchParams.set(k, q.get(k)); });
   return u.origin === location.origin ? u.pathname + u.search + u.hash : u.toString();
 }
 
