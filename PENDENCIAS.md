@@ -38,7 +38,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde aparece | Onde trocar | Status |
 |---|---|---|---|---|
-| #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links` | 🟦 botões só rastreiam |
+| #15 | Plataforma de checkout + links (front 37/67, acelerador 97/167, lista 47/87, barriga 47) + cupons METADE e VINTE + upsell one-click | Todos os botões de compra | `config.checkout.platform` + `checkout.links.cakto` | 🟨 **Cakto escolhida (13/12).** Código pronto (`platform:'cakto'`, link `pay.cakto.com.br/<id da oferta>`, `?coupon=`, UTMs, `sck`=visitor_id, testado no e2e). **Falta:** na conta Cakto (conectada por MCP) só existem 4 produtos de OUTRO negócio (Preparada para o Sim / Palavras Certas / Filtro do Sim). Não existe produto do Efeito Biquíni: criar 4 produtos (front, acelerador, lista, barriga), 1 oferta por braço de preço (37/67 etc.), cupom `METADE` (50%) em cada, e colar os ids das ofertas em `checkout.links.cakto`. Cupom por URL: confirmado na central Cakto (art. 61). Sobra o `VINTE`: o popup de 20% foi removido, não precisa mais |
 | #16 | Turma / vagas | Barra de urgência, "restam N vagas" | `config.turma` (`comecaHoje: true` = "Turma começa HOJE" + contagem até meia-noite) | 🟦 "começa HOJE" + vagas do dia 34 → mín. 2 (−1 a cada 45 min; na prática o menor é 3), por decisão (12/12) |
 | #17 | Preço médio: 1 mês de academia, creme, procedimento | Quiz (tela "quanto custa") e oferta ("trocando tudo isso") | `config.ancoragem` | 🟨 **academia R$110** e **creme R$110** preenchidos (13/12); **procedimento: sem número confiável, segue "R$ ??"**. Fontes (vindas de busca, eu não abri as páginas, **conferir**): mensalidade média R$110,85 (CupomValido, com base Numbeo; fonte fraca) × R$229–262 em grandes redes de SP/RJ/POA/BSB (Proteste, mar/2024) × Smart Fit a R$99,90 (Diário do Comércio); creme "Bumbum Cream" R$109,99 (Araújo) a R$129,90 (Drogasil), faixa de farmácia R$25–130; procedimento: preenchimento com ácido hialurônico R$800–1.500 **por ml** (Catraca Livre 2026), sem total por protocolo. A capa do ângulo *academia* diz "R$100/mês": bate com rede popular, não com a média de grandes redes |
 | #18 | Valor "de" do app e dos bônus | Oferta ("Tudo isso de…") | `config.appValue`, `config.bonus[].value` | 🟨 (hoje 97+47+37+27) |
@@ -50,13 +50,13 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde trocar | Status |
 |---|---|---|---|
-| #22 | Meta Pixel ID | `config.tracking.meta.pixelId` + `tracking.mode: 'live'` | 🟦 mock |
-| #23 | Token da Meta CAPI | **só no n8n** (nunca no site nem no chat) | 🟦 mock |
+| #22 | Meta Pixel ID **do Efeito Biquíni** (dataset novo; a instância n8n só tem pixels de outros negócios, não reutilizar) | `config.tracking.meta.pixelId` + `tracking.mode: 'live'` + `PIXEL_ID` nos 2 workflows | 🟦 mock |
+| #23 | Token da Meta CAPI (do dataset acima) | **só no n8n**, credencial "Meta CAPI · Efeito Biquíni" (Custom Auth template `{"headers":{"Authorization":"Bearer {{api_key}}"}}`). Nunca no site nem no chat | 🟦 mock |
 | #24 | GTM ID | `config.tracking.gtm.id` | 🟦 mock |
-| #25 | PostHog key/host | `config.tracking.posthog` | 🟦 mock |
+| #25 | PostHog key/host **de um projeto NOVO**. O único projeto da conta ligada é "Técnica & Testemunho" (outro negócio): não usar a key dele, senão mistura dados e replays. Criar projeto "Efeito Biquíni" e pegar a chave `phc_…` (pública, vai no site) | `config.tracking.posthog` | 🟦 mock |
 | #26 | Clarity ID | `config.tracking.clarity.id` | 🟦 mock |
 | #27 | Utmify: conta + integração com a plataforma + conferir o snippet | `config.tracking.utmify.enabled` + `adapters/utmify.js` | 🟦 mock |
-| #28 | Webhooks n8n (eventos, lead, postback, whatsapp) | `config.n8n` — contratos em `docs/n8n-contratos.md` | ⬜ próxima fase |
+| #28 | Webhooks n8n (eventos, lead, postback, whatsapp, acesso, relato) | `config.n8n` — contratos em `docs/n8n-contratos.md` | 🟨 **4 workflows criados INATIVOS em 13/12** (n8n.automato.pro): `EB · Eventos do site → Meta CAPI` (`/webhook/eb-events`), `EB · Cakto → vendas + Purchase CAPI` (`/webhook/eb-cakto`), `EB · Acesso ao app` (`/webhook/eb-acesso`), `EB · Lead, WhatsApp e relatos` (`/webhook/eb-form`, serve `lead`, `whatsapp` e `relato`). Tabelas `EB · Config/Visitantes/Vendas/Acessos/Formulários` criadas. **Nada foi publicado e `config.n8n.*` continua vazio.** Lógica dos Code nodes testada localmente; os workflows NÃO foram executados de ponta a ponta (sem Pixel, sem secret). Antes de publicar: preencher PIXEL_ID, CAKTO_SECRET, PRODUTOS e criar a credencial CAPI |
 
 ## Texto a validar
 
@@ -84,6 +84,6 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 
 | # | O que é | Onde | Status |
 |---|---|---|---|
-| #36 | Acesso ao app por token. **App pronto**: lê `?t=`, valida em `CONFIG.n8n.acesso` (contrato em `docs/n8n-contratos.md` §5). Falta o workflow no n8n gerar o token por compra e responder a validação. Sem `acesso`, o token é base64 (mock, qualquer um monta) | `assets/js/entitlements.js` | 🟨 falta o n8n |
+| #36 | Acesso ao app por token. **App pronto**: lê `?t=`, valida em `CONFIG.n8n.acesso`. **n8n:** rascunho `EB · Acesso ao app (validar token)` criado (inativo; token = id do pedido na Cakto). **Falta:** (a) publicar e colar a URL em `n8n.acesso`; (b) ENTREGAR o link `/app/?t=<id>` ao comprador (e-mail/WhatsApp): a Cakto só manda um link fixo por produto (`emailAccessLink`), sem token por comprador (não achei suporte a placeholder na doc, **não verificado**), então o envio precisa ser montado no n8n, com canal e conta de envio a definir | `assets/js/entitlements.js` | 🟨 falta publicar + entrega do link |
 | #39 | Vídeo do ritual (opcional). O app já guia por voz + ilustração. Se gravar: `.mp4` vertical curto em loop → `CONFIG.videos.ritual.src` | App, player | ⬜ opcional |
-| #37 | Dedupe do Purchase real: `event_id = "purchase_" + transaction_id` dos dois lados (n8n + redirect da plataforma) | `assets/js/purchase.js` | ⬜ depende de #15 |
+| #37 | Dedupe do Purchase real. **Decisão (13/12): Purchase só server-side**, pelo n8n a partir do webhook da Cakto, com `event_id = purchase_<id do pedido>`. O browser NÃO dispara Purchase com plataforma real (não há id comum: o redirect `?callback=` exige liberação do Compliance da Cakto e o upsell tem precedência sobre ele). **Riscos:** (1) NÃO configurar Pixel/Meta no produto da Cakto, senão ela dispara InitiateCheckout/Purchase por conta própria sem o nosso event_id e duplica; (2) qualidade do match depende de e-mail/telefone hasheados + fbp/fbc/IP/UA recuperados da tabela `EB · Visitantes` via `sck`=visitor_id | `assets/js/purchase.js` + workflow n8n `EB · Cakto → vendas` | 🟨 n8n em rascunho

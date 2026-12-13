@@ -7,7 +7,7 @@ Quase tudo fica em **`site/assets/js/config.js`**. Itens com `#n` estão detalha
 1. Preencher os IDs: `tracking.meta.pixelId` (#22), `tracking.gtm.id` (#24), `tracking.posthog.key` (#25),
    `tracking.clarity.id` (#26) e `tracking.utmify.enabled = true` (#27).
 2. Trocar `tracking.mode` de `'mock'` para `'live'`. Só então os scripts externos carregam.
-3. Criar os webhooks no n8n (`docs/n8n-contratos.md`) e colar as URLs em `CONFIG.n8n` (#23/#28).
+3. Os 4 workflows do n8n já existem como **rascunho inativo** (ver `docs/n8n-contratos.md`, seção "Workflows criados"). Publicar e colar as URLs em `CONFIG.n8n` (#23/#28).
    O **token da CAPI fica só no n8n**, nunca no site ou no repositório.
 4. Testar com `?debug=1`: o painel mostra cada evento e o payload de cada destino.
    No Meta, usar o *Test Events* (código de teste passado pelo n8n) e conferir o dedupe Pixel × CAPI.
@@ -16,25 +16,30 @@ Quase tudo fica em **`site/assets/js/config.js`**. Itens com `#n` estão detalha
 6. **GTM:** se for usar o GTM para disparar Pixel/Clarity, **não** preencha esses IDs no config,
    senão os eventos duplicam. Escolha um caminho só: direto (padrão deste repo) ou via GTM.
 
-## 2. Checkout (hoje: `platform: 'none'`, botões só rastreiam)
+## 2. Checkout (Cakto; hoje `platform: 'none'`, botões só rastreiam)
 
-1. Escolher a plataforma e preencher `checkout.links[plataforma][produto][braço]` (#15).
-   São 4 produtos × 2 braços, e cupom não muda link.
-2. **Conferir o nome do parâmetro de cupom** em `checkout.couponParam`. Os valores atuais **não foram
-   verificados**. Se a plataforma não aceitar cupom por URL, criar link/oferta separado para 50% (`METADE`).
-   A escada de saída usa os dois: 1º sinal de saída = popup 20%, 2º = popup 50%, depois `/saida` (50%).
-3. `checkout.platform = '<plataforma>'`.
-4. Configurar na plataforma: postback/webhook → `n8n.postback`, integração Utmify e
-   **redirect pós-compra** → `/upsell/` (front) e `/obrigado/` (upsell/downsell).
-5. **Dedupe do Purchase no mundo real (falta fazer):** no mock, o `event_id` nasce no site e vai junto.
-   Com plataforma real, o jeito confiável é **derivar o id do pedido dos dois lados**
-   (`event_id = "purchase_" + transaction_id`): o n8n usa o id do postback, e o site lê o id que a plataforma
-   devolve na URL de redirect. Isso depende de como a plataforma escolhida monta o redirect, então
-   `fireBrowserPurchases()` em `assets/js/purchase.js` precisa desse ajuste quando a plataforma for definida (#37).
-6. **Upsell one-click** só funciona com cartão e com a função de one-click da plataforma. Pix (~maioria no low ticket)
-   cai no checkout normal. Por isso o app tem as ofertas trancadas e o WhatsApp D+7 entra como rota de upsell.
-7. Liberar acesso ao app: hoje é `localStorage` (`entitlements.js`, mock). No real, o n8n precisa gerar um link
-   de acesso por compra (ex.: `/app/?t=<token>`) e o app validar esse token. **Sem isso, o app é aberto para qualquer um.**
+Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com.br):
+
+1. **Produtos e ofertas (feito na Cakto, não no código).** 4 produtos (front, acelerador, lista, barriga). Cada produto tem
+   uma oferta por braço de preço (front 37/67, acelerador 97/167, lista 47/87, barriga 47). O link é
+   `https://pay.cakto.com.br/<ID DA OFERTA>` (aba *Links* do produto). Colar em `checkout.links.cakto[produto][braço]` (#15).
+2. **Cupom `METADE` (50%)** criado em cada produto. Por URL: `?coupon=METADE` (central, art. 61). Cupom inválido/vencido: checkout segue sem desconto.
+   Se o comprador aplicar cupom, o desconto "Pix à vista"/"cartão à vista" do produto sai: **não ligue os dois**.
+3. `checkout.platform = 'cakto'`. O site manda `utm_*`, `src` e `sck=<visitor_id>`; a Cakto devolve `utm_*` e `sck` no webhook
+   (campos listados em docs.cakto.com.br/conceitos/webhooks). **Não** manda `fbp/fbc` (não achei parâmetro na doc): o n8n recupera pelo `sck`.
+4. **Webhook** Cakto -> n8n `.../webhook/eb-cakto` com os eventos `purchase_approved, pix_gerado, pix_expirado, purchase_refused,
+   refund, refund_requested, chargeback, checkout_abandonment`. O `secret` vem no corpo e no header `X-Cakto-Signature`
+   (HMAC-SHA256 de `{timestamp}.{corpo cru}`). O workflow atual confere só o `secret` do corpo (HTTPS obrigatório); validar a assinatura exigiria
+   `crypto` no Code node, que não verifiquei. A Cakto **não reenvia** se a resposta for não-2xx (só em erro de rede/timeout de 8 s): responder rápido.
+5. **Upsell/downsell de 1 clique da Cakto:** os botões vêm do *Gerador de Upsell* (painel: produto > Upsell/Downsell), que gera HTML que precisa ser
+   colado na página **como bloco HTML direto**. Hoje `/upsell/` e `/downsell/` têm botões próprios (`oneclick.js`), que não fazem a cobrança de 1 clique
+   da Cakto: **ligar isso é um passo manual de painel + troca do botão** (não feito). Pix cai no checkout comum de qualquer forma.
+6. **Pixel/Meta NÃO configurar no produto da Cakto** (ela dispara os próprios eventos sem o nosso `event_id` e duplicaria). O Purchase sai só do n8n
+   (`event_id = purchase_<id do pedido>`), ver #37.
+7. **Redirect pós-pagamento com `?callback=`:** exige pedir liberação ao Compliance (`compliance@cakto.com.br`, assunto
+   "Post Payment Redirect - Liberar Acesso") com URL no ar, e produto com upsell ignora o redirect. Por isso o site não usa `callback`.
+8. **Acesso ao app (#36):** token = id do pedido na Cakto, validado por `EB · Acesso ao app`. O envio do link ao comprador ainda precisa ser montado.
+9. Redirect/página de obrigado do produto: apontar para `/upsell/` (front) e `/obrigado/` (demais) é configuração de painel (Upsell/Downsell > página).
 
 ## 3. Conteúdo (trocar mocks)
 

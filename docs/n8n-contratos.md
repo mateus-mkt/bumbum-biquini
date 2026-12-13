@@ -121,3 +121,24 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 ```
 
 `auth: true` = autorizou usar o relato (primeiro nome, sem foto). Salvar numa planilha → vira prova (#6).
+
+---
+
+## Workflows criados em 13/12 (rascunhos INATIVOS, n8n.automato.pro, projeto pessoal)
+
+| Workflow | Webhook (produção, depois de publicar) | Serve a | Faz |
+|---|---|---|---|
+| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | guarda fbp/fbc/IP/UA por `visitor_id`; com `PIXEL_ID` + credencial, envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration à CAPI. **Purchase é descartado aqui.** |
+| `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (não é do site) | confere `secret` (falha fechado), grava em `EB · Vendas` (upsert por pedido+evento), envia Purchase com `event_id = purchase_<pedido>` |
+| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | `/webhook/eb-acesso` | `n8n.acesso` | `GET ?t=<pedido>` -> `{ok, products, startedAt, nome}`; reembolso/chargeback revogam |
+| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL; o tipo é deduzido do formato) | guarda em `EB · Formulários` |
+
+Tabelas (Data tables): `EB · Config`, `EB · Visitantes`, `EB · Vendas`, `EB · Acessos`, `EB · Formulários`. `EB · Config` e `EB · Acessos` ainda não são usadas por nenhum workflow.
+
+**O que NÃO está feito (e por quê):**
+- Nada publicado: o webhook de produção só existe depois de publicar, então `CONFIG.n8n.*` segue vazio.
+- Sem Pixel/token do Efeito Biquíni: a instância só tem credenciais CAPI de outros negócios (Amar Saber, TT). Não foram reutilizadas.
+- Sem envio de WhatsApp/e-mail (acesso, recuperação de Pix/cartão/abandono, pós-venda de `docs/pos-venda.md`): depende de qual canal e de qual conta de envio.
+- Sem validação por assinatura HMAC (`X-Cakto-Signature`); só o `secret` do corpo.
+- Nenhum workflow foi executado ponta a ponta: foram validados pelo n8n e a lógica dos Code nodes foi testada fora dele.
+- Dedupe de entrega: a Cakto pode reenviar o mesmo evento; o upsert por (pedido, evento) evita linha duplicada e o `event_id` fixo evita Purchase duplicado na Meta (janela de ~48 h da Meta, não verificada por mim).

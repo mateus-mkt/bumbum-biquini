@@ -215,6 +215,38 @@ async function scenarioCheckout() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 8: Cakto + privacidade do tracking ---------------- */
+async function scenarioCakto() {
+  console.log('\n— Cenário 8: link do checkout Cakto + hash do WhatsApp só no CAPI');
+  const p = await newPage();
+  await p.goto(`${BASE}/oferta/?${UTM}&arm=37`);
+  await p.waitForSelector('#cta-top .cta');
+  const url = await p.evaluate(async () => {
+    const cfg = await import('/assets/js/config.js');
+    cfg.CONFIG.checkout.links.cakto.front['37'] = 'https://pay.cakto.com.br/TESTE01';
+    sessionStorage.setItem('eb_ck', 'cakto');
+    const ck = await import('/assets/js/checkout.js');
+    return { plain: ck.buildCheckoutUrl('front', {}), coupon: ck.buildCheckoutUrl('front', { coupon: 'METADE' }), vid: localStorage.getItem('eb_vid') };
+  });
+  const u = new URL(url.coupon);
+  ok(u.origin === 'https://pay.cakto.com.br' && u.pathname === '/TESTE01', 'link Cakto usa pay.cakto.com.br/<oferta>');
+  ok(u.searchParams.get('coupon') === 'METADE', 'cupom vai em ?coupon= (art. 61 da central Cakto)');
+  ok(u.searchParams.get('utm_source') === 'facebook' && u.searchParams.get('utm_campaign') === 'testeA', 'UTMs seguem pro checkout (voltam no webhook)');
+  ok(u.searchParams.get('sck') === JSON.parse(url.vid), 'sck = visitor_id (n8n liga venda ao clique)');
+  ok(!u.searchParams.has('callback'), 'não manda callback (precisa de liberação do Compliance)');
+  ok(!new URL(url.plain).searchParams.has('coupon'), 'sem cupom quando não pedido');
+  // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
+  await p.evaluate(async () => {
+    const t = await import('/assets/js/track.js');
+    t.track('lead', { user_data: { ph: ['abc123hash'] }, source: 'teste' });
+  });
+  const ob = await outbox(p);
+  ok(!JSON.stringify(ob.filter(o => o.dest === 'posthog' || o.dest === 'gtm')).includes('abc123hash'), 'hash do telefone não vai pra PostHog nem GTM');
+  ok(JSON.stringify(ob.filter(o => o.dest === 'capi_n8n')).includes('abc123hash'), 'hash do telefone vai pro CAPI (via n8n)');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 8' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 /* ---------------- Cenário 4 ---------------- */
 async function scenarioDor() {
   console.log('\n— Cenário 4: frases do resultado seguem a dor marcada no quiz');
@@ -382,6 +414,7 @@ try {
   await scenarioDor();
   await scenarioApp();
   await scenarioSaida();
+  await scenarioCakto();
   await scenarioPendencias();
 } catch (e) {
   fails++;

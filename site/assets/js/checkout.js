@@ -33,6 +33,13 @@ export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
   extra.sck = a.sck || [a.utm_campaign, a.utm_content].filter(Boolean).join('|') || vid;
   if (pf === 'hotmart') extra.xcod = vid;
   else extra.vid = vid;
+  if (pf === 'cakto') {
+    // Cakto devolve utm_* e sck no webhook (docs.cakto.com.br/conceitos/webhooks). O n8n liga a venda ao clique
+    // (fbp/fbc/IP/UA guardados pelo evento server-side) pelo visitor_id, então ele vai SEMPRE no sck.
+    // Não manda `callback`: o redirect pós-pagamento só funciona com liberação do Compliance da Cakto (docs/plugar.md §2).
+    extra.sck = vid;
+    delete extra.vid;
+  }
   if (coupon) extra[CONFIG.checkout.couponParam[pf]] = coupon;
   return decorate(base, extra);
 }

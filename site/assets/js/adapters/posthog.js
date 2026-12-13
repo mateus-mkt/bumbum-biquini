@@ -13,7 +13,8 @@ export default {
     window.posthog.register({ arm: ctx.arm, angle: ctx.angle, funnel_id: ctx.funnel_id });
   },
   send(evt, cfg) {
-    const props = { ...evt.props, event_id: evt.event_id, page: evt.page, arm: evt.arm, angle: evt.angle,
+    const { user_data, ...clean } = evt.props || {};   // hash de telefone/e-mail só vai pro CAPI (via n8n), nunca p/ analytics
+    const props = { ...clean, event_id: evt.event_id, page: evt.page, arm: evt.arm, angle: evt.angle,
       utm_source: evt.attribution.utm_source, utm_campaign: evt.attribution.utm_campaign, utm_content: evt.attribution.utm_content };
     const name = evt.name === 'page_view' ? '$pageview' : evt.name;
     if (cfg.tracking.mode === 'live' && window.posthog && window.posthog.capture) window.posthog.capture(name, props);

@@ -16,7 +16,7 @@ export default {
     const payload = {
       event: 'eb_' + evt.name, eb_event: evt.name, event_id: evt.event_id,
       eb_page: evt.page, eb_arm: evt.arm, eb_angle: evt.angle, visitor_id: evt.visitor_id,
-      ...flat(evt.props),
+      ...flat(omitUserData(evt.props)),
     };
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push(payload);
@@ -29,3 +29,5 @@ function flat(o, pre = 'eb_') {
   Object.entries(o || {}).forEach(([k, v]) => { out[pre + k] = (v && typeof v === 'object') ? JSON.stringify(v) : v; });
   return out;
 }
+
+function omitUserData(p) { const { user_data, ...rest } = p || {}; return rest; }   // hash de telefone/e-mail só vai pro CAPI

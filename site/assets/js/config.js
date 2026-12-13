@@ -81,14 +81,17 @@ export const CONFIG = {
 
   /* ---------- Checkout (PENDENTE #15) ---------- */
   checkout: {
-    platform: 'none',     // 'none' (botões só rastreiam) | 'mock' | 'hotmart' | 'kiwify' | 'payt'
+    platform: 'none',     // 'none' (botões só rastreiam) | 'mock' | 'cakto' | 'hotmart' | 'kiwify' | 'payt'
     // Links por produto e braço. Cupom: a plataforma precisa aceitar o param (ver docs/plugar.md).
     links: {
+      // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
+      // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
+      cakto:   { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
     },
-    couponParam: { hotmart: 'offDiscount', kiwify: 'coupon', payt: 'coupon' },   // conferir na plataforma escolhida
+    couponParam: { cakto: 'coupon', hotmart: 'offDiscount', kiwify: 'coupon', payt: 'coupon' },   // cakto: confirmado na central de ajuda (art. 61); os outros NÃO foram verificados
   },
 
   /* ---------- Rastreamento ---------- */
