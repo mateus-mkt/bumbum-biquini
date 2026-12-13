@@ -28,7 +28,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | # | O que é | Onde aparece | Formato | Onde trocar | Status |
 |---|---|---|---|---|---|
 | #9 | Logo / identidade | Cabeçalho do quiz e do app, favicon, ícone do app instalado | PNG | `assets/img/logo-wordmark.png` (cabeçalho: palavra azul-marinho + onda coral, fundo transparente), `icon-192/512/maskable-512.png` (favicon + PWA) | ✅ **logo FINAL (a da praia, enviada em 13/12) aplicada**: ícone/favicon = a imagem inteira; ícone maskable = a imagem a 68% sobre fundo borrado; cabeçalho = palavra recortada com transparência. Substitui a logo pêssego anterior., recortada de uma imagem pequena (~3× ampliada): se quiser nitidez em tamanho grande, peça versão em alta resolução/SVG. Originais em `logo-efeito-biquini/` |
-| #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `assets/img/mockup-app.webp` (screenshot real do `/app/` em moldura de celular) | ✅ feito (13/12) |
+| #10 | Mockup do app (celular com o ritual) | Oferta | 4:5 | `assets/img/mockup-app-v2.webp` (screenshot real do `/app/` em moldura de celular) | ✅ feito (13/12) |
 | #11 | Capas: 3 bônus, Acelerador, Lista, Barriga | Oferta (bônus), upsell, downsell | 4:3 | `assets/img/capa-*.webp` (geradas no estilo da marca, sem foto) | ✅ feito (13/12), podem ser trocadas por arte do designer |
 | #12 | Ilustrações das perguntas | Quiz | 4:3, sem close | `quiz-data.js` (`photo` = foto pronta em `assets/img/quiz/`, `img` = mock) | ✅ escada, formato (silhueta) e biquíni (canga na praia) no ar (12/12) |
 | #13 | Imagem da etapa 1 por ângulo | Capa do quiz | 16:9, cena do dia a dia | `quiz.js` (capa) | ✅ a capa usa foto de aluna (`config.provas`); o mock só aparece se não houver foto |
