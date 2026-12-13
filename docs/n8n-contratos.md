@@ -138,7 +138,8 @@ Tabelas (Data tables): `EB · Config`, `EB · Visitantes`, `EB · Vendas`, `EB �
 **O que NÃO está feito (e por quê):**
 - Nada publicado: o webhook de produção só existe depois de publicar, então `CONFIG.n8n.*` segue vazio.
 - Sem Pixel/token do Efeito Biquíni: a instância só tem credenciais CAPI de outros negócios (Amar Saber, TT). Não foram reutilizadas.
-- Sem envio de WhatsApp/e-mail (acesso, recuperação de Pix/cartão/abandono, pós-venda de `docs/pos-venda.md`): depende de qual canal e de qual conta de envio.
+- **E-mail de acesso (AWS SES) montado, não ligado.** O workflow da Cakto tem um ramo `Compra aprovada com e-mail?` → `Montar e-mail de acesso` → `Enviar acesso por AWS SES` (link `/app/?t=<pedido>`). Falta criar no n8n a credencial **AWS** chamada `AWS SES · Efeito Biquíni` (região `sa-east-1`; as chaves já existem no Easypanel, em `sites/case-salao-app`: `SES_ACCESS_KEY_ID` e `SES_SECRET_ACCESS_KEY`; o n8n MCP não cria credencial). Remetente padrão `Efeito Biquíni <acesso@msg.automato.pro>` (domínio verificado no SES; trocar quando houver domínio próprio, #21). O envio real a partir do n8n não foi testado; um e-mail de teste com o mesmo HTML saiu direto pelo SES e foi aceito. Reenvio do mesmo webhook pela Cakto pode mandar o e-mail 2x (mesmo link, sem dano).
+- Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados.
 - Sem validação por assinatura HMAC (`X-Cakto-Signature`); só o `secret` do corpo.
 - Nenhum workflow foi executado ponta a ponta: foram validados pelo n8n e a lógica dos Code nodes foi testada fora dele.
 - Dedupe de entrega: a Cakto pode reenviar o mesmo evento; o upsert por (pedido, evento) evita linha duplicada e o `event_id` fixo evita Purchase duplicado na Meta (janela de ~48 h da Meta, não verificada por mim).
