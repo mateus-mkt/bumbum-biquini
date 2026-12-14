@@ -21,4 +21,7 @@ export const tituloDe = id => OFFERS[id]?.title || nomeDe(id);
 export const faltam = has => CONFIG.products.combo.libera.filter(p => !has(p));
 export const somaIndividual = ids => ids.reduce((s, p) => s + precoDe(p), 0);
 export const economia = ids => Math.max(0, somaIndividual(ids) - precoDe('combo'));
+/* O kit (preço fixo) só é oferecido quando falta mais de 1 produto E sai mais barato que somar o que falta.
+   Ex.: quem já tem o Sob Medida vê Barriga + Shot = R$ 61,90 < R$ 97: nada de kit, só os produtos avulsos. */
+export const kitVale = ids => ids.length >= 2 && economia(ids) > 0;
 export { brl };

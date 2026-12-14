@@ -604,11 +604,37 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
+  /* só o Sob Medida liberado: faltam Barriga + Shot (R$ 61,90 < kit R$ 97) → nada de kit, só os avulsos */
+  await liberar(p, 'acelerador');
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'quem já tem o Sob Medida não vê o kit (sairia mais caro que os avulsos)');
+  await p.goto(`${BASE}/app/#oferta/barriga`);
+  await p.waitForSelector('.combo-box');
+  ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="barriga"]')).length === 1, 'oferta da Barriga sem kit: só o botão de comprar a Barriga');
+  await p.goto(`${BASE}/app/#oferta/combo`);
+  await p.waitForSelector('#view');
+  ok(p.url().includes('#protocolos'), '#oferta/combo sem vantagem volta pra Protocolos');
+
   /* compra liberada: Sob Medida, Barriga e Chás */
   for (const pr of ['acelerador', 'barriga', 'cha']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
   ok((await p.$$('.st.ok')).length >= 3 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  /* front reembolsado, mas Sob Medida/Barriga/Shot pagos: ritual (Home, Treinos, bônus) bloqueado e comprável; produtos seguem abertos */
+  await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('eb_ent')); delete e.products.front; localStorage.setItem('eb_ent', JSON.stringify(e)); });
+  for (const h of ['hoje', 'treinos', 'bonus']) {
+    await p.goto(`${BASE}/app/#${h}`);
+    await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+    ok(/Ritual bloqueado/.test(await p.textContent('#view')) && (await p.$$('[data-start]')).length === 0, `sem o front: #${h} mostra "Ritual bloqueado" (sem treino) com opção de voltar ao ritual`);
+  }
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('a.promo[href="#hoje"]')).length === 1 && (await p.$$('[href^="#bonus/"]')).length === 0, 'sem o front: Protocolos mostra "Ritual bloqueado" e esconde os bônus do ritual');
+  await p.goto(`${BASE}/app/#plano`);
+  await p.waitForSelector('.plano-card, #curto, .subtabs', { state: 'attached' });
+  ok((await p.textContent('#view')).includes('Bumbum Sob Medida') && !/Ritual bloqueado/.test(await p.textContent('#view')), 'sem o front: o Sob Medida (produto pago à parte) continua aberto');
+  await liberar(p, 'front');
   await p.goto(`${BASE}/app/?dia=4#prato`);
   await p.waitForSelector('.plano-card, #curto');
   ok(p.url().includes('#plano') && (await p.textContent('#view')).includes('Bumbum Sob Medida'), '#prato (link antigo) leva ao Bumbum Sob Medida');
