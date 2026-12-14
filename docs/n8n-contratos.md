@@ -135,6 +135,21 @@ O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` config
 
 O n8n precisa tratar os dois `tipo` (planilha/aba "Fichas"). O texto livre da ficha vai só pra cá: não vai pro PostHog/Meta.
 
+## 5c. Pix na tela do chat de upsell (14/12) — workflow `EB · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`, publicado)
+
+O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago**. Quem pagou no **Pix** vê o QR Code no próprio chat; quem pagou no **cartão** segue o 1-clique da Cakto; PicPay/Pagaleve/Parcelamento Inteligente/dúvida vão pro checkout normal. O front **não tem boleto** (conferido em `paymentMethods` do produto). Qualquer falha cai no checkout normal.
+
+| Endpoint (GET) | Entrada | Resposta |
+|---|---|---|
+| `eb-pix-info` | `e` = e-mail | `{ok, metodo, ja_tem, recente}` — `metodo` = `paymentMethod` da venda aprovada do front (webhook da Cakto → `Vendas.metodo`): `pix`, `credit_card`, `picpay`… `recente` = pago há ≤ 6 h |
+| `eb-pix-criar` | `e`, `o` = `oferta`\|`downsell`, `sck` (visitor_id), `utm_*` | `{ok:true, qr, expira, valor, desde}` ou `{ok:false, reason}` (`sem_compra`, `nao_pix`, `ja_tem`, `compra_antiga`, `sem_telefone`, `oferta_invalida`, `cakto`) |
+| `eb-pix-status` | `e`, `o`, `d` = `desde` (ISO) | `{ok:true, pago}` — há venda `purchase_approved` da oferta depois de `d` |
+
+- **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Prato**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `EB · Alertas` (`pix_cakto_recusou`).
+- **Cobrança:** `POST /public_api/payments/` (`paymentMethod:'pix'`, 1 item `offerId`, cliente com nome/e-mail/telefone da venda do front, IP e `sck`). **CPF não é enviado**: se a Cakto exigir, só um teste real mostra (aí o chat teria que pedir o CPF).
+- **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).
+- **QR no navegador:** `site/assets/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) desenha o SVG a partir do copia-e-cola; nenhum serviço externo.
+
 ## 6. `n8n.relato` — check-ins do app (prova)
 
 Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:

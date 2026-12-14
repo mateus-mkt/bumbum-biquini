@@ -150,6 +150,9 @@ export const CONFIG = {
     acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?e=EMAIL (login) ou ?t=TOKEN (link antigo) → {ok, products[], startedAt, nome, email}. Vazio = mock local. PENDENTE #36
     progresso:'',   // PENDENTE: GET ?e=EMAIL → {days:{'ritual:3':iso}} · POST {e, programa, dia, done}. Vazio = só localStorage (docs/n8n-contratos.md)
     recuperar:'https://n8n.automato.pro/webhook/eb-recuperar',   // GET ?e=EMAIL → manda o link do app por e-mail se houver compra (resposta sempre {ok:true}). Vazio = só instruções
+    pixInfo:  'https://n8n.automato.pro/webhook/eb-pix-info',     // GET ?e=EMAIL → {ok, metodo, ja_tem, recente}: como o front foi pago (webhook da Cakto). Vazio = sem Pix na tela (só 1-clique/checkout)
+    pixCriar: 'https://n8n.automato.pro/webhook/eb-pix-criar',    // GET ?e=&o=oferta|downsell&sck=&utm_* → {ok, qr, expira, valor, desde}: cria o Pix na Cakto (API) p/ mostrar o QR no chat
+    pixStatus:'https://n8n.automato.pro/webhook/eb-pix-status',   // GET ?e=&o=&d=<desde ISO> → {ok, pago}: o Pix foi pago? (polling do chat)
     ficha:    'https://n8n.automato.pro/webhook/eb-form',   // ficha de garantia do app + respostas do chat de upsell (tipo: 'ficha_garantia' | 'chat_upsell'). PENDENTE: o fluxo do n8n precisa tratar esses tipos (docs/n8n-contratos.md)
     relato:   'https://n8n.automato.pro/webhook/eb-form',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },
