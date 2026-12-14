@@ -1,0 +1,123 @@
+-- Teste da ingestão (rodar num banco DESCARTÁVEL com 001_eb.sql aplicado):
+--   psql -d eb_teste -v ON_ERROR_STOP=1 -f db/migrations/001_eb.sql -f db/migrations/002_dash.sql -f db/tests/test_ingest.sql
+-- Payloads no formato real (site: track.js; Cakto: webhook conferido em 14/12), com dados fictícios.
+\set ON_ERROR_STOP 1
+begin;
+update eb.config set valor = 'segredo-teste' where chave = 'cakto_secret';
+update eb.config set valor = '%@teste.invalid' where chave = 'emails_teste';
+
+create temp table r (k text, v jsonb);
+
+-- 1) site: visitante do anúncio faz o quiz e clica no checkout
+insert into r select 'site1', eb.ingest_events($j${"events":[
+ {"event_id":"e-pv-1","name":"page_view","ts":1797264000000,"url":"https://escoladobumbum.com.br/?utm_source=FB","visitor_id":"vis-aaaa-1111","session_id":"s1","arm":"47","angle":"praia","page":"quiz","funnel_version":"2026-12-15",
+  "attribution":{"utm_source":"FB","utm_campaign":"camp|123","utm_content":"ad-praia|999","fbclid":"abc","fbp":"fb.1.1.1","fbc":"fb.1.1.abc","first":{"utm_source":"FB","utm_campaign":"camp|123","utm_content":"ad-praia|999","landing":"/","ts":"2026-12-15T10:00:00Z"}},
+  "props":{"page":"quiz"},"capi":true,"meta":{"event_name":"PageView","custom_data":{"content_name":"quiz"}}},
+ {"event_id":"e-qs-1","name":"quiz_start","ts":1797264010000,"visitor_id":"vis-aaaa-1111","page":"quiz","attribution":{},"props":{"angle":"praia"}},
+ {"event_id":"e-qv-1","name":"quiz_step_view","ts":1797264020000,"visitor_id":"vis-aaaa-1111","page":"quiz","attribution":{},"props":{"step":5,"id":"nome","total":28}},
+ {"event_id":"e-qa-1","name":"quiz_answer","ts":1797264030000,"visitor_id":"vis-aaaa-1111","page":"quiz","attribution":{},"props":{"step":1,"id":"idade","value":"35-44"}},
+ {"event_id":"e-qa-2","name":"quiz_answer","ts":1797264031000,"visitor_id":"vis-aaaa-1111","page":"quiz","attribution":{},"props":{"step":2,"id":"nome","value":"preenchido"}},
+ {"event_id":"e-qc-1","name":"quiz_complete","ts":1797264100000,"visitor_id":"vis-aaaa-1111","page":"quiz","attribution":{},"props":{"answers":{"idade":"35-44","desejo":["canga"],"evita":["praia"]},"has_name":true,"dor":"praia","dores":["praia","roupa"]},"private":{"nome":"Joana"},"capi":true,"meta":{"event_name":"CompleteRegistration","custom_data":{}}},
+ {"event_id":"e-cta-1","name":"cta_click","ts":1797264200000,"visitor_id":"vis-aaaa-1111","page":"oferta","attribution":{"utm_source":"","fbp":"fb.1.1.1"},"props":{"product":"front","value":47},"capi":true,"meta":{"event_name":"InitiateCheckout","custom_data":{"value":47,"currency":"BRL"}}}
+]}$j$::jsonb, '200.10.10.10', 'Mozilla/5.0 (iPhone)');
+
+-- e-mail conhecido no aparelho (who) liga o visitante à pessoa
+insert into r select 'who', eb.ingest_events('{"who":{"email":"Carla@Exemplo.com"},"events":[{"event_id":"e-app-1","name":"app_open","ts":1797264000000,"visitor_id":"vis-cccc-3333","page":"app","attribution":{},"props":{}}]}', '200.1.1.1', 'Mozilla/5.0');
+
+-- reenvio do mesmo lote não duplica
+insert into r select 'site1-repete', eb.ingest_events('{"events":[{"event_id":"e-pv-1","name":"page_view","ts":1797264000000,"visitor_id":"vis-aaaa-1111"}]}', '200.10.10.10', 'Mozilla/5.0');
+
+-- 2) robô de revisão da Meta: grava, marca e NÃO manda à CAPI
+insert into r select 'robo', eb.ingest_events('{"events":[{"event_id":"e-bot-1","name":"page_view","ts":1797264000000,"visitor_id":"vis-bot-00001","page":"quiz","attribution":{},"props":{},"capi":true,"meta":{"event_name":"PageView"}}]}', '173.252.107.5', 'facebookexternalhit/1.1');
+
+-- 3) Cakto: secret errado é descartado
+insert into r select 'cakto-secret-errado', eb.ingest_cakto('{"secret":"x","event":"purchase_approved","data":{"id":"o1"}}');
+
+-- 4) Cakto: Pix gerado → pago → reembolso (formato real)
+insert into r select 'pix_gerado', eb.ingest_cakto($j${"secret":"segredo-teste","event":"pix_gerado","data":{"id":"ord-0001","refId":"R1","customer":{"id":1,"name":"Joana Silva","email":"Joana@Exemplo.com","phone":"5511999990000","docType":"cpf","docNumber":"00000000000"},"offer":{"id":"z3eh8ft","name":"Efeito Biquíni · R$47","price":47},"offer_type":"main","product":{"name":"Efeito Biquíni","id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"parent_order":"","checkoutUrl":null,"status":"waiting_payment","baseAmount":47,"discount":"0.00","amount":47.99,"commissions":[{"totalAmount":44.51,"type":"producer"}],"couponCode":null,"paymentMethod":"pix","installments":1,"fees":2.49,"charged_fees":"0.99","utm_source":"FB","utm_campaign":"camp|123","utm_content":"ad-praia|999","sck":"vis-aaaa-1111","fbc":null,"fbp":null,"createdAt":"2026-12-15T10:05:00-03:00","paidAt":null,"pix":{"qrCode":"000201PIXCOPIAECOLA","expirationDate":"2026-12-16T13:05:00Z"}}}$j$::jsonb);
+insert into r select 'aprovado', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-0001","refId":"R1","customer":{"name":"Joana Silva","email":"joana@exemplo.com","phone":"5511999990000"},"offer":{"id":"z3eh8ft","price":47},"offer_type":"main","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","baseAmount":47,"discount":"0.00","amount":47.99,"commissions":[{"totalAmount":44.51,"type":"producer"}],"paymentMethod":"pix","fees":2.49,"charged_fees":"0.99","sck":"vis-aaaa-1111","createdAt":"2026-12-15T10:05:00-03:00","paidAt":"2026-12-15T10:06:00-03:00","pix":{"qrCode":"000201PIXCOPIAECOLA"}}}$j$::jsonb);
+-- reentrega do mesmo webhook: não manda e-mail nem CAPI de novo
+insert into r select 'aprovado-repete', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-0001","customer":{"email":"joana@exemplo.com"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47.99,"charged_fees":"0.99"}}$j$::jsonb);
+select eb.log_capi('purchase_ord-0001', 'Purchase', 'cakto', 200, '{"events_received":1,"fbtrace_id":"T1"}');
+insert into r select 'aprovado-depois-capi', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-0001","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47.99,"charged_fees":"0.99"}}$j$::jsonb);
+
+-- 5) upsell no cartão com cupom, ligado ao front
+insert into r select 'upsell', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":[{"id":"ord-0002","customer":{"name":"Joana Silva","email":"joana@exemplo.com","phone":"11999990000"},"offer":{"id":"46iuyhf","price":67},"offer_type":"upsell","parent_order":"ord-0001","product":{"id":"b1b5c306-eea0-4e62-abba-77f2e6699758"},"status":"paid","baseAmount":67,"discount":"0.00","amount":67,"charged_fees":"0","fees":4.1,"commissions":[{"totalAmount":62.9,"type":"producer"}],"paymentMethod":"credit_card","installments":3,"card":{"brand":"visa","lastDigits":"4242"},"sck":"vis-aaaa-1111","paidAt":"2026-12-15T10:10:00-03:00"}]}$j$::jsonb);
+
+-- 6) cartão recusado + abandono de outra pessoa (sck dentro da URL)
+insert into r select 'recusado', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_refused","data":{"id":"ord-0003","customer":{"name":"Maria","email":"maria@exemplo.com","phone":"21988887777"},"offer":{"id":"z3eh8ft","price":47},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refused","amount":47,"reason":"Saldo insuficiente","refusal_category":"insufficient_funds","paymentMethod":"credit_card","createdAt":"2026-12-15T11:00:00-03:00"}}$j$::jsonb);
+insert into r select 'abandono', eb.ingest_cakto($j${"secret":"segredo-teste","event":"checkout_abandonment","data":{"offer":{"id":"z3eh8ft","name":"Efeito Biquíni","price":47},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"customerName":"Ana","customerEmail":"ana@exemplo.com","customerCellphone":"(31) 98888-1111","checkoutUrl":"https://pay.cakto.com.br/z3eh8ft?utm_source=FB&sck=vis-bbbb-2222&src=FB","createdAt":"2026-12-15T12:00:00-03:00"}}$j$::jsonb);
+
+-- 7) conciliação acha pedido pago que o webhook perdeu
+insert into r select 'conciliacao', eb.ingest_order($j${"id":"ord-0004","customer":{"name":"Bia","email":"bia@exemplo.com"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":23.5,"charged_fees":"0","couponCode":"METADE","paidAt":"2026-12-15T13:00:00-03:00"}$j$::jsonb, 'purchase_approved', 'conciliacao');
+
+-- 8) reembolso do front + pedido de e-mail de teste
+insert into r select 'refund', eb.ingest_cakto($j${"secret":"segredo-teste","event":"refund","data":{"id":"ord-0001","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refunded","paidAt":"2026-12-15T10:06:00-03:00","refundedAt":"2026-12-20T10:00:00-03:00","refund_reason":"não gostei"}}$j$::jsonb);
+insert into r select 'teste', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-9999","customer":{"email":"dono@teste.invalid"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47}}$j$::jsonb);
+
+-- 9) formulário do chat de upsell com e-mail
+insert into r select 'form', eb.ingest_form('{"tipo":"chat_upsell","email":"joana@exemplo.com","visitor_id":"vis-aaaa-1111","nome":"Joana","meta":"tirar a canga"}');
+
+-- ======== asserções ========
+do $$
+declare x jsonb; n int; o eb.orders;
+begin
+  select v into x from r where k = 'site1';
+  assert (x->>'novos')::int = 7, 'site1 novos ' || x;
+  assert jsonb_array_length(x->'capi') = 3, 'site1 capi ' || x;
+  assert x->'capi'->0->'user_data'->>'fbp' = 'fb.1.1.1', 'fbp';
+  select v into x from r where k = 'site1-repete'; assert (x->>'novos')::int = 0, 'repete';
+  select v into x from r where k = 'robo'; assert (x->>'robo')::boolean and jsonb_array_length(x->'capi') = 0, 'robo ' || x;
+  assert (select is_bot from eb.visitors where visitor_id = 'vis-bot-00001'), 'visitante robô';
+
+  assert (select ft_content from eb.visitors where visitor_id = 'vis-aaaa-1111') = 'ad-praia|999', 'first touch';
+  assert (select lt_source from eb.visitors where visitor_id = 'vis-aaaa-1111') = 'FB', 'last touch não apaga com vazio';
+  assert (select dor_principal from eb.quiz where visitor_id = 'vis-aaaa-1111') = 'praia', 'dor';
+  assert (select nome from eb.quiz where visitor_id = 'vis-aaaa-1111') = 'Joana', 'nome do quiz';
+  assert (select respostas->>'idade' from eb.quiz where visitor_id = 'vis-aaaa-1111') = '35-44', 'resposta';
+  assert not (select respostas ? 'nome' from eb.quiz where visitor_id = 'vis-aaaa-1111'), 'nome não vira resposta';
+  assert (select ultima_etapa from eb.quiz where visitor_id = 'vis-aaaa-1111') = 5, 'etapa';
+
+  select v into x from r where k = 'cakto-secret-errado'; assert not (x->>'ok')::boolean, 'secret';
+  select v into x from r where k = 'aprovado';
+  assert (x->'itens'->0->>'enviar_capi')::boolean and (x->'itens'->0->>'enviar_acesso')::boolean, 'aprovado flags ' || x;
+  assert (x->'itens'->0->'capi'->'custom_data'->>'value')::numeric = 47, 'valor sem taxa ' || x;
+  assert x->'itens'->0->'capi'->'user_data'->>'fbp' = 'fb.1.1.1', 'fbp do visitante no Purchase';
+  select v into x from r where k = 'aprovado-repete';
+  assert not (x->'itens'->0->>'enviar_acesso')::boolean, 'e-mail 1x';
+  select v into x from r where k = 'aprovado-depois-capi';
+  assert not (x->'itens'->0->>'enviar_capi')::boolean, 'CAPI 1x';
+
+  select * into o from eb.orders where order_id = 'ord-0001';
+  assert o.pix_code = '000201PIXCOPIAECOLA', 'pix';
+  assert o.valor_venda = 47 and o.net = 44.51, 'valores ' || o.valor_venda || ' ' || o.net;
+  assert o.email = 'joana@exemplo.com' and o.telefone = '5511999990000', 'contato';
+  assert o.status = 'refunded' and o.refund_reason = 'não gostei' and o.utm_content = 'ad-praia|999', 'refund';
+  select * into o from eb.orders where order_id = 'ord-0002';
+  assert o.parent_order = 'ord-0001' and o.offer_type = 'upsell' and o.produto = 'acelerador' and o.cartao_final = '4242', 'upsell';
+  assert o.telefone = '5511999990000', 'fone normalizado';
+  assert (select count(distinct contact_id) from eb.orders where order_id in ('ord-0001','ord-0002')) = 1, 'mesma pessoa';
+  assert (select recusa_categoria from eb.orders where order_id = 'ord-0003') = 'insufficient_funds', 'recusa';
+  assert (select visitor_id from eb.checkout_abandonments where email = 'ana@exemplo.com') = 'vis-bbbb-2222', 'sck do abandono';
+  assert (select count(*) from eb.alerts where tipo = 'pedido_recuperado' and severidade = 'critico') = 1, 'alerta conciliação';
+  assert (select is_test from eb.orders where order_id = 'ord-9999'), 'is_test';
+
+  select count(*) into n from eb.seg_cartao_recusado; assert n = 1, 'seg recusado';
+  select count(*) into n from eb.seg_checkout_abandonado; assert n = 1, 'seg abandono';
+  select count(*) into n from eb.seg_pix_pendente; assert n = 0, 'seg pix (já pago)';
+  assert (select dor_principal from eb.seg_reembolsou where order_id = 'ord-0001') = 'praia', 'dor no segmento';
+  assert (select contact_id from eb.visitors where visitor_id = 'vis-aaaa-1111') is not null, 'visitante ligado à pessoa';
+  assert (select nome from eb.v_cliente_360 where email = 'joana@exemplo.com') = 'Joana Silva', '360';
+  assert (select count(*) from eb.forms where tipo = 'chat_upsell' and contact_id is not null) = 1, 'form';
+  assert (select c.email from eb.visitors v join eb.contacts c using (contact_id) where v.visitor_id = 'vis-cccc-3333') = 'carla@exemplo.com', 'who';
+  raise notice 'TODAS AS ASSERÇÕES OK';
+end $$;
+
+-- painel (002_dash.sql): cada consulta devolve JSON sem erro
+select left(eb.dash('resumo', '2026-12-01', '2026-12-31', null)::text, 400) as resumo;
+select left(eb.dash('funil', '2026-12-01', '2026-12-31', null)::text, 300) as funil;
+select left(eb.dash('receita', '2026-12-01', '2026-12-31', null)::text, 300) as receita;
+select left(eb.dash('segmentos', '2026-12-01', '2026-12-31', null)::text, 300) as segmentos;
+select left(eb.dash('cliente', null, null, 'joana@exemplo.com')::text, 600) as cliente;
+select left(eb.dash('alertas', null, null, null)::text, 300) as alertas;
+rollback;

@@ -138,6 +138,18 @@ async function scenarioQuiz() {
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
   ok(new Set(ev.map(e => e.arm)).size === 1, `braço de preço sticky (${ev[0].arm})`);
+  // coletor próprio (banco eb): TODO evento sai em lote, o fim do quiz leva a dor e o nome vai só pra ele
+  await p.waitForTimeout(700);   // lote da página atual sai em ~400 ms
+  const obq = await outbox(p);
+  const evAll = await events(p);
+  const col = obq.filter(o => o.dest === 'collector').flatMap(o => o.payload.events);
+  const faltou = evAll.filter(e => !col.some(c => c.event_id === e.event_id)).map(e => e.name);
+  ok(!faltou.length, `coletor recebeu todos os ${evAll.length} eventos (faltou: ${faltou.join(',') || 'nenhum'})`);
+  const qc = col.find(c => c.name === 'quiz_complete');
+  ok(qc && qc.props.dor && Array.isArray(qc.props.dores) && qc.capi && qc.meta.event_name === 'CompleteRegistration', 'quiz_complete no coletor leva dor/dores e vai pra CAPI');
+  ok(qc && qc.private && qc.private.nome === 'Joana', 'nome do quiz vai só no campo private do coletor');
+  ok(!JSON.stringify(obq.filter(o => ['posthog', 'gtm', 'meta'].includes(o.dest))).includes('Joana'), 'nome não vai pra PostHog/GTM/Pixel');
+  ok(!col.find(c => c.name === 'quiz_answer').capi, 'quiz_answer não vai pra CAPI');
   const fbc = ev[ev.length - 1].attribution.fbc || '';
   ok(fbc.endsWith('.TESTFBCLID'), '_fbc montado a partir do fbclid');
 
@@ -181,7 +193,8 @@ async function scenarioQuiz() {
   const ob = await outbox(p);
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'InitiateCheckout' && o.payload.call[3].eventID === cta.event_id), 'Pixel: InitiateCheckout com eventID do clique');
   ok(ob.some(o => o.dest === 'capi_n8n' && o.payload.event_name === 'InitiateCheckout' && o.payload.event_id === cta.event_id), 'CAPI (n8n): InitiateCheckout com o mesmo event_id');
-  ok(p.ext.some(x => x.path.endsWith('/eb-events') && x.body.includes(cta.event_id)), 'evento do clique chegou no endpoint eb-events (interceptado)');
+  ok(p.ext.some(x => x.path.endsWith('/eb-collect') && x.body.includes(cta.event_id) && x.body.includes('"capi":true')), 'clique chegou no coletor eb-collect na hora, marcado pra CAPI (interceptado)');
+  ok(!p.ext.some(x => x.path.endsWith('/eb-events')), 'endpoint antigo eb-events não é mais chamado');
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'ViewContent'), 'Pixel: ViewContent na oferta');
 
   await p.goBack();

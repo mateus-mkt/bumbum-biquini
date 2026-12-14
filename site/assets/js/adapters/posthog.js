@@ -11,6 +11,7 @@ export default {
     window.posthog.init(key, { api_host: host, person_profiles: 'identified_only', capture_pageview: false });
     window.posthog.identify(ctx.visitor_id);
     window.posthog.register({ arm: ctx.arm, angle: ctx.angle, funnel_id: ctx.funnel_id });
+    emailHash().then(h => { if (h) window.posthog.setPersonProperties({ email_sha256: h }); });   // cruza com o banco sem e-mail em claro
   },
   send(evt, cfg) {
     const { user_data, ...clean } = evt.props || {};   // hash de telefone/e-mail só vai pro CAPI (via n8n), nunca p/ analytics
@@ -21,3 +22,14 @@ export default {
     outbox('posthog', { name, props });
   },
 };
+
+/* e-mail conhecido no aparelho (login do app ou chat de upsell) → SHA-256; nunca o e-mail em claro no PostHog */
+async function emailHash() {
+  try {
+    const s = JSON.parse(localStorage.getItem('eb_session') || 'null');
+    const e = String((s && s.email) || JSON.parse(localStorage.getItem('eb_email') || 'null') || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || !crypto.subtle) return '';
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(e));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  } catch (err) { return ''; }
+}

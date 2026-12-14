@@ -5,7 +5,7 @@
    ============================================================ */
 
 export const CONFIG = {
-  funnel: { name: 'Efeito Biquíni · Quiz Bumbum Adormecido', id: 'eb-quiz-v1', version: '2026-12-12' },
+  funnel: { name: 'Efeito Biquíni · Quiz Bumbum Adormecido', id: 'eb-quiz-v1', version: '2026-12-15' },   // 15/12: coletor próprio (banco eb)
 
   /* Mostra as etiquetas "PENDENTE #n" nos mocks. false = esconde etiqueta, mantém o mock. */
   showPendingLabels: true,
@@ -129,7 +129,10 @@ export const CONFIG = {
     gtm:     { id: '' },                             // PENDENTE #24
     posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ Efeito Biquíni em 13/12; chave pública). Só envia com mode:'live'
     clarity: { id: '' },                             // PENDENTE #26
-    utmify:  { enabled: false },                     // PENDENTE #27 — script de UTMs da Utmify
+    /* Utmify: a venda e as UTMs chegam pela integração nativa Cakto → Utmify (o nosso link do checkout já leva utm_*).
+       O script de UTMs fica DESLIGADO de propósito: o próprio site já carrega as UTMs entre páginas (attribution.js) e o
+       script, ligado sem `data-utmify-prevent-xcod-sck`, troca o `sck` do link (aqui sck = visitor_id, chave do banco). */
+    utmify:  { enabled: false },
     // Eventos que vão server-side (n8n → Meta CAPI). Mesmo event_id do browser = dedupe.
     capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click', 'quiz_complete'],
     // Mapa evento interno → evento padrão Meta
@@ -143,7 +146,8 @@ export const CONFIG = {
 
   /* ---------- n8n (PENDENTE #23/#28) ---------- */
   n8n: {
-    events:   'https://n8n.automato.pro/webhook/eb-events',   // webhook eventos server-side (→ Meta CAPI, PostHog server, planilha)
+    collect:  'https://n8n.automato.pro/webhook/eb-collect',  // TODOS os eventos → banco eb (Postgres) + Meta CAPI dos mapeados (adapters/collector.js)
+    events:   'https://n8n.automato.pro/webhook/eb-events',   // ANTIGO (até 15/12): só eventos da CAPI; substituído por `collect`, não é mais chamado
     lead:     'https://n8n.automato.pro/webhook/eb-form',   // webhook lead (Teste D: WhatsApp no quiz)
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"

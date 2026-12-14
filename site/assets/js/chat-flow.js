@@ -190,7 +190,7 @@ export async function run({ list, actions, bar, nome }) {
 
   /* ficha do chat: as respostas viram dados da pessoa (n8n) E ficam no aparelho (eb_chat) para alimentar o "Meu plano" do app */
   const salvarFicha = extra => {
-    const f = { tipo: 'chat_upsell', email, nome, ...extra, at: new Date().toISOString() };
+    const f = { tipo: 'chat_upsell', email, visitor_id: visitorId(), nome, ...extra, at: new Date().toISOString() };   // visitor_id liga as respostas ao quiz/pedido no banco
     outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f);
     try { localStorage.setItem('eb_chat', JSON.stringify({ ...JSON.parse(localStorage.getItem('eb_chat') || '{}'), ...extra })); } catch (e) { /* ok */ }
   };

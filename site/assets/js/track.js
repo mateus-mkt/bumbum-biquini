@@ -14,8 +14,10 @@ import gtm from './adapters/gtm.js';
 import posthog from './adapters/posthog.js';
 import clarity from './adapters/clarity.js';
 import utmify from './adapters/utmify.js';
+import collector from './adapters/collector.js';
 
-const ADAPTERS = [gtm, metaPixel, capi, posthog, clarity, utmify];
+/* collector = banco próprio (todos os eventos); capi = só log local do corpo da CAPI (o envio sai pelo collector) */
+const ADAPTERS = [gtm, metaPixel, capi, posthog, clarity, utmify, collector];
 export { outbox };
 let PAGE = 'unknown';
 let ready = false;
@@ -28,7 +30,8 @@ export function context() {
   };
 }
 
-/* opts.eventId: reaproveita id (dedupe browser × server). opts.only: limita destinos. */
+/* opts.eventId: reaproveita id (dedupe browser × server). opts.only: limita destinos.
+   opts.private: dados pessoais (ex.: nome) que vão SÓ pro coletor (banco próprio), nunca pros analytics. */
 export function track(name, props = {}, opts = {}) {
   const evt = {
     event_id: opts.eventId || uuid(),
@@ -40,6 +43,7 @@ export function track(name, props = {}, opts = {}) {
     attribution: getAttribution(),
     props,
   };
+  if (opts.private) Object.defineProperty(evt, 'private', { value: opts.private, enumerable: false });   // fora do log local/painel
   push('eb_events', evt);
   if (CONFIG.tracking.mode === 'mock' || isDebug()) console.debug('%c[track]', 'color:#C4664A;font-weight:700', name, props, evt.event_id);
   ADAPTERS.forEach(a => {
@@ -70,5 +74,5 @@ export function initTracking(page, pageProps = {}) {
   if (isDebug()) import('./debug-panel.js').then(m => m.mountDebugPanel());
   // tempo na página e saída (sinal p/ diagnóstico de queda)
   const t0 = Date.now();
-  addEventListener('pagehide', () => track('page_leave', { page, seconds: Math.round((Date.now() - t0) / 1000) }, { only: ['gtm', 'posthog'] }), { once: true });
+  addEventListener('pagehide', () => track('page_leave', { page, seconds: Math.round((Date.now() - t0) / 1000) }, { only: ['gtm', 'posthog', 'collector'] }), { once: true });
 }

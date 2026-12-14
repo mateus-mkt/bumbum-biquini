@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel · Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/dash/dash.css">
+  <link rel="icon" type="image/png" href="/assets/img/icon-192.png">
+</head>
+<body class="dash">
+  <!-- Painel interno: protegido por senha no nginx (DASH_USER/DASH_PASSWORD). Não carrega rastreamento. -->
+  <header class="d-head">
+    <div class="d-title"><img src="/assets/img/icon-192.png" alt="" width="32" height="32"><div><b>Efeito Biquíni</b><span>painel de rastreamento</span></div></div>
+    <form class="d-filtro" id="filtro">
+      <div class="d-chips" role="group" aria-label="Período">
+        <button type="button" data-dias="0">Hoje</button>
+        <button type="button" data-dias="6" class="on">7 dias</button>
+        <button type="button" data-dias="29">30 dias</button>
+      </div>
+      <label>de <input type="date" id="de"></label>
+      <label>até <input type="date" id="ate"></label>
+      <button type="submit" class="d-btn">Atualizar</button>
+    </form>
+  </header>
+
+  <main class="d-main">
+    <section id="saude" class="d-saude" aria-live="polite"></section>
+
+    <section class="d-sec"><h2>Resumo</h2><div id="kpis" class="d-kpis"></div></section>
+
+    <section class="d-sec">
+      <h2>Funil <small>visitantes únicos, sem robôs · ao lado, a régua do Ouro VTurb</small></h2>
+      <div id="funil" class="d-funil"></div>
+      <div class="d-grid2">
+        <div><h3>Onde saem no quiz</h3><div id="etapas"></div></div>
+        <div><h3>Vídeos (retenção)</h3><div id="vsl"></div></div>
+      </div>
+      <h3>Por criativo, ângulo e braço de preço</h3>
+      <div class="d-tabs" role="tablist">
+        <button data-por="criativo" class="on">Criativo</button><button data-por="angulo">Ângulo</button><button data-por="braco">Braço</button><button data-por="dia">Dia</button>
+      </div>
+      <div id="porTabela" class="d-scroll"></div>
+    </section>
+
+    <section class="d-sec">
+      <h2>Receita <small>valor de venda sem a taxa do comprador · líquido = o que a Cakto repassa</small></h2>
+      <div id="receitaDia"></div>
+      <div class="d-grid2">
+        <div><h3>Por produto</h3><div id="recProduto" class="d-scroll"></div></div>
+        <div><h3>Pagamento</h3><div id="recMetodo" class="d-scroll"></div><h3>Recusas do cartão</h3><div id="recRecusa" class="d-scroll"></div></div>
+      </div>
+      <div class="d-grid2">
+        <div><h3>Por criativo (utm_content)</h3><div id="recCriativo" class="d-scroll"></div></div>
+        <div><h3>Reembolso por dia após a compra</h3><div id="recReembolso" class="d-scroll"></div><h3>Cupom</h3><div id="recCupom" class="d-scroll"></div></div>
+      </div>
+    </section>
+
+    <section class="d-sec">
+      <h2>Segmentos <small>prontos para a recuperação (pessoas reais, sem testes)</small></h2>
+      <div id="segResumo" class="d-kpis"></div>
+      <div class="d-tabs" role="tablist" id="segTabs"></div>
+      <div id="segTabela" class="d-scroll"></div>
+      <h3>Dor principal de quem terminou o quiz</h3>
+      <div id="dores"></div>
+    </section>
+
+    <section class="d-sec">
+      <h2>Cliente 360</h2>
+      <form id="busca" class="d-busca"><input type="email" id="email" placeholder="e-mail da pessoa" required><button class="d-btn" type="submit">Buscar</button></form>
+      <div id="cliente"></div>
+    </section>
+
+    <section class="d-sec">
+      <h2>Alertas e conciliação</h2>
+      <div id="alertas"></div>
+    </section>
+  </main>
+  <script type="module" src="/dash/dash.js"></script>
+</body>
+</html>
