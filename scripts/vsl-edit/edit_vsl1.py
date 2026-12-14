@@ -220,6 +220,13 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
     src = clips_dir / f"cena-01-parte-{spec['part']:02d}.mp4"
     if not src.exists():
         sys.exit(f'Falta o clipe: {src}')
+    speed = spec.get('speed', 1.0)
+    if speed != 1.0:  # acelera antes de detectar a fala (voz mantém o tom com atempo)
+        fast = work / f'{key}-fast.mp4'
+        run(['ffmpeg', '-hide_banner', '-y', '-i', str(src), '-filter_complex',
+             f'[0:v]setpts=PTS/{speed}[v];[0:a]atempo={speed}[a]', '-map', '[v]', '-map', '[a]',
+             '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-c:a', 'aac', '-b:a', '192k', str(fast)])
+        src = fast
     dur, ini, fim, inner = detect(src, noise_db)
     ss = max(0.0, ini - 0.12)
     to = min(dur, fim + 0.28)
@@ -231,8 +238,9 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
 
     inputs = ['-ss', f'{ss:.3f}', '-t', f'{clip_len:.3f}', '-i', str(src)]
     chain = []
-    z = 1.07 if zoom else 1.0
-    chain.append(f'[0:v]scale=trunc({W}*{z}/2)*2:trunc({H}*{z}/2)*2,crop={W}:{H},fps={FPS},setsar=1[v0]')
+    z = float(zoom) if not isinstance(zoom, bool) else (1.07 if zoom else 1.0)
+    yb = spec.get('ybias', 0.5)  # 0 = alinha o corte ao topo (mantém o rosto), 0.5 = centro
+    chain.append(f'[0:v]scale=trunc({W}*{z}/2)*2:trunc({H}*{z}/2)*2,crop={W}:{H}:(iw-{W})/2:(ih-{H})*{yb},fps={FPS},setsar=1[v0]')
     cur, nin = 'v0', 1
     n = 0
 
@@ -326,7 +334,7 @@ def render_sequence(seq, clips_map, clips_dir, out_path, noise_db):
     parts, total, ends = [], 0.0, {}
     for i, k in enumerate(seq):
         out = work / f'{k}.mp4'
-        total += edit_clip(k, clips_map[k], clips_dir, work, noise_db, zoom=(i % 2 == 1), out=out)
+        total += edit_clip(k, clips_map[k], clips_dir, work, noise_db, zoom=clips_map[k].get('zoom', (i % 2 == 1)), out=out)
         ends[k] = round(total, 2)
         parts.append(out)
     lst = work / 'list.txt'

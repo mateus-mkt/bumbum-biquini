@@ -10,21 +10,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edit_vsl1 import render_sequence  # noqa: E402
 
 A = 'scripts/vsl-edit/assets/'
+SPEED = 1.2   # fala acelerada (a fala natural do clipe é lenta para prender a atenção)
+YB = 0.22     # com zoom, o corte sobe para manter o rosto no quadro
 CLIPS = {
-    'P1': dict(part=30, sentences=[
+    'P1': dict(speed=SPEED, zoom=1.4, ybias=YB, part=30, sentences=[
         'Linda, eu vi aqui que você fez o teste até o fim,',
         'e o seu bumbum tá pedindo pra acordar.'], inserts=[]),
-    'P2': dict(part=31, sentences=[
+    'P2': dict(speed=SPEED, zoom=1.5, ybias=YB, part=31, sentences=[
         'Eu libero metade do preço',
         'só pra algumas pessoas que se encaixam no método.',
         'E você é uma delas.'], inserts=[
         dict(kind='chip', t0=0.0, t1=1.0, title='METADE DO PREÇO', fs=42)]),
-    'P3': dict(part=32, sentences=[
+    'P3': dict(speed=SPEED, zoom=1.4, ybias=YB, part=32, sentences=[
         'Você leva o app, o ritual de sete minutos,',
         'os três bônus e sete dias de garantia.',
         'Não gostou, devolvemos tudo.'], inserts=[
-        dict(kind='img', src=A + 'selo-7dias.png', t0=0.05, t1=0.95, scale=0.86)]),
-    'P4': dict(part=33, sentences=[
+        dict(kind='img', src=A + 'selo-7dias.png', t0=0.62, t1=0.98, scale=0.86)]),
+    'P4': dict(speed=SPEED, zoom=1.5, ybias=YB, part=33, sentences=[
         'Toca no botão aí embaixo',
         'e vamos juntas aumentar esse bumbum.'], inserts=[
         dict(kind='chip', t0=0.0, t1=1.0, title='ÚLTIMA CHANCE', fs=42)]),
