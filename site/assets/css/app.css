@@ -28,7 +28,8 @@ body.app { background: var(--cream); padding-bottom: calc(76px + env(safe-area-i
 .tl-app li { margin: 8px 0; }
 .tl-app b { color: var(--terra); margin-right: 4px; }
 .tile { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin: 10px 0; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
-.tile-img { display: block; height: 74px; border-radius: 10px; position: relative; }
+.tile-img { display: block; height: 74px; border-radius: 10px; position: relative; overflow: hidden; }
+.tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile-img .pend-tag { top: 4px; left: 4px; right: auto; }
 .tile small { font: 800 11px var(--font-h); color: var(--terra); letter-spacing: .08em; }
 .tile b { display: block; font: 800 16px var(--font-h); color: var(--navy); }
