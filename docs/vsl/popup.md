@@ -1,30 +1,26 @@
-# Vídeo do popup de saída 50% (#41) · v4
+# Vídeo do popup de saída 50% (#41) · v5
 
-Rascunho. ~42 s. Abre ao clicar em voltar ou 60 s parada em `/oferta/`. Cupom `METADE` (50%, só no front).
+Pessoal e direto. ~25 s, 4 clipes (partes 30 a 33 do gerador). Abre ao clicar em voltar ou 60 s parada em `/oferta/`. Cupom `METADE` (50%, só no front).
 
-Tom: absolve primeiro ("não foi culpa sua"), cobra só a decisão.
+Tom: fala com a pessoa que fez o teste, sem tom de ameaça; o desconto é apresentado como seleção.
 
-## Ganchos (1 por A/B, clipe de 4 s)
+| # | Fala | Duração | Tela |
+|---|---|---|---|
+| P1 | "Linda, eu vi aqui que você fez o teste até o fim, e o seu bumbum tá pedindo pra acordar." | 8 s | só a Bia |
+| P2 | "Eu libero metade do preço só pra algumas pessoas que se encaixam no método. E você é uma delas." | 8 s | chip **METADE DO PREÇO** |
+| P3 | "Você leva o app, o ritual de sete minutos, os três bônus e sete dias de garantia. Não gostou, devolvemos tudo." | 8 s | selo 7 dias |
+| P4 | "Toca no botão aí embaixo e vamos juntas aumentar esse bumbum." | 4 s | chip **ÚLTIMA CHANCE**, dedo pra baixo |
 
-| Gancho | Fala | Pal. |
-|---|---|---|
-| A | "Para. Você ia fechar e continuar com o bumbum dormindo?" | 10 |
-| B | "Calma aí. Não sai antes de ouvir isso." | 8 |
-| C | "Sério: espera dez segundos. Depois você decide." | 7 |
+Sem preço falado (o popup mostra "Antes / Agora só").
 
-## Corpo (único)
+Decisões do dono (14/12): "aumentar" mantido (promessa de resultado, sem tamanho nem prazo); o desconto é para pessoas selecionadas.
 
-| # | Fala | Pal. |
-|---|---|---|
-| T1 | "Você pensa: será que funciona pra mim? Já tentou de tudo e nada acordou esse bumbum. Não foi culpa sua." | 20 |
-| T2 | "Então eu libero metade do preço pra você parar de enrolar e começar, com o app, o ritual e os três bônus." | 22 |
-| T3 | "E ainda tem os sete dias de garantia. Você faz o ritual, e se não sentir o bumbum acordar, devolvemos tudo." | 21 |
-| T4 | "Pensa: o risco de tentar é pequeno. As vagas tão acabando. Depois, é mais um mês com o bumbum dormindo." | 20 |
-| T5 | "Essa é a última chance de pegar metade do preço. Toca no botão aí embaixo e acorda esse bumbum." | 19 |
+## Checagem (antes de publicar)
 
-Sem preço falado (o popup mostra "Antes / Agora só"). Legenda curta em T2 (**METADE DO PREÇO**), T4 (antes e depois real `provas/p3`) e T5 (**ÚLTIMA CHANCE**, seta para o botão).
-
-## Checagem
-
+- [ ] Existe critério real de seleção ("só pra algumas pessoas que se encaixam"). Hoje o popup abre para qualquer pessoa que clica em voltar ou fica 60 s parada, e o cupom METADE vale para todas. O dono precisa confirmar o critério ou o texto do site/vídeo precisa ser ajustado.
 - [ ] Garantia = 7 dias.
 - [ ] Cupom METADE funcionando no botão do popup.
+
+## Versão anterior (v4, em produção até a v5 sair)
+
+Gancho "Para. Você ia fechar e continuar com o bumbum dormindo?" + T1 a T5 (partes 24 a 29), com "as vagas tão acabando" e "última chance de pegar metade do preço".

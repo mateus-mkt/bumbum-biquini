@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Edita o vídeo do popup de saída 50% (partes 24 a 29 do gerador).
+"""Edita o vídeo do popup de saída 50% (partes 30 a 33 do gerador).
 Uso: python3 scripts/vsl-edit/edit_popup.py --clips DIR --out OUT.mp4
-Gancho A + T1..T5 (docs/vsl/popup.md). O pitch cai no início de T4 (impresso no final)."""
+Roteiro v5 (docs/vsl/popup.md): partes 30 a 33 do gerador. O pitch cai no fim de P1 (impresso no final)."""
 import argparse
 import sys
 from pathlib import Path
@@ -10,33 +10,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edit_vsl1 import render_sequence  # noqa: E402
 
 A = 'scripts/vsl-edit/assets/'
+SPEED = 1.2   # fala acelerada (a fala natural do clipe é lenta para prender a atenção)
+YB = 0.22     # com zoom, o corte sobe para manter o rosto no quadro
 CLIPS = {
-    'G': dict(part=24, sentences=['Para.', 'Você ia fechar e continuar com o bumbum dormindo?'], inserts=[]),
-    'T1': dict(part=25, sentences=[
-        'Você pensa: será que funciona pra mim?',
-        'Já tentou de tudo e nada acordou esse bumbum.',
-        'Não foi culpa sua.'], inserts=[]),
-    'T2': dict(part=26, sentences=[
-        'Então eu libero metade do preço',
-        'pra você parar de enrolar e começar,',
-        'com o app, o ritual e os três bônus.'], inserts=[
+    'P1': dict(speed=SPEED, zoom=1.4, ybias=YB, part=30, sentences=[
+        'Linda, eu vi aqui que você fez o teste até o fim,',
+        'e o seu bumbum tá pedindo pra acordar.'], inserts=[]),
+    'P2': dict(speed=SPEED, zoom=1.5, ybias=YB, part=31, sentences=[
+        'Eu libero metade do preço',
+        'só pra algumas pessoas que se encaixam no método.',
+        'E você é uma delas.'], inserts=[
         dict(kind='chip', t0=0.0, t1=1.0, title='METADE DO PREÇO', fs=42)]),
-    'T3': dict(part=27, sentences=[
-        'E ainda tem os sete dias de garantia.',
-        'Você faz o ritual, e se não sentir o bumbum acordar,',
-        'devolvemos tudo.'], inserts=[
-        dict(kind='img', src=A + 'selo-7dias.png', t0=0.05, t1=0.95, scale=0.86)]),
-    'T4': dict(part=28, sentences=[
-        'Pensa: o risco de tentar é pequeno.',
-        'As vagas tão acabando.',
-        'Depois, é mais um mês com o bumbum dormindo.'], inserts=[
-        dict(kind='ba', img='provas/p3.webp', t0=0.05, t1=0.95, title='ELAS ACORDARAM.')]),
-    'T5': dict(part=29, sentences=[
-        'Essa é a última chance de pegar metade do preço.',
-        'Toca no botão aí embaixo e acorda esse bumbum.'], inserts=[
+    'P3': dict(speed=SPEED, zoom=1.4, ybias=YB, part=32, sentences=[
+        'Você leva o app, o ritual de sete minutos,',
+        'os três bônus e sete dias de garantia.',
+        'Não gostou, devolvemos tudo.'], inserts=[
+        dict(kind='img', src=A + 'selo-7dias.png', t0=0.62, t1=0.98, scale=0.86)]),
+    'P4': dict(speed=SPEED, zoom=1.5, ybias=YB, part=33, sentences=[
+        'Toca no botão aí embaixo',
+        'e vamos juntas aumentar esse bumbum.'], inserts=[
         dict(kind='chip', t0=0.0, t1=1.0, title='ÚLTIMA CHANCE', fs=42)]),
 }
-SEQ = ['G', 'T1', 'T2', 'T3', 'T4', 'T5']
+SEQ = ['P1', 'P2', 'P3', 'P4']
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
@@ -45,4 +40,4 @@ if __name__ == '__main__':
     ap.add_argument('--noise', type=float, default=-30)
     a = ap.parse_args()
     ends = render_sequence(SEQ, CLIPS, Path(a.clips), a.out, a.noise)
-    print('pitchSeconds sugerido (fim de T3):', ends['T3'])
+    print('pitchSeconds sugerido (fim de P1):', ends['P1'])
