@@ -2,7 +2,7 @@
 
 Rascunho. ~95 s (abertura ~13 s + corpo ~82 s). Topo de `/oferta/`; a página de vendas já está aberta embaixo.
 
-**Pitch** em ~62 s, depois de T6 (hoje `videos.vsl2.pitchSeconds = 85`; proposta ~62, a testar). O botão do topo aparece no pitch.
+**Pitch** depois de T6 (`videos.vsl2.pitchSeconds = 53`). Os botões do topo e fixo aparecem no pitch; reservas: vídeo com erro ou sem tocar em 5 s, rolou até a oferta, ou 70 s. Antes de a pessoa ver o preço, esses botões rolam até ele (`site/assets/js/oferta.js`). O vídeo cabe inteiro na 1ª dobra, logo abaixo do headline.
 
 **Regra de tom (VTurb, copy Padrão 6):** agressão no vilão (treino comum, creme, clínica que não acordam o bumbum), absolvição, confronto na decisão. Nada de culpar pelo problema.
 

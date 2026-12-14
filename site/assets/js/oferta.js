@@ -1,4 +1,5 @@
-/* Página de oferta pós-quiz: resultado + mini VSL 2 (autoplay) + página de vendas aberta de cara. */
+/* Página de oferta pós-quiz: resultado + mini VSL 2 (autoplay) + página de vendas aberta de cara.
+   Botões do topo e fixo: aparecem no pitch do vídeo (com reservas) e, antes de a pessoa ver o preço, rolam até ele. */
 import { dores } from './dor.js';
 import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG } from './config.js';
@@ -56,28 +57,66 @@ if (v <= 0) {
   $('#urg').textContent = 'Vagas desta turma encerradas';
 }
 
-/* CTAs → checkout */
-$$('.cta').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goCheckout('front', { source: 'oferta_' + a.dataset.src }); }));
+/* âncora real no botão do topo: "menos que 1 mês de academia" só se o preço for menor (mesma regra da fala T8 da VSL 2) */
+if (A.academiaMes && price('front') < A.academiaMes) $$('.cta-anc').forEach(e => { e.textContent = 'menos que 1 mês de academia'; });
 
-/* página inteira aberta desde o carregamento (nada trava): botão, bônus, garantia, FAQ e botão fixo */
+/* Preço visto? Antes disso, topo e fixo rolam até o bloco de preço (Pedro Aredes: 1º botão vai pro PREÇO, nunca pro checkout).
+   Só o clique que abre o checkout vira cta_click (= InitiateCheckout); a rolagem é cta_scroll (fica fora do Pixel/CAPI). */
+const priceBox = $('.price');
+let priceSeen = false;
+const ROLA = ['topo', 'sticky'];
+$$('.cta').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  if (!priceSeen && ROLA.includes(a.dataset.src)) {
+    track('cta_scroll', { src: a.dataset.src });
+    priceBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  goCheckout('front', { source: 'oferta_' + a.dataset.src });
+}));
+
+/* Página de vendas aberta desde o carregamento (escrita como se o vídeo não existisse).
+   Os botões do topo e fixo aparecem no PITCH da VSL 2 (VTurb, Métricas P14: delay sincronizado ao tempo do vídeo).
+   Reservas para ninguém ficar sem botão: vídeo com erro ou sem tocar em 5 s → na hora; rolou até a oferta; teto de 70 s. */
 let revealed = false;
 function reveal(reason) {
   if (revealed) return;
   revealed = true;
   $('#cta-top').classList.remove('hidden');
-  $('#sales').classList.remove('hidden');
   $('#sticky').classList.toggle('hidden', v <= 0);
-  track('offer_reveal', { reason });
+  track('offer_reveal', { reason, t: Math.round(performance.now() / 1000) });
 }
-reveal('load');
+const Q = new URLSearchParams(location.search);
+const TETO = Q.has('fast') ? 8000 : 70000;
 
-/* VSL 2 (autoplay). Pitch e fim só viram evento. Pausou ou acabou → os 60 s de "parado" recomeçam dali. */
-let exitCtl = null;
+/* VSL 2 (autoplay com ou sem som; ver player.js). Pausou ou acabou → os 60 s de "parado" recomeçam dali. */
+let played = false, exitCtl = null;
 const vsl = mountPlayer($('#pl'), 'vsl2', {
   label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)',
+  onPlay: () => { played = true; },
+  onPitch: () => reveal('pitch'),
   onPause: () => exitCtl && exitCtl.restart(),
-  onEnd: () => exitCtl && exitCtl.restart(),
+  onEnd: () => { reveal('pitch'); exitCtl && exitCtl.restart(); },
+  onError: () => reveal('video_fail'),
 });
+/* 1ª dobra: o vídeo inteiro (com a legenda de baixo) cabe na tela. O diagnóstico personalizado muda a altura do texto
+   acima, então mede depois de montar e de carregar as fontes. Nunca menor que 300 px de altura nem maior que 68% da tela. */
+function fitPlayer() {
+  const box = $('#pl .native-player, #pl .mock-player');
+  if (!box) return;
+  const top = $('#pl').getBoundingClientRect().top + scrollY;
+  const h = Math.max(300, Math.min(innerHeight * 0.68, innerHeight - top - 10));
+  box.style.maxHeight = 'none';
+  box.style.width = `min(100%, ${Math.round(h * 9 / 16)}px)`;
+}
+fitPlayer();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPlayer);
+setTimeout(() => { if (!played) reveal('video_fail'); }, 5000);   // autoplay bloqueado, sem rede, vídeo não carregou
+setTimeout(() => reveal('timeout'), TETO);                         // buffer lento ou pausou antes do pitch
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { reveal('scroll'); o.disconnect(); } }).observe($('#oferta'));
+  new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { priceSeen = true; o.disconnect(); } }, { threshold: 0.5 }).observe(priceBox);
+} else { reveal('scroll'); priceSeen = true; }
 
 /* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou 60 s parado
    (parado = sem interação E sem a VSL tocando: quem está assistindo não recebe o popup no meio do vídeo).
@@ -131,12 +170,13 @@ addEventListener('pageshow', e => { if (e.persisted) backFromCheckout(); });   /
 if (new URLSearchParams(location.search).has('exit')) openExitPop('param');   // dev: ?exit=1 abre o popup direto
 
 /* ViewContent: resultado/oferta vista */
-/* Prova social: topo (só fotos reais, sempre visível) + bloco de prova (6 slots; vazios = PENDENTE #7) */
-$('#hero-provas').innerHTML = provasStrip({ place: 'hero', badge: true });
+/* Prova social: topo (só fotos reais) + bloco de prova (6 slots; vazios = PENDENTE #7). Sem selo "+4.000 alunas" em cima de foto de antes/depois:
+   as 4.000 são de outros produtos (#8); a contagem fica só na linha neutra do bloco de prova (alunasLine). */
+$('#hero-provas').innerHTML = provasStrip({ place: 'hero' });
 $('#provas-full').innerHTML = alunasLine() + provasStrip({ place: 'full', fill: 2 });
-$('#pre-preco-provas').innerHTML = `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ place: 'prepreco', badge: true })}`;
+$('#pre-preco-provas').innerHTML = `<h3 class="center">${DOR[0].preco}</h3>${provasStrip({ place: 'prepreco' })}`;
 
 track('offer_view', { product: 'front', value: price('front'), dor: DOR[0].key, dores: DOR.map(d => d.key) });
 
-/* dev: ?reveal=1 abre direto */
-if (new URLSearchParams(location.search).has('reveal')) reveal('param');
+/* dev: ?reveal=1 mostra os botões direto */
+if (Q.has('reveal')) reveal('param');

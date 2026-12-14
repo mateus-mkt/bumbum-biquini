@@ -21,23 +21,25 @@
       <div class="result-pill">✅ RESULTADO DO SEU TESTE</div>
       <h1 class="hero-h"><span class="nm-up">LINDA</span>, SEU BUMBUM NÃO É GENÉTICA.<br><span class="red">ELE ESTÁ DORMINDO.</span></h1>
       <p class="diag" id="diag">Você passa horas demais sentada e o agachamento está trabalhando a sua coxa.</p>
-      <ul class="dor-list" id="dor"></ul>
-      <div id="hero-provas" class="hero-provas"></div>
-      <div class="gen-box">✨ Seu ritual de 21 dias foi <b>gerado com sucesso</b>. Ele é exclusivo e gerado <b>uma única vez</b>: <u>não saia desta página</u>.</div>
-      <p class="vagas-age">🔥 A turma começa <b class="turma-l">HOJE</b>. Restam <b class="vg">--</b> vagas para mulheres de <b id="faixa">25 a 45 anos</b></p>
+      <!-- 1ª dobra = headline + vídeo (VTurb: headline acima do player; bloco 1 resolve sozinho). Prova, vagas e dores vêm logo abaixo. -->
       <p class="play-hl">▶ Assista antes que o vídeo saia do ar:</p>
       <div class="player-wrap">
         <div id="pl"></div>
       </div>
+      <!-- botão do topo: aparece no pitch da VSL 2 (ou falha do vídeo / rolou até a oferta / 70 s). Antes de ver o preço, rola até ele. -->
       <div id="cta-top" class="hidden">
-        <a class="btn pulse cta" data-src="topo" href="#">Quero acordar meu bumbum →<small>Acesso imediato no app · <span data-price="front"></span></small></a>
+        <a class="btn pulse cta" data-src="topo" href="#">Quero acordar meu bumbum →<small><span data-price="front"></span> · <span class="cta-anc">pagamento único, acesso imediato</span></small></a>
         <p class="secure">🔒 Pix, cartão ou boleto · Garantia de 7 dias</p>
       </div>
+      <ul class="dor-list" id="dor"></ul>
+      <div id="hero-provas" class="hero-provas"></div>
+      <div class="gen-box">✨ Seu ritual de 21 dias foi <b>gerado com sucesso</b>. Ele é exclusivo e gerado <b>uma única vez</b>: <u>não saia desta página</u>.</div>
+      <p class="vagas-age">🔥 A turma começa <b class="turma-l">HOJE</b>. Restam <b class="vg">--</b> vagas para mulheres de <b id="faixa">25 a 45 anos</b></p>
     </div>
   </section>
 
-  <!-- ===== BLOCO 2: página de vendas (aberta de cara) ===== -->
-  <div id="sales" class="hidden">
+  <!-- ===== BLOCO 2: página de vendas (aberta de cara, escrita como se o vídeo não existisse) ===== -->
+  <div id="sales">
 
     <section class="sec alt">
       <div class="wrap">
