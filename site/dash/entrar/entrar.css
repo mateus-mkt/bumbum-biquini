@@ -1,0 +1,42 @@
+/* Tela de login do /dash: mesmas cores do painel (base.css) */
+body.entrar {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(120% 80% at 50% 0%, var(--navy-2) 0%, var(--navy) 55%, #142836 100%);
+}
+.e-wrap { width: 100%; max-width: 400px; }
+.e-card { background: var(--paper); border-radius: 20px; padding: 28px 24px 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, .28); }
+.e-marca { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.e-marca img { border-radius: 14px; box-shadow: 0 4px 12px rgba(31, 58, 77, .18); }
+.e-marca b { display: block; font: 900 20px/1.1 var(--font-h); color: var(--navy); }
+.e-marca span { font-size: 13px; color: var(--muted); }
+.e-card h1 { font-size: 24px; margin-bottom: 4px; }
+.e-sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+.e-campo { display: block; margin-bottom: 14px; }
+.e-campo > span:first-child { display: block; font: 700 13px var(--font-b); color: var(--ink-2); margin-bottom: 6px; }
+.e-campo input {
+  width: 100%; font: 16px var(--font-b); color: var(--ink); background: #fff;
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.e-campo input:focus { border-color: var(--terra); box-shadow: 0 0 0 4px rgba(196, 102, 74, .15); }
+.e-senha { position: relative; display: block; }
+.e-senha input { padding-right: 84px; }
+.e-ver {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  font: 600 13px var(--font-b); color: var(--terra-2); background: transparent; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.e-ver:focus-visible { outline: 2px solid var(--terra); }
+.e-erro { background: #FBE3E6; color: #8A1626; border: 1px solid #F0B9C1; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin: 4px 0 14px; }
+.e-btn {
+  width: 100%; min-height: 52px; border: 0; border-radius: 12px; cursor: pointer; color: #fff;
+  font: 800 16px var(--font-h); letter-spacing: .01em;
+  background: linear-gradient(180deg, var(--terra), var(--terra-2)); box-shadow: 0 4px 0 var(--terra-3), 0 8px 20px rgba(196, 102, 74, .3);
+  transition: transform .08s, filter .15s;
+}
+.e-btn:hover { filter: brightness(1.05); }
+.e-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--terra-3); }
+.e-btn[disabled] { filter: grayscale(.3) brightness(.95); cursor: wait; }
+.e-btn:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
+.e-rodape { text-align: center; color: rgba(255, 255, 255, .55); font-size: 12.5px; margin: 16px 0 0; }
+.e-card.tremer { animation: tremer .35s; }
+@keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .e-card.tremer { animation: none; } }

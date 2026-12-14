@@ -781,11 +781,25 @@ async function scenarioSaida() {
 }
 
 /* ---------------- Painel /dash (?demo=1) ---------------- */
+async function scenarioDashLogin(p) {
+  ok(await p.isVisible('#usuario') && await p.isVisible('#senha') && await p.isVisible('#botao'), 'login do painel: tela própria com usuário, senha e botão');
+  let dialogo = false; p.on('dialog', d => { dialogo = true; d.dismiss(); });
+  await p.fill('#usuario', 'teste-e2e'); await p.fill('#senha', 'senha-errada-e2e'); await p.click('#botao');
+  await p.waitForSelector('#erro:not([hidden])', { timeout: 8000 });
+  ok(!dialogo && /\w/.test(await p.textContent('#erro')) && /\/dash\/entrar\//.test(p.url()), 'login errado mostra aviso na tela, sem diálogo do navegador');
+  ok(!(await p.evaluate(() => (window.__eb_events || []).length)), 'o login não rastreia ninguém');
+  ok(p.errors.length === 0, 'login sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+}
+
 async function scenarioDash() {
-  console.log('\n— Painel /dash com dados de exemplo');
+  console.log('\n— Painel /dash: login e dados de exemplo');
+  const pl = await newPage();
+  const rl = await pl.goto(BASE + '/dash/entrar/');
+  if (rl && rl.status() === 200) await scenarioDashLogin(pl); else console.log(`  (login pulado: /dash/entrar/ respondeu ${rl && rl.status()})`);
+  await pl.context().close();
   const p = await newPage();
   const r = await p.goto(BASE + '/dash/?demo=1');
-  if (!r || r.status() !== 200) { console.log(`  (pulado: /dash respondeu ${r && r.status()}, protegido por senha neste ambiente)`); await p.context().close(); return; }
+  if (!r || r.status() !== 200 || /\/dash\/entrar\//.test(p.url())) { console.log(`  (painel pulado: ${r && r.status()} ${p.url()}, protegido por login neste ambiente)`); await p.context().close(); return; }
   await p.waitForTimeout(800);
   const et = await p.textContent('#etapas'), rs = await p.textContent('#respostas');
   ok(/pararam aqui/.test(et) && /~\d+ s/.test(et), 'quiz no painel: onde param e tempo por tela');
