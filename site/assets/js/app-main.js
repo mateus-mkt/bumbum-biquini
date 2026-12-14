@@ -513,6 +513,7 @@ function render() {
   else html = (VIEWS[tab] || VIEWS.hoje)(subk);
   if (!html) return;   // oferta já comprada: redirecionou
   v.innerHTML = html;
+  v.dataset.view = tab === 'bonus' && subk ? 'bonusDetail' : (VIEWS[tab] || tab === 'oferta') ? tab : 'hoje';   // o CSS do desktop escolhe grade ou coluna única por aqui
   const cur = TAB_DE[tab] || 'hoje';
   $$('#tabbar button').forEach(b => { b.classList.toggle('on', b.dataset.tab === cur); if (b.dataset.tab === 'ofertas') b.classList.toggle('hidden', !(CONFIG.ofertasApp || []).length); });
   window.scrollTo(0, 0);
