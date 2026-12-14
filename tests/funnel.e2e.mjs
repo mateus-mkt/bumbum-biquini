@@ -416,7 +416,8 @@ async function scenarioAppDesktop() {
   p = await newPage();
   await entra(p);
   const m = await p.locator('#tabbar').boundingBox();
-  ok(m.width >= 380 && m.y > 700 && m.height < 120, 'celular: barra de baixo continua (sem menu lateral)');
+  const vh = await p.evaluate(() => window.innerHeight);
+  ok(m.x === 0 && m.width >= 380 && Math.abs(m.y + m.height - vh) < 2 && m.height < 120, 'celular: barra de baixo continua (sem menu lateral)');
   ok(await p.$eval('.side-brand', e => getComputedStyle(e).display === 'none'), 'celular: logo do menu lateral escondido');
   await p.context().close();
 }
