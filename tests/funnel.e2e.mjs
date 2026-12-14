@@ -402,7 +402,7 @@ async function scenarioPixChat() {
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
   btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem e-mail na URL: acha o Pix pelo visitor_id e NÃO mostra o 1-clique');
-  ok(await p.evaluate(() => localStorage.getItem('eb_email')) === 'pix@teste.com', 'e-mail devolvido pelo n8n fica guardado (eb_email)');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('eb_email') || 'null')) === 'pix@teste.com', 'e-mail devolvido pelo n8n fica guardado (eb_email)');
   await btn('Quero o Prato Que Empina').click({ force: true });
   await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
   ok((await p.textContent('.pix-card')).includes('67'), 'sem e-mail na URL: QR do upsell (R$ 67) aparece no chat');
@@ -412,7 +412,7 @@ async function scenarioPixChat() {
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'downsell também fica no Pix (não cai no 1-clique/checkout da Cakto)');
   await btn('Quero o Prato Que Empina').click({ force: true });
   await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
-  ok((await p.textContent('.pix-card')).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
+  ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
   ok(p.url().includes('email=pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido');
   globalThis.__soDownsellPaga = false;
