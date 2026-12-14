@@ -24,7 +24,7 @@ CLIPS = {
         'O Efeito Biquíni: sete minutos, deitada na cama, antes de levantar.',
         'O mesmo ritual todo dia.',
         'Sem enrolação.'], inserts=[
-        dict(kind='img', src=A + 'mockup-app-novo.png', t0=0.05, t1=0.62, scale=0.88, title='EFEITO BIQUÍNI')]),
+        dict(kind='img', src=A + 'mockup-app-v3.png', t0=0.05, t1=0.62, scale=0.88, title='EFEITO BIQUÍNI')]),
     'T3': dict(part=15, sentences=[
         'Tudo num app.',
         'Aperta o play e a voz te guia em cada movimento.',
@@ -51,9 +51,9 @@ CLIPS = {
         'E você leva três bônus:',
         'Pose de Biquíni, Bumbum na Rua, e Biquíni Certo,',
         'pro modelo que valoriza o seu formato.'], inserts=[
-        dict(kind='img', img='capa-pose.webp', t0=0.2, t1=0.36, scale=0.86, title='3 BÔNUS'),
-        dict(kind='img', img='capa-rua.webp', t0=0.36, t1=0.49, scale=0.86, title='3 BÔNUS'),
-        dict(kind='img', img='capa-certo.webp', t0=0.49, t1=0.62, scale=0.86, title='3 BÔNUS')]),
+        dict(kind='img', img='capa-pose-v2.webp', t0=0.2, t1=0.36, scale=0.86, title='3 BÔNUS'),
+        dict(kind='img', img='capa-rua-v2.webp', t0=0.36, t1=0.49, scale=0.86, title='3 BÔNUS'),
+        dict(kind='img', img='capa-certo-v2.webp', t0=0.49, t1=0.62, scale=0.86, title='3 BÔNUS')]),
     'T8': dict(part=20, sentences=[
         'Faz a conta: academia, creme, clínica.',
         'Quanto já foi, e o bumbum continuou dormindo?',
