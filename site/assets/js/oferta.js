@@ -89,13 +89,14 @@ function reveal(reason) {
 const Q = new URLSearchParams(location.search);
 const TETO = Q.has('fast') ? 8000 : 70000;
 
-/* VSL 2 (autoplay com ou sem som; ver player.js) */
-let played = false;
+/* VSL 2 (autoplay com ou sem som; ver player.js). Pausou ou acabou → os 60 s de "parado" recomeçam dali. */
+let played = false, exitCtl = null;
 const vsl = mountPlayer($('#pl'), 'vsl2', {
   label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)',
   onPlay: () => { played = true; },
   onPitch: () => reveal('pitch'),
-  onEnd: () => reveal('pitch'),
+  onPause: () => exitCtl && exitCtl.restart(),
+  onEnd: () => { reveal('pitch'); exitCtl && exitCtl.restart(); },
   onError: () => reveal('video_fail'),
 });
 /* 1ª dobra: o vídeo inteiro (com a legenda de baixo) cabe na tela. O diagnóstico personalizado muda a altura do texto
@@ -117,7 +118,8 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { priceSeen = true; o.disconnect(); } }, { threshold: 0.5 }).observe(priceBox);
 } else { reveal('scroll'); priceSeen = true; }
 
-/* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou ficar parada (60 s; o relógio não corre com a VSL tocando).
+/* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou 60 s parado
+   (parado = sem interação E sem a VSL tocando: quem está assistindo não recebe o popup no meio do vídeo).
    "voltar" depois que o popup já apareceu → /saida (50%). Liga desde o carregamento. */
 const C = CONFIG.coupons.metade;
 let shown = false, popOpen = false, popPl = null;
@@ -143,11 +145,10 @@ const closePop = () => {
 $('#exit-x').onclick = closePop;
 $('#exit-no').onclick = closePop;
 $('#exit-yes').onclick = () => goCheckout('front', { coupon: C.code, source: 'popup_saida', eventName: 'exit_offer_click' });
-armExitIntent({
+exitCtl = armExitIntent({
   from: 'oferta',
   canFire: () => !popOpen,
-  isBusy: () => vsl.state.playing,   // quem assiste sem tocar não está saindo: o "parado" só conta com o vídeo parado
-  afterBusyMs: 20000,                // pausou ou acabou o vídeo e ficou 20 s parada → pop-up
+  isBusy: () => !!(vsl && vsl.state && vsl.state.playing),
   onSignal: kind => {
     if (kind === 'back' && shown) { location.href = decorate('/saida/'); return false; }   // já viu o 50% e ainda quer sair
     if (!popOpen) openExitPop(kind);

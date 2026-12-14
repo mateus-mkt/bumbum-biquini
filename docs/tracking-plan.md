@@ -66,7 +66,7 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `cta_scroll` | botão do topo ou fixo clicado **antes** de a pessoa ver o preço: rola até o bloco de preço, sem checkout. Não vai pro Pixel/CAPI | `src` (`topo`/`sticky`) | oferta |
 | `cta_click` | botão que abre o checkout (na oferta: preço, FAQ, e topo/fixo depois de ver o preço) | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
-| `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar; não conta com a VSL tocando; depois que ela pausa ou acaba, 20 s) | oferta |
+| `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar; não conta com a VSL tocando; quando ela pausa ou acaba, os 60 s recomeçam) | oferta |
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
