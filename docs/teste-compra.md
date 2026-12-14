@@ -7,7 +7,8 @@ Quem paga é o dono (Pix). Quem confere é o Claude, no n8n e na Cakto.
 1. Produto **Efeito Biquíni** → aba Upsell/Downsell → ligar "página de agradecimento personalizada ou upsell" com `https://escoladobumbum.com.br/upsell/`.
 2. Produtos **Lista**, **Acelerador** e **Barriga**: URL de obrigado/upsell `https://escoladobumbum.com.br/obrigado/`.
 3. Nenhum produto com **Pixel Meta** configurado (senão o Purchase duplica com o do n8n).
-4. Conferir que o upsell (Acelerador R$97, oferta `4dks4u3`) e o downsell (Lista R$47, oferta `x7tv2b3`) estão ativos, e que o cupom `METADE` vale para a oferta do front R$47 (`z3eh8ft`).
+4. Conferir que o upsell (Prato Que Empina/Acelerador R$ 67, oferta `46iuyhf`) e o downsell (R$ 33,50, oferta `p6iomc3`) estão ativos, e que o cupom `METADE` (50%, só no front) vale para a oferta do front R$ 47 (`z3eh8ft`).
+5. Cadastro/verificação da aba Financeiro da conta Cakto concluído (senão o checkout responde "produto ainda não está disponível para venda").
 
 ## O teste
 Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 47**.
@@ -15,6 +16,10 @@ Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/z3eh8ft?sck=teste-com
 
 Depois de pagar: aceitar ou recusar o upsell, ver o downsell e a página de obrigado. Abrir o link do e-mail no celular.
 Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupom 100% não guarda meio de pagamento).
+
+Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar depois):
+1. **Pix:** front no Pix (com `METADE` = R$ 23,50) → no upsell deve aparecer o **nosso** cartão com QR Code (R$ 67) e, no n8n, uma execução de `eb-pix-info`. Não pague; toque em "Agora não" → QR do downsell (R$ 33,50) → pague → `/obrigado/`.
+2. **Cartão:** front no cartão → upsell com o botão 1-clique da Cakto; ao voltar do checkout pelo "Voltar" o botão não pode ficar em "processando".
 
 ## O que o Claude confere
 | # | O quê | Onde |

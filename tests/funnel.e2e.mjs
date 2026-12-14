@@ -71,10 +71,13 @@ async function newPage(opts = ctxOpts) {
       const em = (u.searchParams.get('e') || '').toLowerCase();
       const j = b => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(b) });
       if (u.pathname.endsWith('/eb-pix-info')) {
-        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[em];
-        return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true } : { ok: false });
+        const porVid = { 'vid-pix-teste': 'pix@teste.com', 'vid-cartao-teste': 'cartao@teste.com' }[u.searchParams.get('v') || ''];   // sem e-mail na URL: acha pelo visitor_id
+        const email = em || porVid || '';
+        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[email];
+        return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
       }
       if (u.pathname.endsWith('/eb-pix-criar')) return j(em === 'pixfalha@teste.com' ? { ok: false, reason: 'cakto' } : { ok: true, qr: '00020126580014BR.GOV.BCB.PIX0136aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee5204000053039865406' + (u.searchParams.get('o') === 'downsell' ? '33.50' : '67.00') + '5802BR5909EFEITOBIQ6009SAO PAULO62070503***6304ABCD', expira: new Date(Date.now() + 1800000).toISOString(), valor: u.searchParams.get('o') === 'downsell' ? 33.5 : 67, oferta: u.searchParams.get('o'), desde: new Date(Date.now() - 120000).toISOString() });
+      if (globalThis.__soDownsellPaga && u.searchParams.get('o') !== 'downsell') return j({ ok: true, pago: false });
       globalThis.__pixPolls = (globalThis.__pixPolls || 0) + 1;
       return j({ ok: true, pago: globalThis.__pixPolls >= 2 });   // 1º conferência: ainda não; 2ª: pago
     }
@@ -390,6 +393,44 @@ async function scenarioPixChat() {
   await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'quem pagou no cartão segue o 1-clique da Cakto');
   ok(p.errors.length === 0, 'sem erro de JS no Pix na tela' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
+  /* A Cakto abre o upsell SEM e-mail na URL: o chat acha a compra pelo visitor_id (n8n devolve o e-mail) — bug do teste real */
+  const comVid = async vid => { const q = await newPage(); await q.goto(`${BASE}/`); await q.evaluate(v => { localStorage.removeItem('eb_email'); localStorage.setItem('eb_vid', v); document.cookie = 'eb_vid=' + v + '; path=/'; }, vid); return q; };
+  globalThis.__pixPolls = 0; globalThis.__soDownsellPaga = true;
+  p = await comVid('vid-pix-teste');
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
+  btn = await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem e-mail na URL: acha o Pix pelo visitor_id e NÃO mostra o 1-clique');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('eb_email') || 'null')) === 'pix@teste.com', 'e-mail devolvido pelo n8n fica guardado (eb_email)');
+  await btn('Quero o Prato Que Empina').click({ force: true });
+  await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
+  ok((await p.textContent('.pix-card')).includes('67'), 'sem e-mail na URL: QR do upsell (R$ 67) aparece no chat');
+  await btn('Agora não').click({ force: true });                    // sai do Pix do upsell sem pagar → vai pro downsell
+  await p.waitForSelector('.oferta-card', { timeout: 40000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 40000 });
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'downsell também fica no Pix (não cai no 1-clique/checkout da Cakto)');
+  await btn('Quero o Prato Que Empina').click({ force: true });
+  await p.waitForFunction(() => document.querySelectorAll('.pix-card .pix-qr svg').length >= 2, null, { timeout: 10000 });   // o cartão do upsell continua na conversa
+  ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
+  await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
+  ok(p.url().includes('email=pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido');
+  globalThis.__soDownsellPaga = false;
+  ok(p.errors.length === 0, 'sem erro de JS (Pix sem e-mail na URL)' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
+  /* cartão sem e-mail na URL: segue o 1-clique; voltando do checkout (bfcache) o botão não fica preso em "processando" */
+  p = await comVid('vid-cartao-teste');
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
+  await chatAteOferta(p);
+  const pageshow = () => p.evaluate(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+  ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'cartão sem e-mail na URL: segue o 1-clique');
+  const velha = await p.$eval('.chat-actions cakto-upsell-buttons', e => (e.dataset.t = 'velha', 1));
+  await pageshow();
+  ok(await p.$eval('.chat-actions', e => !!e.querySelector('cakto-upsell-accept') && !e.querySelector('[data-t="velha"]')), 'voltou do cache sem ter clicado: botão 1-clique recriado do zero');
+  await p.locator('.chat-actions cakto-upsell-accept').click({ force: true });
+  await pageshow();
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept') && !!e.querySelector('button.primary')), 'clicou no 1-clique e voltou do checkout: troca por botão normal (nada de "processando" eterno)');
   await p.context().close();
 }
 
