@@ -93,6 +93,29 @@ begin
                   case name when 'vsl_play' then 0 when 'vsl_progress' then (props->>'pct')::int when 'vsl_pitch' then 90 else 100 end ordem,
                   count(distinct visitor_id) n
                 from ev where name in ('vsl_play', 'vsl_progress', 'vsl_pitch', 'vsl_end') group by 1, 2, 3) v),
+      -- chat do upsell/downsell: cada etapa (pergunta ou card), quantas viram, responderam, tempo até responder e onde saíram
+      'etapas_chat', (select coalesce(jsonb_agg(jsonb_build_object('step', st, 'ordem', ordem, 'viram', viram, 'responderam', resp,
+                        'seg_mediana', segm, 'pararam_aqui', parou) order by ordem, st), '[]') from (
+                select x.st, min(x.n) ordem,
+                  count(distinct x.visitor_id) filter (where x.name = 'chat_step_view') viram,
+                  count(distinct x.visitor_id) filter (where x.name = 'chat_step') resp,
+                  round((percentile_cont(0.5) within group (order by x.seg) filter (where x.name = 'chat_step'))::numeric, 1) segm,
+                  count(distinct x.visitor_id) filter (where x.name = 'chat_leave' and not x.respondeu and x.resultado = '') parou
+                from (select name, visitor_id,
+                        case when name = 'chat_leave' then props->>'ultima_etapa' else props->>'step' end st,
+                        nullif(props->>'n', '')::numeric n, nullif(props->>'seg_resposta', '')::numeric seg,
+                        coalesce((props->>'respondeu')::boolean, false) respondeu, coalesce(props->>'resultado', '') resultado
+                      from ev where name in ('chat_step_view', 'chat_step', 'chat_leave')) x
+                where x.st is not null group by x.st) c),
+      'chat', (select jsonb_build_object(
+                  'abriram', count(distinct visitor_id) filter (where name = 'upsell_view'),
+                  'viram_oferta', count(distinct visitor_id) filter (where name = 'upsell_offer_view'),
+                  'aceitaram_oferta', count(distinct visitor_id) filter (where name = 'upsell_accept'),
+                  'pix_pago_oferta', count(distinct visitor_id) filter (where name = 'upsell_pix_pago'),
+                  'viram_downsell', count(distinct visitor_id) filter (where name = 'downsell_offer_view'),
+                  'aceitaram_downsell', count(distinct visitor_id) filter (where name = 'downsell_accept'),
+                  'pix_pago_downsell', count(distinct visitor_id) filter (where name = 'downsell_pix_pago'),
+                  'foram_pro_app', count(distinct visitor_id) filter (where name = 'upsell_to_app')) from ev),
       'saida', (select jsonb_build_object(
                   'sinal', count(distinct visitor_id) filter (where name = 'exit_signal'),
                   'popup', count(distinct visitor_id) filter (where name = 'exit_offer_view'),

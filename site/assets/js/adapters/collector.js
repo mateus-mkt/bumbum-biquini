@@ -10,7 +10,7 @@ import { customData } from './meta-pixel.js';
 
 const MAX_LOTE = 20;
 const ESPERA = 400;
-const NA_HORA = /^(cta_click|exit_offer_click|quiz_complete|lead|page_leave|purchase|.*_checkout|.*_accept|.*_pix_pago|app_login_submit|upsell_to_app)$/;
+const NA_HORA = /^(cta_click|exit_offer_click|quiz_complete|lead|page_leave|chat_leave|.*_offer_view|purchase|.*_checkout|.*_accept|.*_pix_pago|app_login_submit|upsell_to_app)$/;
 
 let fila = [];
 let timer = null;

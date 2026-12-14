@@ -69,8 +69,15 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
-| `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Bumbum Sob Medida (`acelerador`) | `product`, `value`, `method_prev` | upsell |
-| `downsell_*` | Bumbum Sob Medida a R$ 33,50 (mesmos sufixos) | idem | downsell |
+| `upsell_view` | abriu o chat de upsell (ainda sem preço) | `product`, `value`, `method_prev` | upsell |
+| `chat_step_view` / `chat_step` | cada pergunta do chat mostrada / respondida | `step`, `n` (ordem), `seg` desde a abertura / `choice`, `seg_resposta` | upsell |
+| `upsell_offer_view` / `downsell_offer_view` | card de preço R$ 67 / card de 50% (R$ 33,50, a interceptação "Espera…" depois do "Agora não") | `value`, `valor_cheio`, `seg` | upsell |
+| `upsell_botao` / `downsell_botao` | qual botão de pagamento apareceu | `rota` (`pix_na_tela`, `cakto_1clique`, `checkout`), `metodo_front`, `value` | upsell |
+| `upsell_accept` / `upsell_decline` / `upsell_checkout` / `upsell_pix_pago` | clicou para pagar (`source`: `cakto_1click`, `pix_chat`, `checkout`) / recusou (com `ultima_etapa`) / foi ao checkout / pagou o Pix da tela (`seg_ate_pagar`) | `product`, `value` | upsell |
+| `downsell_*` | mesmos sufixos para os R$ 33,50 | idem | upsell |
+| `pix_chat_offer` · `pix_chat_gerado` · `pix_chat_copiar` · `pix_chat_expirou` · `pix_chat_falha` · `cakto_1click_voltou` · `cakto_upsell_fallback` | detalhes do pagamento dentro do chat | `kind` | upsell |
+| `chat_leave` | saiu da página do chat (1x) | `ultima_etapa`, `n`, `respondeu`, `seg`, `viu_oferta`, `viu_downsell`, `pix_aberto`, `resultado` (`upsell_checkout`, `downsell_recusou`, `foi_pro_app`…) | upsell |
+| `upsell_to_app` | recusou tudo e tocou em "Acessar meu app" | `logged` + estado do chat | upsell |
 | `thankyou_view` | obrigado | `orders` | obrigado |
 | `whatsapp_optin` · `app_open_click` | botões do obrigado | `from` | obrigado |
 | `app_open` · `app_tab_view` · `app_bonus_view` · `app_locked_cta` | app | `day`, `products` / `tab`, `sub` / `bonus` / `product` | app |

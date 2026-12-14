@@ -268,6 +268,11 @@ async function scenarioCheckout() {
   ok(ob.some(o => o.dest === 'platform_postback' && o.payload.tracking.utm_campaign === 'testeA'), 'postback leva UTMs + visitor_id');
   ok(ev.some(e => e.name === 'upsell_decline') && ev.some(e => e.name === 'downsell_accept'), 'upsell_decline e downsell_accept registrados');
   ok(ev.some(e => e.name === 'chat_step'), 'chat_step registrado');
+  ok(ev.some(e => e.name === 'chat_step_view' && e.props.step === 'meta' && e.props.n >= 1) && ev.filter(e => e.name === 'chat_step').every(e => typeof e.props.seg_resposta === 'number'), 'chat: cada pergunta mostrada (chat_step_view) e o tempo até responder');
+  ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.value === 67) && ev.some(e => e.name === 'downsell_offer_view' && e.props.value === 33.5), 'chat: card de preço do upsell e do downsell viram eventos próprios');
+  ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota) && ev.some(e => e.name === 'downsell_botao'), 'chat: qual botão de pagamento apareceu (rota)');
+  ok(ev.some(e => e.name === 'upsell_decline' && e.props.ultima_etapa === 'oferta'), 'recusa do upsell registra a etapa');
+  { const lv = ev.filter(e => e.name === 'chat_leave').pop(); ok(lv && lv.props.viu_oferta && lv.props.viu_downsell && lv.props.resultado === 'downsell_checkout' && lv.props.ultima_etapa === 'downsell', 'saída do chat: etapa, ofertas vistas e resultado ' + JSON.stringify(lv && lv.props)); }
 
   await p.click('#open-app');
   await p.waitForURL(/\/app\//);
@@ -388,6 +393,7 @@ async function scenarioPixChat() {
   ok(await p.locator('.chat-actions button', { hasText: 'Prefiro pagar no checkout' }).count() === 1, 'saída pro checkout normal continua disponível');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
   ok(p.url().includes('email=pix%40teste.com'), 'Pix pago (conferido pelo n8n) → /obrigado/ com o e-mail');
+  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota === 'pix_na_tela' && e.props.metodo_front === 'pix') && ev.some(e => e.name === 'upsell_pix_pago' && typeof e.props.seg_ate_pagar === 'number'), 'Pix na tela: rota registrada e tempo até pagar'); }
   await p.context().close();
 
   globalThis.__pixPolls = 0;
@@ -784,6 +790,8 @@ async function scenarioDash() {
   const et = await p.textContent('#etapas'), rs = await p.textContent('#respostas');
   ok(/pararam aqui/.test(et) && /~\d+ s/.test(et), 'quiz no painel: onde param e tempo por tela');
   ok(rs.includes('Qual a sua idade?') && rs.includes('30 a 34 anos') && rs.includes('Compraram'), 'respostas do quiz com texto da pergunta e rótulo da opção');
+  const ch = await p.textContent('#chatResumo') + await p.textContent('#chatEtapas');
+  ok(ch.includes('Viram o downsell') && ch.includes('saíram aqui') && ch.includes('Card R$ 67'), 'chat do upsell/downsell no painel: funil e onde saem');
   ok(!(await p.evaluate(() => (window.__eb_events || []).length)) && !(await p.evaluate(() => localStorage.getItem('eb_events'))), 'o painel não rastreia ninguém');
   ok(p.errors.length === 0, 'painel sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
   await p.context().close();

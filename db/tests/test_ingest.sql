@@ -30,6 +30,16 @@ insert into r select 'quiz2', eb.ingest_events($j${"events":[
  {"event_id":"e2-a2","name":"quiz_answer","ts":1797265020000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{"step":2,"id":"desejo","value":["canga","jeans"]}}
 ]}$j$::jsonb, '200.20.20.20', 'Mozilla/5.0 (Android)');
 
+-- 1c) chat do upsell: viu 2 perguntas, respondeu a 1, viu a oferta e saiu nela
+insert into r select 'chat', eb.ingest_events($j${"events":[
+ {"event_id":"c-v","name":"upsell_view","ts":1797265100000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"value":67}},
+ {"event_id":"c-1","name":"chat_step_view","ts":1797265101000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"abertura","n":1,"seg":3}},
+ {"event_id":"c-2","name":"chat_step","ts":1797265105000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"abertura","choice":"ok","n":1,"seg_resposta":4}},
+ {"event_id":"c-3","name":"chat_step_view","ts":1797265110000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"meta","n":2,"seg":10}},
+ {"event_id":"c-4","name":"upsell_offer_view","ts":1797265150000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"value":67}},
+ {"event_id":"c-5","name":"chat_leave","ts":1797265160000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"ultima_etapa":"oferta","n":3,"respondeu":false,"resultado":"","viu_oferta":true}}
+]}$j$::jsonb, '200.10.10.10', 'Mozilla/5.0 (iPhone)');
+
 -- e-mail conhecido no aparelho (who) liga o visitante à pessoa
 insert into r select 'who', eb.ingest_events('{"who":{"email":"Carla@Exemplo.com"},"events":[{"event_id":"e-app-1","name":"app_open","ts":1797264000000,"visitor_id":"vis-cccc-3333","page":"app","attribution":{},"props":{}}]}', '200.1.1.1', 'Mozilla/5.0');
 
@@ -164,6 +174,11 @@ begin
   assert (e->>'qtd')::int = 2, 'multi canga ' || e;
   assert not (rs->'perguntas' ? 'nome'), 'nome fora das respostas';
   assert (eb.dash_api('{"token":"tok-dash","q":"respostas"}')->>'status')::int = 200, 'dash_api respostas';
+  select x into e from jsonb_array_elements(f->'etapas_chat') x where x->>'step' = 'abertura';
+  assert (e->>'viram')::int = 1 and (e->>'responderam')::int = 1 and (e->>'seg_mediana')::numeric = 4, 'chat abertura ' || e;
+  select x into e from jsonb_array_elements(f->'etapas_chat') x where x->>'step' = 'oferta';
+  assert (e->>'pararam_aqui')::int = 1, 'chat saiu na oferta ' || f->'etapas_chat';
+  assert (f->'chat'->>'abriram')::int = 1 and (f->'chat'->>'viram_oferta')::int = 1, 'chat resumo ' || (f->'chat');
   raise notice 'PAINEL DO QUIZ OK';
 end $$;
 

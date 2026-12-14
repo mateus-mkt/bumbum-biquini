@@ -139,7 +139,26 @@ function rFunil(f) {
     const l = vs.filter(x => x.vsl === k); const b = num(l[0]?.visitantes) || 1;
     return `<p class="d-vsln">${esc({ vsl1: 'Mini VSL 1 (quiz)', vsl2: 'VSL 2 (oferta)', popup: 'Vídeo do popup 50%' }[k])}</p>` + barrasH(l.map(x => ({ l: x.marco, v: x.visitantes, extra: fpct(pct(x.visitantes, b)) })));
   }).join('') : '<p class="muted small">Sem dados.</p>';
+  rChat(f);
   rPor('criativo');
+}
+
+/* chat do upsell: do "abriu" até pagar, e cada etapa (pergunta ou card) com onde a pessoa saiu */
+const CHAT_NOMES = { abertura: 'Abertura', meta: 'Meta (1 ano)', area: 'Outra área', compromisso: 'Compromisso', diagnostico: 'Linha do tempo',
+  problema: 'Já largou antes?', o_programa: 'A solução', prova: 'Prova e selos', beneficios: 'O que vem dentro', oferta: 'Card R$ 67', downsell: 'Card R$ 33,50 (50%)', final_app: 'Botão do app' };
+function rChat(f) {
+  const ch = f.chat || {};
+  const base = num(ch.abriram) || 1;
+  const linhas = [['Abriram o chat', ch.abriram], ['Viram o preço (R$ 67)', ch.viram_oferta], ['Aceitaram o upsell', ch.aceitaram_oferta], ['Pagaram o upsell no Pix da tela', ch.pix_pago_oferta],
+    ['Viram o downsell (50%)', ch.viram_downsell], ['Aceitaram o downsell', ch.aceitaram_downsell], ['Pagaram o downsell no Pix da tela', ch.pix_pago_downsell], ['Foram pro app sem comprar', ch.foram_pro_app]];
+  $('#chatResumo').innerHTML = num(ch.abriram) ? barrasH(linhas.map(([l, v]) => ({ l, v: num(v), extra: fpct(pct(v, base)) })))
+    + `<p class="muted small">Aceitar = clicou para pagar (1 clique, Pix ou checkout). A venda confirmada fica em Receita. Upsell aceito: ${fpct(pct(ch.aceitaram_oferta, ch.viram_oferta))} de quem viu o preço (régua: ${REGUA.upsell.txt}).</p>`
+    : '<p class="muted small">Ninguém abriu o chat no período.</p>';
+  const et = f.etapas_chat || [];
+  const b = num(et[0]?.viram) || 1;
+  $('#chatEtapas').innerHTML = et.length ? barrasH(et.map(e => ({ l: CHAT_NOMES[e.step] || e.step, v: num(e.viram || e.pararam_aqui),
+    extra: `${fpct(pct(e.viram, b))}${num(e.pararam_aqui) ? ` · ${int(e.pararam_aqui)} saíram aqui` : ''}${e.seg_mediana != null ? ` · ~${String(e.seg_mediana).replace('.', ',')} s p/ responder` : ''}` })))
+    : '<p class="muted small">Sem dados.</p>';
 }
 function rPor(g) {
   $$('.d-tabs [data-por]').forEach(b => b.classList.toggle('on', b.dataset.por === g));
@@ -278,6 +297,8 @@ function demo(q) {
         dia: dias.map((d, i) => ({ chave: d, visitas: 200 + i * 10, fim: 80 + i * 4, oferta: 78, pitch: 20, checkout: 26, compras: 12, receita: 850 })) },
       etapas_quiz: ['idade', 'horas', 'sozinha', 'filhos', 'nome', 'compromisso', 'vsl1', 'escada', 'treina', 'formato'].map((id, i) => ({ step: i + 1, id, visitantes: Math.round(1050 * Math.pow(0.95, i)), parou_aqui: Math.round(1050 * Math.pow(0.95, i) * 0.05), seg_mediana: id === 'vsl1' ? 48 : 6 + i })),
       abandono_quiz: { intercept: 120, recuperou: 41 },
+      chat: { abriram: 92, viram_oferta: 70, aceitaram_oferta: 19, pix_pago_oferta: 9, viram_downsell: 48, aceitaram_downsell: 14, pix_pago_downsell: 6, foram_pro_app: 30 },
+      etapas_chat: ['abertura', 'meta', 'area', 'compromisso', 'diagnostico', 'problema', 'o_programa', 'prova', 'beneficios', 'oferta', 'downsell'].map((st, i) => ({ step: st, ordem: i + 1, viram: Math.round(92 * Math.pow(0.97, i)), responderam: Math.round(90 * Math.pow(0.97, i)), seg_mediana: st.startsWith('o') ? null : 3 + i, pararam_aqui: st === 'oferta' ? 8 : st === 'downsell' ? 12 : 1 })),
       vsl: [{ vsl: 'vsl2', marco: 'play', visitantes: 540 }, { vsl: 'vsl2', marco: '25%', visitantes: 380 }, { vsl: 'vsl2', marco: '50%', visitantes: 250 }, { vsl: 'vsl2', marco: 'pitch', visitantes: 150 }, { vsl: 'vsl2', marco: 'fim', visitantes: 90 }] },
     respostas: { respondentes: 1050, completaram: 640, perguntas: {
       idade: [{ opcao: '30-34', qtd: 320, pct: 30.5, oferta: 200, checkout: 70, compras: 34 }, { opcao: '35-39', qtd: 290, pct: 27.6, oferta: 180, checkout: 55, compras: 27 }, { opcao: '25-29', qtd: 210, pct: 20, oferta: 110, checkout: 30, compras: 12 }],
