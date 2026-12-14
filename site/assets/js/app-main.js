@@ -47,6 +47,7 @@ const refreshDay = () => {
   const d = diaAtual('ritual', DIAS);
   DAY = Math.min(d, DIAS);
   const pill = $('#day-pill');
+  pill.hidden = !has('front');   // sem o ritual (reembolsado), não há "dia X de 21"
   pill.textContent = d > DIAS ? '21 de 21 ✓' : `Dia ${DAY} de ${DIAS}`;
 };
 const complete = () => diaAtual('ritual', DIAS) > DIAS;
@@ -148,7 +149,8 @@ const VIEWS = {
     const meusCat = cat => grupos(cat).filter(c => has(c.id)).map(c => cardMeu(c.id)).join('');
     const bloqCat = cat => grupos(cat).filter(c => !has(c.id)).map(c => cardBloq(c.id)).join('');
     const sec = (nome, n, html) => html ? `<h3 class="cat">${nome} <em>${n}</em></h3>${html}` : '';
-    const nMeus = meus.length + bonus.length;
+    const comRitual = has('front');
+    const nMeus = meus.length + (comRitual ? bonus.length : 0);
     const nFalta = f.length;
     const combo = kitVale(f) ? `<div class="combo-orange">
         <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
@@ -162,11 +164,13 @@ const VIEWS = {
         <div><span class="chip-o w">RECOMENDADO PRA VOCÊ</span><h3>${tituloDe(prox)}</h3><p>${infoDe(prox).resumo}</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>` : '';
     return `<small class="eyebrow-p">BIBLIOTECA DE PROTOCOLOS</small><h1 class="pg">Seus protocolos</h1>
       <p class="pg-sub">Programas bônus pra intensificar sua transformação. Desbloqueia individualmente.</p>
+      ${comRitual ? '' : `<a class="promo" href="#hoje"><span class="pr-img"><img src="/assets/img/ritual/capa.webp" alt="" onerror="this.remove()"></span>
+        <div><span class="chip-o w">${IC.lock}RITUAL BLOQUEADO</span><h3>O ritual de 7 minutos</h3><p>Seu reembolso do ritual foi processado. Você pode voltar quando quiser.</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>`}
       ${promo}
       <h2 class="blk meus">MEUS PROTOCOLOS <b>${nMeus}</b></h2>
       ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => has(c.id)).length, meusCat('Alimentação'))}
       ${sec('CORPO', grupos('Corpo').filter(c => has(c.id)).length, meusCat('Corpo'))}
-      ${sec('BÔNUS DO RITUAL', bonus.length, bonus.map((k, i) => cardBonus(k, i)).join(''))}
+      ${comRitual ? sec('BÔNUS DO RITUAL', bonus.length, bonus.map((k, i) => cardBonus(k, i)).join('')) : ''}
       ${nFalta ? `<h2 class="blk desc">DESCOBRIR MAIS <b>${nFalta}</b></h2>${combo}
         ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => !has(c.id)).length, bloqCat('Alimentação'))}
         ${sec('CORPO', grupos('Corpo').filter(c => !has(c.id)).length, bloqCat('Corpo'))}` : ''}`;
@@ -374,7 +378,7 @@ function ofertaTela(p) {
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
   const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
   return `<a class="back" href="#protocolos">← Protocolos</a>
-    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O Bumbum Sob Medida, a Barriga de Biquíni e o Shot da manhã, com as receitas de presente. Você não precisa comprar aos poucos.</p>`}
+    ${o ? `<div class="eyebrow">${has('front') ? 'Só pra quem já está no ritual' : 'Programa à parte'}</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O Bumbum Sob Medida, a Barriga de Biquíni e o Shot da manhã, com as receitas de presente. Você não precisa comprar aos poucos.</p>`}
     ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
     ${!kit ? `<div class="combo-box">
@@ -483,6 +487,24 @@ function boasVindas(force = false, startAt = 0) {
   document.body.appendChild(el); draw();
 }
 
+/* ---------------- ritual bloqueado (front reembolsado, mas ainda há outro produto pago) ---------------- */
+const RITUAL_TABS = ['hoje', 'treinos', 'bonus'];
+function ritualBloqueado() {
+  const meus = CATALOGO.filter(c => has(c.id));
+  const lista = meus.map(c => `<li><a href="#${c.rota}"><b>${tituloDe(c.id)}</b> <small>Abrir ${IC.arrow}</small></a></li>`).join('');
+  track('ritual_locked_view', { owns: meus.map(c => c.id).join(',') });
+  return `<div class="eyebrow">Ritual bloqueado</div><h2>O ritual de 7 minutos <mark>não está ativo</mark> neste e-mail.</h2>
+    <p>${esc(nm)}, o reembolso do ritual foi processado, então a Home, os treinos e os bônus do ritual ficam bloqueados. O que você comprou separado continua liberado:</p>
+    <ul class="combo-list ritual-meus">${lista || '<li>Nenhum outro programa liberado.</li>'}</ul>
+    <div class="combo-box">
+      <small>QUER VOLTAR PRO RITUAL?</small><h3>Efeito Biquíni · o ritual de 7 minutos</h3>
+      <p class="combo-price"><b>${brl(precoDe('front'))}</b></p>
+      <p class="small">Libera na hora, aqui no app. Garantia de 7 dias.</p>
+      <button class="btn pulse" data-checkout="front">VOLTAR AO RITUAL →</button>
+    </div>
+    <a class="back" href="#protocolos">← Ver meus protocolos</a>`;
+}
+
 /* ---------------- roteador ---------------- */
 const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
@@ -490,13 +512,16 @@ function render() {
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
   const v = $('#view');
   if (tab === 'prato') { location.hash = 'plano'; return; }
+  const semRitual = !has('front');
+  if (semRitual && !location.hash) { location.hash = (CATALOGO.find(c => has(c.id))?.rota) || 'protocolos'; return; }   // sem o ritual, abre direto no que a pessoa ainda tem
   let html;
-  if (tab === 'oferta') html = ofertaTela(subk || 'combo');
+  if (semRitual && RITUAL_TABS.includes(tab)) html = ritualBloqueado();
+  else if (tab === 'oferta') html = ofertaTela(subk || 'combo');
   else if (tab === 'bonus' && subk) html = VIEWS.bonusDetail(subk);
   else html = (VIEWS[tab] || VIEWS.hoje)(subk);
   if (!html) return;   // oferta já comprada: redirecionou
   v.innerHTML = html;
-  v.dataset.view = tab === 'bonus' && subk ? 'bonusDetail' : (VIEWS[tab] || tab === 'oferta') ? tab : 'hoje';   // o CSS do desktop escolhe grade ou coluna única por aqui
+  v.dataset.view = semRitual && RITUAL_TABS.includes(tab) ? 'oferta' : tab === 'bonus' && subk ? 'bonusDetail' : (VIEWS[tab] || tab === 'oferta') ? tab : 'hoje';   // o CSS do desktop escolhe grade ou coluna única por aqui
   const cur = TAB_DE[tab] || 'hoje';
   $$('#tabbar button').forEach(b => { b.classList.toggle('on', b.dataset.tab === cur); if (b.dataset.tab === 'ofertas') b.classList.toggle('hidden', !(CONFIG.ofertasApp || []).length); });
   window.scrollTo(0, 0);

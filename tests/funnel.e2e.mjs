@@ -621,6 +621,20 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
   ok((await p.$$('.st.ok')).length >= 3 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  /* front reembolsado, mas Sob Medida/Barriga/Shot pagos: ritual (Home, Treinos, bônus) bloqueado e comprável; produtos seguem abertos */
+  await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('eb_ent')); delete e.products.front; localStorage.setItem('eb_ent', JSON.stringify(e)); });
+  for (const h of ['hoje', 'treinos', 'bonus']) {
+    await p.goto(`${BASE}/app/#${h}`);
+    await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+    ok(/Ritual bloqueado/.test(await p.textContent('#view')) && (await p.$$('[data-start]')).length === 0, `sem o front: #${h} mostra "Ritual bloqueado" (sem treino) com opção de voltar ao ritual`);
+  }
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('a.promo[href="#hoje"]')).length === 1 && (await p.$$('[href^="#bonus/"]')).length === 0, 'sem o front: Protocolos mostra "Ritual bloqueado" e esconde os bônus do ritual');
+  await p.goto(`${BASE}/app/#plano`);
+  await p.waitForSelector('.plano-card, #curto, .subtabs', { state: 'attached' });
+  ok((await p.textContent('#view')).includes('Bumbum Sob Medida') && !/Ritual bloqueado/.test(await p.textContent('#view')), 'sem o front: o Sob Medida (produto pago à parte) continua aberto');
+  await liberar(p, 'front');
   await p.goto(`${BASE}/app/?dia=4#prato`);
   await p.waitForSelector('.plano-card, #curto');
   ok(p.url().includes('#plano') && (await p.textContent('#view')).includes('Bumbum Sob Medida'), '#prato (link antigo) leva ao Bumbum Sob Medida');
