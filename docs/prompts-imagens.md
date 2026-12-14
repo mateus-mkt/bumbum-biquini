@@ -60,3 +60,97 @@ Retrato 3D estilo Pixar, 1:1, 1024x1024: mulher brasileira de uns 30 anos, pele 
 - Se vier texto ou letra na imagem: responder "refaça sem nenhum texto ou letra".
 - Para manter a mesma personagem do ritual, anexar `site/assets/img/ritual/capa.webp` como referência no prompt 3 e 6 e escrever "mesma personagem da imagem de referência".
 - Peça PNG em 2048×2048 e me envie os arquivos.
+
+---
+
+# Banners de checkout (Cakto) e capas dos bônus do ritual
+
+Referência de layout dos banners: o banner atual do checkout do Efeito Biquíni (1600×627, pôr do sol de praia, selo azul-marinho à esquerda, etiqueta laranja com o preço à direita, pílula azul-marinho, 3 checks verdes). Anexe esse banner como referência em cada prompt. A Cakto mostra o banner com ~749 px no desktop e ~340 px no celular: textos e preço precisam ler bem pequenos.
+
+## BLOCO BASE DOS BANNERS (cole antes de cada um)
+```
+Crie um banner horizontal de checkout 1600x627 px (proporção ~2,55:1), no MESMO layout e estilo do banner de referência anexado (Efeito Biquíni): fundo de pôr do sol de praia em degradê pêssego/creme com palmeira desfocada no canto superior esquerdo e mar ao fundo; à ESQUERDA um selo/escudo azul-marinho #1F3A4D com borda dourada, faixa/fita terracota #C4664A cruzando o selo e um ícone 3D do produto dentro; à DIREITA: linha pequena de título em azul-marinho em CAIXA ALTA, depois a linha "DE R$ X" riscada por um traço terracota (só quando eu informar), depois "POR APENAS" em azul-marinho extra-bold ao lado de uma GRANDE etiqueta inclinada terracota/laranja com o preço em branco, enorme; abaixo uma pílula azul-marinho com texto creme; na base 3 itens com ícone de check verde.
+Tipografia: sans-serif extra-bold, limpa e muito legível (estilo Montserrat). Preço gigante (ocupa ~35% da largura). Todos os textos devem ficar legíveis quando o banner for reduzido a 340 px de largura.
+TEXTOS: escreva EXATAMENTE os textos que eu informar, com acentos corretos em português do Brasil, sem inventar nenhum outro texto, número, selo ou logotipo. Paleta: azul-marinho #1F3A4D, terracota #C4664A, creme #F5EFE7, verde dos checks, amarelo #FFD54A só em faíscas.
+```
+
+### Banner 1 — Acelerador Bumbum Cheio (checkout R$ 67)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: prato com a regra do prato. Fita do selo: "BUMBUM CHEIO". Texto grande do selo: "OFERTA ESPECIAL".
+Título (azul-marinho): "ACELERADOR BUMBUM CHEIO · APP"
+Linha riscada: "DE R$ 247,00"
+"POR APENAS" + etiqueta: "R$ 67"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Cardápio de 21 dias + 10 receitas" · "Garantia de 7 dias"
+```
+
+### Banner 2 — Lista Bumbum Cheio (R$ 47)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: sacola kraft de mercado com alimentos. Fita do selo: "LISTA PRONTA". Texto grande do selo: "OFERTA ESPECIAL".
+Título (azul-marinho): "LISTA BUMBUM CHEIO · APP"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 47"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Lista pronta pro mercado" · "Garantia de 7 dias"
+```
+
+### Banner 3 — Barriga de Biquíni (R$ 47)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: chama dourada sobre um tapete de yoga creme. Fita do selo: "14 DIAS". Texto grande do selo: "OFERTA ESPECIAL".
+Título (azul-marinho): "BARRIGA DE BIQUÍNI · PROTOCOLO DE 14 DIAS"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 47"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Rotina curta no tapete" · "Garantia de 7 dias"
+```
+
+### Banner 4 — Chás Asiáticos · Shot Ativa Bumbum (R$ 14,90)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: xícara de chá fumegante com folhas e flor de hibisco. Fita do selo: "7 CHÁS". Texto grande do selo: "OFERTA ESPECIAL".
+Título (azul-marinho): "CHÁS ASIÁTICOS · SHOT ATIVA BUMBUM"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 14,90"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Agenda de 21 dias" · "Garantia de 7 dias"
+```
+
+### Banner 5 — Combo Efeito Biquíni Completo (R$ 97)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: kit de presente com fita dourada (prato, sacola, xícara e tapete de yoga). Fita do selo: "TUDO INCLUSO". Texto grande do selo: "OFERTA ESPECIAL".
+Título (azul-marinho): "COMBO EFEITO BIQUÍNI COMPLETO · APP"
+Linha riscada: "DE R$ 175,90"
+"POR APENAS" + etiqueta: "R$ 97"
+Pílula: "Economize R$ 78,90 · pagamento único"
+Checks: "4 protocolos num pagamento só" · "Libera tudo no app na hora" · "Garantia de 7 dias"
+```
+
+## Capas dos 3 bônus do ritual (1:1, usadas nos cartões do app e na página de oferta)
+Mesmo BLOCO BASE das capas de produto (3D, sem texto, terço inferior livre). Pode gerar de uma vez (grade 3 colunas) ou uma a uma. Mantenha o elemento central com margem de ~12% (a página de oferta recorta em 4:3).
+
+### Bônus 1 — Pose de Biquíni (`capa-pose`)
+```
+[BLOCO BASE DAS CAPAS] +
+Elemento principal: a mesma personagem 3D da imagem de referência (mulher brasileira, pele morena clara, cabelo castanho em rabo de cavalo) em pé na praia ao pôr do sol, de lado (3/4), peso na perna de trás, mão na cintura, olhando por cima do ombro com um sorriso leve; maiô/duas peças terracota elegante com canga creme amarrada na cintura. Pose de revista, enquadrada do joelho para cima, sem foco no corpo. Dois pequenos colchetes de enquadramento de câmera dourados nos cantos, como foto.
+Fundo: degradê amarelo-dourado #FFD54A para terracota #C4664A, mar desfocado e sol baixo.
+```
+
+### Bônus 2 — Bumbum na Rua (`capa-rua`)
+```
+[BLOCO BASE DAS CAPAS] +
+Elemento principal: a mesma personagem 3D da referência subindo uma escada de rua de cidade, um pé inteiro apoiado no degrau, sacola de compras em uma mão, expressão tranquila; roupa casual: calça jeans clara, tênis branco, camiseta azul-marinho. Três pequenos brilhos dourados no ritmo dos degraus (símbolo de ativação).
+Fundo: degradê azul-petróleo #1F5F66 para azul-marinho #1F3A4D, fachadas desfocadas de rua ensolarada.
+```
+
+### Bônus 3 — Biquíni Certo (`capa-certo`)
+```
+[BLOCO BASE DAS CAPAS] +
+Elemento principal: composição em vista de cima (flat lay) de 3 conjuntos de biquíni de cortes diferentes (cintura alta, asa-delta, franzido atrás) em terracota, azul-marinho e creme, dispostos em leque sobre areia clara, com uma fita métrica enrolada, um óculos de sol e uma concha pequena ao lado. SEM pessoa.
+Fundo: areia/creme #F5EFE7 com sombra suave e luz quente de fim de tarde; um brilho dourado discreto.
+```
+
+Dicas: se o Gemini errar uma letra do banner, diga "refaça o banner idêntico, só corrigindo o texto X para Y". Me mande os arquivos: eu conferi preço/acentos, ajusto o que precisar e subo no checkout de cada produto.

@@ -33,7 +33,7 @@ $('#tl-21').innerHTML = DOR[0].dia21;
 fillPrices();
 $('#val-app').textContent = brl(CONFIG.appValue);
 $('#bonus-list').innerHTML = CONFIG.bonus.map((b, i) => `
-  <div class="item"><img class="ico-img" src="/assets/img/capa-${b.key}.webp" alt="" width="64" height="48" loading="lazy" decoding="async"><div><b>Bônus ${i + 1}: ${b.name}</b><p>${b.desc}</p></div><span class="vals"><s>${brl(b.value)}</s><em>GRÁTIS</em></span></div>`).join('');
+  <div class="item"><img class="ico-img" src="/assets/img/capa-${b.key}-v2.webp" alt="" width="56" height="56" style="border-radius:10px" loading="lazy" decoding="async"><div><b>Bônus ${i + 1}: ${b.name}</b><p>${b.desc}</p></div><span class="vals"><s>${brl(b.value)}</s><em>GRÁTIS</em></span></div>`).join('');
 if (CONFIG.ancoragem.academiaMes) { $('#gym-v').textContent = brl(CONFIG.ancoragem.academiaMes); $('#gym').classList.remove('pend-inline'); }
 const A = CONFIG.ancoragem;
 [['#tr-gym', A.academiaMes, '/mês'], ['#tr-creme', A.creme, ''], ['#tr-clin', A.clinica, '']].forEach(([sel, val, suf]) => {

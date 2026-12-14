@@ -191,7 +191,7 @@ const VIEWS = {
     return `<div class="eyebrow">Seus bônus</div><h2>Use hoje. Funciona <mark>na hora</mark>.</h2>
       ${Object.entries(BONUS).map(([k, b], i) => {
         const n = (b.items || b.table).length, feitos = Object.keys(map('eb_bonus')).filter(x => x.startsWith(k + '-')).length;
-        return `<a class="tile" href="#bonus/${k}"><span class="tile-img cover-${k}">${['📸', '🚶‍♀️', '👙'][i]}</span>
+        return `<a class="tile" href="#bonus/${k}"><span class="tile-img cover-${k}"><img src="/assets/img/capa-${k}-v2.webp" alt="" loading="lazy" onerror="this.remove()"></span>
           <div><small>BÔNUS ${i + 1}</small><b>${b.title}</b><p>${b.hook.split('. ')[0]}.</p>${b.items ? `<span class="tile-prog">${feitos}/${n} feitos</span>` : ''}</div></a>`;
       }).join('')}`;
   },
@@ -299,7 +299,7 @@ const cardMeu = id => { const o = infoDe(id); return `<a class="pcard" href="#${
   <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
 const cardBloq = id => { const o = infoDe(id); return `<a class="pcard" href="#oferta/${id}" data-prod="${id}"><span class="pc-img lk"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"><i>${IC.lock}</i></span>
   <div><span class="st lock">${IC.lock} BLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc"><b>${brl(precoDe(id)).replace('R$', 'R$ ')}</b> Ver detalhes ${IC.right}</span></div></a>`; };
-const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href="#bonus/${k}"><span class="pc-img cover-${k}"><i class="emo">${['📸', '🚶‍♀️', '👙'][i]}</i></span>
+const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href="#bonus/${k}"><span class="pc-img cover-${k}"><img src="/assets/img/capa-${k}-v2.webp" alt="" loading="lazy" onerror="this.remove()"></span>
   <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${b.title}</h3><p>${b.hook.split('. ')[0]}.</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
 
 /* ---------------- Chás (order bump) ---------------- */

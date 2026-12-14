@@ -7,6 +7,7 @@ Uso:
   python3 scripts/capa.py --solta acelerador=a.png --solta cha=c.png --font ...
 
 A grade tem 3 colunas x 2 linhas, na ordem: acelerador, lista, barriga / cha, combo.
+Bônus do ritual: --ordem pose,rua,certo (1 linha, 3 colunas).
 A arte vem SEM texto (ver docs/prompts-imagens.md); o título é desenhado aqui, com a fonte da marca.
 Fonte: https://fonts.google.com/specimen/Montserrat (peso 800)."""
 import argparse
@@ -22,11 +23,14 @@ TITULOS = {
     'barriga': ['Barriga', 'de Biquíni'],
     'cha': ['Chás Asiáticos', 'Shot Ativa Bumbum'],
     'combo': ['Combo Efeito', 'Biquíni Completo'],
+    'pose': ['Pose', 'de Biquíni'],
+    'rua': ['Bumbum', 'na Rua'],
+    'certo': ['Biquíni', 'Certo'],
 }
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _faixas(v, limiar):
+def _faixas_legado(v, limiar):
     out, ini = [], None
     for i, x in enumerate(v > limiar):
         if x and ini is None:
@@ -38,17 +42,30 @@ def _faixas(v, limiar):
     return out
 
 
-def recortar_grade(caminho):
-    """Acha os quadrados da grade pelo contraste com o fundo creme das bordas."""
+def _entre_faixas(v):
+    """Intervalos entre faixas separadoras (linhas/colunas de cor quase uniforme)."""
+    sep = v < 4
+    out, ini, i = [], 0, 0
+    while i < len(sep):
+        if sep[i]:
+            j = i
+            while j + 1 < len(sep) and sep[j + 1]:
+                j += 1
+            if j - i >= 3:
+                out.append((ini, i)); ini = j + 1
+            i = j
+        i += 1
+    out.append((ini, len(sep)))
+    return [(a, b) for a, b in out if b - a > 50]
+
+
+def recortar_grade(caminho, ordem=ORDEM):
+    """Acha os quadrados da grade pelas faixas separadoras (creme) entre eles."""
     im = Image.open(caminho).convert('RGB')
-    a = np.asarray(im).astype(int)
-    dif = np.abs(a - a[2, 2]).sum(2) > 40
-    cols, linhas = _faixas(dif.sum(0), 100), _faixas(dif.sum(1), 100)
-    tiles = []
-    for (y0, y1) in linhas:
-        for (x0, x1) in cols:
-            tiles.append(im.crop((x0, y0, x1 + 1, y1 + 1)))
-    return dict(zip(ORDEM, tiles))
+    a = np.asarray(im).astype(float)
+    linhas, cols = _entre_faixas(a.std(1).mean(1)), _entre_faixas(a.std(0).mean(1))
+    tiles = [im.crop((x0, y0, x1, y1)) for (y0, y1) in linhas for (x0, x1) in cols]
+    return dict(zip(ordem, tiles))
 
 
 def compor(arte, linhas, fonte, lado):
@@ -82,13 +99,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--grade')
     ap.add_argument('--solta', action='append', default=[], help='id=arquivo.png')
+    ap.add_argument('--ordem', default=','.join(ORDEM), help='ids da grade, em ordem de leitura (ex.: pose,rua,certo)')
     ap.add_argument('--font', required=True)
     ap.add_argument('--cakto-out', help='pasta para os JPG 1000x1000 da Cakto')
     ap.add_argument('--app-out', default=os.path.join(RAIZ, 'site', 'assets', 'img'))
     ap.add_argument('--versao', default='v2', help='sufixo do arquivo (muda o nome p/ furar o cache de 30 dias do nginx)')
     ap.add_argument('--limpas-out', help='pasta para guardar as artes sem título')
     a = ap.parse_args()
-    artes = recortar_grade(a.grade) if a.grade else {}
+    artes = recortar_grade(a.grade, a.ordem.split(',')) if a.grade else {}
     for s in a.solta:
         k, v = s.split('=', 1)
         artes[k] = Image.open(v)
