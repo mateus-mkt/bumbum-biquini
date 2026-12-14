@@ -4,6 +4,7 @@ import { SCREENS } from '/assets/js/quiz-data.js';
 
 const API = '/dash/api/';
 const DEMO = new URLSearchParams(location.search).has('demo');
+let TESTES = (() => { try { return localStorage.getItem('dash_testes') === '1'; } catch { return false; } })();   // botão "Testes": inclui os testes do dono
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,6 +46,7 @@ async function api(q, extra = {}) {
   u.searchParams.set('q', q);
   u.searchParams.set('de', $('#de').value);
   u.searchParams.set('ate', $('#ate').value);
+  if (TESTES) u.searchParams.set('testes', '1');
   Object.entries(extra).forEach(([k, v]) => u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' });
   if (r.status === 401) { location.replace('/dash/entrar/'); throw new Error('sessão expirada'); }
@@ -282,6 +284,17 @@ $('#busca').onsubmit = async e => {
   try { rCliente(await api('cliente', { email: $('#email').value.trim().toLowerCase() })); }
   catch (er) { $('#cliente').innerHTML = `<p class="muted">Erro: ${esc(er.message)}</p>`; }
 };
+function marcarTestes() {
+  $('#testes').classList.toggle('on', TESTES);
+  $('#testes').setAttribute('aria-pressed', String(TESTES));
+  $('#avisoTestes').hidden = !TESTES;
+}
+$('#testes').onclick = () => {
+  TESTES = !TESTES;
+  try { localStorage.setItem('dash_testes', TESTES ? '1' : '0'); } catch {}
+  marcarTestes(); carregar();
+};
+marcarTestes();
 periodo(6);
 carregar();
 

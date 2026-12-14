@@ -790,7 +790,7 @@ begin
   begin v_de := nullif(p->>'de', '')::date; exception when others then v_de := null; end;
   begin v_ate := nullif(p->>'ate', '')::date; exception when others then v_ate := null; end;
   if v_de is not null and v_ate is not null and v_ate - v_de > 400 then v_de := v_ate - 400; end if;
-  return jsonb_build_object('status', 200, 'body', eb.dash(v_q, v_de, v_ate, left(p->>'email', 120)));
+  return jsonb_build_object('status', 200, 'body', eb.dash(v_q, v_de, v_ate, left(p->>'email', 120), coalesce(p->>'testes', '') = '1'));
 end $$;
 
 -- ============================================================

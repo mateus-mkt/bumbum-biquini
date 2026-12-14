@@ -806,6 +806,10 @@ async function scenarioDash() {
   ok(rs.includes('Qual a sua idade?') && rs.includes('30 a 34 anos') && rs.includes('Compraram'), 'respostas do quiz com texto da pergunta e rótulo da opção');
   const ch = await p.textContent('#chatResumo') + await p.textContent('#chatEtapas');
   ok(ch.includes('Viram o downsell') && ch.includes('saíram aqui') && ch.includes('Card R$ 67'), 'chat do upsell/downsell no painel: funil e onde saem');
+  ok(await p.isHidden('#avisoTestes'), 'testes desligados por padrão');
+  await p.click('#testes'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#avisoTestes') && (await p.getAttribute('#testes', 'aria-pressed')) === 'true' && (await p.evaluate(() => localStorage.getItem('dash_testes'))) === '1', 'botão Testes liga o aviso e fica salvo');
+  await p.click('#testes'); await p.waitForTimeout(200);
   ok(!(await p.evaluate(() => (window.__eb_events || []).length)) && !(await p.evaluate(() => localStorage.getItem('eb_events'))), 'o painel não rastreia ninguém');
   ok(p.errors.length === 0, 'painel sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
   await p.context().close();

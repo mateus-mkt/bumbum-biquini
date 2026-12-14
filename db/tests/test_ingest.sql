@@ -82,6 +82,13 @@ update eb.config set valor = 'tok-dash' where chave = 'dash_token';
 -- 8) reembolso do front + pedido de e-mail de teste
 insert into r select 'refund', eb.ingest_cakto($j${"secret":"segredo-teste","event":"refund","data":{"id":"ord-0001","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refunded","paidAt":"2026-12-15T10:06:00-03:00","refundedAt":"2026-12-20T10:00:00-03:00","refund_reason":"não gostei"}}$j$::jsonb);
 insert into r select 'teste', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-9999","customer":{"email":"dono@teste.invalid"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47}}$j$::jsonb);
+-- teste do dono que passou pelo quiz (visitante ligado ao pedido de teste pelo sck) e um ?utm_source=teste sem compra
+insert into r select 'teste_site', eb.ingest_events($j${"events":[
+ {"event_id":"e-tst-1","name":"page_view","ts":1797264000000,"visitor_id":"vis-test-9998","page":"quiz","props":{}},
+ {"event_id":"e-tst-2","name":"quiz_start","ts":1797264001000,"visitor_id":"vis-test-9998","page":"quiz","props":{}},
+ {"event_id":"e-tst-3","name":"page_view","ts":1797264002000,"visitor_id":"vis-test-9997","page":"quiz","url":"https://escoladobumbum.com.br/?utm_source=teste","attribution":{"utm_source":"teste"},"props":{}}
+]}$j$::jsonb, '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+insert into r select 'teste2', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-9998","sck":"vis-test-9998","customer":{"email":"dono@teste.invalid"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","baseAmount":47,"amount":47.99,"paidAt":"2026-12-15T10:01:00-03:00"}}$j$::jsonb);
 
 -- 8b) resposta da Meta para um lote do site (ok e recusa)
 select eb.log_capi_lote('{"origem":"site","status":200,"resp":{"events_received":2,"fbtrace_id":"F1"},"eventos":[{"event_id":"e-pv-1","event_name":"PageView"},{"event_id":"e-cta-1","event_name":"InitiateCheckout"}]}');
@@ -180,6 +187,26 @@ begin
   assert (e->>'pararam_aqui')::int = 1, 'chat saiu na oferta ' || f->'etapas_chat';
   assert (f->'chat'->>'abriram')::int = 1 and (f->'chat'->>'viram_oferta')::int = 1, 'chat resumo ' || (f->'chat');
   raise notice 'PAINEL DO QUIZ OK';
+end $$;
+
+-- botão "Testes" do /dash: fora por padrão, dentro com testes = true; segmentos nunca têm teste
+do $$
+declare r0 jsonb := eb.dash('resumo', '2026-12-01', '2026-12-31', null);
+        r1 jsonb := eb.dash('resumo', '2026-12-01', '2026-12-31', null, true);
+        f0 jsonb := eb.dash('funil', '2026-12-01', '2026-12-31', null);
+        f1 jsonb := eb.dash('funil', '2026-12-01', '2026-12-31', null, true);
+        vis0 int; vis1 int;
+begin
+  assert (select count(*) from eb.v_visitantes_teste where visitor_id in ('vis-test-9998', 'vis-test-9997')) = 2, 'visitantes de teste';
+  assert (r1->>'pedidos_pagos')::int = (r0->>'pedidos_pagos')::int + 1, 'pedido de teste (ord-9998) só com testes ' || (r0->>'pedidos_pagos') || '/' || (r1->>'pedidos_pagos');
+  assert (r1->>'visitantes')::int = (r0->>'visitantes')::int + 2, 'visitantes de teste só com testes';
+  assert (r1->>'quiz_inicio')::int = (r0->>'quiz_inicio')::int + 1, 'quiz de teste só com testes';
+  select sum((x->>'visitas')::int) into vis0 from jsonb_array_elements(f0->'por'->'dia') x;
+  select sum((x->>'visitas')::int) into vis1 from jsonb_array_elements(f1->'por'->'dia') x;
+  assert vis1 = vis0 + 2, 'funil por dia com testes ' || vis0 || '/' || vis1;
+  assert not exists (select 1 from eb.seg_comprou_sem_upsell where order_id in ('ord-9998', 'ord-9999')), 'segmento sem teste';
+  assert (eb.dash_api('{"token":"tok-dash","q":"resumo","de":"2026-12-01","ate":"2026-12-31","testes":"1"}')->'body'->>'pedidos_pagos')::int = (r1->>'pedidos_pagos')::int, 'dash_api testes=1';
+  raise notice 'TESTES NO PAINEL OK';
 end $$;
 
 -- painel (002_dash.sql): cada consulta devolve JSON sem erro

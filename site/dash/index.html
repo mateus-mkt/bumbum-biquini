@@ -19,6 +19,7 @@
         <button type="button" data-dias="6" class="on">7 dias</button>
         <button type="button" data-dias="29">30 dias</button>
       </div>
+      <button type="button" id="testes" class="d-testes" aria-pressed="false" title="Incluir seus pedidos, visitas e quiz de teste">🧪 Testes</button>
       <label>de <input type="date" id="de"></label>
       <label>até <input type="date" id="ate"></label>
       <button type="submit" class="d-btn">Atualizar</button>
@@ -27,6 +28,7 @@
   </header>
 
   <main class="d-main">
+    <div id="avisoTestes" class="d-aviso meio" hidden>🧪 <b>Mostrando seus testes junto</b> com os dados reais (pedidos com e-mail de teste, visitas ligadas a eles e acessos com <code>?utm_source=teste</code>). Os segmentos de recuperação continuam sem testes. Desligue em "Testes" no topo.</div>
     <section id="saude" class="d-saude" aria-live="polite"></section>
 
     <section class="d-sec"><h2>Resumo</h2><div id="kpis" class="d-kpis"></div></section>

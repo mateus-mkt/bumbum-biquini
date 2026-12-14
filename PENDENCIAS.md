@@ -69,6 +69,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #54 | Funis e retenção da VSL por `utm_content` no PostHog | ✅ painel "Escola · Funil do quiz" (14/12) |
 | #55 | Retenção: **24 meses** para navegação/quiz sem compra nem contato (confirmado pelo dono em 14/12, na `legal/privacidade.html`). Falta a limpeza automática (hoje manual; primeiro vencimento em 12/2028) | 🟨 |
 | #56 | `eb-acesso` aceita só o e-mail e `eb-pix-info?v=` devolve o e-mail pelo `sck`: quem souber um e-mail/visitor_id lê dados da compra | 🟨 tratar à parte (risco de dados pessoais) |
+| #58 | `/dash` com botão **🧪 Testes** (inclui pedidos e visitas de teste; padrão = só dados reais) e histórico de 13/12 a 14/12 16:50 importado do PostHog para o banco | ✅ 14/12 (`docs/banco-eb.md`) |
 | #57 | Recuperação por segmento (`seg_*` com a dor do quiz) por WhatsApp/e-mail | ⬜ próxima sessão (falta número de WhatsApp) |
 
 ## Texto a validar

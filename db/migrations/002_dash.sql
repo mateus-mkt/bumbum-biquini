@@ -1,11 +1,23 @@
 -- ============================================================
 -- Painel /dash: UMA função, consultas fixas (o navegador nunca manda SQL).
--- eb.dash(q, de, ate, email) → jsonb. q: resumo | funil | respostas | receita | segmentos | cliente | alertas
--- Período em datas de São Paulo. Pedidos de teste (is_test) e robôs ficam de fora.
+-- eb.dash(q, de, ate, email, testes) → jsonb. q: resumo | funil | respostas | receita | segmentos | cliente | alertas
+-- Período em datas de São Paulo. Robôs ficam sempre de fora. Testes (pedidos is_test e os visitantes ligados a eles,
+-- e-mails de teste e ?utm_source=teste) ficam de fora, a não ser com testes = true (botão "Testes" do /dash).
+-- Os segmentos de recuperação nunca incluem testes.
 -- ============================================================
-create or replace function eb.dash(p_q text, p_de date, p_ate date, p_email text default null)
+-- visitantes de teste: ligados a pedido/abandono de teste, a contato com e-mail de teste ou que vieram com ?utm_source=teste
+create or replace view eb.v_visitantes_teste as
+select visitor_id from eb.orders where is_test and visitor_id is not null
+union select visitor_id from eb.checkout_abandonments where is_test and visitor_id is not null
+union select cv.visitor_id from eb.contact_visitors cv join eb.contacts c using (contact_id) where eb.is_test_email(c.email)
+union select visitor_id from eb.events
+      where visitor_id is not null and (lower(coalesce(utm_source, '')) = 'teste' or url ilike '%utm_source=teste%');
+
+drop function if exists eb.dash(text, date, date, text);
+create or replace function eb.dash(p_q text, p_de date, p_ate date, p_email text default null, p_testes boolean default false)
 returns jsonb language plpgsql stable as $$
 declare
+  vt text[] := case when p_testes then '{}'::text[] else array(select visitor_id from eb.v_visitantes_teste) end;
   de timestamptz := (coalesce(p_de, (now() at time zone 'America/Sao_Paulo')::date - 6)::timestamp) at time zone 'America/Sao_Paulo';
   ate timestamptz := ((coalesce(p_ate, (now() at time zone 'America/Sao_Paulo')::date) + 1)::timestamp) at time zone 'America/Sao_Paulo';
   r jsonb;
@@ -13,8 +25,8 @@ begin
   if p_q = 'resumo' then
     with ev as (
       select e.visitor_id, e.name, e.page, e.props from eb.events e
-      where e.ts >= de and e.ts < ate and not e.is_bot and e.visitor_id is not null),
-    pg as (select * from eb.orders where not is_test and status = 'paid' and coalesce(pago_em, criado_em) >= de and coalesce(pago_em, criado_em) < ate),
+      where e.ts >= de and e.ts < ate and not e.is_bot and e.visitor_id is not null and not (e.visitor_id = any(vt))),
+    pg as (select * from eb.orders where (p_testes or not is_test) and status = 'paid' and coalesce(pago_em, criado_em) >= de and coalesce(pago_em, criado_em) < ate),
     fr as (select distinct email from pg where produto = 'front' and email is not null)
     select jsonb_build_object(
       'periodo', jsonb_build_object('de', de, 'ate', ate),
@@ -26,11 +38,11 @@ begin
       'play_vsl2', (select count(distinct visitor_id) from ev where name = 'vsl_play' and props->>'vsl' = 'vsl2'),
       'pitch_vsl2', (select count(distinct visitor_id) from ev where name = 'vsl_pitch' and props->>'vsl' = 'vsl2'),
       'checkout_clique', (select count(distinct visitor_id) from ev where name in ('cta_click', 'exit_offer_click')),
-      'abandonos', (select count(*) from eb.checkout_abandonments where not is_test and criado_em >= de and criado_em < ate),
-      'pix_gerados', (select count(*) from eb.orders where not is_test and metodo = 'pix' and criado_em >= de and criado_em < ate),
-      'pix_pagos', (select count(*) from eb.orders where not is_test and metodo = 'pix' and status in ('paid', 'refunded', 'chargedback') and criado_em >= de and criado_em < ate),
-      'cartao_tentativas', (select count(*) from eb.orders where not is_test and metodo = 'credit_card' and criado_em >= de and criado_em < ate),
-      'cartao_recusados', (select count(*) from eb.orders where not is_test and metodo = 'credit_card' and status = 'refused' and criado_em >= de and criado_em < ate),
+      'abandonos', (select count(*) from eb.checkout_abandonments where (p_testes or not is_test) and criado_em >= de and criado_em < ate),
+      'pix_gerados', (select count(*) from eb.orders where (p_testes or not is_test) and metodo = 'pix' and criado_em >= de and criado_em < ate),
+      'pix_pagos', (select count(*) from eb.orders where (p_testes or not is_test) and metodo = 'pix' and status in ('paid', 'refunded', 'chargedback') and criado_em >= de and criado_em < ate),
+      'cartao_tentativas', (select count(*) from eb.orders where (p_testes or not is_test) and metodo = 'credit_card' and criado_em >= de and criado_em < ate),
+      'cartao_recusados', (select count(*) from eb.orders where (p_testes or not is_test) and metodo = 'credit_card' and status = 'refused' and criado_em >= de and criado_em < ate),
       'compradoras', (select count(*) from fr),
       'pedidos_pagos', (select count(*) from pg),
       'bruto', (select coalesce(sum(valor_venda), 0) from pg),
@@ -38,8 +50,8 @@ begin
       'bump', (select count(distinct email) from pg where produto = 'cha' and email in (select email from fr)),
       'upsell', (select count(distinct email) from pg where produto in ('acelerador', 'combo') and offer_type is distinct from 'downsell' and email in (select email from fr)),
       'downsell', (select count(distinct email) from pg where produto = 'acelerador' and (offer_type = 'downsell' or oferta_id = 'p6iomc3') and email in (select email from fr)),
-      'devolvidos', (select count(*) from eb.orders where not is_test and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
-      'devolvido_valor', (select coalesce(sum(valor_venda), 0) from eb.orders where not is_test and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
+      'devolvidos', (select count(*) from eb.orders where (p_testes or not is_test) and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
+      'devolvido_valor', (select coalesce(sum(valor_venda), 0) from eb.orders where (p_testes or not is_test) and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
       'saude', (select to_jsonb(s) from eb.v_saude s)
     ) into r;
 
@@ -49,10 +61,10 @@ begin
              coalesce(v.angle, e.angle) angle, coalesce(v.arm, e.arm) arm,
              coalesce(v.ft_content, v.lt_content, e.utm_content, '(sem utm)') criativo
       from eb.events e left join eb.visitors v using (visitor_id)
-      where e.ts >= de and e.ts < ate and not e.is_bot and e.visitor_id is not null),
+      where e.ts >= de and e.ts < ate and not e.is_bot and e.visitor_id is not null and not (e.visitor_id = any(vt))),
     vend as (
       select o.visitor_id, sum(o.valor_venda) bruto, bool_or(o.produto = 'front') front
-      from eb.orders o where not o.is_test and o.status = 'paid' and coalesce(o.pago_em, o.criado_em) >= de and coalesce(o.pago_em, o.criado_em) < ate
+      from eb.orders o where (p_testes or not o.is_test) and o.status = 'paid' and coalesce(o.pago_em, o.criado_em) >= de and coalesce(o.pago_em, o.criado_em) < ate
       group by 1),
     agg as (
       select g, chave,
@@ -81,7 +93,7 @@ begin
                 from (select e2.visitor_id, e2.props->>'id' id, (e2.props->>'step')::int step,
                         extract(epoch from (lead(e2.ts) over (partition by e2.visitor_id order by e2.ts) - e2.ts)) seg
                       from eb.events e2
-                      where e2.name = 'quiz_step_view' and e2.ts >= de and e2.ts < ate and not e2.is_bot and e2.visitor_id is not null) sv
+                      where e2.name = 'quiz_step_view' and e2.ts >= de and e2.ts < ate and not e2.is_bot and e2.visitor_id is not null and not (e2.visitor_id = any(vt))) sv
                 where sv.id is not null
                 group by sv.id) s),
       'abandono_quiz', (select jsonb_build_object(
@@ -126,7 +138,7 @@ begin
     -- cada opção de cada pergunta: quantas escolheram e quantas dessas chegaram à oferta, ao checkout e compraram o front
     with q as (
       select q.visitor_id, q.respostas, q.completou from eb.quiz q join eb.visitors v using (visitor_id)
-      where not v.is_bot and coalesce(q.iniciado_em, q.atualizado_em) >= de and coalesce(q.iniciado_em, q.atualizado_em) < ate),
+      where not v.is_bot and not (q.visitor_id = any(vt)) and coalesce(q.iniciado_em, q.atualizado_em) >= de and coalesce(q.iniciado_em, q.atualizado_em) < ate),
     resp as (
       select q.visitor_id, kv.key pergunta,
         case when jsonb_typeof(kv.value) = 'array' then a.v else kv.value #>> '{}' end opcao
@@ -136,7 +148,7 @@ begin
     alc as (
       select e.visitor_id, bool_or(e.name = 'offer_view') oferta, bool_or(e.name in ('cta_click', 'exit_offer_click')) checkout
       from eb.events e where e.visitor_id in (select visitor_id from q) and e.name in ('offer_view', 'cta_click', 'exit_offer_click') group by 1),
-    cmp as (select distinct visitor_id from eb.orders where not is_test and status = 'paid' and produto = 'front' and visitor_id in (select visitor_id from q)),
+    cmp as (select distinct visitor_id from eb.orders where (p_testes or not is_test) and status = 'paid' and produto = 'front' and visitor_id in (select visitor_id from q)),
     tot as (select pergunta, count(distinct visitor_id) n from resp group by 1)
     select jsonb_build_object(
       'respondentes', (select count(*) from q),
@@ -155,7 +167,7 @@ begin
 
   elsif p_q = 'receita' then
     with o as (select o.*, v.angle, v.arm from eb.orders o left join eb.visitors v using (visitor_id)
-               where not o.is_test and coalesce(o.pago_em, o.criado_em) >= de and coalesce(o.pago_em, o.criado_em) < ate)
+               where (p_testes or not o.is_test) and coalesce(o.pago_em, o.criado_em) >= de and coalesce(o.pago_em, o.criado_em) < ate)
     select jsonb_build_object(
       'dia', (select coalesce(jsonb_agg(x order by x->>'dia'), '[]') from (select jsonb_build_object('dia', (coalesce(pago_em, criado_em) at time zone 'America/Sao_Paulo')::date,
                 'pagos', count(*) filter (where status = 'paid'), 'bruto', coalesce(sum(valor_venda) filter (where status = 'paid'), 0),
@@ -192,7 +204,7 @@ begin
       'reembolsou', (select jsonb_build_object('total', count(*), 'linhas', coalesce(jsonb_agg(to_jsonb(s) - 'rn' order by s.reembolsado_em desc) filter (where rn <= 100), '[]'))
                        from (select *, row_number() over (order by reembolsado_em desc nulls last) rn from eb.seg_reembolsou) s),
       'dores', (select coalesce(jsonb_object_agg(coalesce(dor_principal, '(sem quiz)'), n), '{}') from (
-                  select dor_principal, count(*) n from eb.quiz where completou and completou_em >= de and completou_em < ate group by 1) d)
+                  select dor_principal, count(*) n from eb.quiz where completou and not (visitor_id = any(vt)) and completou_em >= de and completou_em < ate group by 1) d)
     ) into r;
 
   elsif p_q = 'cliente' then

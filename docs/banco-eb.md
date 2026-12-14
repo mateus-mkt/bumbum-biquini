@@ -57,7 +57,15 @@ Sem CPF e sem endereço (minimização, LGPD).
 **Valor do Purchase = valor pago sem a taxa do comprador** (decisão do dono): `amount − charged_fees` no webhook;
 na API de pedidos (que não traz `charged_fees`) `baseAmount − discount`.
 
-**Compras de teste:** e-mails que batem com `config.emails_teste` (hoje `%mateusferrao%`) viram `is_test` e ficam fora do painel e dos segmentos.
+**Compras de teste:** e-mails que batem com `config.emails_teste` (hoje `%mateusferrao%`) viram `is_test`. A view
+`v_visitantes_teste` junta os visitantes de teste: ligados a pedido ou abandono de teste, a contato com e-mail de teste ou que
+entraram com `?utm_source=teste`. O painel deixa tudo isso fora por padrão; o botão **🧪 Testes** do `/dash`
+(`eb.dash(..., p_testes => true)`, `?testes=1` na API) inclui. Os segmentos de recuperação (`seg_*`) nunca incluem testes.
+
+**Histórico anterior ao coletor (importado em 14/12):** o `/eb-collect` entrou no ar em 14/12 às 16:50. Os eventos de 13/12
+até esse horário existiam só no PostHog e foram copiados para `eb.events` pela própria `eb.ingest_events` (2.418 eventos,
+58 de robô; `funnel_version = 'posthog-import'`, `capi = false`: nada foi reenviado à Meta). O `event_id` é o mesmo do site,
+então reimportar não duplica. O workflow temporário da importação foi arquivado.
 
 ## Views
 

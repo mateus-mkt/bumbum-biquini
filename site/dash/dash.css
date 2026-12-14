@@ -14,6 +14,9 @@ body.dash { background: #F7F3EE; font-size: 14px; }
 .d-tabs { margin: 6px 0 10px; }
 .d-tabs button { border-color: var(--line); color: var(--ink-2); background: #fff; }
 .d-tabs button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.d-testes { font: 600 13px var(--font-b); border: 1px dashed rgba(255,255,255,.5); background: transparent; color: inherit; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.d-testes.on { background: var(--hl); border: 1px solid var(--hl); color: var(--navy); }
+#avisoTestes code { font-size: 12px; }
 .d-sair { color: #fff; opacity: .8; font-size: 13px; text-decoration: underline; }
 .d-sair:hover { opacity: 1; }
 .d-btn { font: 700 13px var(--font-b); background: var(--terra); color: #fff; border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
