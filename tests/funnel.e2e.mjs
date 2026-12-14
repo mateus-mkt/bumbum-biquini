@@ -411,7 +411,7 @@ async function scenarioPixChat() {
   await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 40000 });
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'downsell também fica no Pix (não cai no 1-clique/checkout da Cakto)');
   await btn('Quero o Prato Que Empina').click({ force: true });
-  await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
+  await p.waitForFunction(() => document.querySelectorAll('.pix-card .pix-qr svg').length >= 2, null, { timeout: 10000 });   // o cartão do upsell continua na conversa
   ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
   ok(p.url().includes('email=pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido');
