@@ -1,4 +1,4 @@
-# Tracking plan · Efeito Biquíni
+# Tracking plan · Escola
 
 Uma camada só: `track(nome, props, {eventId, only})` em `site/assets/js/track.js`.
 Cada evento sai **enriquecido** e vai em fan-out para todos os adapters em `site/assets/js/adapters/`.

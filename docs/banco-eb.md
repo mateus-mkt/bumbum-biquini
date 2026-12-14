@@ -1,4 +1,4 @@
-# Banco `eb` · fonte da verdade do Efeito Biquíni
+# Banco `eb` · fonte da verdade da Escola
 
 Postgres 17 no Easypanel, serviço **`sites/eb-db`** (sem porta pública; o n8n alcança por `sites_eb-db:5432`).
 Banco `eb`, usuário `eb`. A senha fica no Easypanel e na credencial do n8n **`Postgres · Efeito Biquíni`**: nunca no repo.
@@ -13,7 +13,7 @@ a base continua sua. É daqui que sai a recuperação por dor (próxima etapa).
 `db/migrations/001_eb.sql` (schema, funções, views, segmentos) e `002_dash.sql` (consultas do `/dash`).
 Ambas são **idempotentes**: rodar de novo só atualiza funções e views.
 
-Para aplicar: workflow do n8n **`EB · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os dois
+Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os dois
 arquivos do GitHub (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
 pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso a migração passa por
 `public.eb_exec(sql)` com o texto como parâmetro.
@@ -45,14 +45,14 @@ Sem CPF e sem endereço (minimização, LGPD).
 
 | função | chamada por | faz |
 |---|---|---|
-| `eb.ingest_events(lote, ip, ua)` | `EB · Coletor de eventos` | grava eventos, visitante, quiz; marca robô (faixas de IP da Meta, UA de robô/headless); devolve os eventos prontos para a CAPI (sem robô) |
-| `eb.ingest_cakto(corpo)` | `EB · Cakto → vendas + banco` | confere o secret; grava cru e normalizado; abandono com `sck`; devolve o que fazer (Purchase, e-mail de acesso) |
+| `eb.ingest_events(lote, ip, ua)` | `Escola · Coletor de eventos` | grava eventos, visitante, quiz; marca robô (faixas de IP da Meta, UA de robô/headless); devolve os eventos prontos para a CAPI (sem robô) |
+| `eb.ingest_cakto(corpo)` | `Escola · Cakto → vendas + banco` | confere o secret; grava cru e normalizado; abandono com `sck`; devolve o que fazer (Purchase, e-mail de acesso) |
 | `eb.ingest_order(pedido, evento, origem)` | as duas acima | upsert do pedido; Purchase e e-mail de acesso **1x por pedido** |
-| `eb.conciliar({results})` | `EB · Conciliação Cakto` (30 em 30 min) | importa o que o webhook perdeu e corrige status; alerta |
-| `eb.ingest_form(dados)` | `EB · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
-| `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `EB · Ações de venda`, coletor | resultado da Meta e do SES |
-| `eb.dash_api({token,q,de,ate,email})` | `EB · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil` com telas do quiz por id, onde param e tempo por tela, `respostas` com cada opção × oferta/checkout/compra, `receita`, `segmentos`, `cliente`, `alertas`) |
-| `eb.alerta(origem, tipo, detalhe, severidade)` | todos, inclusive `EB · Alertas de erro` | linha em `alerts` |
+| `eb.conciliar({results})` | `Escola · Conciliação Cakto` (30 em 30 min) | importa o que o webhook perdeu e corrige status; alerta |
+| `eb.ingest_form(dados)` | `Escola · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
+| `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `Escola · Ações de venda`, coletor | resultado da Meta e do SES |
+| `eb.dash_api({token,q,de,ate,email})` | `Escola · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil` com telas do quiz por id, onde param e tempo por tela, `respostas` com cada opção × oferta/checkout/compra, `receita`, `segmentos`, `cliente`, `alertas`) |
+| `eb.alerta(origem, tipo, detalhe, severidade)` | todos, inclusive `Escola · Alertas de erro` | linha em `alerts` |
 
 **Valor do Purchase = valor pago sem a taxa do comprador** (decisão do dono): `amount − charged_fees` no webhook;
 na API de pedidos (que não traz `charged_fees`) `baseAmount − discount`.

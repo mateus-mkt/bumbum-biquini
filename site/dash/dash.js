@@ -259,7 +259,7 @@ function rAlertas(a) {
 
 /* ---------- carga ---------- */
 async function carregar() {
-  const err = e => `<div class="d-aviso ruim">⛔ Não consegui ler o banco (${esc(e.message)}). Confira o serviço eb-db e o workflow "EB · Painel" no n8n.</div>`;
+  const err = e => `<div class="d-aviso ruim">⛔ Não consegui ler o banco (${esc(e.message)}). Confira o serviço eb-db e o workflow "Escola · Painel" no n8n.</div>`;
   $('#saude').innerHTML = '<div class="d-aviso">Carregando…</div>';
   const tarefas = [['resumo', rResumo], ['funil', rFunil], ['respostas', rRespostas], ['receita', rReceita], ['segmentos', rSegmentos], ['alertas', rAlertas]];
   const res = await Promise.allSettled(tarefas.map(([q]) => api(q)));

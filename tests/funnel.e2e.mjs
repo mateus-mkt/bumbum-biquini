@@ -1,4 +1,4 @@
-/* E2E do funil Efeito Biquíni (Playwright, viewport de celular).
+/* E2E do funil da Escola (Playwright, viewport de celular).
    Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
          SHOTS=./shots  → salva screenshot de cada página
    Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.

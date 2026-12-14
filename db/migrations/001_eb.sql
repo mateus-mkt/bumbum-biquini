@@ -1,5 +1,5 @@
 -- ============================================================
--- Efeito Biquíni · banco próprio (fonte da verdade do rastreamento)
+-- Escola · banco próprio (fonte da verdade do rastreamento)
 -- Postgres 17 no Easypanel (serviço sites/eb-db, banco "eb").
 -- Idempotente: pode rodar de novo sem perder dados.
 -- Regras de negócio da ingestão ficam AQUI (funções eb.ingest_*); o n8n só recebe, valida a

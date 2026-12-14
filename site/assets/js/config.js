@@ -127,7 +127,7 @@ export const CONFIG = {
     mode: 'live',          // 'mock' = nada externo carrega, tudo vai pro log/painel | 'live' = liga os destinos com ID (ligado em 13/12: Pixel + PostHog + n8n/CAPI)
     meta:    { pixelId: '29533713639628194' },       // Pixel do Efeito Biquíni (não validado no Gerenciador; a CAPI aceitou o ID+token em 13/12)
     gtm:     { id: '' },                             // PENDENTE #24
-    posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ Efeito Biquíni em 13/12; chave pública). Só envia com mode:'live'
+    posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ "Escola" em 14/12; chave pública). Só envia com mode:'live'
     clarity: { id: '' },                             // PENDENTE #26
     /* Utmify: a venda e as UTMs chegam pela integração nativa Cakto → Utmify (o nosso link do checkout já leva utm_*).
        O script de UTMs fica DESLIGADO de propósito: o próprio site já carrega as UTMs entre páginas (attribution.js) e o

@@ -1,4 +1,4 @@
-# Contratos n8n · Efeito Biquíni
+# Contratos n8n · Escola
 
 O site fala com o n8n por **4 webhooks** (URLs em `site/assets/js/config.js → CONFIG.n8n`).
 Vazio = não envia nada (hoje é assim: tudo vai só pro log local `eb_outbox`).
@@ -13,7 +13,7 @@ Vazio = não envia nada (hoje é assim: tudo vai só pro log local `eb_outbox`).
 
 ## 0. `n8n.collect` — coletor de todos os eventos (14/12, substitui o item 1)
 
-`POST https://n8n.automato.pro/webhook/eb-collect` (workflow `EB · Coletor de eventos`, `x8FQM0NSZjvfmW2V`), enviado pelo
+`POST https://n8n.automato.pro/webhook/eb-collect` (workflow `Escola · Coletor de eventos`, `x8FQM0NSZjvfmW2V`), enviado pelo
 `adapters/collector.js` em lote:
 
 ```json
@@ -152,7 +152,7 @@ O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` config
 
 O n8n precisa tratar os dois `tipo` (planilha/aba "Fichas"). O texto livre da ficha vai só pra cá: não vai pro PostHog/Meta.
 
-## 5c. Pix na tela do chat de upsell (14/12) — workflow `EB · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`, publicado)
+## 5c. Pix na tela do chat de upsell (14/12) — workflow `Escola · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`, publicado)
 
 O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago**. Quem pagou no **Pix** vê o QR Code no próprio chat; quem pagou no **cartão** segue o 1-clique da Cakto; PicPay/Pagaleve/Parcelamento Inteligente/dúvida vão pro checkout normal. O front **não tem boleto** (conferido em `paymentMethods` do produto). Qualquer falha cai no checkout normal.
 
@@ -165,7 +165,7 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
 - **Sem e-mail na URL (15/12):** a página de upsell aberta pela Cakto nem sempre traz `?email=`. O chat então chama `eb-pix-info?v=<visitor_id>`, recebe o e-mail da compra, guarda em `eb_email` e usa nos demais endpoints (evento `pix_chat_email_resolvido`). Valor inválido em `v` vira `sem-visitor` (resposta `{ok:false}`). Sem isso o chat caía no 1-clique da Cakto, cujo token é de uso único: o downsell ia parar no checkout comum.
 - **1-clique (cartão):** se a pessoa toca no botão da Cakto e volta pelo "Voltar" (página restaurada do cache), o botão fica em "processando"; o chat troca por um botão normal de checkout (evento `cakto_1click_voltou`).
 - **Risco aceito:** abrir o Pix do upsell, não pagar e depois pagar também o do downsell gera 2 vendas do mesmo produto (reembolsável).
-- **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Sob Medida**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `EB · Alertas` (`pix_cakto_recusou`).
+- **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Sob Medida**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `Escola · Alertas` (`pix_cakto_recusou`).
 - **Credencial da Cakto (15/12):** a credencial OAuth2 nativa do n8n **não funciona**: ela sempre manda `grant_type=client_credentials` e o endpoint `/public_api/token/` responde `unsupported_grant_type`. O nó `Token Cakto` pede o token com **Basic Auth** (credencial `Cakto API basic · Efeito Biquíni`: usuário = client_id, senha = client_secret), sem corpo; o nó seguinte usa `Authorization: Bearer <access_token>`. A chave da API precisa dos escopos **`read`, `write` e `payments`** (sem `write` a Cakto responde `insufficient_scope`). O Custom Auth do n8n também não serviu para este endpoint (`invalid_client`). O Pix criado vem com R$ 0,99 de taxa somada (R$ 67 → R$ 67,99).
 - **Cobrança:** `POST /public_api/payments/` (`paymentMethod:'pix'`, 1 item `offerId`, cliente com nome/e-mail/telefone da venda do front, IP e `sck`). **CPF não é enviado**: se a Cakto exigir, só um teste real mostra (aí o chat teria que pedir o CPF).
 - **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).
@@ -185,22 +185,22 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 
 ## Workflows no n8n (n8n.automato.pro) — estado em 14/12
 
-Todos com `errorWorkflow = EB · Alertas de erro`. Banco: credencial **`Postgres · Efeito Biquíni`** → `sites_eb-db` (ver `docs/banco-eb.md`).
+Todos com `errorWorkflow = Escola · Alertas de erro`. Banco: credencial **`Postgres · Efeito Biquíni`** → `sites_eb-db` (ver `docs/banco-eb.md`).
 
 | Workflow | Entrada | Faz |
 |---|---|---|
-| `EB · Coletor de eventos (site → banco + CAPI)` (`x8FQM0NSZjvfmW2V`) | POST `/webhook/eb-collect` | item 0 |
-| `EB · Cakto → vendas + banco` (`zUiaP3HvDh9MF2f5`) | POST `/webhook/eb-cakto` (webhook Cakto 94725) | **Ramo 1** (legado): normaliza e grava em `EB · Vendas` (data table lida por `eb-acesso`, `eb-recuperar` e Pix do chat). **Ramo 2**: `eb.ingest_cakto` grava cru + pedido completo + abandono com `visitor_id` + alertas e chama `EB · Ações de venda` |
-| `EB · Ações de venda (Purchase + acesso)` (`yRBUVlgG1bNrdKdz`) | sub-workflow | Purchase na CAPI com valor sem taxa e `event_id = purchase_<pedido>` → `eb.log_capi`; e-mail de acesso por AWS SES **1x por pedido** (falhou → `eb.acesso_falhou` libera o reenvio e alerta) |
-| `EB · Conciliação Cakto` (`H9QVtEsZF3bGL7DG`) | a cada 30 min (janela de 3 dias); manual = 90 dias | token Cakto → `orders` paginado → `eb.conciliar` → mesmas ações de venda para o que o webhook perdeu |
-| `EB · Painel (/dash → banco)` (`1ZoApmVXq3vZui0H`) | GET `/webhook/eb-dash` com header `X-Dash-Token` | `eb.dash_api`: só consultas fixas. Quem chama é o nginx do site (`/dash/api/`), nunca o navegador direto |
-| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | POST `/webhook/eb-form` | `EB · Formulários` + `eb.ingest_form` (ligado à pessoa por e-mail/visitor_id) |
-| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `?e=` ou `?t=` → `{ok, products, startedAt, nome}` (lê `EB · Vendas`) |
-| `EB · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=` | link do app por SES, 1 a cada 10 min |
-| `EB · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`) | `eb-pix-info` / `eb-pix-criar` / `eb-pix-status` | item 5c |
-| `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `EB · Alertas` |
-| `EB · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/*.sql` (ver `docs/banco-eb.md`) |
-| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado, despublicado em 14/12** |
+| `Escola · Coletor de eventos (site → banco + CAPI)` (`x8FQM0NSZjvfmW2V`) | POST `/webhook/eb-collect` | item 0 |
+| `Escola · Cakto → vendas + banco` (`zUiaP3HvDh9MF2f5`) | POST `/webhook/eb-cakto` (webhook Cakto 94725) | **Ramo 1** (legado): normaliza e grava em `Escola · Vendas` (data table lida por `eb-acesso`, `eb-recuperar` e Pix do chat). **Ramo 2**: `eb.ingest_cakto` grava cru + pedido completo + abandono com `visitor_id` + alertas e chama `Escola · Ações de venda` |
+| `Escola · Ações de venda (Purchase + acesso)` (`yRBUVlgG1bNrdKdz`) | sub-workflow | Purchase na CAPI com valor sem taxa e `event_id = purchase_<pedido>` → `eb.log_capi`; e-mail de acesso por AWS SES **1x por pedido** (falhou → `eb.acesso_falhou` libera o reenvio e alerta) |
+| `Escola · Conciliação Cakto` (`H9QVtEsZF3bGL7DG`) | a cada 30 min (janela de 3 dias); manual = 90 dias | token Cakto → `orders` paginado → `eb.conciliar` → mesmas ações de venda para o que o webhook perdeu |
+| `Escola · Painel (/dash → banco)` (`1ZoApmVXq3vZui0H`) | GET `/webhook/eb-dash` com header `X-Dash-Token` | `eb.dash_api`: só consultas fixas. Quem chama é o nginx do site (`/dash/api/`), nunca o navegador direto |
+| `Escola · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | POST `/webhook/eb-form` | `Escola · Formulários` + `eb.ingest_form` (ligado à pessoa por e-mail/visitor_id) |
+| `Escola · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `?e=` ou `?t=` → `{ok, products, startedAt, nome}` (lê `Escola · Vendas`) |
+| `Escola · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=` | link do app por SES, 1 a cada 10 min |
+| `Escola · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`) | `eb-pix-info` / `eb-pix-criar` / `eb-pix-status` | item 5c |
+| `Escola · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `Escola · Alertas` |
+| `Escola · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/*.sql` (ver `docs/banco-eb.md`) |
+| `Escola · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado, despublicado em 14/12** |
 
 **Eventos assinados no webhook 94725 (14/12):** `purchase_approved`, `purchase_refused`, `pix_gerado`, `pix_expirado`,
 `picpay_gerado`, `openfinance_nubank_gerado`, `refund`, `refund_requested`, `chargeback`, `dispute_defense_requested`,
