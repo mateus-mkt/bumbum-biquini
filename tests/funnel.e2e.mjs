@@ -396,7 +396,7 @@ async function scenarioPixChat() {
 /* App no computador (≥ 1024 px): menu lateral à esquerda, conteúdo largo em grade; no celular continua a barra de baixo */
 async function scenarioAppDesktop() {
   console.log('\n— Cenário 12: app responsivo no computador');
-  const entra = async (p) => { await p.goto(`${BASE}/app/`); await liberar(p, 'front'); await p.evaluate(() => { localStorage.setItem('eb_onb', JSON.stringify({ done: 1 })); localStorage.setItem('eb_welcome', '1'); }); await p.goto(`${BASE}/app/#hoje`); await p.waitForSelector('.hero', { timeout: 15000 }); };
+  const entra = async (p) => { await p.goto(`${BASE}/`); await p.evaluate(() => { localStorage.setItem('eb_onb', JSON.stringify({ done: 1 })); localStorage.setItem('eb_welcome', '1'); }); await p.goto(`${BASE}/app/?email=ok%40teste.com`); await p.waitForSelector('.hero', { timeout: 15000 }); };
   let p = await newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await entra(p);
   const tb = await p.locator('#tabbar').boundingBox();
