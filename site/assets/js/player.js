@@ -89,7 +89,7 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd }) {
     video.addEventListener('play', () => { state.playing = true; emit('vsl_play'); onPlay && onPlay(); });
     video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; emit('vsl_pause'); onPause && onPause(); });
     video.addEventListener('timeupdate', () => tick(video.currentTime, video.duration || v.mockSeconds));
-    video.addEventListener('ended', () => { emit('vsl_end'); onEnd && onEnd(); });
+    video.addEventListener('ended', () => { state.playing = false; emit('vsl_end'); onEnd && onEnd(); });
     if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit);
   }, 500);
   const destroy = () => { clearInterval(iv); try { const inst = (window.smartplayer && window.smartplayer.instances || []).find(i => i.instance && i.instance.id === `vid-${v.vturbId}`); const vd = inst && (inst.video || inst.instance.querySelector('video')); vd && vd.pause(); } catch (e) {} el.innerHTML = ''; };

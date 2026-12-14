@@ -71,10 +71,16 @@ function reveal(reason) {
 }
 reveal('load');
 
-/* VSL 2 (autoplay). Pitch e fim só viram evento. */
-const vsl = mountPlayer($('#pl'), 'vsl2', { label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)' });
+/* VSL 2 (autoplay). Pitch e fim só viram evento. Pausou ou acabou → os 60 s de "parado" recomeçam dali. */
+let exitCtl = null;
+const vsl = mountPlayer($('#pl'), 'vsl2', {
+  label: 'Mini VSL 2 · só a oferta (1–2 min, 9:16)',
+  onPause: () => exitCtl && exitCtl.restart(),
+  onEnd: () => exitCtl && exitCtl.restart(),
+});
 
-/* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou 60 s parado.
+/* pop-up de saída: só 50% (METADE), com vídeo. Só 2 gatilhos: clicar em voltar ou 60 s parado
+   (parado = sem interação E sem a VSL tocando: quem está assistindo não recebe o popup no meio do vídeo).
    "voltar" depois que o popup já apareceu → /saida (50%). Liga desde o carregamento. */
 const C = CONFIG.coupons.metade;
 let shown = false, popOpen = false, popPl = null;
@@ -100,9 +106,10 @@ const closePop = () => {
 $('#exit-x').onclick = closePop;
 $('#exit-no').onclick = closePop;
 $('#exit-yes').onclick = () => goCheckout('front', { coupon: C.code, source: 'popup_saida', eventName: 'exit_offer_click' });
-armExitIntent({
+exitCtl = armExitIntent({
   from: 'oferta',
   canFire: () => !popOpen,
+  isBusy: () => !!(vsl && vsl.state && vsl.state.playing),
   onSignal: kind => {
     if (kind === 'back' && shown) { location.href = decorate('/saida/'); return false; }   // já viu o 50% e ainda quer sair
     if (!popOpen) openExitPop(kind);
