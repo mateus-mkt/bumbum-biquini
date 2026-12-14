@@ -1,5 +1,8 @@
 /* Roteiro do chat de upsell (Acelerador Bumbum Cheio) e compra.
-   Fluxo: início → problema → apresenta → prova → oferta R$ 67 → (recusa) downsell R$ 33,50 → (recusa) app. */
+   Mesma construção de etapas do chat de referência (consciência → valor → jornada → oferta → downsell), com texto 100% nosso:
+   abertura (permanência) → meta → área → compromisso → parabéns + linha do tempo das 3 semanas → o problema (bumbum acordado e vazio)
+   → a solução → prova + selos → tudo que vem dentro (valor R$ 247) → promoção exclusiva R$ 67 → downsell 50% (R$ 33,50) → app logado.
+   Prova só com CONFIG.provas. Nada de escassez falsa: o app vende o Acelerador a R$ 67; só o R$ 33,50 existe apenas aqui. */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 import { decorate, store } from './attribution.js';
@@ -7,9 +10,11 @@ import { goCheckout, platform } from './checkout.js';
 import { approve, fireBrowserPurchases, lastMethod } from './purchase.js';
 import { brl } from './catalogo.js';
 import { createChat } from './chat.js';
+import { postJSON, outbox } from './outbox.js';
 
 const U = CONFIG.upsellChat;
 const PRODUTO = U.product;
+const VALOR_CHEIO = 247;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function emailDaUrl() {
@@ -24,7 +29,10 @@ export async function run({ list, actions, bar, nome }) {
   const email = emailDaUrl() || store.get('eb_email') || '';
   if (email) store.set('eb_email', email);
   const c = createChat({ list, actions, bar, speed });
-  const ofertaPreco = U.oferta.price, downPreco = U.downsell.price, cheio = CONFIG.products[PRODUTO].price;
+  const ofertaPreco = U.oferta.price, downPreco = U.downsell.price;
+  const desconto = VALOR_CHEIO - ofertaPreco, pct = Math.round((desconto / VALOR_CHEIO) * 100);
+  const v = {};                                              // respostas (viram texto nas mensagens seguintes)
+  const T = 11; c.setTotal(T); let etapa = 0; const passo = () => c.progress(++etapa);
   track('upsell_view', { product: PRODUTO, value: ofertaPreco, method_prev: lastMethod() });
 
   /* ---- compra: botão 1-clique da Cakto, com fallback pro checkout normal se o script não carregar em 5 s ---- */
@@ -53,77 +61,134 @@ export async function run({ list, actions, bar, nome }) {
       setTimeout(() => {
         if (customElements.get('cakto-upsell-accept')) return;
         track('cakto_upsell_fallback', { page: 'upsell_chat', kind });
-        const n = box.parentElement; if (n) { box.replaceWith(normal); }
+        if (box.parentElement) box.replaceWith(normal);
       }, 5000);
     });
   }
 
-  async function oferta(kind, cfg) {
+  async function oferta(kind, cfg, recusa) {
     const b = await comprar(kind, cfg);
-    const decl = { label: kind === 'upsell' ? 'Agora não' : 'Não, só quero meu acesso', id: 'decline', ghost: true };
-    const bt = document.createElement('button'); bt.className = 'opt ghost'; bt.textContent = decl.label;
+    const bt = document.createElement('button'); bt.className = 'opt ghost'; bt.textContent = recusa;
     return new Promise(res => {
-      bt.onclick = () => { c.clear(); c.me(decl.label); track(kind + '_decline', { product: PRODUTO, value: cfg.price }); res('decline'); };
+      bt.onclick = () => { c.clear(); c.me(recusa); track(kind + '_decline', { product: PRODUTO, value: cfg.price }); res('decline'); };
       c.setActions([b.cakto ? b.box : b.normal, bt]);
     });
   }
 
-  /* ---- 1. início ---- */
-  await c.say(`Oi, ${nome}! 🎉 Seu pedido do **Efeito Biquíni** foi confirmado.`);
-  await c.say('Antes de abrir o seu app, preciso te mostrar uma coisa. Leva 1 minutinho. Posso?');
-  await c.ask([{ label: 'Pode falar 👀', primary: true, id: 'ok' }], { stepName: 'inicio' });
+  /* ---- 0. abertura: gatilho de permanência ---- */
+  await c.say(`Oi, ${nome}! 🥰 Você está no lugar certo: **não feche esta tela ainda.**`);
+  await c.say('O seu acesso ao **Efeito Biquíni** está sendo preparado e fica pronto em instantes. Me responde estas **últimas perguntinhas** aqui embaixo (é bem rápido) pra finalizar a sua ficha, e **no final eu te mando o acesso!** ✅');
+  await c.ask([{ label: 'Bora! 💪', primary: true, id: 'ok' }], { stepName: 'abertura' }); passo();
 
-  /* ---- 2. problema ---- */
-  await c.say('Amanhã cedo, na cama, o seu bumbum vai **acordar** com o ritual de 7 minutos.');
-  await c.say('Mas quase ninguém te conta isso: músculo acordado sem comida certa vira músculo acordado… e **vazio**.');
-  await c.say('Me conta: quando você come mais pra “dar volume”, quem enche primeiro?');
-  const r = await c.ask([{ label: 'A barriga 😩', id: 'barriga' }, { label: 'Nem sei direito', id: 'nao_sei' }], { stepName: 'problema' });
-  await c.say(r === 'barriga' ? 'Era isso que eu imaginava. Acontece com quase todas.' : 'Sem problema, a maioria nunca ouviu isso mesmo.');
-  await c.say('**O ritual acorda. O prato enche.** Sem um, o outro não funciona inteiro.');
+  /* ---- 1. meta ---- */
+  await c.say('Show! Fecha o olho e se imagina daqui a **1 ano**. O que você mais quer ver no espelho?');
+  v.meta = await c.ask([
+    { label: 'O bumbum cheio, preenchendo a calça', id: 'o bumbum cheio, preenchendo a calça' },
+    { label: 'Um corpo que eu tenho orgulho de mostrar', id: 'um corpo que eu tenho orgulho de mostrar' },
+  ], { stepName: 'meta' }); passo();
 
-  /* ---- 3. apresenta ---- */
-  await c.say('Por isso criamos o **Acelerador Bumbum Cheio**:', { img: '/assets/img/capa-acelerador.webp', alt: 'Capa do Acelerador Bumbum Cheio' });
-  await c.say('✅ O que pôr no prato em cada refeição pra o bumbum encher **sem engordar a barriga**\n✅ Cardápio pronto de **21 dias**, o mesmo tempo do seu ritual\n✅ Lista de compras de supermercado comum. Nada de suplemento caro\n✅ Regra do prato pela mão: sem balança, sem contar caloria', { wait: 1800 });
-  await c.say('🎁 E só aqui no chat: as **10 receitas rápidas que enchem o bumbum** (crepioca de 3 minutos, panqueca de banana…).');
-  await c.say('Ele entra como uma **nova aba no seu app**, do lado do ritual.');
+  /* ---- 2. área ---- */
+  await c.say('O ritual de 7 minutos já cuida do bumbum 💪 Que **outra** área você quer transformar junto?');
+  v.area = await c.ask([
+    { label: 'Barriga', id: 'a barriga' },
+    { label: 'Corpo todo', id: 'o corpo todo' },
+    { label: 'Pernas', id: 'as pernas' },
+  ], { stepName: 'area' }); passo();
 
-  /* ---- 4. prova (só imagens reais de config.provas) ---- */
+  /* ---- 3. compromisso ---- */
+  await c.say('Agora me diz: **resultado rápido** que some em um mês… ou o corpo que **ainda tá aí daqui a seis meses**?');
+  v.comp = await c.ask([{ label: 'Quero que dure ✨', id: 'dura' }, { label: 'Só resultado rápido', id: 'rapido' }], { stepName: 'compromisso' }); passo();
+
+  /* ficha do chat: as 4 respostas viram dados da pessoa (n8n), junto com o e-mail da compra */
+  { const f = { tipo: 'chat_upsell', email, nome, meta: v.meta, area: v.area, compromisso: v.comp, at: new Date().toISOString() }; outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f); }
+
+  /* ---- 4. parabéns + linha do tempo das 3 semanas ---- */
+  await c.say(`Antes de qualquer coisa, ${nome}: **parabéns**. Você fez hoje o que a maioria deixa pra uma segunda-feira que nunca chega.`);
+  await c.say('E você não comprou mais um treino salvo no celular que nunca sai do lugar. Você comprou **21 dias guiados**, de 7 minutos, ainda na cama, com a voz e o vídeo te levando movimento por movimento.');
+  await c.say('Olha o que vem pela frente 👇', { wait: 900 });
+  await c.say('**Semana 1 · Acordar:** no dia seguinte você sente o bumbum trabalhando, aquele músculo que ficava dormindo. É o primeiro sinal.', { wait: 1500 });
+  await c.say('**Semana 2 · Segurar:** o ritual que parecia estranho no dia 1 fica leve. Você pega o ritmo e se pega olhando de lado no espelho.', { wait: 1500 });
+  await c.say('**Semana 3 · Encher:** no fim dos 21 dias, a calça começa a marcar diferente. É o primeiro degrau 😏', { wait: 1500 });
+  await c.ask([{ label: 'Quero muito isso 😍', primary: true, id: 'ok' }], { stepName: 'diagnostico' }); passo();
+
+  /* ---- 5. o problema: bumbum acordado e vazio ---- */
+  await c.say(`Mas deixa eu te contar uma coisa que quase ninguém fala, ${nome}. É importante.`);
+  await c.say('O ritual **acorda** o bumbum. Só que o que faz ele **encher** é o que está no seu prato.');
+  await c.say('E aí vem a armadilha: sem saber o que comer, a pessoa come mais pra “dar volume”… e quem enche é a **barriga**. O bumbum fica acordado, mas **vazio**, e no dia 22, quando o desafio acaba, o corpo devagarinho **volta pro lugar de antes**.', { wait: 2400 });
+  await c.say('Me fala uma coisa: já te aconteceu de começar super bem e parar quando o programa acabou?');
+  v.recaida = await c.ask([
+    { label: 'Já, mais de uma vez 😔', id: 'ja' },
+    { label: 'Ainda não, e não quero que aconteça', id: 'nao' },
+  ], { stepName: 'problema' }); passo();
+  { const f = { tipo: 'chat_upsell', email, nome, recaida: v.recaida, at: new Date().toISOString() }; outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f); }
+
+  /* ---- 6. a solução ---- */
+  await c.say(v.recaida === 'ja'
+    ? 'Então você sabe do que eu tô falando. E foi **exatamente** pra isso que eu criei o **Acelerador Bumbum Cheio**.'
+    : 'E não vai acontecer. Foi **exatamente** pra isso que eu criei o **Acelerador Bumbum Cheio**.');
+  await c.say('Presta atenção na diferença: o ritual te dá o **treino**. O Acelerador te dá o **prato**: o que comer em cada refeição pra o bumbum encher **sem engordar a barriga**, sem balança e sem contar caloria.', { wait: 2400 });
+  await c.say('**O ritual acorda. O prato enche.** Juntos, um sustenta o outro, e o resultado fica.');
+  await c.ask([{ label: 'Quero ver isso acontecer 👀', primary: true, id: 'ok' }], { stepName: 'o_programa' }); passo();
+
+  /* ---- 7. prova + selos (jornada) ---- */
+  await c.say('E você não faz no escuro: o app marca cada dia que você conclui e vai liberando os **selos de 3, 7, 14 e 21 dias**. Quando bate o “hoje não”, é a sua sequência que te levanta.', { wait: 2400 });
   if ((CONFIG.provas || []).length) {
-    await c.say('Olha quem já começou:');
+    await c.say('Olha quem já começou 👇', { wait: 900 });
     await c.carousel(CONFIG.provas.slice(0, 6), 'Resultados de alunas do ritual. Cada corpo responde no seu tempo.');
   }
+  await c.say(`Os selos vão caindo sem você perceber e o ritual vira **rotina**. Daqui a um ano é **você** na foto, de frente, sem procurar ângulo, com ${v.meta}.`, { wait: 2000 });
+  await c.ask([{ label: 'E o que vem dentro? 🎁', primary: true, id: 'ok' }], { stepName: 'prova' }); passo();
 
-  /* ---- 5. oferta ---- */
-  await c.say(`Normalmente o Acelerador custa ${brl(cheio)}. Pra quem acabou de entrar, liberei uma condição só nesta tela:`);
+  /* ---- 8. tudo que vem dentro (percepção de valor) ---- */
+  await c.say('Olha tudo o que vem dentro do **Acelerador Bumbum Cheio** 👇', { wait: 1000 });
+  await c.say('🍽️ **Regra do prato pela mão**: o que pôr em cada refeição pra o bumbum encher **sem engordar a barriga**. Sem balança, sem contar caloria.', { wait: 1500 });
+  await c.say('📅 **Cardápio pronto de 21 dias**: 84 refeições (café, almoço, lanche e jantar), o mesmo tempo do seu ritual. É só seguir.', { wait: 1500 });
+  await c.say('🛒 **Lista de compras da semana**, de supermercado comum. Nada de suplemento caro.', { wait: 1300 });
+  await c.say('⚖️ **As 3 leis do prato**: proteína em toda refeição, carboidrato de dia e o que cortar porque vai direto pra barriga.', { wait: 1500 });
+  await c.say('🔁 **Tabela de trocas**: não tem um ingrediente? Troca por outro e o cardápio continua valendo.', { wait: 1300 });
+  await c.say('🎁 **Presente só aqui no chat:** as **10 receitas rápidas que enchem o bumbum** (crepioca de 3 minutos, panqueca de banana, estrogonofe sem creme de leite…).', { wait: 1700 });
+  await c.say(`E tudo isso entra como uma **nova aba no seu app**, do lado do ritual. Como você quer transformar ${v.area} junto com o bumbum, o cardápio já foi pensado pra isso.`, { wait: 1800 });
+  await c.ask([{ label: 'AGORA sim, quanto custa? 🚀', primary: true, id: 'ok' }], { stepName: 'beneficios' }); passo();
+
+  /* ---- 9. oferta: valor R$ 247 → promoção exclusiva R$ 67 ---- */
+  await c.say(`Faz a conta comigo: o Acelerador completo, com o cardápio, a lista, as leis, as trocas e o presente das receitas, vale **${brl(VALOR_CHEIO)}**.`, { wait: 1800 });
+  await c.say('Mas eu não quero te ver fazer 21 dias lindos e depois voltar pro começo. Isso é ruim pra você, e pra mim também, que quero aluna com resultado, não aluna frustrada.', { wait: 2000 });
+  await c.say(`Então aqui vai um **bônus exclusivo**: como você **acabou de entrar** no Efeito Biquíni, liberei uma promoção só aqui neste chat: **${brl(ofertaPreco)}**, **uma vez só**. Sem mensalidade, sem renovação.`, { wait: 2200 });
+  await c.say(`São **${brl(desconto)} de desconto**, ${pct}% a menos.`, { wait: 900 });
+  await c.say(`E o plano sai do que **você** respondeu: “${v.meta}”, somando **${v.area}**. ${v.comp === 'rapido' ? 'Você quer resultado **rápido**: ele começa rápido.' : 'Você me disse que quer que **dure**: o prato certo é o que faz durar.'}`, { wait: 2200 });
+  await c.say(`Faz o ritual e segue o prato: no fim dos 21 dias a calça marca diferente. Isso **precisa** acontecer com você. E se em **${U.garantiaDias} dias** achar que não é pra você, chama o suporte no WhatsApp e pede o dinheiro de volta. **O risco é todo meu.**`, { wait: 2400 });
   await c.say('', {
     card: true,
-    html: `<div class="oferta-card"><small>SÓ AGORA · NESTE CHAT</small><p>De <s>${brl(cheio)}</s> por apenas</p><span class="big">${brl(ofertaPreco)}</span><p class="inst">pagamento único · entra no seu app na hora</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias: se não gostar, devolvemos tudo.</p></div>`,
+    html: `<div class="oferta-card"><small>PROMOÇÃO EXCLUSIVA · SÓ NESTE CHAT</small><p>De <s>${brl(VALOR_CHEIO)}</s> por apenas</p><span class="big">${brl(ofertaPreco)}</span><p class="inst">pagamento único · entra no seu app na hora</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias: se não gostar, devolvemos tudo.</p></div>`,
     wait: 1200,
   });
-  c.progress(9);
-  let r2 = await oferta('upsell', U.oferta);
+  passo();
+  let r = await oferta('upsell', U.oferta, 'Agora não');
 
-  /* ---- 6. downsell 50% ---- */
-  if (r2 === 'decline') {
+  /* ---- 10. downsell 50% ---- */
+  if (r === 'decline') {
     track('downsell_view', { product: PRODUTO, value: downPreco });
-    await c.say('Espera, ' + nome + '. Antes de você ir…');
-    await c.say(`Não quero que o seu bumbum acorde e fique sem o prato certo. Então liberei **50% de desconto**, só agora.`);
+    await c.say(`Espera, ${nome}. Não fecha ainda. 🥺`);
+    await c.say(`Eu reli o que você me respondeu: “${v.meta}”. E eu não quero que o preço seja o motivo de você ver o bumbum acordado e **vazio**, e o corpo voltar pro lugar de antes.`, { wait: 2400 });
+    await c.say(`Então vou fazer uma coisa que eu **nunca** fiz: só nesta tela, o **Acelerador completo** por **${brl(downPreco)}**. Uma vez só. É **50% de desconto**.`, { wait: 2000 });
+    await c.say('Mesmo cardápio de 21 dias, mesma lista, mesmas 10 receitas, mesma garantia. **Só o preço mudou**, por você.', { wait: 1800 });
+    await c.say(`Mas é **agora ou nunca**: o valor de ${brl(downPreco)} não existe em nenhum outro lugar. Se você fechar esta tela, ele **some pra sempre** 👇`, { wait: 1800 });
     await c.say('', {
       card: true,
       html: `<div class="oferta-card"><small>ÚLTIMA CHANCE · 50% OFF</small><p>De <s>${brl(ofertaPreco)}</s> por apenas</p><span class="big">${brl(downPreco)}</span><p class="inst">mesmo Acelerador, mesmas 10 receitas de presente</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias.</p></div>`,
-      wait: 1200,
+      wait: 1000,
     });
-    c.progress(10);
-    r2 = await oferta('downsell', U.downsell);
+    passo();
+    r = await oferta('downsell', U.downsell, 'Não, só quero meu acesso');
   }
 
-  /* ---- 7. recusou tudo → app ---- */
-  await c.say('Tudo bem, sem pressão! 💛 O seu acesso ao **Efeito Biquíni** está pronto.');
-  await c.say('Amanhã cedo, na cama: ritual de 7 minutos. A gente se vê lá. O Acelerador continua disponível dentro do app, no preço normal.');
-  c.progress(11);
+  /* ---- 11. recusou tudo → app (já logado com o e-mail da compra) ---- */
+  await c.say(`Tudo bem, ${nome}. Sem pressão. 🥰`);
+  await c.say('O seu **Efeito Biquíni** já está garantido no app. É só clicar no botão abaixo pra entrar 👇 Amanhã cedo, na cama: ritual de 7 minutos.', { wait: 1800 });
+  c.progress(T);
   const go = document.createElement('a');
-  go.className = 'opt primary opt-link'; go.textContent = 'Acessar meu app';
+  go.className = 'opt primary opt-link'; go.textContent = '📱 Acessar meu app';
   go.href = decorate(U.next + (email ? (U.next.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(email) : ''));
-  go.onclick = () => track('upsell_to_app', {});
+  go.onclick = () => track('upsell_to_app', { logged: !!email });
   c.setActions([go]);
 }

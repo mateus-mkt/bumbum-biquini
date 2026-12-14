@@ -19,6 +19,7 @@ import { provasStrip } from './provas.js';
 import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
 import { openRitual } from './ritual-player.js';
 import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
+import { fichaCard, bindFicha } from './ficha.js';
 import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia } from './catalogo.js';
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as AC from './produtos/acelerador.js';
@@ -118,6 +119,7 @@ const VIEWS = {
         <a class="hero-link" href="#treinos">Ver todos os treinos</a>
       </section>
       ${jornadaCard(seq)}
+      ${fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
       ${feedProdutos()}
@@ -575,6 +577,7 @@ function bind(v) {
     try { const q = JSON.parse(localStorage.getItem('eb_quiz') || 'null') || { nome: '', r: {} }; q.nome = n; localStorage.setItem('eb_quiz', JSON.stringify(q)); } catch (e) { /* ok */ }
     track('profile_save', {}); toast('Pronto! Nome atualizado.'); setTimeout(() => location.reload(), 700);
   });
+  bindFicha(v);
   bindCheckin(v);
 }
 

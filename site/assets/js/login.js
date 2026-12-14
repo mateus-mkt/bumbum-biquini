@@ -13,7 +13,7 @@ export function showLogin(access = {}) {
   const hasMail = e.email && !/[\[\]]/.test(e.email);
   const aviso = access.source === 'recusado' ? 'Não encontramos uma compra ativa para esse e-mail (ou ela foi reembolsada). Confira o e-mail usado na compra.'
     : access.source === 'erro' ? 'Não consegui confirmar agora. Tente de novo em instantes.' : '';
-  const q = new URLSearchParams(location.search).get('email') || '';
+  const q = new URLSearchParams(location.search).get('email') || sessionStorage.getItem('eb_prefill') || '';
   $('#view').innerHTML = `
     <section class="login" id="login"><div class="login-card">
       <span class="login-app"><img src="/assets/img/icon-192.png" alt="" width="72" height="72"></span>

@@ -102,8 +102,13 @@ export async function syncAccess({ force = false } = {}) {
   const t = url.searchParams.get('t') || store.get('eb_token');
   const s = session();
   let res = { ok: hasAny() && !!s, source: s ? 'sessao' : 'none' };
+  const qe = (url.searchParams.get('email') || url.searchParams.get('e') || '').trim().toLowerCase();
   try {
-    if (url.searchParams.get('t') || (!s && t)) {
+    if (!s && qe && EMAIL_RE.test(qe) && !url.searchParams.get('t')) {
+      // link do chat de upsell / obrigado: entra direto com o e-mail da compra (o n8n confere se a compra existe)
+      const r = await loginEmail(qe);
+      if (r.ok) res = { ok: true, source: 'email_link' };
+    } else if (url.searchParams.get('t') || (!s && t)) {
       // link antigo do e-mail da compra
       if (CONFIG.n8n.acesso) {
         const j = await get('t=' + encodeURIComponent(t));
@@ -122,6 +127,7 @@ export async function syncAccess({ force = false } = {}) {
       else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
     }
   } catch (e) { if (!res.ok) res = { ok: hasAny(), source: 'erro' }; }   // sem rede: mantém o que o aparelho já tem
-  if (url.searchParams.has('t')) { url.searchParams.delete('t'); history.replaceState(null, '', url.pathname + url.search + url.hash); }
+  if (qe) sessionStorage.setItem('eb_prefill', qe);   // se não entrou, o login já vem com o e-mail preenchido
+  if (['t', 'email', 'e'].some(k => url.searchParams.has(k))) { ['t', 'email', 'e'].forEach(k => url.searchParams.delete(k)); history.replaceState(null, '', url.pathname + url.search + url.hash); }
   return res;
 }

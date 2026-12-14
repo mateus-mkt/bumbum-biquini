@@ -8,8 +8,8 @@ Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e 
 | `/oferta/` | Resultado + mini VSL 2 + página de vendas (aberta de cara; vídeo com autoplay) |
 | `/saida/` | Oferta de saída 50% (cupom METADE, 24 h). Na oferta, popup 50% com vídeo ao clicar em voltar ou ficar 60 s parado; `?exit=1` abre direto |
 | `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |
-| `/upsell/`, `/downsell/`, `/obrigado/` | Pós-venda |
-| `/app/` | App PWA: ritual guiado por voz (7 min), jornada 21 dias com check-ins, bônus, aba Prato (Acelerador/Lista), aba Barriga (14 dias), ofertas in-app. Acesso por `?t=TOKEN` (#36) |
+| `/upsell/`, `/obrigado/` | Pós-venda. `/upsell/` é um chat estilo WhatsApp (Acelerador R$ 67 → R$ 33,50 → app logado). `/downsell/` redireciona pro chat |
+| `/app/` | App PWA no modelo do app irmão: abas Home · Treinos · Protocolos · Perfil (+ Ofertas se houver itens), ritual guiado por voz (7 min), jornada de 21 dias, conquistas/sequência/escudos, ficha de garantia, catálogo com combo R$ 97 e bump dos Chás. Login só com e-mail da compra (#36, #45) |
 
 ## Rodar local
 ```bash

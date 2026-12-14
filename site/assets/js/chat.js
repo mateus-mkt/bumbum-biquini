@@ -23,14 +23,14 @@ export function createChat({ list, actions, bar, avatar = '/assets/img/icon-192.
     const first = !lastBot;
     const body = (opts.img ? `<img class="pic" src="${esc(opts.img)}" alt="${esc(opts.alt || '')}">` : '') + (opts.html || (text ? `<p>${esc(text).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''));
     row('bot-row' + (first ? '' : ' cont'), `<span class="av">${first ? `<img src="${avatar}" alt="">` : ''}</span><div class="bubble${first ? ' first' : ''}${opts.card ? ' card' : ''}">${body}</div>`);
-    lastBot = true; progress();
+    lastBot = true;
   }
 
   /* carrossel de imagens (provas) */
   async function carousel(imgs, legenda) {
     await typing(900);
     row('bot-row cont', `<span class="av"></span><div class="bubble wide"><div class="car">${imgs.map(i => `<img src="${esc(i.img)}" alt="${esc(i.alt || '')}" loading="lazy">`).join('')}</div>${legenda ? `<p class="cap">${esc(legenda)}</p>` : ''}</div>`);
-    lastBot = true; progress();
+    lastBot = true;
   }
 
   /* resposta da pessoa */
