@@ -396,7 +396,7 @@ async function scenarioPixChat() {
   await p.context().close();
 
   /* A Cakto abre o upsell SEM e-mail na URL: o chat acha a compra pelo visitor_id (n8n devolve o e-mail) — bug do teste real */
-  const comVid = async vid => { const q = await newPage(); await q.goto(`${BASE}/`); await q.evaluate(v => { localStorage.removeItem('eb_email'); localStorage.setItem('eb_vid', v); }, vid); return q; };
+  const comVid = async vid => { const q = await newPage(); await q.goto(`${BASE}/`); await q.evaluate(v => { localStorage.removeItem('eb_email'); localStorage.setItem('eb_vid', v); document.cookie = 'eb_vid=' + v + '; path=/'; }, vid); return q; };
   globalThis.__pixPolls = 0; globalThis.__soDownsellPaga = true;
   p = await comVid('vid-pix-teste');
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
