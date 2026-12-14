@@ -20,6 +20,11 @@
       <div class="ck-total"><span>Total</span><b id="ptotal">R$37</b></div>
       <p class="small green hidden" id="pcoupon"></p>
     </div>
+    <label class="card bump hidden" id="bump-box" style="display:block;border:2px dashed var(--terra);cursor:pointer">
+      <input type="checkbox" id="bump" style="width:20px;height:20px;vertical-align:middle;margin-right:8px">
+      <b>Sim! Quero adicionar os Chás Asiáticos · Shot Ativa Bumbum</b> por apenas <b id="bump-price">R$14,90</b>
+      <p class="small muted" style="margin:6px 0 0 30px">7 chás, agenda da semana e plano de 21 dias. Liberado no app na hora.</p>
+    </label>
     <div class="card form">
       <label>Nome<input id="c-name" value="Cliente Teste"></label>
       <label>E-mail<input id="c-email" value="teste@exemplo.com"></label>
@@ -62,6 +67,17 @@
     if (coupon) { $('#pcoupon').textContent = `Cupom ${coupon} aplicado`; $('#pcoupon').classList.remove('hidden'); }
     track('checkout_view', { product, value, coupon, from });
 
+    /* ORDER BUMP: só no front. Na Cakto real é configurado no painel (produto Chás como order bump do front). */
+    const bumpOn = () => product === 'front' && $('#bump').checked;
+    if (product === 'front') {
+      $('#bump-box').classList.remove('hidden');
+      $('#bump-price').textContent = brl(finalPrice('cha', ''));
+      $('#bump').addEventListener('change', () => {
+        $('#ptotal').textContent = brl(value + (bumpOn() ? finalPrice('cha', '') : 0));
+        track('order_bump_toggle', { product: 'cha', on: bumpOn() });
+      });
+      if (q.get('bump') === '1') { $('#bump').checked = true; $('#bump').dispatchEvent(new Event('change')); }
+    }
     const customer = () => ({ name: $('#c-name').value, email: $('#c-email').value, phone: '55' + $('#c-phone').value.replace(/\D/g, '') });
     const base = { product, value, coupon };
     let paid = false;
@@ -76,11 +92,12 @@
       return false;
     });
 
-    const NEXT = { front: '/upsell/', acelerador: '/obrigado/', lista: '/obrigado/', barriga: '/app/' };
+    const NEXT = { front: '/upsell/', acelerador: '/obrigado/', lista: '/obrigado/', barriga: '/app/', cha: '/app/', combo: '/app/' };
     const done = method => {
       paid = true;
       disarmBackRedirect();
       approve({ ...base, method, customer: customer() });
+      if (bumpOn()) approve({ product: 'cha', value: finalPrice('cha', ''), coupon: '', method, customer: customer() });   // bump = pedido separado na Cakto
       location.href = decorate(fromApp ? '/app/' : NEXT[product], { pm: method });
     };
     const say = t => { $('#msg').textContent = t; };

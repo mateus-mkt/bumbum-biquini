@@ -56,6 +56,7 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
       <button class="rp-x" aria-label="Fechar">✕</button>
       <div class="rp-prog"><i></i></div>
       <span class="rp-left">${fmt(TOTAL)}</span>
+      <span class="rp-pct">0%</span>
     </div>
     <div class="rp-stage"><div class="rp-art"></div><div class="rp-phase"></div></div>
     <div class="rp-info">
@@ -139,6 +140,7 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     const tot = elapsedTotal();
     q('.rp-prog i').style.width = Math.min(100, (tot / TOTAL) * 100) + '%';
     q('.rp-left').textContent = fmt(Math.max(0, TOTAL - tot));
+    q('.rp-pct').textContent = Math.min(100, Math.round((tot / TOTAL) * 100)) + '%';
     if (phase === 'work') {
       const r = RITUAL[i].ritmo(sem);
       beatT += dt;
@@ -164,7 +166,7 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
   function prev() { if (t > 2 || i === 0) enter('prep'); else { i--; enter('prep'); } }
 
   let last = performance.now();
-  const iv = setInterval(() => { const now = performance.now(); tick(((now - last) / 1000) * SPEED); last = now; }, 100);
+  let iv = null;
 
   function finish() {
     done = true; clearInterval(iv);
@@ -183,7 +185,21 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     if (!completed) { try { audio && audio.close(); } catch (e) { /* ok */ } track('ritual_abandon', { step: RITUAL[i].id, n: i + 1, day }); onClose && onClose(); }
   }
 
-  q('.rp-x').onclick = () => close(false);
+  /* confirmação ao sair (modelo do app irmão): "Tem certeza que quer sair? O dia não conta como concluído." */
+  let inIntro = false;
+  const confirmExit = () => {
+    if (done) return;
+    const was = paused;
+    if (!inIntro && !was) q('.rp-play').click();
+    const o = document.createElement('div');
+    o.className = 'rp-confirm';
+    o.innerHTML = `<div><p>Tem certeza que quer sair? O dia não conta como concluído.</p>
+      <button class="sair" data-leave>Sair</button><button class="cont" data-stay>Continuar</button></div>`;
+    el.appendChild(o);
+    o.querySelector('[data-stay]').onclick = () => { o.remove(); if (!inIntro && !was) q('.rp-play').click(); track('ritual_exit_cancel', { step: RITUAL[i].id }); };
+    o.querySelector('[data-leave]').onclick = () => { o.remove(); close(false); };
+  };
+  q('.rp-x').onclick = confirmExit;
   q('.rp-next').onclick = () => next(false);
   q('.rp-prev').onclick = prev;
   q('.rp-play').onclick = () => {
@@ -200,9 +216,26 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !done) wake(); });
 
-  wake();
-  if (!muted && SPEED === 1) warm();
-  enter('prep');
+  /* tela de abertura: lista dos movimentos; o ritual só começa no toque (também libera áudio no iPhone) */
+  const startReal = () => {
+    wake();
+    if (!muted && SPEED === 1) warm();
+    enter('prep');
+  };
+  const intro = document.createElement('div');
+  intro.className = 'rp-intro';
+  inIntro = true;
+  intro.innerHTML = `<div class="pi-bar"><button class="pi-x" aria-label="Fechar">✕</button><b>Ritual de hoje</b><button class="pi-vol" aria-label="Som">${muted ? '🔇' : '🔊'}</button></div>
+    <div class="pi-body"><small>PRONTA PRA COMEÇAR · DIA ${day}</small><h1>Ritual de ${Math.round(TOTAL / 60)} minutos</h1>
+    <p>Vou te guiar movimento por movimento. A voz avisa cada troca e o intervalo entre eles é automático.</p>
+    <div class="pi-stats"><div><b>${Math.round(TOTAL / 60)}</b><small>MINUTOS</small></div><div><b>${RITUAL.length}</b><small>MOVIMENTOS</small></div><div><b>${PREP}s</b><small>PREPARO</small></div></div>
+    <ol class="pi-list">${RITUAL.map((p, n) => `<li><i>${n + 1}</i>${CLIPS[p.clip] ? `<video src="${CLIPS[p.clip].src}#t=0.4" muted playsinline preload="metadata" ${p.flip ? 'style="transform:scaleX(-1)"' : ''}></video>` : ''}<span>${p.nome}</span></li>`).join('')}</ol>
+    <button class="pi-go" data-go><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>Começar</button></div>`;
+  el.appendChild(intro);
+  paused = true;
+  intro.querySelector('.pi-x').onclick = confirmExit;
+  intro.querySelector('.pi-vol').onclick = e => { muted = !muted; store.set('eb_mute', muted); e.currentTarget.textContent = muted ? '🔇' : '🔊'; q('.rp-mute').textContent = muted ? '🔇' : '🔊'; };
+  intro.querySelector('[data-go]').onclick = () => { intro.remove(); inIntro = false; paused = false; last = performance.now(); iv = setInterval(() => { const now = performance.now(); tick(((now - last) / 1000) * SPEED); last = now; }, 100); startReal(); };
   track('ritual_start', { day, semana: sem, speed: SPEED, voz: Object.keys(AUDIO).length > 0, video: RITUAL.some(p => !!CLIPS[p.clip]) });
   return { close };
 }

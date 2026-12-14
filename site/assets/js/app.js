@@ -1,6 +1,6 @@
-/* Entrada do app: valida o acesso (token do e-mail da compra) e decide a tela.
-   Sem compra neste aparelho -> tela de entrada (gate.js): abrir o link do e-mail ou pedir um novo link.
-   Com compra -> app-main.js (abas, ritual, bônus...). Não existe mais "modo demonstração". */
+/* Entrada do app: valida o acesso (sessão por e-mail; ?t= do link antigo) e decide a tela.
+   Sem sessão -> login.js (só e-mail da compra). Com compra -> app-main.js (Home, Treinos, Ofertas, Perfil).
+   Ao voltar ao app (aba/foco) a sessão é revalidada no n8n (reembolso derruba o acesso). */
 import { CONFIG } from './config.js';
 import { initTracking, track } from './track.js';
 import { grant, hasAny, syncAccess, canUnlock } from './entitlements.js';
@@ -17,4 +17,10 @@ const access = await syncAccess();
 if (access.ok) track('app_token_access', { source: access.source });
 
 if (hasAny()) await import('./app-main.js');
-else (await import('./gate.js')).showGate(access);
+else (await import('./login.js')).showLogin(access);
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !hasAny()) return;
+  const r = await syncAccess();
+  if (!r.ok && r.source === 'recusado') location.reload();
+});

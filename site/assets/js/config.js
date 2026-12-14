@@ -25,6 +25,23 @@ export const CONFIG = {
     acelerador:{ name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 167, '47': 97 }, installments: 12 },
     lista:     { name: 'Lista Bumbum Cheio',      price: { '37': 47, '67': 87, '47': 47 },  installments: 6 },
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },
+    /* Chás Asiáticos · Shot Ativa Bumbum: order bump do checkout (R$ 14,90) e item do catálogo do app */
+    cha:       { name: 'Chás Asiáticos · Shot Ativa Bumbum', price: { '37': 14.9, '67': 14.9, '47': 14.9 }, installments: 2 },
+    /* Combo "leve todos": libera acelerador + lista + barriga + cha. Preço fixo, igual p/ todas (decisão 14/12). */
+    combo:     { name: 'Combo Efeito Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 205.9, libera: ['acelerador', 'lista', 'barriga', 'cha'] },
+  },
+
+  /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
+     Formato: [{ titulo, desc, preco: 'R$ 19,80', url: 'https://…', destaque: true, img: '/assets/img/…' }] */
+  ofertasApp: [],
+
+  /* Upsell em chat (/upsell/): preços SÓ válidos dentro do chat. App e LP seguem em products.acelerador (R$ 97). */
+  upsellChat: {
+    product: 'acelerador',
+    oferta:    { price: 67,   offerId: 'gqnkamg', label: 'R$ 67' },     // PENDENTE: confirmar/criar oferta R$ 67 na Cakto (id provisório = oferta antiga braço 67)
+    downsell:  { price: 33.5, offerId: '',        label: 'R$ 33,50' },  // PENDENTE: criar oferta R$ 33,50 (50%) na Cakto; vazio = cai no checkout da oferta R$ 67 com cupom
+    garantiaDias: 7,
+    next: '/app/',          // recusou tudo → entrar no app
   },
 
   /* PENDENTE #44 — comentários estilo Instagram na capa do quiz. SÓ comentários REAIS e autorizados (print/DM/post de verdade).
@@ -95,7 +112,9 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '4dks4u3', '67': 'gqnkamg', '47': '4dks4u3' }, lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' } },
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '4dks4u3', '67': 'gqnkamg', '47': '4dks4u3' }, lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
+               cha:   { '37': '', '67': '', '47': '' },     // PENDENTE: oferta R$ 14,90 (produto Chás Asiáticos) — criar na Cakto e colar o id
+               combo: { '37': '', '67': '', '47': '' } },   // PENDENTE: oferta do Combo R$ 97 — criar na Cakto e colar o id
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
@@ -128,7 +147,8 @@ export const CONFIG = {
     lead:     'https://n8n.automato.pro/webhook/eb-form',   // webhook lead (Teste D: WhatsApp no quiz)
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"
-    acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?t=TOKEN → {ok, products[], startedAt, nome}. Vazio = token mock (base64). PENDENTE #36
+    acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?e=EMAIL (login) ou ?t=TOKEN (link antigo) → {ok, products[], startedAt, nome, email}. Vazio = mock local. PENDENTE #36
+    progresso:'',   // PENDENTE: GET ?e=EMAIL → {days:{'ritual:3':iso}} · POST {e, programa, dia, done}. Vazio = só localStorage (docs/n8n-contratos.md)
     recuperar:'https://n8n.automato.pro/webhook/eb-recuperar',   // GET ?e=EMAIL → manda o link do app por e-mail se houver compra (resposta sempre {ok:true}). Vazio = só instruções
     relato:   'https://n8n.automato.pro/webhook/eb-form',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },
