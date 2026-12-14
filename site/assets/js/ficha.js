@@ -35,7 +35,7 @@ export function fichaCard() {
   primeiroDia();
   if (!fichaElegivel()) return '';
   return `<div class="ficha-card"><button class="x" data-ficha-skip aria-label="Agora não">✕</button>
-    <div class="fc-row"><span class="fc-ico">📋</span><div><small>FICHA DE GARANTIA</small><b>${perguntas().length} perguntinhas, uns 2 minutos</b><p>Pra gente garantir que o seu ritual te entregue o resultado que você quer.</p></div></div>
+    <div class="fc-row"><span class="fc-ico">📋</span><div><small>FICHA DE GARANTIA</small><b>Me conta de você (${perguntas().length} perguntinhas, 2 minutos)</b><p>É com as suas respostas que eu monto o seu próximo passo e garanto que o ritual entregue o que você quer.</p></div></div>
     <button class="btn-white sm" data-ficha-open>Responder</button></div>`;
 }
 

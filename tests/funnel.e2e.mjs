@@ -191,7 +191,7 @@ async function scenarioQuiz() {
 /* chat de upsell: responde as perguntas até aparecer a oferta de R$ 67 */
 async function chatAteOferta(p) {
   const btn = t => p.locator('.chat-actions button, .chat-actions a', { hasText: t }).first();
-  for (const t of ['Bora', 'O bumbum cheio', 'Barriga', 'Quero que dure', 'Quero muito isso', 'Já, mais de uma vez', 'Quero ver isso', 'E o que vem dentro', 'AGORA sim']) await btn(t).click({ force: true, timeout: 40000 });
+  for (const t of ['Bora', 'O bumbum cheio', 'Barriga', 'Quero que fique', 'Quero muito isso', 'Já, mais de uma vez', 'Quero ver isso', 'E o que vem dentro', 'AGORA sim']) await btn(t).click({ force: true, timeout: 40000 });
   await p.waitForSelector('.oferta-card', { timeout: 40000 });
   await p.waitForSelector('.chat-actions button:has-text("Agora não")', { timeout: 40000 });
   return btn;
@@ -212,7 +212,7 @@ async function scenarioCheckout() {
   await p.goto(`${BASE}/upsell/?ck=mock&speed=40&email=teste%40exemplo.com`);   // speed: o "digitando…" fica rápido no teste
   const btn = await chatAteOferta(p);
   const chat = await p.textContent('.chat-list');
-  ok(/R\$\s?247/.test(chat) && /R\$\s?67/.test(chat) && /promoção exclusiva/i.test(chat), 'chat: valor R$ 247 e promoção exclusiva R$ 67');
+  ok(/R\$\s?247/.test(chat) && /R\$\s?67/.test(chat) && /boas-vindas/i.test(chat), 'chat: valor R$ 247 e oferta de boas-vindas R$ 67');
   ok(chat.includes('parabéns') && chat.includes('Semana 3') && chat.includes('selos de 3, 7, 14 e 21'), 'chat: parabéns, linha do tempo das 3 semanas e selos (consciência e jornada)');
   ok(chat.includes('O ritual acorda. O prato enche.') && chat.includes('O risco é todo meu'), 'chat: problema (acorda × enche) e garantia');
   ok(['Regra do prato', 'Cardápio pronto de 21 dias', 'Lista de compras', 'Tabela de trocas', '10 receitas'].every(t => chat.includes(t)), 'chat lista todos os benefícios e o presente do Acelerador');
@@ -336,9 +336,9 @@ async function scenarioUpsellCakto() {
   const btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'oferta R$ 67 (46iuyhf) vira botão 1-clique da Cakto no chat');
   /* script da Cakto não carrega no teste (rede bloqueada) → em 5 s volta o botão normal de checkout, sem deixar a venda parada */
-  await p.waitForSelector('.chat-actions button:has-text("Quero o Acelerador")', { timeout: 12000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 12000 });
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem o script da Cakto em 5 s o botão normal de checkout assume (fallback)');
-  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn('Quero o Acelerador').click({ force: true })]);
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn("Quero o Prato Que Empina").click({ force: true })]);
   ok(nav && p.url().includes('email=teste%40exemplo.com'), 'checkout da oferta R$ 67 (pay.cakto.com.br/46iuyhf) abre com o e-mail do ?email= pré-preenchido');
   await p.context().close();
 }
@@ -415,7 +415,7 @@ async function scenarioApp() {
   await p.evaluate(() => { location.hash = 'protocolos'; });
   await p.waitForSelector('.pcard');
   const proto = await p.textContent('#view');
-  ok(proto.includes('Chás Asiáticos') && /14,90/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Chás R$ 14,90)');
+  ok(proto.includes('Shot Ativa Bumbum') && /14,90/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Chás R$ 14,90)');
   ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto), 'Protocolos: cartão do combo (R$ 97)');
   await shot(p, '14-app-protocolos');
   await p.evaluate(() => { location.hash = 'oferta/acelerador'; });

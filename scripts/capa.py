@@ -18,11 +18,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 ORDEM = ['acelerador', 'lista', 'barriga', 'cha', 'combo']
 TITULOS = {
-    'acelerador': ['Acelerador', 'Bumbum Cheio'],
-    'lista': ['Lista', 'Bumbum Cheio'],
+    'acelerador': ['Prato', 'Que Empina'],
+    'lista': ['Mercado', 'do Bumbum'],
     'barriga': ['Barriga', 'de Biquíni'],
-    'cha': ['Chás Asiáticos', 'Shot Ativa Bumbum'],
-    'combo': ['Combo Efeito', 'Biquíni Completo'],
+    'cha': ['Shot Ativa', 'Bumbum'],
+    'combo': ['Kit Biquíni', 'Completo'],
     'pose': ['Pose', 'de Biquíni'],
     'rua': ['Bumbum', 'na Rua'],
     'certo': ['Biquíni', 'Certo'],

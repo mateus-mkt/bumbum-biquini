@@ -1,14 +1,14 @@
-/* CHÁS ASIÁTICOS · SHOT ATIVA BUMBUM — order bump (R$ 14,90) e item do catálogo do app.
+/* SHOT ATIVA BUMBUM (7 chás asiáticos) — order bump (R$ 14,90) e item do catálogo do app.
    Copy própria do Efeito Biquíni. Foco: barriga menos estufada, calça fechando mais fácil, rotina que sustenta o ritual.
    SEM promessa de emagrecimento ou de resultado: é hábito de bebida morna sem açúcar + informação prática.
    REVISAR com profissional de saúde antes de escalar (PENDENCIAS #38). Todos os alertas abaixo são obrigatórios na tela. */
 
 export const INTRO = {
-  titulo: 'Chás Asiáticos · Shot Ativa Bumbum',
-  gancho: 'O ritual acorda o bumbum. O chá ajuda a barriga a parar de te estufar o dia inteiro.',
+  titulo: 'Shot Ativa Bumbum',
+  gancho: 'O ritual acorda o bumbum. O shot tira a barriga estufada do caminho.',
   texto: [
-    'São 7 chás simples, de erva que você acha em qualquer mercado ou casa de produtos naturais, com o jeito certo de fazer e a hora certa de tomar.',
-    'Nenhum deles substitui o ritual nem o prato. Eles entram como um hábito gostoso, morno e sem açúcar, que costuma deixar o dia mais leve e a barriga menos inchada.',
+    'Sabe o inchaço do fim do dia, o botão da calça que você abre escondido? O shot é um chá morno, sem açúcar, de manhã: 7 chás de mercado, o jeito certo de fazer e a hora certa de tomar.',
+    'Ele não substitui o ritual nem o prato. Entra como o hábito gostoso que deixa o dia mais leve e a barriga menos inchada, e que você faz sem esforço.',
   ],
 };
 

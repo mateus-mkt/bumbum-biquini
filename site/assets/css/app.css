@@ -435,7 +435,11 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 .chacard summary span { grid-row: span 2; font-size: 28px; }
 .chacard summary small { color: var(--ink-2); font-size: 13px; }
 .chacard p { font-size: 14.5px; margin: 10px 0 0; }
-.alerta { border: 2px solid var(--red); background: #FFF6F6; margin-top: 16px; }
+.alerta { border: 1px solid #EBCFC4; background: #FFF9F6; margin-top: 16px; }
+.oitens { margin-top: 14px; }
+.oitens ul { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 15px; }
+.oitens li { padding: 6px 0 6px 26px; position: relative; }
+.oitens li::before { content: '✓'; position: absolute; left: 0; color: var(--terra, #C4664A); font-weight: 800; }
 .alerta ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
 
 /* ---- Player: abertura (tela clara) e confirmação de saída ---- */
