@@ -24,15 +24,21 @@ const qs = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map((
    → 'outro'  : PicPay, Pagaleve, Parcelamento Inteligente, cartão+Pix… → checkout normal (o 1-clique só é garantido p/ cartão e Pix)
    → ''       : não deu pra saber (sem webhook ainda, timeout, erro) → segue o fluxo de sempre (1-clique com fallback) */
 const CARTAO = ['credit_card', 'debit_card', 'threeDs', 'applepay', 'googlepay', 'multi_card'];
-export async function metodoDoFront(email) {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/* A página de upsell aberta pela Cakto nem sempre traz o e-mail na URL: sem e-mail, o n8n acha a compra pelo visitor_id (sck)
+   e devolve o e-mail. → { metodo, email } (email só se for válido). */
+export async function metodoDoFront({ email, vid } = {}) {
   const u = CONFIG.n8n.pixInfo;
-  if (!u || !email) return '';
-  const j = await getJSON(`${u}?${qs({ e: email })}`, 3500);
-  if (!j || j.ok !== true || j.ja_tem === true || j.recente !== true) return '';
+  if (!u || (!email && !vid)) return { metodo: '', email: '' };
+  const j = await getJSON(`${u}?${qs({ e: email, v: email ? '' : vid })}`, 3500);
+  if (!j || j.ok !== true || j.ja_tem === true || j.recente !== true) return { metodo: '', email: '' };
+  const em = EMAIL_RE.test(String(j.email || '')) ? String(j.email).toLowerCase() : '';
   const m = String(j.metodo || '');
-  if (m === 'pix') return 'pix';
-  if (CARTAO.includes(m)) return 'cartao';
-  return m ? 'outro' : '';
+  let metodo = '';
+  if (m === 'pix') metodo = 'pix';
+  else if (CARTAO.includes(m)) metodo = 'cartao';
+  else if (m) metodo = 'outro';
+  return { metodo, email: em };
 }
 
 /* Cria a cobrança Pix. kind: 'oferta' | 'downsell'. → { ok:true, qr, expira, valor, desde } | { ok:false } */

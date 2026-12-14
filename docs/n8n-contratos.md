@@ -141,10 +141,13 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
 
 | Endpoint (GET) | Entrada | Resposta |
 |---|---|---|
-| `eb-pix-info` | `e` = e-mail | `{ok, metodo, ja_tem, recente}` — `metodo` = `paymentMethod` da venda aprovada do front (webhook da Cakto → `Vendas.metodo`): `pix`, `credit_card`, `picpay`… `recente` = pago há ≤ 6 h |
+| `eb-pix-info` | `e` = e-mail **ou** `v` = visitor_id (`sck`) | `{ok, metodo, ja_tem, recente, email}` — `metodo` = `paymentMethod` da venda aprovada do front (webhook da Cakto → `Vendas.metodo`): `pix`, `credit_card`, `picpay`… `recente` = pago há ≤ 6 h; `email` = e-mail da compra do front (minúsculas) |
 | `eb-pix-criar` | `e`, `o` = `oferta`\|`downsell`, `sck` (visitor_id), `utm_*` | `{ok:true, qr, expira, valor, desde}` ou `{ok:false, reason}` (`sem_compra`, `nao_pix`, `ja_tem`, `compra_antiga`, `sem_telefone`, `oferta_invalida`, `cakto`) |
 | `eb-pix-status` | `e`, `o`, `d` = `desde` (ISO) | `{ok:true, pago}` — há venda `purchase_approved` da oferta depois de `d` |
 
+- **Sem e-mail na URL (15/12):** a página de upsell aberta pela Cakto nem sempre traz `?email=`. O chat então chama `eb-pix-info?v=<visitor_id>`, recebe o e-mail da compra, guarda em `eb_email` e usa nos demais endpoints (evento `pix_chat_email_resolvido`). Valor inválido em `v` vira `sem-visitor` (resposta `{ok:false}`). Sem isso o chat caía no 1-clique da Cakto, cujo token é de uso único: o downsell ia parar no checkout comum.
+- **1-clique (cartão):** se a pessoa toca no botão da Cakto e volta pelo "Voltar" (página restaurada do cache), o botão fica em "processando"; o chat troca por um botão normal de checkout (evento `cakto_1click_voltou`).
+- **Risco aceito:** abrir o Pix do upsell, não pagar e depois pagar também o do downsell gera 2 vendas do mesmo produto (reembolsável).
 - **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Prato**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `EB · Alertas` (`pix_cakto_recusou`).
 - **Cobrança:** `POST /public_api/payments/` (`paymentMethod:'pix'`, 1 item `offerId`, cliente com nome/e-mail/telefone da venda do front, IP e `sck`). **CPF não é enviado**: se a Cakto exigir, só um teste real mostra (aí o chat teria que pedir o CPF).
 - **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).

@@ -6,7 +6,7 @@
    Copy revisada (14/12) com base no Ouro VTurb: dor/vergonha → mecanismo (o ritual acorda, o prato enche) → presente cedo → valor empilhado → preço por dia → downsell. Ver docs/revisao-copy.md. */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
-import { decorate, store } from './attribution.js';
+import { decorate, store, visitorId } from './attribution.js';
 import { goCheckout, platform } from './checkout.js';
 import { approve, fireBrowserPurchases, lastMethod } from './purchase.js';
 import { brl } from './catalogo.js';
@@ -29,7 +29,7 @@ function emailDaUrl() {
 export async function run({ list, actions, bar, nome }) {
   fireBrowserPurchases();                                   // Purchase do front no browser (mesmo event_id do servidor)
   const speed = Math.max(1, +new URLSearchParams(location.search).get('speed') || 1);
-  const email = emailDaUrl() || store.get('eb_email') || '';
+  let email = emailDaUrl() || store.get('eb_email') || '';
   if (email) store.set('eb_email', email);
   const c = createChat({ list, actions, bar, speed });
   const ofertaPreco = U.oferta.price, downPreco = U.downsell.price;
@@ -42,7 +42,14 @@ export async function run({ list, actions, bar, nome }) {
      Pagou o front no Pix → QR Code aqui no chat (sem checkout). Cartão → botão 1-clique da Cakto (fallback pro checkout em 5 s).
      PicPay/Pagaleve/parcelado/dúvida → checkout normal. O método vem do webhook da Cakto, via n8n (pix-chat.js). */
   let metodoP = null;
-  const metodo = () => (metodoP ||= platform() === 'cakto' && email ? metodoDoFront(email) : Promise.resolve(''));
+  /* A página de upsell aberta pela Cakto nem sempre traz o e-mail: sem ele, o n8n acha a compra do front pelo visitor_id e devolve o e-mail. */
+  const metodo = () => (metodoP ||= platform() === 'cakto' && (email || visitorId())
+    ? metodoDoFront({ email, vid: visitorId() }).then(r => {
+        if (r.email && !email) { email = r.email; store.set('eb_email', email); track('pix_chat_email_resolvido'); }
+        return r.metodo;
+      })
+    : Promise.resolve(''));
+  const tentou1clique = {};                                  // oferta já tentou o 1-clique da Cakto (para não reaproveitar um botão preso em “processando”)
   function comprar(kind, cfg) {
     return new Promise(async res => {
       const value = cfg.price;
@@ -60,11 +67,22 @@ export async function run({ list, actions, bar, nome }) {
       normal.onclick = () => aceitar('checkout');
       if (platform() !== 'cakto' || !cfg.offerId) { res({ normal, aceitar }); return; }
       const m = await metodo();
-      if (m === 'pix') { track('pix_chat_offer', { kind }); res({ normal, irCheckout, pix: true }); return; }
+      if (m === 'pix' && email) { track('pix_chat_offer', { kind }); res({ normal, irCheckout, pix: true }); return; }
       if (m === 'outro') { track('upsell_checkout_metodo', { kind }); res({ normal, aceitar }); return; }
-      const box = document.createElement('cakto-upsell-buttons');
-      box.innerHTML = `<cakto-upsell-accept bg-color="#C4664A" text-color="#ffffff" upsell-accept-url="${location.origin}/obrigado/" offer-id="${esc(cfg.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Quero o ${NOME} por ${brl(value)}</cakto-upsell-accept>`;
-      box.addEventListener('click', e => { if (e.target.closest && e.target.closest('cakto-upsell-accept')) track(kind + '_accept', { product: PRODUTO, value, source: 'cakto_1click' }); });
+      const novaCaixa = () => {
+        const b = document.createElement('cakto-upsell-buttons');
+        b.innerHTML = `<cakto-upsell-accept bg-color="#C4664A" text-color="#ffffff" upsell-accept-url="${location.origin}/obrigado/" offer-id="${esc(cfg.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Quero o ${NOME} por ${brl(value)}</cakto-upsell-accept>`;
+        b.addEventListener('click', e => { if (e.target.closest && e.target.closest('cakto-upsell-accept')) { tentou1clique[kind] = true; track(kind + '_accept', { product: PRODUTO, value, source: 'cakto_1click' }); } });
+        return b;
+      };
+      let box = novaCaixa();
+      /* Voltou do checkout pelo “Voltar” (página restaurada do cache): o botão da Cakto fica em “processando” para sempre.
+         Se já tinha clicado, troca pelo botão normal (checkout); senão recria o botão do zero. */
+      window.addEventListener('pageshow', e => {
+        if (!e.persisted || !box.isConnected) return;
+        if (tentou1clique[kind]) { track('cakto_1click_voltou', { kind }); box.replaceWith(normal); box = normal; }
+        else { const nova = novaCaixa(); box.replaceWith(nova); box = nova; }
+      });
       if (!document.getElementById('cakto-upsell-js')) {
         const sc = document.createElement('script'); sc.id = 'cakto-upsell-js'; sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc);
       }
@@ -72,7 +90,7 @@ export async function run({ list, actions, bar, nome }) {
       setTimeout(() => {
         if (customElements.get('cakto-upsell-accept')) return;
         track('cakto_upsell_fallback', { page: 'upsell_chat', kind });
-        if (box.parentElement) box.replaceWith(normal);
+        if (box.isConnected && box !== normal) box.replaceWith(normal);
       }, 5000);
     });
   }
