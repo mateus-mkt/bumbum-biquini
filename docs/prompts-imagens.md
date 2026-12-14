@@ -203,3 +203,67 @@ Metade DIREITA (fundo areia dourada, selo redondo verde com um check): o que LEV
 ```
 
 Observações: as pranchas são para dentro do app (telas dos bônus); as capas 1:1 dos bônus continuam as de cima. Quando você mandar os arquivos, eu recorto cada célula, otimizo em webp e coloco nas telas.
+
+
+---
+
+# Banners de checkout v2 (nomes novos + copy de venda)
+
+Os banners da seção acima têm os nomes antigos desenhados (Lista Bumbum Cheio, Chás Asiáticos, Combo, Acelerador) e o selo genérico "OFERTA ESPECIAL". Estes substituem os banners 1 a 5 (o do Efeito Biquíni, o front, não muda). Mesmo BLOCO BASE DOS BANNERS de cima, anexando o banner atual do Efeito Biquíni como referência de layout. Preços: os de hoje na Cakto. Sem "DE R$" onde não existe preço de referência real.
+
+### Banner 1 — Prato Que Empina (R$ 67)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: prato fundo com a regra do prato (folhas, proteína, arroz e batata-doce) e vapor. Fita do selo: "21 DIAS PRONTOS". Texto grande do selo: "84 REFEIÇÕES".
+Título (azul-marinho): "PRATO QUE EMPINA · O CARDÁPIO DO BUMBUM CHEIO"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 67"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "84 refeições + 10 receitas de presente" · "Garantia de 7 dias"
+```
+
+### Banner 2 — Mercado do Bumbum (R$ 47)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: carrinho de mercado cheio de abacate, ovos, batata-doce e folhas, com uma lista de compras com checks verdes. Fita do selo: "LISTA PRONTA". Texto grande do selo: "O QUE ENCHE".
+Título (azul-marinho): "MERCADO DO BUMBUM · A LISTA PRONTA DO MERCADO"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 47"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "O que enche × o que vai pra barriga" · "Garantia de 7 dias"
+```
+
+### Banner 3 — Barriga de Biquíni (R$ 47)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: chama dourada sobre um tapete de yoga creme. Fita do selo: "14 DIAS". Texto grande do selo: "TIRE A CANGA".
+Título (azul-marinho): "BARRIGA DE BIQUÍNI · 14 DIAS PRA TIRAR A CANGA"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 47"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Respiração de 2 minutos, na cama" · "Garantia de 7 dias"
+```
+
+### Banner 4 — Shot Ativa Bumbum (R$ 14,90)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: xícara de chá fumegante com folhas e flor de hibisco. Fita do selo: "7 CHÁS". Texto grande do selo: "SHOT DA MANHÃ".
+Título (azul-marinho): "SHOT ATIVA BUMBUM · 7 CHÁS ASIÁTICOS"
+SEM linha "DE ... riscada" (remova esse elemento e use o espaço para aumentar o preço).
+"POR APENAS" + etiqueta: "R$ 14,90"
+Pílula: "Pagamento único, sem mensalidade"
+Checks: "Acesso na hora no seu e-mail" · "Agenda pronta de 21 dias" · "Garantia de 7 dias"
+```
+
+### Banner 5 — Kit Biquíni Completo (R$ 97)
+```
+[BLOCO BASE DOS BANNERS] +
+Ícone 3D dentro do selo: kit de presente com fita dourada (prato, sacola de mercado, xícara de chá e tapete de yoga). Fita do selo: "TUDO INCLUSO". Texto grande do selo: "PAGUE 1 VEZ".
+Título (azul-marinho): "KIT BIQUÍNI COMPLETO · O CORPO TODO DE UMA VEZ"
+Linha riscada: "DE R$ 175,90"
+"POR APENAS" + etiqueta: "R$ 97"
+Pílula: "Você economiza R$ 78,90 · pagamento único"
+Checks: "4 programas, 1 pagamento só" · "Libera tudo no app na hora" · "Garantia de 7 dias"
+```
+
+Quando mandar os arquivos (1600×627), eu confiro preço e acentos, ajusto e subo no checkout de cada produto. Se o Gemini errar uma letra: "refaça o banner idêntico, só corrigindo o texto X para Y".
