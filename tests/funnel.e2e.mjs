@@ -58,7 +58,7 @@ async function newPage(opts = ctxOpts) {
       if (em) {
         if (globalThis.__revogado) resp = { ok: false };
         else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
-        else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'lista', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
+        else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
       }
       if (t === 'pedido-teste' && !globalThis.__revogado) resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
@@ -103,7 +103,7 @@ async function scenarioQuiz() {
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
   await p.waitForLoadState('load');
   ok(await imgsOk(p, '.cover .provas img'), 'capa mostra foto de aluna (carregada)');
-  ok((await p.textContent('.cover')).includes('+2.000 alunas'), 'capa mostra +2.000 alunas');
+  ok((await p.textContent('.cover')).includes('+4.000 alunas'), 'capa mostra +4.000 alunas');
   ok((await p.$$eval('.cover .ig-c, .cover .ig-comments', e => e.length)) === 0, 'capa sem comentários estilo Instagram');
   ok(await imgsOk(p, '.logo img'), 'logo (wordmark) do cabeçalho carregou');
   ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');
@@ -228,10 +228,11 @@ async function scenarioCheckout() {
   await p.goto(`${BASE}/upsell/?ck=mock&speed=40&email=teste%40exemplo.com`);   // speed: o "digitando…" fica rápido no teste
   const btn = await chatAteOferta(p);
   const chat = await p.textContent('.chat-list');
-  ok(/R\$\s?247/.test(chat) && /R\$\s?67/.test(chat) && /boas-vindas/i.test(chat), 'chat: valor R$ 247 e oferta de boas-vindas R$ 67');
+  ok(/R\$\s?192/.test(chat) && /R\$\s?67/.test(chat) && /boas-vindas/i.test(chat), 'chat: valor R$ 192 e oferta de boas-vindas R$ 67');
   ok(chat.includes('parabéns') && chat.includes('Semana 3') && chat.includes('selos de 3, 7, 14 e 21'), 'chat: parabéns, linha do tempo das 3 semanas e selos (consciência e jornada)');
-  ok(chat.includes('O ritual acorda. O prato enche.') && chat.includes('O risco é todo meu'), 'chat: problema (acorda × enche) e garantia');
-  ok(['Regra do prato', 'Cardápio pronto de 21 dias', 'Lista de compras', 'Tabela de trocas', '10 receitas'].every(t => chat.includes(t)), 'chat lista todos os benefícios e o presente do Acelerador');
+  ok(chat.includes('O ritual acorda. O seu plano faz chegar.') && chat.includes('por volta do dia 4') && chat.includes('O risco é todo meu'), 'chat: problema novo (largar no dia 4), mecanismo e garantia');
+  ok(['Meu Plano', 'Diário da Evolução', 'Lupa do Movimento', 'Ritual em Áudio', 'Plano Anti-Desistência', '10 receitas'].every(t => chat.includes(t)) && !/card[áa]pio|84 refei/i.test(chat), 'chat lista os 3 entregáveis + 3 bônus (sem cardápio)');
+  ok((await p.evaluate(() => JSON.parse(localStorage.getItem('eb_chat') || '{}'))).area === 'a barriga', 'respostas do chat ficam salvas no aparelho (eb_chat) para o Meu plano');
   await shot(p, '06-upsell-chat');
   await btn('Agora não').click({ force: true });
   await p.waitForSelector('.chat-actions button:has-text("33,50")', { timeout: 30000 });
@@ -327,9 +328,9 @@ async function scenarioCakto() {
     const cfg = await import('/assets/js/config.js');
     const ab = await import('/assets/js/ab.js');
     const ck = await import('/assets/js/checkout.js');
-    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('lista'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
+    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('barriga'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
   });
-  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 47, `braço padrão 47: front R$${def.front}, Acelerador R$${def.up}, Lista R$${def.down}`);
+  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 47, `braço padrão 47: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
   ok(def.offer === 'z3eh8ft' && def.url.startsWith('https://pay.cakto.com.br/z3eh8ft?'), 'CTA do braço 47 aponta para a oferta R$47 da Cakto (z3eh8ft)');
   await p47.close();
   // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
@@ -352,9 +353,9 @@ async function scenarioUpsellCakto() {
   const btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'oferta R$ 67 (46iuyhf) vira botão 1-clique da Cakto no chat');
   /* script da Cakto não carrega no teste (rede bloqueada) → em 5 s volta o botão normal de checkout, sem deixar a venda parada */
-  await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 12000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Bumbum Sob Medida")', { timeout: 12000 });
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem o script da Cakto em 5 s o botão normal de checkout assume (fallback)');
-  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn("Quero o Prato Que Empina").click({ force: true })]);
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn("Quero o Bumbum Sob Medida").click({ force: true })]);
   ok(nav && p.url().includes('email=teste%40exemplo.com'), 'checkout da oferta R$ 67 (pay.cakto.com.br/46iuyhf) abre com o e-mail do ?email= pré-preenchido');
   await p.context().close();
 }
@@ -366,7 +367,7 @@ async function scenarioPixChat() {
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=pix%40teste.com`);
   let btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'quem pagou o front no Pix NÃO vê o botão 1-clique (vê o botão de Pix)');
-  await btn('Quero o Prato Que Empina').click({ force: true });
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
   await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
   ok(await p.$eval('.pix-qr svg', e => e.querySelectorAll('path')[0].getAttribute('d').length > 500), 'QR Code do Pix desenhado no chat (SVG local)');
   ok((await p.textContent('.pix-card')).includes('R$') && (await p.textContent('.pix-card')).includes('67'), 'cartão do Pix mostra o valor R$ 67');
@@ -380,7 +381,7 @@ async function scenarioPixChat() {
   p = await newPage();
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=pixfalha%40teste.com`);
   btn = await chatAteOferta(p);
-  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 12000 }).then(() => true).catch(() => false), btn('Quero o Prato Que Empina').click({ force: true })]);
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 12000 }).then(() => true).catch(() => false), btn('Quero o Bumbum Sob Medida').click({ force: true })]);
   ok(nav, 'cobrança Pix recusada pela Cakto → cai no checkout normal (a venda não para)');
   await p.context().close();
 
@@ -405,14 +406,14 @@ async function scenarioPixChat() {
   btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem e-mail na URL: acha o Pix pelo visitor_id e NÃO mostra o 1-clique');
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('eb_email') || 'null')) === 'pix@teste.com', 'e-mail devolvido pelo n8n fica guardado (eb_email)');
-  await btn('Quero o Prato Que Empina').click({ force: true });
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
   await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
   ok((await p.textContent('.pix-card')).includes('67'), 'sem e-mail na URL: QR do upsell (R$ 67) aparece no chat');
   await btn('Agora não').click({ force: true });                    // sai do Pix do upsell sem pagar → vai pro downsell
   await p.waitForSelector('.oferta-card', { timeout: 40000 });
-  await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 40000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Bumbum Sob Medida")', { timeout: 40000 });
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'downsell também fica no Pix (não cai no 1-clique/checkout da Cakto)');
-  await btn('Quero o Prato Que Empina').click({ force: true });
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
   await p.waitForFunction(() => document.querySelectorAll('.pix-card .pix-qr svg').length >= 2, null, { timeout: 10000 });   // o cartão do upsell continua na conversa
   ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
@@ -603,20 +604,47 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
-  /* compra liberada: Acelerador, Lista, Barriga e Chás */
-  for (const pr of ['acelerador', 'lista', 'barriga', 'cha']) await liberar(p, pr);
+  /* compra liberada: Sob Medida, Barriga e Chás */
+  for (const pr of ['acelerador', 'barriga', 'cha']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.st.ok')).length >= 4 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
-  await p.goto(`${BASE}/app/?dia=4#prato/cardapio`);
-  await p.waitForSelector('.refeicao', { state: 'attached' });
-  ok((await p.$$('.refeicao')).length === 84, 'cardápio com 84 refeições (21 dias × 4)');
+  ok((await p.$$('.st.ok')).length >= 3 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  await p.goto(`${BASE}/app/?dia=4#prato`);
+  await p.waitForSelector('.plano-card, #curto');
+  ok(p.url().includes('#plano') && (await p.textContent('#view')).includes('Bumbum Sob Medida'), '#prato (link antigo) leva ao Bumbum Sob Medida');
+  ok(!/card[áa]pio|84 refei|palma|punho|enche o bumbum/i.test(await p.textContent('body')), 'sem cardápio, porções ou "enche o bumbum" no app');
+  await p.goto(`${BASE}/app/#plano/receitas`);
+  await p.waitForSelector('.rec-card');
+  ok((await p.$$('.rec-card')).length === 10, 'Receitas: 10 receitas');
+  await p.goto(`${BASE}/app/#plano/receitas/crepioca`); await p.waitForSelector('[data-rec-lista]');
+  await p.click('[data-rec-lista]');
+  await p.goto(`${BASE}/app/#plano/receitas/lista`); await p.waitForSelector('.ck.item');
+  ok((await p.$$('.ck.item')).length === 4, 'Receitas: "pôr na minha lista" monta a lista de mercado (4 ingredientes da crepioca)');
+  await p.goto(`${BASE}/app/#plano/lupa`); await p.waitForSelector('#lupa-v');
+  ok((await p.$$('[data-lupa-clip]')).length === 6 && (await p.$$('#duv-lista details')).length >= 30, 'Lupa: 6 movimentos e tira-dúvidas');
+  await p.goto(`${BASE}/app/#plano/audio`); await p.waitForSelector('audio');
+  ok((await p.$$('audio')).length === 2 && (await p.request.get(`${BASE}/assets/audio/ritual-longo/ritual-7min.mp3`)).status() === 200, 'Ritual em Áudio: 7 e 3 min (arquivos existem)');
+  await p.goto(`${BASE}/app/#plano/constancia`); await p.waitForSelector('.ck');
+  ok((await p.textContent('#view')).includes('5 escudos'), 'Anti-Desistência: 5 escudos (2 + 3)');
+  await p.goto(`${BASE}/app/#plano/diario`); await p.waitForSelector('#dia-file', { state: 'attached' });
+  ok((await p.textContent('#view')).includes('só neste aparelho'), 'Diário avisa que fotos ficam só no aparelho');
+  await p.goto(`${BASE}/app/#barriga/termometro`); await p.waitForSelector('[data-termo]');
+  await p.click('[data-termo="n|4"]'); await p.waitForTimeout(150);
+  ok((await p.$$('.nivel.on')).length === 1, 'Termômetro do Inchaço registra o nível do dia');
+  await p.goto(`${BASE}/app/#barriga/respirar`); await p.waitForSelector('#resp-go');
+  ok((await p.textContent('.resp')).includes('Grávida') && !(await p.textContent('.resp')).includes('puxa o umbigo'), 'Respiração guiada leva os alertas e não usa mais o vácuo abdominal');
   await p.goto(`${BASE}/app/#cha/chas`);
   await p.waitForSelector('.chacard', { state: 'attached' });
-  ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas'), 'Chás: 7 chás com os alertas de saúde (grávidas, remédio contínuo)');
+  ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas') && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: 7 chás com alertas e linguagem neutra (sem desentope/limpar)');
+  await p.goto(`${BASE}/app/#cha/receitas`);
+  await p.waitForSelector('.cha-receita', { state: 'attached' });
+  ok((await p.$$('.cha-receita')).length === 7 && (await p.$$('.cha-receita [data-infusao]')).length === 7 && (await p.$$('.cha-receita ol.passos li')).length >= 28 && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: aba Receitas com 7 receitas (ingredientes, passo a passo, timer)');
+  await p.click('#rc-hibisco summary'); await p.click('#rc-hibisco [data-infusao]');
+  ok((await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 8:00') || (await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 07:5') || /Infusão: \d+:\d\d/.test(await p.textContent('#rc-hibisco .coz-timer')), 'Receita do hibisco: timer de infusão inicia');
   await p.goto(`${BASE}/app/#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8, 'Barriga: checklist de 8 hábitos');
+  ok(!/card[áa]pio/i.test(await p.textContent('#view')), 'Barriga sem cardápio');
 
   let txt = '';
   for (const h of ['hoje', 'treinos', 'protocolos', 'prato', 'bonus', 'bonus/pose', 'barriga', 'perfil']) {
@@ -711,7 +739,7 @@ async function scenarioPendencias() {
   const listed = new Set([...md.matchAll(/^\|\s*#(\d+)\s*\|/gm)].map(m => +m[1]));
   const p = await newPage();
   const found = new Set();
-  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#prato', '/app/#barriga', '/app/#cha', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#plano', '/app/#barriga', '/app/#cha', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
     await p.goto(BASE + u);
     await p.waitForTimeout(300);
     (await p.$$eval('[data-pend]', els => els.map(e => +e.dataset.pend))).forEach(n => found.add(n));

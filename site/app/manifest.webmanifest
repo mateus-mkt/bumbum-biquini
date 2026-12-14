@@ -10,7 +10,7 @@
   "lang": "pt-BR",
   "shortcuts": [
     { "name": "Começar ritual", "short_name": "Ritual", "url": "/app/#hoje" },
-    { "name": "Cardápio de hoje", "short_name": "Prato", "url": "/app/#prato/cardapio" }
+    { "name": "Meu plano", "short_name": "Plano", "url": "/app/#plano" }
   ],
   "icons": [
     { "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

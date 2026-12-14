@@ -20,8 +20,8 @@ Quase tudo fica em **`site/assets/js/config.js`**. Itens com `#n` estão detalha
 
 Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com.br):
 
-1. **Produtos e ofertas (feito na Cakto, não no código).** 4 produtos (front, acelerador, lista, barriga). Cada produto tem
-   uma oferta por braço de preço (front 37/67, acelerador 97/167, lista 47/87, barriga 47). O link é
+1. **Produtos e ofertas (feito na Cakto, não no código).** 5 produtos (front, acelerador = Bumbum Sob Medida, barriga, cha, combo). Cada produto tem
+   uma oferta por braço de preço (front 37/67, acelerador 67 (downsell 33,50), barriga 47, cha 14,90, combo 97). O link é
    `https://pay.cakto.com.br/<ID DA OFERTA>` (aba *Links* do produto). Colar em `checkout.links.cakto[produto][braço]` (#15).
 2. **Cupom `METADE` (50%)**: criar UM só, no produto **Efeito Biquíni (front)**, valendo para as ofertas dele (R$37, R$67 e a R$47 `z3eh8ft`, que é a que recebe tráfego desde 13/12). A Cakto não aceita dois cupons com o mesmo nome, nem em produtos diferentes, e o site só usa o cupom no front (o código ignora cupom nos outros produtos). Por URL: `?coupon=METADE` (central, art. 61). Cupom inválido/vencido: checkout segue sem desconto.
    Se o comprador aplicar cupom, o desconto "Pix à vista"/"cartão à vista" do produto sai: **não ligue os dois**.

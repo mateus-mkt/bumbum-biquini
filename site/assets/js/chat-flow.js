@@ -1,9 +1,11 @@
-/* Roteiro do chat de upsell (Prato Que Empina) e compra.
-   Mesma construção de etapas do chat de referência (consciência → valor → jornada → oferta → downsell), com texto 100% nosso:
-   abertura (permanência) → meta → área → compromisso → parabéns + linha do tempo das 3 semanas → o problema (bumbum acordado e vazio)
-   → a solução → prova + selos → tudo que vem dentro (valor R$ 247) → promoção exclusiva R$ 67 → downsell 50% (R$ 33,50) → app logado.
-   Prova só com CONFIG.provas. Nada de escassez falsa: o app também vende o Prato a R$ 67, então o R$ 67 aqui é “preço de boas-vindas”, nunca “só neste chat”; só o R$ 33,50 existe apenas aqui.
-   Copy revisada (14/12) com base no Ouro VTurb: dor/vergonha → mecanismo (o ritual acorda, o prato enche) → presente cedo → valor empilhado → preço por dia → downsell. Ver docs/revisao-copy.md. */
+/* Roteiro do chat de upsell (Bumbum Sob Medida) e compra.
+   Mesma mecânica de antes (11 etapas, Pix no chat, 1-clique no cartão, downsell = mesmo produto por 50%), copy nova (14/12):
+   abertura → meta → área → compromisso → parabéns + 3 semanas → PROBLEMA NOVO (a maioria larga no dia 4; o espelho engana)
+   → solução (o ritual acorda, o plano faz chegar) + presente cedo (Receitas) → prova + selos → 3 entregáveis + 3 bônus com valor acumulado (R$ 192)
+   → R$ 67 → downsell R$ 33,50 → app logado.
+   As respostas vão ao n8n E ficam em localStorage `eb_chat` (alimentam o "Meu plano" do app).
+   Nada de escassez falsa: o app também vende o produto a R$ 67, então o R$ 67 aqui é “preço de boas-vindas”, nunca “só neste chat”; só o R$ 33,50 existe apenas aqui.
+   Base: Ouro VTurb (upsell ≠ próximo estágio; problema novo; presente cedo; bônus que mata objeção). Ver docs/revisao-copy.md. */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 import { decorate, store, visitorId } from './attribution.js';
@@ -16,8 +18,8 @@ import { metodoDoFront, pixCriar, pixPago, qrSvg, copiar } from './pix-chat.js';
 
 const U = CONFIG.upsellChat;
 const PRODUTO = U.product;
-const NOME = CONFIG.products[PRODUTO]?.name || 'Prato Que Empina';
-const VALOR_CHEIO = 247;
+const NOME = CONFIG.products[PRODUTO]?.name || 'Bumbum Sob Medida';
+const VALOR_CHEIO = 192;   // 37 + 47 + 37 + 27 + 17 + 27 (3 entregáveis + 3 bônus), valores de referência de cada item
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function emailDaUrl() {
@@ -164,7 +166,7 @@ export async function run({ list, actions, bar, nome }) {
 
   /* ---- 0. abertura: gatilho de permanência ---- */
   await c.say(`Oi, ${nome}! 🥰 Parabéns pela decisão. **Não feche esta tela ainda.**`);
-  await c.say('O seu acesso ao **Efeito Biquíni** está sendo preparado e fica pronto em instantes. Me responde **4 perguntinhas** aqui embaixo (uns 30 segundos) pra eu montar a sua ficha, e **no final eu libero o seu acesso, com um presente que só aparece aqui** 🎁');
+  await c.say('O seu acesso ao **Efeito Biquíni** está sendo preparado e fica pronto em instantes. Me responde **4 perguntinhas** aqui embaixo (uns 30 segundos) pra eu montar o **seu plano**, e **no final eu libero o seu acesso, com um presente que só aparece aqui** 🎁');
   await c.ask([{ label: 'Bora! 💪', primary: true, id: 'ok' }], { stepName: 'abertura' }); passo();
 
   /* ---- 1. meta ---- */
@@ -186,8 +188,13 @@ export async function run({ list, actions, bar, nome }) {
   await c.say('Última perguntinha antes de eu te mostrar o que vem aí: você quer um resultado que **some em um mês**… ou um corpo que **fica**?');
   v.comp = await c.ask([{ label: 'Quero que fique ✨', id: 'dura' }, { label: 'Só resultado rápido', id: 'rapido' }], { stepName: 'compromisso' }); passo();
 
-  /* ficha do chat: as 4 respostas viram dados da pessoa (n8n), junto com o e-mail da compra */
-  { const f = { tipo: 'chat_upsell', email, nome, meta: v.meta, area: v.area, compromisso: v.comp, at: new Date().toISOString() }; outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f); }
+  /* ficha do chat: as respostas viram dados da pessoa (n8n) E ficam no aparelho (eb_chat) para alimentar o "Meu plano" do app */
+  const salvarFicha = extra => {
+    const f = { tipo: 'chat_upsell', email, nome, ...extra, at: new Date().toISOString() };
+    outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f);
+    try { localStorage.setItem('eb_chat', JSON.stringify({ ...JSON.parse(localStorage.getItem('eb_chat') || '{}'), ...extra })); } catch (e) { /* ok */ }
+  };
+  salvarFicha({ meta: v.meta, area: v.area, comp: v.comp, compromisso: v.comp });
 
   /* ---- 4. parabéns + linha do tempo das 3 semanas ---- */
   await c.say(`${nome}, antes de qualquer coisa: **parabéns**. Você fez hoje o que a maioria deixa pra uma segunda-feira que nunca chega.`);
@@ -198,28 +205,28 @@ export async function run({ list, actions, bar, nome }) {
   await c.say('**Semana 3 · Encher:** no fim dos 21 dias, a calça começa a marcar diferente. É o primeiro degrau 😏', { wait: 1500 });
   await c.ask([{ label: 'Quero muito isso 😍', primary: true, id: 'ok' }], { stepName: 'diagnostico' }); passo();
 
-  /* ---- 5. o problema: bumbum acordado e vazio ---- */
-  await c.say(`Mas deixa eu te contar o que quase ninguém conta, ${nome}. É nesse ponto que **a maioria estraga tudo**.`);
-  await c.say('O ritual **acorda** o bumbum. Só que o que faz ele **encher** é o que está no seu prato.');
-  await c.say('E aí vem a armadilha: sem saber o que comer, a mulher come mais “pra dar volume”… e quem enche é a **barriga**. O bumbum fica acordado, mas **vazio**. Você tira a foto de biquíni, a barriga aparece primeiro, e a foto vai pra aquela pasta das fotos apagadas 😔 No dia 22, quando o desafio acaba, o corpo devagarinho **volta pro lugar de antes**.', { wait: 2800 });
-  await c.say('Me fala a verdade: já te aconteceu de começar super bem, o programa acabar e o corpo voltar pro lugar de antes?');
+  /* ---- 5. o problema novo: a maioria larga no dia 4 (e o espelho engana) ---- */
+  await c.say(`Mas deixa eu te contar o que quase ninguém conta, ${nome}. Quase ninguém desiste porque o ritual não funciona.`);
+  await c.say('A maioria larga **por volta do dia 4**: a rotina aperta, o espelho ainda não mostra nada e **ninguém está olhando** se você fez ou não.');
+  await c.say('Pior: o espelho **engana**. Você se vê todo dia, então não percebe a mudança. Sem enxergar a evolução, vem o “será que está funcionando?”… e o ritual vira mais um programa parado no celular 😔', { wait: 2800 });
+  await c.say('Me fala a verdade: já te aconteceu de começar um programa animada e largar antes do fim?');
   v.recaida = await c.ask([
     { label: 'Já, mais de uma vez 😔', id: 'ja' },
     { label: 'Ainda não, e não quero que aconteça', id: 'nao' },
   ], { stepName: 'problema' }); passo();
-  { const f = { tipo: 'chat_upsell', email, nome, recaida: v.recaida, at: new Date().toISOString() }; outbox('chat_ficha', f); postJSON(CONFIG.n8n.ficha, f); }
+  salvarFicha({ recaida: v.recaida });
 
   /* ---- 6. a solução (+ presente cedo) ---- */
   await c.say(v.recaida === 'ja'
-    ? `Então você sabe do que eu tô falando, e **não foi culpa sua**: ninguém te ensinou o prato. Foi **exatamente** por isso que eu criei o **${NOME}**.`
+    ? `Então você sabe do que eu tô falando, e **não foi culpa sua**: ninguém acompanhou você. Foi **exatamente** por isso que eu criei o **${NOME}**.`
     : `E não vai acontecer. Foi **exatamente** por isso que eu criei o **${NOME}**.`);
-  await c.say('Presta atenção na diferença: o ritual te dá o **treino**. O prato te dá o **volume**: o que comer em cada refeição pra o bumbum encher **sem engordar a barriga**, sem balança e sem contar caloria.', { wait: 2400 });
-  await c.say('**O ritual acorda. O prato enche.** Juntos, um sustenta o outro, e o resultado fica.');
-  await c.say('🎁 E como você **acabou de entrar**, tem um presente esperando por você no fim: as **10 receitas rápidas que enchem o bumbum** (valor R$ 32). Já já eu te mostro.', { wait: 1500 });
+  await c.say('Presta atenção na diferença: o ritual te dá o **movimento**. O seu plano te dá o **caminho até o dia 21**: no seu horário, com a sua evolução registrada e a sua dúvida respondida na hora.', { wait: 2400 });
+  await c.say('**O ritual acorda. O seu plano faz chegar.**');
+  await c.say('🎁 E como você **acabou de entrar**, tem um presente esperando por você: **10 receitas rápidas** com modo cozinha e lista de mercado que se monta sozinha (valor R$ 27). Já já eu te mostro.', { wait: 1500 });
   await c.ask([{ label: 'Quero ver isso acontecer 👀', primary: true, id: 'ok' }], { stepName: 'o_programa' }); passo();
 
   /* ---- 7. prova + selos (jornada) ---- */
-  await c.say('E você não faz no escuro: o app marca cada dia que você conclui e vai liberando os **selos de 3, 7, 14 e 21 dias**. Quando bate o “hoje não”, é a sua sequência que te levanta.', { wait: 2400 });
+  await c.say('E você não faz no escuro: o app marca cada dia que você conclui e vai liberando os **selos de 3, 7, 14 e 21 dias**. Quando bate o “hoje não”, é a sua sequência que te levanta, e no Sob Medida você ganha **+3 escudos** pra perdoar dias corridos.', { wait: 2400 });
   if ((CONFIG.provas || []).length) {
     await c.say('Olha quem já começou 👇', { wait: 900 });
     await c.carousel(CONFIG.provas.slice(0, 6), 'Resultados de alunas do ritual. Cada corpo responde no seu tempo.');
@@ -227,24 +234,24 @@ export async function run({ list, actions, bar, nome }) {
   await c.say(`Os selos vão caindo sem você perceber e o ritual vira **rotina**. Daqui a um ano é **você** na foto, de frente, sem procurar ângulo, querendo ${v.meta}.`, { wait: 2000 });
   await c.ask([{ label: 'E o que vem dentro? 🎁', primary: true, id: 'ok' }], { stepName: 'prova' }); passo();
 
-  /* ---- 8. tudo que vem dentro (valor empilhado: soma R$ 247) ---- */
+  /* ---- 8. tudo que vem dentro: 3 entregáveis + 3 bônus, cada um mata uma objeção; valor acumulado a cada item ---- */
   await c.say(`Olha tudo o que vem dentro do **${NOME}** 👇`, { wait: 1000 });
-  await c.say('🍽️ **Regra do prato pela mão** · valor R$ 47\nVocê monta o prato certo em 5 segundos, em qualquer lugar. **Sem balança, sem contar caloria.**', { wait: 1500 });
-  await c.say('📅 **Cardápio pronto de 21 dias** · valor R$ 97\n84 refeições (café, almoço, lanche e jantar), no mesmo ritmo do seu ritual. Você não pensa: **só segue**.', { wait: 1500 });
-  await c.say('🛒 **Lista de compras da semana** · valor R$ 27\nDe supermercado comum. Nada de suplemento caro.', { wait: 1300 });
-  await c.say('⚖️ **As 3 leis do prato** · valor R$ 17\nProteína em toda refeição, carboidrato de dia e o que cortar porque vai direto pra barriga.', { wait: 1500 });
-  await c.say('🔁 **Tabela de trocas** · valor R$ 27\nNão tem um ingrediente? Troca por outro, inclusive versão vegetariana, e o cardápio continua valendo.', { wait: 1300 });
-  await c.say('🎁 **PRESENTE: 10 receitas rápidas que enchem o bumbum** · valor R$ 32\nCrepioca de 3 minutos, panqueca de banana, estrogonofe sem creme de leite…', { wait: 1700 });
-  await c.say(`E tudo isso entra como uma **nova aba no seu app**, do lado do ritual. Como você quer transformar ${v.area} junto com o bumbum, o cardápio já foi pensado pra isso.`, { wait: 1800 });
+  await c.say('🎯 **Meu Plano** · valor R$ 37\nSe você pensa “será que isso é pra mim?”: um relatório do **seu perfil** (feito com as suas respostas) e a rotina **no seu horário**, com lembrete na agenda.\n**Valor até aqui: R$ 37**', { wait: 1700 });
+  await c.say('📸 **Diário da Evolução** · valor R$ 47\nO espelho engana, a linha do tempo não. Suas fotos e medidas ficam **só no seu celular**, com o antes × depois e um **vídeo da sua evolução** pra compartilhar, se quiser.\n**Valor até aqui: R$ 84**', { wait: 1700 });
+  await c.say('🔍 **Lupa do Movimento** · valor R$ 37\nSe você pensa “será que estou fazendo certo?”: os movimentos em **câmera lenta**, mostrando **onde sentir**, o erro comum e o certo, mais um **tira-dúvidas** com as perguntas que toda aluna faz.\n**Valor até aqui: R$ 121**', { wait: 1700 });
+  await c.say('🎁 **BÔNUS · Ritual em Áudio** · valor R$ 27\nPro dia sem energia: **7 minutos ou só 3**, é só dar play e fechar os olhos.\n**Valor até aqui: R$ 148**', { wait: 1500 });
+  await c.say('🎁 **BÔNUS · Plano Anti-Desistência** · valor R$ 17\nSe você já largou antes: **+3 escudos** na sua sequência, mensagens de retomada e uma versão de **1 minuto** pro dia em que nada deu certo.\n**Valor até aqui: R$ 165**', { wait: 1500 });
+  await c.say('🎁 **PRESENTE · 10 receitas rápidas** · valor R$ 27\nCrepioca de 3 minutos, panqueca de banana, overnight oats… com **modo cozinha** e **lista de mercado automática**.\n**Valor total: R$ 192**', { wait: 1700 });
+  await c.say(`E tudo isso entra como uma **nova aba no seu app**, do lado do ritual, na hora. Como você quer transformar ${v.area} junto com o bumbum, o seu plano já nasce pensando nisso.`, { wait: 1800 });
   await c.ask([{ label: 'AGORA sim, quanto custa? 🚀', primary: true, id: 'ok' }], { stepName: 'beneficios' }); passo();
 
-  /* ---- 9. oferta: valor R$ 247 → R$ 67 (preço de boas-vindas, sem “só aqui”: o app vende igual) ---- */
-  await c.say(`Faz a conta comigo: o **${NOME}** completo vale **${brl(VALOR_CHEIO)}**. 47 + 97 + 27 + 17 + 27 + 32.`, { wait: 1800 });
-  await c.say('Mas eu não quero te ver fazer 21 dias lindos e voltar pro começo no dia 22. Isso é ruim pra você, e pra mim também, que quero aluna com resultado, não aluna frustrada.', { wait: 2000 });
+  /* ---- 9. oferta: valor R$ 192 → R$ 67 (preço de boas-vindas, sem “só aqui”: o app vende igual) ---- */
+  await c.say(`Faz a conta comigo: o **${NOME}** completo vale **${brl(VALOR_CHEIO)}**. 37 + 47 + 37 + 27 + 17 + 27.`, { wait: 1800 });
+  await c.say('Mas eu não quero te ver fazer 4 dias lindos e sumir. Isso é ruim pra você, e pra mim também, que quero aluna que **chega no dia 21**, não aluna frustrada.', { wait: 2000 });
   await c.say(`Por isso, como você **acabou de entrar** no Efeito Biquíni, liberei o preço de boas-vindas: **${brl(ofertaPreco)}**, em **pagamento único**. Sem mensalidade, sem renovação. Dá **menos de R$ 3,20 por dia**, durante os 21 dias.`, { wait: 2400 });
   await c.say(`São **${brl(desconto)} a menos** que o valor cheio, ${pct}% de desconto.`, { wait: 900 });
-  await c.say(`E o plano sai do que **você** respondeu: “${v.meta}”, somando **${v.area}**. ${v.comp === 'rapido' ? 'Você quer resultado **rápido**: ele começa rápido.' : 'Você me disse que quer que **fique**: o prato certo é o que faz ficar.'}`, { wait: 2200 });
-  await c.say(`Faz o ritual e segue o prato: no fim dos 21 dias a calça marca diferente, e a foto de biquíni não vai mais pra pasta das apagadas. E se em **${U.garantiaDias} dias** achar que não é pra você, chama o suporte no WhatsApp e pede o dinheiro de volta. **O risco é todo meu.**`, { wait: 2400 });
+  await c.say(`E o plano sai do que **você** respondeu: “${v.meta}”, somando **${v.area}**. ${v.comp === 'rapido' ? 'Você quer resultado **rápido**: o plano te mantém firme nos primeiros dias, que são os que decidem.' : 'Você me disse que quer que **fique**: o que faz ficar é constância, e é isso que o plano cuida.'}`, { wait: 2200 });
+  await c.say(`Faz o ritual, registra a sua evolução e segue o plano: no dia 21 você compara com a foto do dia 1. E se em **${U.garantiaDias} dias** achar que não é pra você, chama o suporte e pede o dinheiro de volta. **O risco é todo meu.**`, { wait: 2400 });
   await c.say('', {
     card: true,
     html: `<div class="oferta-card"><small>OFERTA DE BOAS-VINDAS · ${NOME.toUpperCase()}</small><p>De <s>${brl(VALOR_CHEIO)}</s> por apenas</p><span class="big">${brl(ofertaPreco)}</span><p class="inst">pagamento único · menos de R$ 3,20 por dia · entra no seu app na hora</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias: se não gostar, devolvemos tudo.</p></div>`,
@@ -257,13 +264,13 @@ export async function run({ list, actions, bar, nome }) {
   if (r === 'decline') {
     track('downsell_view', { product: PRODUTO, value: downPreco });
     await c.say(`Espera, ${nome}. Antes de fechar essa tela. 🥺`);
-    await c.say(`Eu li o que você me respondeu: “${v.meta}”. E eu não quero que o preço seja o motivo de você ver o bumbum acordado e **vazio**, e o corpo voltar pro lugar de antes.`, { wait: 2400 });
+    await c.say(`Eu li o que você me respondeu: “${v.meta}”. E eu não quero que o preço seja o motivo de você largar no dia 4, sem ninguém te acompanhar.`, { wait: 2400 });
     await c.say(`Então fica assim: o **${NOME} completo** por **${brl(downPreco)}**. É **metade do preço**, e esse valor só existe nesta tela.`, { wait: 2000 });
-    await c.say('Mesmo cardápio de 21 dias, mesma lista, as mesmas 10 receitas, a mesma garantia. **Só o preço é outro.**', { wait: 1800 });
+    await c.say('Mesmo plano, mesmo diário, mesma lupa, os mesmos 3 bônus, as mesmas 10 receitas, a mesma garantia. **Só o preço é outro.**', { wait: 1800 });
     await c.say(`Se você fechar esta tela, o valor de ${brl(downPreco)} **não volta**. 👇`, { wait: 1800 });
     await c.say('', {
       card: true,
-      html: `<div class="oferta-card"><small>ÚLTIMA CHANCE · 50% OFF</small><p>De <s>${brl(ofertaPreco)}</s> por apenas</p><span class="big">${brl(downPreco)}</span><p class="inst">o mesmo ${NOME}, as mesmas 10 receitas de presente</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias.</p></div>`,
+      html: `<div class="oferta-card"><small>ÚLTIMA CHANCE · 50% OFF</small><p>De <s>${brl(ofertaPreco)}</s> por apenas</p><span class="big">${brl(downPreco)}</span><p class="inst">o mesmo ${NOME}, com os 3 bônus e as 10 receitas</p><p class="gar">🛡️ Garantia de ${U.garantiaDias} dias.</p></div>`,
       wait: 1000,
     });
     passo();

@@ -22,10 +22,10 @@ import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
 import { fichaCard, bindFicha } from './ficha.js';
 import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia } from './catalogo.js';
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
-import * as AC from './produtos/acelerador.js';
-import * as LI from './produtos/lista.js';
 import * as BA from './produtos/barriga.js';
 import * as CH from './produtos/chas.js';
+import { planoView, bindPlano } from './plano-ui.js';
+import { termometroHTML, bindTermometro, respiracaoHTML, pausaHTML, bindCorpo, chaCardsHTML, chaReceitasHTML, agendaVisualHTML } from './corpo-ui.js';
 import { $, $$, answers, nome } from './ui.js';
 
 /* app.js (entrada) já validou o acesso e iniciou o rastreamento; este módulo só carrega com compra liberada. */
@@ -68,10 +68,9 @@ function toast(msg) {
 /* ---------------- catálogo: próximo produto recomendado ---------------- */
 function recomendado() {
   const foco = ONB().foco;
-  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador', 'lista']
-    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador', 'lista']
-    : foco === 'prato' ? ['acelerador', 'lista', 'barriga', 'cha']
-    : ['acelerador', 'barriga', 'cha', 'lista'];
+  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador']
+    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador']
+    : ['acelerador', 'barriga', 'cha'];
   return ordem.filter(p => !has(p));
 }
 /* ---------------- ícones (traço, estilo lucide) ---------------- */
@@ -122,6 +121,7 @@ const VIEWS = {
       ${fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
+      ${planoHome()}
       ${feedProdutos()}
       ${store.get('eb_lembrete') ? '' : `<button class="btn ghost" id="lembrete">⏰ Me lembra todo dia antes de levantar</button>`}`;
   },
@@ -151,9 +151,9 @@ const VIEWS = {
     const nMeus = meus.length + bonus.length;
     const nFalta = f.length;
     const combo = f.length ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v3.webp" alt="" onerror="this.remove()"></span>
+        <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
-        <p>${f.length === 4 ? 'O prato, o mercado, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
+        <p>${f.length === 3 ? 'O Sob Medida, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
         <p class="cb-eco">Você economiza ${brl(economia(f)).replace('R$', 'R$ ')}</p>
         <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o kit completo ${IC.arrow}</a></div></div>` : '';
@@ -181,9 +181,8 @@ const VIEWS = {
       ${dest.length ? `<small class="eyebrow-p">ESCOLHA DA SEMANA</small>${dest.map(o => card(o, 'dest')).join('')}` : ''}${resto.map(o => card(o)).join('')}`;
   },
 
-  prato(sec) {
-    if (has('acelerador')) return pratoAcelerador(sec || 'regra');
-    if (has('lista')) return pratoLista(sec || 'enche');
+  plano(sec) {
+    if (has('acelerador')) return planoView(sec || 'plano', ctx, (location.hash.split('/')[2] || ''));
     return ofertaTela('acelerador');
   },
 
@@ -259,6 +258,13 @@ const VIEWS = {
   },
 };
 
+/* contexto para os módulos de tela (plano-ui, corpo-ui) */
+const ctx = {
+  esc, map, setIn, ck, sub, track, toast, store, nm, A, DIAS, IC,
+  get DAY() { return DAY; },
+  ONB: () => ONB(), render: () => render(),
+};
+
 /* ---------------- Home: jornada, cartões ---------------- */
 function jornadaCard(seq) {
   const t = total('ritual', DIAS), pct = Math.round((t / DIAS) * 100);
@@ -272,6 +278,14 @@ function jornadaCard(seq) {
     <div class="dots3">${grupos}</div>
     <div class="dlab"><small>SEMANA 1</small><small>SEMANA 2</small><small>SEMANA 3</small></div>
     <p class="small muted">🔥 ${seq.seq} ${seq.seq === 1 ? 'dia seguido' : 'dias seguidos'}</p></section>`;
+}
+/* Home: atalho do Sob Medida para quem comprou (foto nos dias 1/7/14/21; mensagem de retomada) */
+function planoHome() {
+  if (!has('acelerador')) return '';
+  const seq = sequencia('ritual', DIAS);
+  const foto = [1, 7, 14, 21].includes(DAY) && !complete();
+  const txt = foto ? `📸 Dia ${DAY}: bom dia para uma foto no Diário da Evolução.` : (!seq.hojeFeito && seq.usados > 0 ? '🛡️ Perdeu um dia? Seus escudos cobrem. Faça a versão de 3 minutos hoje.' : 'Seu plano, seu diário, a lupa dos movimentos e as receitas.');
+  return `<a class="dark-card sm plano-home" href="#plano${foto ? '/diario' : ''}"><div><span class="chip-o">${IC.spark}BUMBUM SOB MEDIDA</span><h3>Seu plano está aqui</h3><p>${txt}</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>`;
 }
 /* feed da Home: cartões escuros dos protocolos que ainda faltam */
 function feedProdutos() {
@@ -306,60 +320,19 @@ const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href=
 
 /* ---------------- Chás (order bump) ---------------- */
 function chasOwned(sec) {
-  const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
+  const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['receitas', 'Receitas'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
   const head = `<div class="eyebrow">✅ Shot Ativa Bumbum</div><h2>Seu shot da <mark>manhã</mark></h2>${sub('cha', tabs, sec)}`;
   const alertas = `<div class="card alerta"><b>🤍 O seu cuidado vem primeiro</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
-  if (sec === 'chas') return head + CH.CHAS.map(c => `<details class="card chacard"><summary><span>${c.ico}</span><b>${c.nome}</b><small>${c.resumo}</small></summary>
-      <p><b>Como fazer:</b> ${c.fazer}</p><p><b>Quando tomar:</b> ${c.quando}</p><p class="err">⚠️ ${c.alerta}</p></details>`).join('') + alertas;
-  if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p><div class="btable">${CH.AGENDA.map(a => `<div class="brow"><h4>${a.dia}</h4><p>☀️ ${a.manha}</p><p>🌤️ ${a.tarde}</p><p>🌙 ${a.noite}</p></div>`).join('')}</div>
+  if (sec === 'chas') return head + chaCardsHTML(ctx) + alertas;
+  if (sec === 'receitas') return head + chaReceitasHTML() + alertas;
+  if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p>${agendaVisualHTML()}
       <h3>Seu plano de 21 dias</h3>${CH.SEMANAS.map(s => `<div class="card step"><h3>${s.t}</h3><p>${s.d}</p></div>`).join('')}
-      <h3>6 boosters</h3>${CH.BOOSTERS.map(b => `<div class="card step"><h3>${b.t}</h3><p>${b.d}</p></div>`).join('')}`;
+      <h3>6 dicas</h3>${CH.BOOSTERS.map(b => `<div class="card step"><h3>${b.t}</h3><p>${b.d}</p></div>`).join('')}`;
   if (sec === 'faq') return head + CH.FAQ.map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('') + alertas;
   const dow = (new Date().getDay() + 6) % 7, ag = CH.AGENDA[dow], sem = Math.min(3, Math.ceil(DAY / 7)), s = CH.SEMANAS[sem - 1], k = ymd();
   return head + `<div class="card"><small class="rc-eye">${ag.dia.toUpperCase()} · ${s.t.toUpperCase()}</small><p>${s.d}</p>
       ${ck('eb_cha', `${k}|manha`, `☀️ ${ag.manha}`)}${ck('eb_cha', `${k}|tarde`, `🌤️ ${ag.tarde}`)}${ck('eb_cha', `${k}|noite`, `🌙 ${ag.noite}`)}</div>
     <p class="small muted">Escolha 1 ou 2 por dia. Máximo de 3 xícaras no total.</p>${alertas}`;
-}
-
-/* ---------------- Prato: Acelerador ---------------- */
-function pratoAcelerador(sec) {
-  const tabs = [['regra', 'Regra'], ['cardapio', 'Cardápio'], ['compras', 'Compras'], ['receitas', '🎁 Receitas'], ['trocas', 'Trocas']];
-  const head = `<div class="eyebrow">✅ Prato Que Empina</div><h2>O ritual acorda. <mark>O prato enche.</mark></h2>${sub('prato', tabs, sec)}`;
-  const today = Math.min(Math.max(DAY, 1), 21);
-  if (sec === 'cardapio') {
-    return head + `<p class="small">Hoje é o seu <b>dia ${today}</b>. Ele já está aberto.</p>` + AC.CARDAPIO.slice(1).map((d, i) => `
-      <details class="dia ${i + 1 === today ? 'today' : ''}" ${i + 1 === today ? 'open' : ''}><summary>Dia ${i + 1}${i + 1 === today ? ' · HOJE' : ''}${(i + 1) % 7 === 1 ? ` <em>semana ${Math.ceil((i + 1) / 7)}</em>` : ''}</summary>
-        ${AC.REFEICOES.map(([k, l]) => `<div class="refeicao"><span>${l}</span><p>${d[k]}</p></div>`).join('')}</details>`).join('');
-  }
-  if (sec === 'compras') return head + comprasHTML(AC.COMPRAS, Math.min(semana(today), 3));
-  if (sec === 'receitas') return head + `<div class="tip">🎁 Presente do Acelerador: 10 receitas rápidas que enchem o bumbum.</div>` + AC.RECEITAS.map(r => `
-      <details class="card receita"><summary><b>${r.t}</b></summary><p><b>Vai:</b> ${r.i}</p><p>${r.m}</p></details>`).join('');
-  if (sec === 'trocas') return head + `<p>Não gosta ou não achou? Troca por qualquer item da mesma linha.</p><div class="btable">${AC.TROCAS.map(([a, b]) => `<div class="brow"><h4>${a}</h4><p>${b}</p></div>`).join('')}</div>`;
-  return head + pratoRegraHTML() + AC.LEIS.map(l => `<div class="card step"><h3>${l.t}</h3><p>${l.d}</p></div>`).join('');
-}
-const pratoRegraHTML = () => `<h3>A regra do prato pela mão</h3><p>Sem balança, sem contar nada. A sua mão é do tamanho do seu corpo.</p>
-  <div class="mao">${AC.PRATO.map(p => `<div><span>${p.ico}</span><b>${p.t}</b><p>${p.d}</p></div>`).join('')}</div>`;
-
-function comprasHTML(lists, open) {
-  const weeks = Object.entries(lists);
-  return `<p>Marca o que já está em casa. O que sobrar, vai pro carrinho.</p>` + weeks.map(([w, groups]) => `
-    <details class="compras" ${+w === open ? 'open' : ''}><summary>${weeks.length > 1 ? `Semana ${w}` : 'Sua lista'}</summary>
-      ${Object.entries(groups).map(([g, items]) => `<h4>${g}</h4>${items.map(it => ck('eb_compras', `${w}|${it}`, it, 'item')).join('')}`).join('')}
-      <button class="btn ghost small-btn" data-wa="${w}">📲 Mandar ${weeks.length > 1 ? `a semana ${w}` : 'a lista'} pro meu WhatsApp</button>
-    </details>`).join('');
-}
-
-/* ---------------- Prato: Lista ---------------- */
-function pratoLista(sec) {
-  const tabs = [['enche', 'Enche'], ['barriga', 'Corta'], ['compras', 'Compras'], ['cardapio', '🔒 Cardápio']];
-  const head = `<div class="eyebrow">✅ Mercado do Bumbum</div><h2>O que pôr no prato pra o bumbum <mark>encher</mark>.</h2>${sub('prato', tabs, sec)}`;
-  if (sec === 'barriga') return head + `<h3>Vai direto pra barriga: corta hoje</h3>` + LI.BARRIGA.map(([t, d]) => `<div class="brow cut"><h4>❌ ${t}</h4><p>${d}</p></div>`).join('');
-  if (sec === 'compras') return head + comprasHTML({ 1: LI.LISTA_BASE }, 1);
-  if (sec === 'cardapio') {
-    return head + `<div class="locked-preview">${AC.CARDAPIO.slice(1, 4).map((d, i) => `<div class="dia fake"><b>Dia ${i + 1}</b>${AC.REFEICOES.map(([k, l]) => `<p>${l}: ${d[k]}</p>`).join('')}</div>`).join('')}
-      <div class="lp-over"><b>🔒 O cardápio pronto de 21 dias + 10 receitas estão no Acelerador.</b><a class="btn pulse" href="#oferta/acelerador">VER O ACELERADOR →</a></div></div>`;
-  }
-  return head + pratoRegraHTML() + Object.entries(LI.ENCHE).map(([g, items]) => `<div class="card step"><h3>${g}</h3><ul class="checks">${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`).join('');
 }
 
 /* ---------------- Barriga (dono) ---------------- */
@@ -371,22 +344,23 @@ function barrigaDay() {
   return Math.round((b - a) / 864e5) + 1;
 }
 function barrigaOwned(sec) {
-  const tabs = [['hoje', 'Hoje'], ['como', 'Como'], ['listas', 'Estufa × Desincha'], ['cardapio', 'Cardápio']];
+  const tabs = [['hoje', 'Hoje'], ['termometro', '🌡️ Termômetro'], ['respirar', 'Respirar'], ['pausa', 'Pausa'], ['como', 'Como funciona']];
   const bd = barrigaDay(), d = Math.min(bd, 14);
-  const head = `<div class="eyebrow">✅ Barriga de Biquíni</div><h2>${bd > 14 ? 'Barriga desinchada. <mark>Agora é manter.</mark>' : `Dia ${d} de 14: <mark>desinchar</mark>.`}</h2>${sub('barriga', tabs, sec)}`;
-  if (sec === 'como') return head + `<h3>${BA.CAUSA.h}</h3>${BA.CAUSA.p.map(p => `<p>${p}</p>`).join('')}` + BA.REGRAS.map(r => `<div class="card step"><h3>${r.t}</h3><p>${r.d}</p></div>`).join('') + respiracaoHTML();
-  if (sec === 'listas') return head + `<div class="two"><div class="brow cut"><h4>❌ Estufa</h4><ul>${BA.ESTUFA.map(i => `<li>${i}</li>`).join('')}</ul></div><div class="brow mine"><h4>✅ Desincha</h4><ul>${BA.DESINCHA.map(i => `<li>${i}</li>`).join('')}</ul></div></div>`;
-  if (sec === 'cardapio') return head + `<p>3 dias que se repetem. Hoje é o dia <b>${((bd - 1) % 3) + 1}</b>.</p>` + BA.CARDAPIO_DESINCHA.map((c, i) => `
-      <details class="dia ${i === (bd - 1) % 3 ? 'today' : ''}" ${i === (bd - 1) % 3 ? 'open' : ''}><summary>Dia ${i + 1}</summary>${AC.REFEICOES.map(([k, l]) => `<div class="refeicao"><span>${l}</span><p>${c[k]}</p></div>`).join('')}</details>`).join('');
+  const head = `<div class="eyebrow">✅ Barriga de Biquíni</div><h2>${bd > 14 ? '14 dias feitos. <mark>Agora é manter.</mark>' : `Dia ${d} de 14: <mark>hábitos que ajudam</mark>.`}</h2>${sub('barriga', tabs, sec)}`;
+  if (sec === 'termometro') return head + termometroHTML(ctx);
+  if (sec === 'respirar') return head + respiracaoHTML();
+  if (sec === 'pausa') return head + pausaHTML();
+  if (sec === 'como') return head + `<h3>${BA.CAUSA.h}</h3>${BA.CAUSA.p.map(p => `<p>${p}</p>`).join('')}` + BA.REGRAS.map(r => `<div class="card step"><h3>${r.t}</h3><p>${r.d}</p></div>`).join('')
+    + `<h3>O que costuma pesar × o que cai bem</h3><p class="small muted">Dicas gerais. Cada corpo reage de um jeito: use o Termômetro para descobrir o seu.</p><div class="two"><div class="brow cut"><h4>⚠️ Costuma pesar</h4><ul>${BA.ESTUFA.map(i => `<li>${i}</li>`).join('')}</ul></div><div class="brow mine"><h4>✅ Costuma cair bem</h4><ul>${BA.DESINCHA.map(i => `<li>${i}</li>`).join('')}</ul></div></div>`;
   const log = map('eb_barriga');
   const feitos = BA.HABITOS.filter(h => log[`${d}|${h.id}`]).length;
   const dots = Array.from({ length: 14 }, (_, i) => `<i class="${BA.HABITOS.filter(h => log[`${i + 1}|${h.id}`]).length >= 6 ? 'ok' : ''}${i + 1 === d ? ' now' : ''}"></i>`).join('');
   return head + `<p class="tip">💡 ${BA.FOCO[d]}</p>
     <div class="card"><small class="rc-eye">CHECKLIST DE HOJE · ${feitos}/${BA.HABITOS.length}</small>
       ${BA.HABITOS.map(h => ck('eb_barriga', `${d}|${h.id}`, `<b>${h.t}</b><small>${h.d}</small>`, 'hab')).join('')}</div>
-    <div class="dots d14">${dots}</div><p class="small muted">Dia completo = 6 dos 8 hábitos.</p>` + respiracaoHTML();
+    <div class="dots d14">${dots}</div><p class="small muted">Dia completo = 6 dos 8 hábitos.</p>
+    <a class="dark-card sm" href="#barriga/termometro"><div><h3>🌡️ Como está a sua barriga hoje?</h3><p>Marque manhã e noite no Termômetro do Inchaço.</p></div></a>`;
 }
-const respiracaoHTML = () => `<div class="card step"><h3>🫁 ${BA.RESPIRACAO.t}</h3><ol>${BA.RESPIRACAO.passos.map(p => `<li>${p}</li>`).join('')}</ol></div>`;
 
 /* ---------------- Oferta in-app: produto + COMBO "leve todos" ---------------- */
 function ofertaTela(p) {
@@ -398,15 +372,15 @@ function ofertaTela(p) {
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
   const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
   return `<a class="back" href="#protocolos">← Protocolos</a>
-    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O prato que enche, o mercado, a barriga de biquíni e o shot da manhã. Você não precisa comprar aos poucos.</p>`}
+    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O Bumbum Sob Medida, a Barriga de Biquíni e o Shot da manhã, com as receitas de presente. Você não precisa comprar aos poucos.</p>`}
     ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
     <div class="combo-box">
-      <small>KIT · LEVE ${f.length === 4 ? 'OS 4' : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
+      <small>KIT · LEVE ${f.length === 3 ? 'OS 3' : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
       <h3>${CONFIG.products.combo.name}</h3>
       <ul class="combo-list">${lista}</ul>
       <p class="combo-price"><s>${brl(somaIndividual(f))}</s> <b>${brl(precoDe('combo'))}</b></p>
-      ${f.length === 4 ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
+      ${f.length === 3 ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
       <button class="btn pulse" data-checkout="combo">QUERO O KIT COMPLETO →</button>
       ${soUm}
     </div>
@@ -469,7 +443,7 @@ function celebrar(dia, novos) {
 
 /* ---------------- Boas-vindas + onboarding (1ª vez) ---------------- */
 const PERGUNTAS = [
-  { k: 'foco', q: 'O que mais te incomoda hoje?', o: [['bumbum', 'Bumbum sem forma'], ['barriga', 'Barriga estufada'], ['inchaco', 'Inchaço e retenção'], ['prato', 'Não sei o que comer']] },
+  { k: 'foco', q: 'O que mais te incomoda hoje?', o: [['bumbum', 'Bumbum sem forma'], ['barriga', 'Barriga estufada'], ['inchaco', 'Inchaço no fim do dia'], ['prato', 'Quero ideias de receitas rápidas']] },
   { k: 'acorda', q: 'A que horas você acorda?', o: [['cedo', 'Antes das 6h'], ['manha', 'Entre 6h e 8h'], ['tarde', 'Depois das 8h']] },
   { k: 'desiste', q: 'O que mais te faz desistir?', o: [['tempo', 'Falta de tempo'], ['cansaco', 'Cansaço'], ['esquecer', 'Esquecer de fazer'], ['resultado', 'Não ver resultado']] },
   { k: 'dias', q: 'Quantos dias por semana você quer fazer?', o: [['7', 'Todos os dias'], ['5', '5 dias'], ['3', '3 dias']] },
@@ -502,11 +476,12 @@ function boasVindas(force = false, startAt = 0) {
 }
 
 /* ---------------- roteador ---------------- */
-const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', prato: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
+const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
   refreshDay();
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
   const v = $('#view');
+  if (tab === 'prato') { location.hash = 'plano'; return; }
   let html;
   if (tab === 'oferta') html = ofertaTela(subk || 'combo');
   else if (tab === 'bonus' && subk) html = VIEWS.bonusDetail(subk);
@@ -554,16 +529,6 @@ function bind(v) {
     setIn(k, key, i.checked ? new Date().toISOString() : null);
     track('app_check', { list: k, item: key, on: i.checked });
   }));
-  $$('[data-wa]', v).forEach(b => b.addEventListener('click', () => {
-    const w = b.dataset.wa, lists = has('acelerador') ? AC.COMPRAS : { 1: LI.LISTA_BASE };
-    const got = map('eb_compras');
-    const falta = Object.entries(lists[w]).map(([g, items]) => {
-      const f = items.filter(it => !got[`${w}|${it}`]);
-      return f.length ? `*${g}*\n${f.map(x => '▫️ ' + x).join('\n')}` : '';
-    }).filter(Boolean).join('\n\n');
-    track('shopping_list_share', { week: w });
-    window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 Mercado do Bumbum${Object.keys(lists).length > 1 ? ` · semana ${w}` : ''}\n\n${falta || 'Tudo em casa ✅'}`)}`, '_blank');
-  }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
   $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));
   $$('[data-checkout]', v).forEach(b => b.addEventListener('click', () => {
@@ -582,6 +547,9 @@ function bind(v) {
   });
   bindFicha(v);
   bindCheckin(v);
+  bindPlano(v, ctx);
+  bindTermometro(v, ctx);
+  bindCorpo(v, ctx);
 }
 
 $$('#tabbar button').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.tab; }));
