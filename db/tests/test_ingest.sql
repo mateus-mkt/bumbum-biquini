@@ -51,6 +51,14 @@ insert into r select 'abandono', eb.ingest_cakto($j${"secret":"segredo-teste","e
 -- 7) conciliação acha pedido pago que o webhook perdeu
 insert into r select 'conciliacao', eb.ingest_order($j${"id":"ord-0004","customer":{"name":"Bia","email":"bia@exemplo.com"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":23.5,"charged_fees":"0","couponCode":"METADE","paidAt":"2026-12-15T13:00:00-03:00"}$j$::jsonb, 'purchase_approved', 'conciliacao');
 
+-- 7b) conciliação no formato da API /public_api/orders/ (sem charged_fees, comissão em commissionValue, valores em texto)
+insert into r select 'conciliar', eb.conciliar($j${"results":[
+ {"id":"ord-0005","refId":"R5","status":"paid","offer_type":"main","baseAmount":"47.00","discount":"0.00","amount":"47.99","paymentMethod":"pix","customer":{"name":"Lia","email":"lia@exemplo.com","phone":"21977776666"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"},"commissions":[{"type":"producer","commissionValue":44.51}],"sck":"vis-dddd-4444","paidAt":"2026-12-15T14:00:00-03:00","createdAt":"2026-12-15T13:59:00-03:00"},
+ {"id":"ord-0003","status":"refused"}
+]}$j$::jsonb);
+insert into r select 'conciliar-erro', eb.conciliar('{"erro":"HTTP 401 token"}');
+update eb.config set valor = 'tok-dash' where chave = 'dash_token';
+
 -- 8) reembolso do front + pedido de e-mail de teste
 insert into r select 'refund', eb.ingest_cakto($j${"secret":"segredo-teste","event":"refund","data":{"id":"ord-0001","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refunded","paidAt":"2026-12-15T10:06:00-03:00","refundedAt":"2026-12-20T10:00:00-03:00","refund_reason":"não gostei"}}$j$::jsonb);
 insert into r select 'teste', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-9999","customer":{"email":"dono@teste.invalid"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47}}$j$::jsonb);
@@ -99,7 +107,7 @@ begin
   assert (select count(distinct contact_id) from eb.orders where order_id in ('ord-0001','ord-0002')) = 1, 'mesma pessoa';
   assert (select recusa_categoria from eb.orders where order_id = 'ord-0003') = 'insufficient_funds', 'recusa';
   assert (select visitor_id from eb.checkout_abandonments where email = 'ana@exemplo.com') = 'vis-bbbb-2222', 'sck do abandono';
-  assert (select count(*) from eb.alerts where tipo = 'pedido_recuperado' and severidade = 'critico') = 1, 'alerta conciliação';
+  assert (select count(*) from eb.alerts where tipo = 'pedido_recuperado' and severidade = 'critico' and detalhe like '%ord-0004%') = 1, 'alerta conciliação';
   assert (select is_test from eb.orders where order_id = 'ord-9999'), 'is_test';
 
   select count(*) into n from eb.seg_cartao_recusado; assert n = 1, 'seg recusado';
@@ -110,6 +118,14 @@ begin
   assert (select nome from eb.v_cliente_360 where email = 'joana@exemplo.com') = 'Joana Silva', '360';
   assert (select count(*) from eb.forms where tipo = 'chat_upsell' and contact_id is not null) = 1, 'form';
   assert (select c.email from eb.visitors v join eb.contacts c using (contact_id) where v.visitor_id = 'vis-cccc-3333') = 'carla@exemplo.com', 'who';
+  select v into x from r where k = 'conciliar';
+  assert (x->>'inseridos')::int = 1 and (x->>'lidos')::int = 2, 'conciliar contagem ' || x;
+  assert jsonb_array_length(x->'itens') = 1 and (x->'itens'->0->>'enviar_capi')::boolean, 'conciliar devolve ações p/ venda recuperada ' || x;
+  assert (select valor_venda from eb.orders where order_id = 'ord-0005') = 47 and (select net from eb.orders where order_id = 'ord-0005') = 44.51, 'valores da API';
+  assert (select count(*) from eb.sync_runs where erro is not null) = 1, 'sync com erro registrado';
+  assert (eb.dash_api('{"token":"errado","q":"resumo"}')->>'status')::int = 401, 'dash token';
+  assert (eb.dash_api('{"token":"tok-dash","q":"drop table"}')->>'status')::int = 400, 'dash consulta';
+  assert (eb.dash_api('{"token":"tok-dash","q":"resumo","de":"2026-12-01","ate":"2026-12-31"}')->>'status')::int = 200, 'dash ok';
   raise notice 'TODAS AS ASSERÇÕES OK';
 end $$;
 

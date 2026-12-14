@@ -20,7 +20,9 @@ insert into eb.config (chave, valor, descricao) values
   ('test_event_code', '', 'código do Test Events da Meta (vazio em produção)'),
   ('app_url', 'https://escoladobumbum.com.br/app/', 'URL do app (link de acesso)'),
   ('site_url', 'https://escoladobumbum.com.br', 'URL do site (event_source_url padrão)'),
-  ('emails_teste', '', 'padrões ILIKE separados por vírgula: pedidos desses e-mails viram is_test')
+  ('emails_teste', '', 'padrões ILIKE separados por vírgula: pedidos desses e-mails viram is_test'),
+  ('graph_version', 'v24.0', 'versão da Graph API da Meta usada na CAPI'),
+  ('dash_token', '', 'token que o nginx do /dash manda no header X-Dash-Token (mesmo valor de DASH_N8N_TOKEN)')
 on conflict (chave) do nothing;
 
 create or replace function eb.cfg(p_chave text) returns text language sql stable as
@@ -517,6 +519,7 @@ create or replace function eb.evento_do_status(p_status text) returns text langu
     when 'waiting_payment' then 'pix_gerado' when 'refused' then 'purchase_refused'
     when 'refunded' then 'refund' when 'chargedback' then 'chargeback'
     when 'canceled' then 'pix_expirado' when 'expired' then 'pix_expirado'
+    when 'refund_requested' then 'refund_requested' when 'MED' then 'chargeback' when 'prechargeback' then 'chargeback'
     else coalesce(p_status, 'desconhecido') end
 $$;
 
@@ -560,13 +563,14 @@ begin
   if v_vid is not null and v_vid !~ '^[A-Za-z0-9_-]{8,80}$' then v_vid := null; end if;
 
   v_amount := eb.num(d->'amount');
-  v_cf := coalesce(eb.num(d->'charged_fees'), 0);
+  v_cf := eb.num(d->'charged_fees');
   v_base := eb.num(d->'baseAmount');
   v_disc := coalesce(eb.num(d->'discount'), 0);
-  v_venda := coalesce(v_amount - v_cf, v_base - v_disc, eb.num(v_off->'price'));
-  select sum(eb.num(c->'totalAmount')) into v_net
+  -- webhook traz charged_fees (taxa do comprador, ex.: Pix R$ 0,99); a API de pedidos não → usa base − desconto
+  v_venda := coalesce(case when v_cf is not null then v_amount - v_cf end, v_base - v_disc, v_amount, eb.num(v_off->'price'));
+  select sum(coalesce(eb.num(c->'totalAmount'), eb.num(c->'commissionValue'))) into v_net
     from jsonb_array_elements(case when jsonb_typeof(d->'commissions') = 'array' then d->'commissions' else '[]' end) c
-    where coalesce(c->>'type', 'producer') in ('producer', 'coproducer');
+    where coalesce(c->>'type', c->'type'->>'value', 'producer') in ('producer', 'coproducer');
 
   select true, status into v_existia, v_status_antes from eb.orders where order_id = v_id;
   v_existia := coalesce(v_existia, false);
@@ -580,7 +584,7 @@ begin
     ultimo_evento, origem, is_test)
   values (v_id, eb.txt(d->'refId', 40), eb.txt(d->'parent_order', 80), eb.txt(d->'offer_type', 20), v_slug,
     eb.txt(v_prod->'id', 80), coalesce(eb.txt(v_prod->'name', 200), v_nome_prod), eb.txt(v_off->'id', 40), eb.txt(v_off->'name', 200),
-    eb.txt(d->'status', 40), eb.txt(d->'paymentMethod', 40), v_base, v_disc, v_amount, v_cf, eb.num(d->'fees'), v_venda, v_net,
+    eb.txt(d->'status', 40), eb.txt(d->'paymentMethod', 40), v_base, v_disc, v_amount, coalesce(v_cf, 0), eb.num(d->'fees'), v_venda, v_net,
     (eb.num(d->'installments'))::int, eb.txt(d->'couponCode', 60),
     eb.txt(d->'reason', 300), eb.txt(d->'refusal_category', 80), eb.txt(d->'refund_reason', 500),
     case when jsonb_typeof(d->'refundRequest') = 'object' then d->'refundRequest' end,
@@ -722,6 +726,60 @@ begin
     perform eb.alerta('capi', 'capi_recusou', coalesce(p_event_name, '?') || ' ' || coalesce(p_event_id, '?') || ': ' || left(coalesce(p_resp->'error'->>'message', p_resp::text), 500),
       case when p_event_name = 'Purchase' then 'critico' else 'aviso' end);
   end if;
+end $$;
+
+-- CAPI em lote (site): 1 resposta da Graph API para N eventos
+create or replace function eb.log_capi_lote(p jsonb) returns void language plpgsql as $$
+declare e jsonb; v_ok boolean := coalesce(eb.num(p->'resp'->'events_received'), 0) > 0;
+begin
+  for e in select * from jsonb_array_elements(coalesce(p->'eventos', '[]'::jsonb)) loop
+    insert into eb.capi_log (event_id, event_name, origem, ok, status, events_received, fbtrace_id, erro)
+    values (e->>'event_id', e->>'event_name', coalesce(p->>'origem', 'site'), v_ok, (eb.num(p->'status'))::int,
+            (eb.num(p->'resp'->'events_received'))::int, eb.txt(coalesce(p->'resp'->'fbtrace_id', p->'resp'->'error'->'fbtrace_id'), 80),
+            case when not v_ok then left(coalesce(p->'resp'->'error'->>'message', p->'resp'::text), 1000) end);
+  end loop;
+  if not v_ok then
+    perform eb.alerta('capi', 'capi_recusou', 'lote de ' || jsonb_array_length(coalesce(p->'eventos', '[]'::jsonb)) || ' evento(s) do site: ' ||
+      left(coalesce(p->'resp'->'error'->>'message', p->'resp'::text), 500), 'aviso');
+  end if;
+end $$;
+
+-- conciliação: p = { results: [pedido da API /public_api/orders/], erro? }
+create or replace function eb.conciliar(p jsonb) returns jsonb language plpgsql as $$
+declare d jsonb; r jsonb; v_run bigint; n int := 0; ins int := 0; upd int := 0; acoes jsonb := '[]'::jsonb;
+begin
+  insert into eb.sync_runs default values returning id into v_run;
+  if eb.txt(p->'erro', 500) is not null then
+    update eb.sync_runs set terminado_em = now(), erro = eb.txt(p->'erro', 500) where id = v_run;
+    perform eb.alerta('conciliacao', 'conciliacao_falhou', eb.txt(p->'erro', 500), 'aviso');
+    return jsonb_build_object('ok', false, 'itens', '[]'::jsonb);
+  end if;
+  for d in select * from jsonb_array_elements(case when jsonb_typeof(p->'results') = 'array' then p->'results' else '[]' end) loop
+    n := n + 1;
+    -- só reprocessa o que falta ou mudou de status (não reescreve o que o webhook já trouxe igual)
+    if exists (select 1 from eb.orders where order_id = d->>'id' and status = d->>'status') then continue; end if;
+    r := eb.ingest_order(d, eb.evento_do_status(d->>'status'), 'conciliacao');
+    if (r->>'existia')::boolean then upd := upd + 1; else ins := ins + 1; end if;
+    if (r->>'enviar_capi')::boolean or (r->>'enviar_acesso')::boolean then acoes := acoes || r; end if;
+  end loop;
+  update eb.sync_runs set terminado_em = now(), lidos = n, inseridos = ins, atualizados = upd where id = v_run;
+  return jsonb_build_object('ok', true, 'lidos', n, 'inseridos', ins, 'atualizados', upd, 'itens', acoes);
+end $$;
+
+-- API do painel: confere o token (header X-Dash-Token) e só aceita as consultas conhecidas
+create or replace function eb.dash_api(p jsonb) returns jsonb language plpgsql stable as $$
+declare v_q text := coalesce(p->>'q', 'resumo'); v_de date; v_ate date;
+begin
+  if eb.cfg('dash_token') = '' or coalesce(p->>'token', '') <> eb.cfg('dash_token') then
+    return jsonb_build_object('status', 401, 'body', jsonb_build_object('erro', 'não autorizado'));
+  end if;
+  if v_q not in ('resumo', 'funil', 'receita', 'segmentos', 'cliente', 'alertas') then
+    return jsonb_build_object('status', 400, 'body', jsonb_build_object('erro', 'consulta desconhecida'));
+  end if;
+  begin v_de := nullif(p->>'de', '')::date; exception when others then v_de := null; end;
+  begin v_ate := nullif(p->>'ate', '')::date; exception when others then v_ate := null; end;
+  if v_de is not null and v_ate is not null and v_ate - v_de > 400 then v_de := v_ate - 400; end if;
+  return jsonb_build_object('status', 200, 'body', eb.dash(v_q, v_de, v_ate, left(p->>'email', 120)));
 end $$;
 
 -- ============================================================
