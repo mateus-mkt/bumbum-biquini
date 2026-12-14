@@ -49,7 +49,7 @@ export function bindCorpo(v, ctx) {
       let c = 0, t = 0, fase = 'in'; go.textContent = '⏸ Parar'; ctx.track('respiracao_start', {});
       const set = () => { resp.classList.toggle('in', fase === 'in'); resp.classList.toggle('out', fase === 'out'); resp.style.setProperty('--d', (fase === 'in' ? nIn : nOut) + 's'); v.querySelector('#resp-txt').textContent = fase === 'in' ? 'Inspira pelo nariz' : 'Solta devagar'; v.querySelector('#resp-cont').textContent = `${c + 1} de ${ciclos}`; };
       set();
-      run = setInterval(() => { t++; if (fase === 'in' && t >= nIn) { fase = 'out'; t = 0; set(); } else if (fase === 'out' && t >= nOut) { c++; if (c >= ciclos) { clearInterval(run); run = null; resp.classList.remove('in', 'out'); v.querySelector('#resp-txt').textContent = 'Pronto. Respire normal.'; go.textContent = '▶ Fazer de novo'; ctx.track('respiracao_fim', {}); try { navigator.vibrate?.(150); } catch (e) { /* ok */ } return; } fase = 'in'; t = 0; set(); } }, 1000);
+      run = setInterval(() => { if (!resp.isConnected) { clearInterval(run); run = null; return; } t++; if (fase === 'in' && t >= nIn) { fase = 'out'; t = 0; set(); } else if (fase === 'out' && t >= nOut) { c++; if (c >= ciclos) { clearInterval(run); run = null; resp.classList.remove('in', 'out'); v.querySelector('#resp-txt').textContent = 'Pronto. Respire normal.'; go.textContent = '▶ Fazer de novo'; ctx.track('respiracao_fim', {}); try { navigator.vibrate?.(150); } catch (e) { /* ok */ } return; } fase = 'in'; t = 0; set(); } }, 1000);
     };
   }
   const pb = v.querySelector('#pausa-go');
@@ -60,7 +60,7 @@ export function bindCorpo(v, ctx) {
       const E = BA.PAUSA.etapas, tot = E.reduce((s, e) => s + e.s, 0); let e = 0, t = 0, el = 0; pb.textContent = '⏸ Parar'; ctx.track('pausa_start', {});
       const show = () => { v.querySelector('#pausa-t').textContent = E[e].t; v.querySelector('#pausa-d').textContent = E[e].d; };
       show();
-      iv = setInterval(() => { t++; el++; v.querySelector('#pausa-s').textContent = fmt(Math.max(0, tot - el)); if (t >= E[e].s) { e++; t = 0; try { navigator.vibrate?.(120); } catch (x) { /* ok */ } if (e >= E.length) { clearInterval(iv); iv = null; v.querySelector('#pausa-t').textContent = 'Pausa feita ✓'; v.querySelector('#pausa-d').textContent = 'Volte ao seu dia mais leve.'; pb.textContent = '▶ Fazer de novo'; ctx.track('pausa_fim', {}); return; } show(); } }, 1000);
+      iv = setInterval(() => { if (!pb.isConnected) { clearInterval(iv); iv = null; return; } t++; el++; v.querySelector('#pausa-s').textContent = fmt(Math.max(0, tot - el)); if (t >= E[e].s) { e++; t = 0; try { navigator.vibrate?.(120); } catch (x) { /* ok */ } if (e >= E.length) { clearInterval(iv); iv = null; v.querySelector('#pausa-t').textContent = 'Pausa feita ✓'; v.querySelector('#pausa-d').textContent = 'Volte ao seu dia mais leve.'; pb.textContent = '▶ Fazer de novo'; ctx.track('pausa_fim', {}); return; } show(); } }, 1000);
     };
   }
   /* chá: timer de infusão */
