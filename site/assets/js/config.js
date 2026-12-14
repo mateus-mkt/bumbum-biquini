@@ -83,8 +83,8 @@ export const CONFIG = {
     vturbAccount: '',                                      // PENDENTE #1/#2 — id da conta vturb (UUID do script)
     autoplay: true,                                        // vídeos tocam sozinhos (mock e vturb; sem som se o navegador exigir)
     vsl1:   { vturbId: '', src: '/assets/video/vsl1.mp4', poster: '/assets/video/vsl1-poster.jpg', mockSeconds: 68, pitchSeconds: 61 },   // #1 — vídeo próprio (lead A, 68 s); pitch = quando entra o CTA (61 s). Botão "continuar" já liberado
-    vsl2:   { vturbId: '', mockSeconds: 100, pitchSeconds: 85 },   // PENDENTE #2 — página de vendas já aberta no load (pitch só vira evento)
-    popup:  { vturbId: '', mockSeconds: 40,  pitchSeconds: 30 },   // PENDENTE #41 — vídeo curto do popup de saída (50%)
+    vsl2:   { vturbId: '', src: '/assets/video/vsl2.mp4', poster: '/assets/video/vsl2-poster.jpg', mockSeconds: 89, pitchSeconds: 53 },   // #2 — vídeo próprio (89 s); pitch = fim do T6, antes dos bônus (53 s). Página de vendas já aberta no load
+    popup:  { vturbId: '', src: '/assets/video/popup.mp4', poster: '/assets/video/popup-poster.jpg', mockSeconds: 40, pitchSeconds: 26 },   // #41 — vídeo próprio do popup de saída (40 s); pitch = fim do T3 (26 s)
     ritual: { vturbId: '', mockSeconds: 420, src: '' },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
   },
 

@@ -245,7 +245,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         t0, t1 = win(ins)
         en = f"enable='between(t,{t0:.2f},{t1:.2f})'"
         kind = ins['kind']
-        if kind in ('img', 'ba', 'grid4'):
+        if kind in ('img', 'ba', 'grid4', 'vid'):
             n += 1
             nxt = f'd{n}'
             chain.append(f'[{cur}]drawbox=0:0:iw:ih:color=black@0.78:t=fill:{en}[{nxt}]')
@@ -256,6 +256,15 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
             w = int(W * ins.get('scale', 0.9)) // 2 * 2
             n += 1
             chain.append(f'[{nin}:v]scale={w}:-2,format=rgba[i{n}]')
+            chain.append(f'[{cur}][i{n}]overlay=(W-w)/2:(H-h)/2-110:{en}[o{n}]')
+            cur = f'o{n}'
+            nin += 1
+        elif kind == 'vid':
+            path = (REPO / ins['src'])
+            inputs += ['-stream_loop', '-1', '-t', f'{clip_len:.3f}', '-i', str(path)]
+            w = int(W * ins.get('scale', 0.9)) // 2 * 2
+            n += 1
+            chain.append(f'[{nin}:v]scale={w}:-2,fps={FPS},format=rgba[i{n}]')
             chain.append(f'[{cur}][i{n}]overlay=(W-w)/2:(H-h)/2-110:{en}[o{n}]')
             cur = f'o{n}'
             nin += 1
@@ -286,7 +295,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         title = ins.get('title')
         if title and kind != 'chip':
             n += 1
-            ty = 45 if kind in ('ba', 'grid4', 'img') else 300
+            ty = 45 if kind in ('ba', 'grid4', 'img', 'vid') else 300
             chain.append(
                 f"[{cur}]drawtext=fontfile={FONT_FILE}:text='{esc(title)}':fontsize=44:fontcolor=white:"
                 f"borderw=4:bordercolor=black:x=(w-text_w)/2:y={ty}:line_spacing=8:{en}[t{n}]")
@@ -294,7 +303,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         if kind == 'chip':
             n += 1
             chain.append(
-                f"[{cur}]drawtext=fontfile={FONT_FILE}:text='{esc(title)}':fontsize=40:fontcolor=white:"
+                f"[{cur}]drawtext=fontfile={FONT_FILE}:text='{esc(title)}':fontsize={ins.get('fs', 40)}:fontcolor=white:"
                 f"box=1:boxcolor=0xD6336C@0.95:boxborderw=18:x=(w-text_w)/2:y=110[t{n}]")
             cur = f't{n}'
         if kind == 'title':
@@ -311,6 +320,26 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
     return clip_len
 
 
+def render_sequence(seq, clips_map, clips_dir, out_path, noise_db):
+    """Edita cada clipe de `seq`, junta e normaliza o áudio. Devolve o fim (s) de cada trecho."""
+    work = Path(tempfile.mkdtemp(prefix='vsl-edit-'))
+    parts, total, ends = [], 0.0, {}
+    for i, k in enumerate(seq):
+        out = work / f'{k}.mp4'
+        total += edit_clip(k, clips_map[k], clips_dir, work, noise_db, zoom=(i % 2 == 1), out=out)
+        ends[k] = round(total, 2)
+        parts.append(out)
+    lst = work / 'list.txt'
+    lst.write_text(''.join(f"file '{p}'\n" for p in parts))
+    joined = work / 'joined.mp4'
+    run(['ffmpeg', '-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', str(joined)])
+    run(['ffmpeg', '-hide_banner', '-y', '-i', str(joined), '-c:v', 'copy', '-af',
+         'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', out_path])
+    shutil.rmtree(work, ignore_errors=True)
+    print(f'OK: {out_path} ({total:.1f}s)  fim de cada trecho: {ends}')
+    return ends
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--clips', required=True, help='pasta com cena-01-parte-NN.mp4')
@@ -318,22 +347,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--noise', type=float, default=-30, help='nível (dB RMS) acima do qual conta como fala (padrão -30)')
     a = ap.parse_args()
-    clips_dir = Path(a.clips)
-    seq = [a.lead] + BODY
-    work = Path(tempfile.mkdtemp(prefix='vsl-edit-'))
-    parts, total = [], 0.0
-    for i, k in enumerate(seq):
-        out = work / f'{k}.mp4'
-        total += edit_clip(k, CLIPS[k], clips_dir, work, a.noise, zoom=(i % 2 == 1), out=out)
-        parts.append(out)
-    lst = work / 'list.txt'
-    lst.write_text(''.join(f"file '{p}'\n" for p in parts))
-    joined = work / 'joined.mp4'
-    run(['ffmpeg', '-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', str(joined)])
-    run(['ffmpeg', '-hide_banner', '-y', '-i', str(joined), '-c:v', 'copy', '-af',
-         'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', a.out])
-    shutil.rmtree(work, ignore_errors=True)
-    print(f'OK: {a.out} ({total:.1f}s)')
+    render_sequence([a.lead] + BODY, CLIPS, Path(a.clips), a.out, a.noise)
 
 
 if __name__ == '__main__':
