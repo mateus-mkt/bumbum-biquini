@@ -33,7 +33,9 @@ e a integração nativa Cakto → Utmify leva a venda com elas.
 
 ## 1c. Painel `/dash`
 
-`https://<domínio>/dash/` pede usuário e senha (nginx). Variáveis no Easypanel → `sites/bumbum-biquini` → Environment
+`https://<domínio>/dash/` manda para a tela de login própria (`/dash/entrar/`, nas cores da marca). O nginx confere usuário e
+senha e grava um cookie de sessão (HttpOnly, 30 dias); **Sair** no topo do painel apaga o cookie. Até 10 tentativas por
+minuto. Detalhes em `deploy/dash-auth.sh`. Variáveis no Easypanel → `sites/bumbum-biquini` → Environment
 (modelo em `.env.example`):
 
 | variável | o que é |
@@ -43,7 +45,7 @@ e a integração nativa Cakto → Utmify leva a venda com elas.
 | `DASH_N8N_TOKEN` | token que o nginx manda ao n8n no header `X-Dash-Token`; precisa ser igual a `eb.config.dash_token` |
 | `DASH_N8N_URL` | opcional, padrão `https://n8n.automato.pro/webhook/eb-dash` |
 
-Trocar a senha: mudar `DASH_PASSWORD` e fazer deploy. Trocar o token: mudar `DASH_N8N_TOKEN` **e**
+Trocar a senha: mudar `DASH_PASSWORD` e fazer deploy (derruba as sessões abertas). Trocar o token: mudar `DASH_N8N_TOKEN` **e**
 `update eb.config set valor = '<novo>' where chave = 'dash_token'`. `?demo=1` mostra o painel com dados de exemplo.
 
 ## 2. Checkout (Cakto; hoje `platform: 'none'`, botões só rastreiam)

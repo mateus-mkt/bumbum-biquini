@@ -47,6 +47,7 @@ async function api(q, extra = {}) {
   u.searchParams.set('ate', $('#ate').value);
   Object.entries(extra).forEach(([k, v]) => u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (r.status === 401) { location.replace('/dash/entrar/'); throw new Error('sessão expirada'); }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   return Array.isArray(j) ? (j[0]?.dash || j[0]) : (j.dash || j);

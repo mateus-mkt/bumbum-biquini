@@ -64,7 +64,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|
 | #50 | Postgres `sites/eb-db` + migrações `001`/`002` aplicadas | ✅ no ar; reaplicar pelo workflow `Escola · Migração do banco` a cada mudança em `db/migrations` (lê do `main` desde o merge do PR #21) |
 | #51 | **Backup diário do `eb-db`** no Easypanel (precisa de destino, ex.: S3/R2) | 🟥 não ligado |
-| #52 | `/dash` com senha: `DASH_USER`, `DASH_PASSWORD`, `DASH_N8N_TOKEN` no Environment do `sites/bumbum-biquini` | ✅ no ar desde o deploy do PR #21 (14/12): sem senha 401, com senha 200 |
+| #52 | `/dash` com senha: `DASH_USER`, `DASH_PASSWORD`, `DASH_N8N_TOKEN` no Environment do `sites/bumbum-biquini` | ✅ no ar desde o deploy do PR #21 (14/12). Login com tela própria (`/dash/entrar/`, cookie de sessão de 30 dias) no lugar do diálogo do navegador |
 | #53 | Compra de teste ponta a ponta no fluxo novo (Pix gerado → pago → Purchase sem taxa no `capi_log` → e-mail 1x → reembolso; abandono com `visitor_id`) | 🟥 adiada pelo dono (14/12); deploy feito, falta só a compra (`docs/teste-compra.md`) |
 | #54 | Funis e retenção da VSL por `utm_content` no PostHog | ✅ painel "Escola · Funil do quiz" (14/12) |
 | #55 | Retenção: **24 meses** para navegação/quiz sem compra nem contato (confirmado pelo dono em 14/12, na `legal/privacidade.html`). Falta a limpeza automática (hoje manual; primeiro vencimento em 12/2028) | 🟨 |

@@ -14,6 +14,8 @@ body.dash { background: #F7F3EE; font-size: 14px; }
 .d-tabs { margin: 6px 0 10px; }
 .d-tabs button { border-color: var(--line); color: var(--ink-2); background: #fff; }
 .d-tabs button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.d-sair { color: #fff; opacity: .8; font-size: 13px; text-decoration: underline; }
+.d-sair:hover { opacity: 1; }
 .d-btn { font: 700 13px var(--font-b); background: var(--terra); color: #fff; border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
 .d-main { max-width: 1240px; margin: 0 auto; padding: 16px 20px 60px; }
 .d-sec { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 14px 0; }

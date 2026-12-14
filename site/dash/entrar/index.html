@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Painel Escola</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#1F3A4D">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/dash/entrar/entrar.css">
+  <link rel="icon" type="image/png" href="/assets/img/icon-192.png">
+</head>
+<body class="entrar">
+  <!-- Tela de login do /dash (pública, sem dado nenhum). Quem confere a senha é o nginx (deploy/dash-auth.sh). -->
+  <main class="e-wrap">
+    <div class="e-card">
+      <div class="e-marca">
+        <img src="/assets/img/icon-192.png" alt="" width="56" height="56">
+        <div>
+          <b>Escola</b>
+          <span>painel de rastreamento</span>
+        </div>
+      </div>
+
+      <h1>Entrar no painel</h1>
+      <p class="e-sub">Acesso restrito à equipe.</p>
+
+      <form id="entrar" novalidate>
+        <label class="e-campo">
+          <span>Usuário</span>
+          <input id="usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="e-campo">
+          <span>Senha</span>
+          <span class="e-senha">
+            <input id="senha" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" id="ver" class="e-ver" aria-label="Mostrar senha" aria-pressed="false">mostrar</button>
+          </span>
+        </label>
+        <p id="erro" class="e-erro" role="alert" aria-live="assertive" hidden></p>
+        <button type="submit" id="botao" class="e-btn">Entrar</button>
+      </form>
+    </div>
+    <p class="e-rodape">Escola · uso interno</p>
+  </main>
+  <script type="module" src="/dash/entrar/entrar.js"></script>
+</body>
+</html>
