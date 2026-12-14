@@ -206,7 +206,7 @@ export function openRitual({ day = 1, onComplete, onClose, track = () => {} } = 
     paused = !paused;
     q('.rp-play').textContent = paused ? '▶' : '⏸';
     el.classList.toggle('paused', paused);
-    if (paused) { try { voz.pause(); vid && vid.pause(); } catch (e) { /* ok */ } } else { last = performance.now(); try { vid && vid.play(); } catch (e) { /* ok */ } }
+    if (paused) { try { voz.pause(); vid && vid.pause(); } catch (e) { /* ok */ } } else { last = performance.now(); try { vid && vid.play().catch(() => {}); } catch (e) { /* ok */ } }
     track(paused ? 'ritual_pause' : 'ritual_resume', { step: RITUAL[i].id });
   };
   q('.rp-mute').onclick = () => {
