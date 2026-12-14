@@ -507,3 +507,9 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 .ficha .opt span { display: block; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; font: 700 15px var(--font-b); background: #fff; }
 .ficha .opt input:checked + span { border-color: var(--terra); background: #FFF3EC; }
 .ficha .modal-box { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+/* imagens dos bônus (pranchas do Gemini recortadas) */
+.bimg { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 16px; margin: 0 0 12px; background: #F5EFE7; }
+.bhero { display: block; width: 100%; height: auto; border-radius: 18px; margin: 4px 0 14px; background: #F5EFE7; }
+.tip:has(.btip-img) { display: flex; gap: 12px; align-items: center; }
+.btip-img { width: 72px; height: 72px; flex: none; border-radius: 14px; object-fit: cover; }
