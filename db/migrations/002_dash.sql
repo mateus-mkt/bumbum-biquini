@@ -102,7 +102,7 @@ begin
                   round((percentile_cont(0.5) within group (order by x.seg) filter (where x.name = 'chat_step'))::numeric, 1) segm,
                   count(distinct x.visitor_id) filter (where x.name = 'chat_leave' and not x.respondeu and x.resultado = '') parou
                 from (select name, visitor_id,
-                        case when name = 'chat_leave' then props->>'ultima_etapa' else props->>'step' end st,
+                        case when name = 'chat_leave' then props->>'ultima_etapa' else coalesce(props->>'etapa', props->>'step') end st,
                         nullif(props->>'n', '')::numeric n, nullif(props->>'seg_resposta', '')::numeric seg,
                         coalesce((props->>'respondeu')::boolean, false) respondeu, coalesce(props->>'resultado', '') resultado
                       from ev where name in ('chat_step_view', 'chat_step', 'chat_leave')) x

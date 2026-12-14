@@ -70,7 +70,7 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
 | `upsell_view` | abriu o chat de upsell (ainda sem preço) | `product`, `value`, `method_prev` | upsell |
-| `chat_step_view` / `chat_step` | cada pergunta do chat mostrada / respondida | `step`, `n` (ordem), `seg` desde a abertura / `choice`, `seg_resposta` | upsell |
+| `chat_step_view` / `chat_step` | cada pergunta do chat mostrada / respondida | `etapa` (texto; até 14/12 ia em `step`, que o PostHog lê como número e perde), `n` (ordem), `seg` desde a abertura / `choice`, `seg_resposta` | upsell |
 | `upsell_offer_view` / `downsell_offer_view` | card de preço R$ 67 / card de 50% (R$ 33,50, a interceptação "Espera…" depois do "Agora não") | `value`, `valor_cheio`, `seg` | upsell |
 | `upsell_botao` / `downsell_botao` | qual botão de pagamento apareceu | `rota` (`pix_na_tela`, `cakto_1clique`, `checkout`), `metodo_front`, `value` | upsell |
 | `upsell_accept` / `upsell_decline` / `upsell_checkout` / `upsell_pix_pago` | clicou para pagar (`source`: `cakto_1click`, `pix_chat`, `checkout`) / recusou (com `ultima_etapa`) / foi ao checkout / pagou o Pix da tela (`seg_ate_pagar`) | `product`, `value` | upsell |

@@ -45,7 +45,7 @@ export function createChat({ list, actions, bar, avatar = '/assets/img/icon-192.
       actions.innerHTML = '';
       const shown = Date.now();
       est.etapa = stepName; est.n += 1; est.respondida = false;
-      track('chat_step_view', { step: stepName, n: est.n, seg: seg(t0) });
+      track('chat_step_view', { etapa: stepName, n: est.n, seg: seg(t0) });   // 'etapa' (texto): no PostHog 'step' é numérico (quiz)
       opts.forEach(o => {
         const b = document.createElement('button');
         b.className = 'opt' + (o.primary ? ' primary' : '') + (o.ghost ? ' ghost' : '');
@@ -54,7 +54,7 @@ export function createChat({ list, actions, bar, avatar = '/assets/img/icon-192.
           actions.innerHTML = '';
           if (!o.silent) me(o.me || o.label);
           est.respondida = true;
-          track('chat_step', { step: stepName, choice: o.id || o.label, n: est.n, seg_resposta: seg(shown) });
+          track('chat_step', { etapa: stepName, choice: o.id || o.label, n: est.n, seg_resposta: seg(shown) });
           res(o.id ?? o.label);
         };
         actions.appendChild(b);

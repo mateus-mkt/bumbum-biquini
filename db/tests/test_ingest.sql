@@ -33,9 +33,9 @@ insert into r select 'quiz2', eb.ingest_events($j${"events":[
 -- 1c) chat do upsell: viu 2 perguntas, respondeu a 1, viu a oferta e saiu nela
 insert into r select 'chat', eb.ingest_events($j${"events":[
  {"event_id":"c-v","name":"upsell_view","ts":1797265100000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"value":67}},
- {"event_id":"c-1","name":"chat_step_view","ts":1797265101000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"abertura","n":1,"seg":3}},
- {"event_id":"c-2","name":"chat_step","ts":1797265105000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"abertura","choice":"ok","n":1,"seg_resposta":4}},
- {"event_id":"c-3","name":"chat_step_view","ts":1797265110000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"step":"meta","n":2,"seg":10}},
+ {"event_id":"c-1","name":"chat_step_view","ts":1797265101000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"etapa":"abertura","n":1,"seg":3}},
+ {"event_id":"c-2","name":"chat_step","ts":1797265105000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"etapa":"abertura","choice":"ok","n":1,"seg_resposta":4}},
+ {"event_id":"c-3","name":"chat_step_view","ts":1797265110000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"etapa":"meta","n":2,"seg":10}},
  {"event_id":"c-4","name":"upsell_offer_view","ts":1797265150000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"value":67}},
  {"event_id":"c-5","name":"chat_leave","ts":1797265160000,"visitor_id":"vis-aaaa-1111","page":"upsell","attribution":{},"props":{"ultima_etapa":"oferta","n":3,"respondeu":false,"resultado":"","viu_oferta":true}}
 ]}$j$::jsonb, '200.10.10.10', 'Mozilla/5.0 (iPhone)');

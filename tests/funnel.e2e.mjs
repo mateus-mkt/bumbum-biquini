@@ -268,7 +268,7 @@ async function scenarioCheckout() {
   ok(ob.some(o => o.dest === 'platform_postback' && o.payload.tracking.utm_campaign === 'testeA'), 'postback leva UTMs + visitor_id');
   ok(ev.some(e => e.name === 'upsell_decline') && ev.some(e => e.name === 'downsell_accept'), 'upsell_decline e downsell_accept registrados');
   ok(ev.some(e => e.name === 'chat_step'), 'chat_step registrado');
-  ok(ev.some(e => e.name === 'chat_step_view' && e.props.step === 'meta' && e.props.n >= 1) && ev.filter(e => e.name === 'chat_step').every(e => typeof e.props.seg_resposta === 'number'), 'chat: cada pergunta mostrada (chat_step_view) e o tempo até responder');
+  ok(ev.some(e => e.name === 'chat_step_view' && e.props.etapa === 'meta' && e.props.n >= 1) && ev.filter(e => e.name === 'chat_step').every(e => typeof e.props.seg_resposta === 'number'), 'chat: cada pergunta mostrada (chat_step_view) e o tempo até responder');
   ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.value === 67) && ev.some(e => e.name === 'downsell_offer_view' && e.props.value === 33.5), 'chat: card de preço do upsell e do downsell viram eventos próprios');
   ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota) && ev.some(e => e.name === 'downsell_botao'), 'chat: qual botão de pagamento apareceu (rota)');
   ok(ev.some(e => e.name === 'upsell_decline' && e.props.ultima_etapa === 'oferta'), 'recusa do upsell registra a etapa');
