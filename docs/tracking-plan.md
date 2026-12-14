@@ -26,10 +26,11 @@ Modo `mock` (padrão): nenhum script externo carrega. Tudo vai para o console, p
 |---|---|---|
 | `gtm` | **todos** os eventos em `dataLayer` (`event: eb_<nome>`, `event_id`, `eb_page`, `eb_arm`, `eb_angle`, `visitor_id`, props achatadas `eb_*`) | `tracking.gtm.id` |
 | `meta` (Pixel) | só os mapeados em `tracking.metaMap` (standard events); custom só se `sendCustomToMeta: true` | `tracking.meta.pixelId` |
-| `capi` (n8n) | os listados em `tracking.capiEvents` → POST em `n8n.events` (o n8n chama a CAPI com o token) | `n8n.events` |
+| `collector` | **todos** os eventos, em lote (400 ms, até 20; clique de checkout, `quiz_complete`, `lead`, compra e `page_leave` saem na hora; `sendBeacon` no `pagehide`) → POST em `n8n.collect` (`/eb-collect`). Cada evento leva `capi: true` se estiver em `metaMap` e em `capiEvents`, com o nome/custom_data da Meta; dados privados (o nome do quiz) vão só aqui, em `private` | `n8n.collect` + modo `live` |
+| `capi` | só registro local (`eb_outbox`, `via: collector`): quem manda à CAPI é o n8n a partir do coletor, sem robô | — |
 | `posthog` | todos (`capture`); `identify(visitor_id)` + `register` de arm, angle, funnel_id | `tracking.posthog.key/host` |
 | `clarity` | todos como `event`; tags `arm`, `angle` e `step` (quiz) | `tracking.clarity.id` |
-| `utmify` | script de UTMs; registra o link do checkout no `cta_click`. A venda chega via integração da plataforma | `tracking.utmify.enabled` |
+| `utmify` | script de UTMs (com `data-utmify-prevent-xcod-sck`). **Desligado de propósito**: o site já leva as UTMs ao checkout e o `sck` é o nosso `visitor_id`. A venda entra na Utmify pela integração nativa Cakto → Utmify | `tracking.utmify.enabled` |
 
 ### Mapeamento Meta (`config.tracking.metaMap`)
 
@@ -52,14 +53,14 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | evento | quando | props | página |
 |---|---|---|---|
 | `page_view` | toda página, 1x | `page` | todas |
-| `page_leave` | `pagehide` (só gtm/posthog) | `page`, `seconds` | todas |
+| `page_leave` | `pagehide` (só gtm/posthog/coletor) | `page`, `seconds` | todas |
 | `quiz_start` | clique no botão da capa | `angle` | quiz |
 | `quiz_step_view` | cada tela exibida (exceto capa) | `step`, `id`, `total` | quiz |
 | `quiz_answer` | resposta dada | `id`, `value` (+ `multi`) | quiz |
 | `quiz_abandon_intercept` / `quiz_abandon_recovered` | voltar no quiz → modal / clicou continuar | `step` | quiz |
 | `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`/`popup`), `t`. Também `vsl_autoplay_muted` (navegador recusou som) e `vsl_unmute` (tocou no selo de som) | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
-| `quiz_complete` | fim do loading | `answers`, `has_name` | quiz |
+| `quiz_complete` | fim do loading | `answers`, `has_name`, `dor` (dor principal), `dores` (ordem de força). O nome digitado vai só ao banco | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
 | `offer_reveal` | página de vendas aberta (hoje: no carregamento, `reason: load`) | `reason` | oferta |
 | `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
@@ -74,6 +75,15 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `whatsapp_optin` · `app_open_click` | botões do obrigado | `from` | obrigado |
 | `app_open` · `app_tab_view` · `app_bonus_view` · `app_locked_cta` | app | `day`, `products` / `tab`, `sub` / `bonus` / `product` | app |
 | `ritual_play` / `ritual_complete` | ritual do dia | `day` (+ `total` dias feitos) | app |
+
+## Banco próprio (fonte da verdade)
+
+Tudo que o coletor recebe e tudo que a Cakto manda cai no Postgres `eb` (ver **`docs/banco-eb.md`**): visitante com
+first-touch imutável, log de todos os eventos, quiz com dor, pessoa (e-mail/telefone ↔ visitantes), pedidos completos,
+abandonos com `visitor_id`, formulários, log da CAPI e alertas. Chave de junção site ↔ Cakto: `sck = visitor_id`.
+O PostHog recebe só `email_sha256` como propriedade da pessoa (nunca o e-mail em claro).
+
+Leitura: página **`/dash`** (senha), com funil e régua do Ouro VTurb, receita, segmentos, cliente 360 e alertas.
 
 ## Funis para montar (PostHog)
 

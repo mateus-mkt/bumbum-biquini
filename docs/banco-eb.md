@@ -1,0 +1,84 @@
+# Banco `eb` · fonte da verdade do Efeito Biquíni
+
+Postgres 17 no Easypanel, serviço **`sites/eb-db`** (sem porta pública; o n8n alcança por `sites_eb-db:5432`).
+Banco `eb`, usuário `eb`. A senha fica no Easypanel e na credencial do n8n **`Postgres · Efeito Biquíni`**: nunca no repo.
+
+Por que um banco próprio: o Pixel, o PostHog e a Utmify são de terceiros e cada um enxerga um pedaço. Aqui fica
+**tudo**: cada evento do site, cada resposta do quiz, cada pedido da Cakto com todos os campos, cada abandono, cada
+formulário, ligado à mesma pessoa. "Quando a conta cai você perde a mídia que pagou" (Ouro VTurb, p. 185-186):
+a base continua sua. É daqui que sai a recuperação por dor (próxima etapa).
+
+## Migrações
+
+`db/migrations/001_eb.sql` (schema, funções, views, segmentos) e `002_dash.sql` (consultas do `/dash`).
+Ambas são **idempotentes**: rodar de novo só atualiza funções e views.
+
+Para aplicar: workflow do n8n **`EB · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os dois
+arquivos do GitHub (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
+pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso a migração passa por
+`public.eb_exec(sql)` com o texto como parâmetro.
+
+Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payloads no formato real da Cakto e do site).
+`psql -d eb -f db/tests/test_ingest.sql` → `TODAS AS ASSERÇÕES OK`.
+
+## Tabelas
+
+| tabela | o que guarda |
+|---|---|
+| `config` | `cakto_secret`, `pixel_id`, `test_event_code`, `graph_version` (v27.0), `dash_token`, `emails_teste`, `site_url`, `app_url` |
+| `produtos` | id do produto na Cakto → slug do funil (front, acelerador, lista, barriga, cha, combo) |
+| `visitors` | 1 linha por `visitor_id` (cookie `eb_vid`). **First-touch imutável** (`ft_*`: utm, fbclid, campanha/conjunto/anúncio, landing, referrer) e last-touch (`lt_*`, vazio nunca apaga). fbp/fbc, IP, UA, braço, ângulo, `is_bot`, `contact_id` |
+| `events` | **todo** evento do site, append-only (dedupe por `event_id`), com props em jsonb |
+| `quiz` | 1 linha por visitante: respostas, `nome` (só aqui), `dor_principal`, `dores[]`, última etapa, completou |
+| `contacts` + `contact_visitors` | a pessoa (e-mail, telefone E.164, nome) e todos os aparelhos/visitantes dela |
+| `orders` | 1 linha por pedido da Cakto: status, `parent_order`, `offer_type`, `valor_venda` (sem a taxa do comprador), `net` (comissão do produtor), taxas, parcelas, cupom, motivo/categoria da recusa, motivo do reembolso, **copia-e-cola e vencimento do Pix**, bandeira/final do cartão, UTMs, `sck`→`visitor_id`, fbc/fbp, datas, `acesso_enviado_em`, `is_test` |
+| `order_events` | webhook cru (dedupe por pedido + evento + hash do corpo). Parcelamento Inteligente fica só aqui |
+| `checkout_abandonments` | abandono com `visitor_id` tirado do `sck` da `checkoutUrl` |
+| `forms` | ficha de garantia, chat do upsell, relatos, lead, opt-in |
+| `capi_log` | cada envio à Meta: ok, status, `events_received`, `fbtrace_id`, erro |
+| `alerts` | o que precisa de olho (aparece no `/dash`): webhook com secret errado, venda recuperada pela conciliação, CAPI recusando, e-mail de acesso que falhou, disputa, chargeback, parcela atrasada, workflow que quebrou |
+| `sync_runs` | cada rodada da conciliação |
+
+Sem CPF e sem endereço (minimização, LGPD).
+
+## Funções (o n8n só chama)
+
+| função | chamada por | faz |
+|---|---|---|
+| `eb.ingest_events(lote, ip, ua)` | `EB · Coletor de eventos` | grava eventos, visitante, quiz; marca robô (faixas de IP da Meta, UA de robô/headless); devolve os eventos prontos para a CAPI (sem robô) |
+| `eb.ingest_cakto(corpo)` | `EB · Cakto → vendas + banco` | confere o secret; grava cru e normalizado; abandono com `sck`; devolve o que fazer (Purchase, e-mail de acesso) |
+| `eb.ingest_order(pedido, evento, origem)` | as duas acima | upsert do pedido; Purchase e e-mail de acesso **1x por pedido** |
+| `eb.conciliar({results})` | `EB · Conciliação Cakto` (30 em 30 min) | importa o que o webhook perdeu e corrige status; alerta |
+| `eb.ingest_form(dados)` | `EB · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
+| `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `EB · Ações de venda`, coletor | resultado da Meta e do SES |
+| `eb.dash_api({token,q,de,ate,email})` | `EB · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil`, `receita`, `segmentos`, `cliente`, `alertas`) |
+| `eb.alerta(origem, tipo, detalhe, severidade)` | todos, inclusive `EB · Alertas de erro` | linha em `alerts` |
+
+**Valor do Purchase = valor pago sem a taxa do comprador** (decisão do dono): `amount − charged_fees` no webhook;
+na API de pedidos (que não traz `charged_fees`) `baseAmount − discount`.
+
+**Compras de teste:** e-mails que batem com `config.emails_teste` (hoje `%mateusferrao%`) viram `is_test` e ficam fora do painel e dos segmentos.
+
+## Views
+
+- `v_quiz`, `v_cliente_360` (pessoa + dor + pedidos + bruto/líquido + abandonos), `v_funil_diario`, `v_receita_diaria`,
+  `v_reembolso_por_dia`, `v_saude` (último webhook, última conciliação, erros CAPI, % robô).
+- **Segmentos para a recuperação** (cada linha com nome, contato, `dor_principal` e o que falta):
+  `seg_pix_pendente` (com copia-e-cola e vencimento), `seg_cartao_recusado` (motivo e categoria),
+  `seg_checkout_abandonado`, `seg_comprou_sem_upsell`, `seg_reembolsou`.
+
+## Consultas úteis
+
+```sql
+select * from eb.v_saude;
+select * from eb.alerts where resolvido_em is null order by criado_em desc;
+select dor_principal, count(*) from eb.quiz where completou group by 1 order by 2 desc;
+select * from eb.seg_pix_pendente;
+update eb.alerts set resolvido_em = now() where id = <id>;   -- marcar alerta como visto
+```
+
+## Retenção (proposta, a confirmar pelo dono)
+
+Eventos e quiz sem contato: 13 meses (limpar com `delete from eb.events where ts < now() - interval '13 months'`; ainda manual).
+Pessoas e pedidos: enquanto houver obrigação legal/fiscal ou até pedido de exclusão (ver `site/legal/privacidade.html`).
+Backup: **ainda não ligado**. Ligar o backup diário do serviço `eb-db` no Easypanel (PENDENCIAS).
