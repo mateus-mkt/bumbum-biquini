@@ -38,8 +38,8 @@ export const CONFIG = {
   /* Upsell em chat (/upsell/): Acelerador a R$ 67 (mesmo preço do app/LP) e, se recusar, 50% (R$ 33,50) só dentro do chat. */
   upsellChat: {
     product: 'acelerador',
-    oferta:    { price: 67,   offerId: '',        label: 'R$ 67' },     // PENDENTE: criar oferta R$ 67 do Acelerador na Cakto (a antiga 4dks4u3 é R$ 97; gqnkamg é R$ 167: NÃO usar)
-    downsell:  { price: 33.5, offerId: '',        label: 'R$ 33,50' },  // PENDENTE: criar oferta R$ 33,50 (50%) na Cakto; vazio = cai no checkout normal do Acelerador
+    oferta:    { price: 67,   offerId: '46iuyhf', label: 'R$ 67' },     // oferta R$ 67 do Acelerador (Cakto, criada em 14/12). NÃO usar 4dks4u3 (R$ 97) nem gqnkamg (R$ 167)
+    downsell:  { price: 33.5, offerId: 'p6iomc3', label: 'R$ 33,50' },  // oferta R$ 33,50 (50%) do Acelerador (Cakto, criada em 14/12)
     garantiaDias: 7,
     next: '/app/',          // recusou tudo → entrar no app
   },
@@ -112,9 +112,9 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '', '67': '', '47': '' },   /* PENDENTE: oferta R$ 67 do Acelerador (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 cobrariam a mais que o preço mostrado) */  lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
-               cha:   { '37': '', '67': '', '47': '' },     // PENDENTE: oferta R$ 14,90 (produto Chás Asiáticos) — criar na Cakto e colar o id
-               combo: { '37': '', '67': '', '47': '' } },   // PENDENTE: oferta do Combo R$ 97 — criar na Cakto e colar o id
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */  lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
+               cha:   { '37': '36otkm7', '67': '36otkm7', '47': '36otkm7' },     // produto Chás Asiáticos (R$ 14,90) · também é o order bump do checkout do front (bump B45yTT3)
+               combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Combo Efeito Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

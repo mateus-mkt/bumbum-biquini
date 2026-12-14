@@ -334,10 +334,12 @@ async function scenarioUpsellCakto() {
   const p = await newPage();
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=teste%40exemplo.com`);
   const btn = await chatAteOferta(p);
-  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'oferta R$ 67 ainda sem id na Cakto (PENDENTE): usa o botão normal de checkout, nunca um 1-clique de oferta errada');
-  await p.evaluate(async () => { const m = await import('/assets/js/config.js'); m.CONFIG.checkout.links.cakto.acelerador['47'] = 'https://pay.cakto.com.br/TESTE67'; });
-  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 }).then(() => true).catch(() => false), btn('Quero o Acelerador').click({ force: true })]);
-  ok(nav && p.url().includes('email=teste%40exemplo.com'), 'checkout da Cakto abre com o e-mail do ?email= pré-preenchido');
+  ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'oferta R$ 67 (46iuyhf) vira botão 1-clique da Cakto no chat');
+  /* script da Cakto não carrega no teste (rede bloqueada) → em 5 s volta o botão normal de checkout, sem deixar a venda parada */
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Acelerador")', { timeout: 12000 });
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem o script da Cakto em 5 s o botão normal de checkout assume (fallback)');
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn('Quero o Acelerador').click({ force: true })]);
+  ok(nav && p.url().includes('email=teste%40exemplo.com'), 'checkout da oferta R$ 67 (pay.cakto.com.br/46iuyhf) abre com o e-mail do ?email= pré-preenchido');
   await p.context().close();
 }
 
