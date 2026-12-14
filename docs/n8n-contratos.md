@@ -26,7 +26,7 @@ Vazio = não envia nada (hoje é assim: tudo vai só pro log local `eb_outbox`).
 Fluxo: valida o lote (Origin dos 3 domínios, ids, tamanho) → `eb.ingest_events(lote, ip, ua)` grava tudo e devolve
 só os eventos humanos com `capi:true`, já no formato da Graph API → CAPI (`/{graph_version}/{pixel_id}/events`) →
 `eb.log_capi_lote`. Robô (IP da Meta, UA de robô/headless) é gravado com `is_bot` e **não vai à Meta**.
-O `/eb-events` antigo fica no ar até o site novo ser publicado e depois é despublicado.
+O `/eb-events` antigo foi despublicado em 14/12, depois do deploy do site novo.
 
 ## 1. `n8n.events` — eventos server-side → Meta CAPI (LEGADO, ver item 0)
 
@@ -200,7 +200,7 @@ Todos com `errorWorkflow = EB · Alertas de erro`. Banco: credencial **`Postgres
 | `EB · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`) | `eb-pix-info` / `eb-pix-criar` / `eb-pix-status` | item 5c |
 | `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `EB · Alertas` |
 | `EB · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/*.sql` (ver `docs/banco-eb.md`) |
-| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado**, despublicar depois do deploy do site novo |
+| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado, despublicado em 14/12** |
 
 **Eventos assinados no webhook 94725 (14/12):** `purchase_approved`, `purchase_refused`, `pix_gerado`, `pix_expirado`,
 `picpay_gerado`, `openfinance_nubank_gerado`, `refund`, `refund_requested`, `chargeback`, `dispute_defense_requested`,

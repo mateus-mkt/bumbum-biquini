@@ -56,18 +56,18 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 | #25 | PostHog. **Decisão (13/12): o projeto "Técnica & Testemunho" (id 669233) foi renomeado para "Efeito Biquíni" e reaproveitado**; a chave `phc_…` (pública) já está em `config.tracking.posthog`. O plano da organização permite 1 projeto e a API não apaga projeto (só pela UI). Os eventos antigos do congresso continuam no projeto: filtrar por `$host` (o filtro de conta de teste já exclui localhost). O site do congresso (`tecnicaetestemunho.alinefilgueiras.com.br`) usa a MESMA chave e continua mandando eventos pra cá: se quiser separar, apague o projeto na UI do PostHog e crie outro. **Falta:** `tracking.mode: 'live'` no lançamento (junto com `platform:'cakto'`) | `config.tracking.posthog` | 🟨 chave posta, mode ainda mock |
 | #26 | Clarity ID | `config.tracking.clarity.id` | 🟦 mock |
 | #27 | Utmify: dashboard **"Efeito Biquíni"** + API Token + integração nativa Cakto → Utmify (os 6 produtos) + taxas/impostos + UTM padrão nos anúncios. O script no site fica **desligado de propósito** (trocaria o `sck`, que é o nosso `visitor_id`; as UTMs já vão ao checkout) | painel da Utmify e da Cakto (o MCP da Utmify só lê) — passo a passo em `docs/plugar.md` §1b | 🟥 **manual, com você** |
-| #28 | Webhooks n8n | `config.n8n` — contratos e estado em `docs/n8n-contratos.md` | ✅ **14/12:** coletor `/eb-collect`, Cakto com ramo do banco, ações de venda, conciliação (30 min), painel, formulários no banco, erros no banco. Todos publicados e com workflow de erro. Falta despublicar o `/eb-events` legado **depois** do deploy do site novo |
+| #28 | Webhooks n8n | `config.n8n` — contratos e estado em `docs/n8n-contratos.md` | ✅ **14/12:** coletor `/eb-collect`, Cakto com ramo do banco, ações de venda, conciliação (30 min), painel, formulários no banco, erros no banco. Todos publicados e com workflow de erro. O `/eb-events` legado foi despublicado depois do deploy (14/12) |
 
 ## Banco próprio e painel (14/12, ver `docs/banco-eb.md`)
 
 | # | O que é | Status |
 |---|---|---|
-| #50 | Postgres `sites/eb-db` + migrações `001`/`002` aplicadas | ✅ no ar; reaplicar pelo workflow `EB · Migração do banco` a cada mudança em `db/migrations` (depois do merge, trocar o branch das URLs dos nós "Baixar" para `main`) |
+| #50 | Postgres `sites/eb-db` + migrações `001`/`002` aplicadas | ✅ no ar; reaplicar pelo workflow `EB · Migração do banco` a cada mudança em `db/migrations` (lê do `main` desde o merge do PR #21) |
 | #51 | **Backup diário do `eb-db`** no Easypanel (precisa de destino, ex.: S3/R2) | 🟥 não ligado |
-| #52 | `/dash` com senha: `DASH_USER`, `DASH_PASSWORD`, `DASH_N8N_TOKEN` no Environment do `sites/bumbum-biquini` | ✅ variáveis gravadas (14/12); vale a partir do próximo deploy (merge do PR) |
-| #53 | Compra de teste ponta a ponta no fluxo novo (Pix gerado → pago → Purchase sem taxa no `capi_log` → e-mail 1x → reembolso; abandono com `visitor_id`) | 🟥 depois do deploy (`docs/teste-compra.md`) |
-| #54 | Funis e retenção da VSL por `utm_content` no PostHog | 🟨 quando o conector do PostHog for autorizado |
-| #55 | Retenção: a política (`legal/privacidade.html`, 14/12) diz 13 meses para navegação/quiz sem compra nem contato. **Confirmar** e montar a limpeza automática (hoje manual) | 🟨 |
+| #52 | `/dash` com senha: `DASH_USER`, `DASH_PASSWORD`, `DASH_N8N_TOKEN` no Environment do `sites/bumbum-biquini` | ✅ no ar desde o deploy do PR #21 (14/12): sem senha 401, com senha 200 |
+| #53 | Compra de teste ponta a ponta no fluxo novo (Pix gerado → pago → Purchase sem taxa no `capi_log` → e-mail 1x → reembolso; abandono com `visitor_id`) | 🟥 adiada pelo dono (14/12); deploy feito, falta só a compra (`docs/teste-compra.md`) |
+| #54 | Funis e retenção da VSL por `utm_content` no PostHog | ✅ painel "Efeito Biquíni · Funil do quiz" (14/12) |
+| #55 | Retenção: **24 meses** para navegação/quiz sem compra nem contato (confirmado pelo dono em 14/12, na `legal/privacidade.html`). Falta a limpeza automática (hoje manual; primeiro vencimento em 12/2028) | 🟨 |
 | #56 | `eb-acesso` aceita só o e-mail e `eb-pix-info?v=` devolve o e-mail pelo `sck`: quem souber um e-mail/visitor_id lê dados da compra | 🟨 tratar à parte (risco de dados pessoais) |
 | #57 | Recuperação por segmento (`seg_*` com a dor do quiz) por WhatsApp/e-mail | ⬜ próxima sessão (falta número de WhatsApp) |
 

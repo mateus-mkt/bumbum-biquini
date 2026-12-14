@@ -77,8 +77,8 @@ select * from eb.seg_pix_pendente;
 update eb.alerts set resolvido_em = now() where id = <id>;   -- marcar alerta como visto
 ```
 
-## Retenção (proposta, a confirmar pelo dono)
+## Retenção (definida pelo dono em 14/12)
 
-Eventos e quiz sem contato: 13 meses (limpar com `delete from eb.events where ts < now() - interval '13 months'`; ainda manual).
+Eventos e quiz sem compra nem contato: 24 meses (limpar com `delete from eb.events where ts < now() - interval '24 months'`; ainda manual, o primeiro dado elegível vence em 12/2028).
 Pessoas e pedidos: enquanto houver obrigação legal/fiscal ou até pedido de exclusão (ver `site/legal/privacidade.html`).
 Backup: **ainda não ligado**. Ligar o backup diário do serviço `eb-db` no Easypanel (PENDENCIAS).
