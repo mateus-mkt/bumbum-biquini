@@ -151,7 +151,7 @@ const VIEWS = {
     const sec = (nome, n, html) => html ? `<h3 class="cat">${nome} <em>${n}</em></h3>${html}` : '';
     const comRitual = has('front');
     const nMeus = meus.length + (comRitual ? bonus.length : 0);
-    const nFalta = f.length;
+    const nFalta = CATALOGO.filter(c => !has(c.id)).length;
     const combo = kitVale(f) ? `<div class="combo-orange">
         <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
@@ -169,10 +169,12 @@ const VIEWS = {
       ${promo}
       <h2 class="blk meus">MEUS PROTOCOLOS <b>${nMeus}</b></h2>
       ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => has(c.id)).length, meusCat('Alimentação'))}
+      ${sec('PLANO', grupos('Plano').filter(c => has(c.id)).length, meusCat('Plano'))}
       ${sec('CORPO', grupos('Corpo').filter(c => has(c.id)).length, meusCat('Corpo'))}
       ${comRitual ? sec('BÔNUS DO RITUAL', bonus.length, bonus.map((k, i) => cardBonus(k, i)).join('')) : ''}
       ${nFalta ? `<h2 class="blk desc">DESCOBRIR MAIS <b>${nFalta}</b></h2>${combo}
         ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => !has(c.id)).length, bloqCat('Alimentação'))}
+        ${sec('PLANO', grupos('Plano').filter(c => !has(c.id)).length, bloqCat('Plano'))}
         ${sec('CORPO', grupos('Corpo').filter(c => !has(c.id)).length, bloqCat('Corpo'))}` : ''}`;
   },
 
@@ -491,11 +493,11 @@ function boasVindas(force = false, startAt = 0) {
 const RITUAL_TABS = ['hoje', 'treinos', 'bonus'];
 function ritualBloqueado() {
   const meus = CATALOGO.filter(c => has(c.id));
-  const lista = meus.map(c => `<li><a href="#${c.rota}"><b>${tituloDe(c.id)}</b> <small>Abrir ${IC.arrow}</small></a></li>`).join('');
+  const lista = meus.map(c => cardMeu(c.id)).join('');
   track('ritual_locked_view', { owns: meus.map(c => c.id).join(',') });
   return `<div class="eyebrow">Ritual bloqueado</div><h2>O ritual de 7 minutos <mark>não está ativo</mark> neste e-mail.</h2>
     <p>${esc(nm)}, o reembolso do ritual foi processado, então a Home, os treinos e os bônus do ritual ficam bloqueados. O que você comprou separado continua liberado:</p>
-    <ul class="combo-list ritual-meus">${lista || '<li>Nenhum outro programa liberado.</li>'}</ul>
+    ${lista}
     <div class="combo-box">
       <small>QUER VOLTAR PRO RITUAL?</small><h3>Efeito Biquíni · o ritual de 7 minutos</h3>
       <p class="combo-price"><b>${brl(precoDe('front'))}</b></p>

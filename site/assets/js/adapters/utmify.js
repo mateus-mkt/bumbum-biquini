@@ -10,6 +10,7 @@ export default {
     const s = document.createElement('script');
     s.src = 'https://cdn.utmify.com.br/scripts/utms/latest.js';
     s.async = true; s.defer = true;
+    s.setAttribute('data-utmify-prevent-xcod-sck', '');   // NÃO deixa a Utmify trocar o sck (= visitor_id, chave do nosso banco)
     s.setAttribute('data-utmify-prevent-subids', '');
     document.head.appendChild(s);
   },

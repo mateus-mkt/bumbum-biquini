@@ -1,6 +1,6 @@
 /* Pix na tela do chat de upsell.
    Quem pagou o front no Pix vê o QR Code aqui, no próprio chat, sem ir pro checkout. Quem pagou no cartão segue o 1-clique da Cakto.
-   Tudo passa pelo n8n (workflow "EB · Pix na tela (upsell)"): o segredo da API da Cakto nunca chega ao navegador, e o valor/oferta
+   Tudo passa pelo n8n (workflow "Escola · Pix na tela (upsell)"): o segredo da API da Cakto nunca chega ao navegador, e o valor/oferta
    são decididos no servidor. Qualquer falha devolve null/false e o chat cai no checkout normal. Contratos em docs/n8n-contratos.md. */
 import { CONFIG } from './config.js';
 import { carryParams, visitorId } from './attribution.js';

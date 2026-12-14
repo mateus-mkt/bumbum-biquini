@@ -1,4 +1,4 @@
-/* E2E do funil Efeito Biquíni (Playwright, viewport de celular).
+/* E2E do funil da Escola (Playwright, viewport de celular).
    Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
          SHOTS=./shots  → salva screenshot de cada página
    Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.
@@ -138,6 +138,18 @@ async function scenarioQuiz() {
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
   ok(new Set(ev.map(e => e.arm)).size === 1, `braço de preço sticky (${ev[0].arm})`);
+  // coletor próprio (banco eb): TODO evento sai em lote, o fim do quiz leva a dor e o nome vai só pra ele
+  await p.waitForTimeout(700);   // lote da página atual sai em ~400 ms
+  const obq = await outbox(p);
+  const evAll = await events(p);
+  const col = obq.filter(o => o.dest === 'collector').flatMap(o => o.payload.events);
+  const faltou = evAll.filter(e => !col.some(c => c.event_id === e.event_id)).map(e => e.name);
+  ok(!faltou.length, `coletor recebeu todos os ${evAll.length} eventos (faltou: ${faltou.join(',') || 'nenhum'})`);
+  const qc = col.find(c => c.name === 'quiz_complete');
+  ok(qc && qc.props.dor && Array.isArray(qc.props.dores) && qc.capi && qc.meta.event_name === 'CompleteRegistration', 'quiz_complete no coletor leva dor/dores e vai pra CAPI');
+  ok(qc && qc.private && qc.private.nome === 'Joana', 'nome do quiz vai só no campo private do coletor');
+  ok(!JSON.stringify(obq.filter(o => ['posthog', 'gtm', 'meta'].includes(o.dest))).includes('Joana'), 'nome não vai pra PostHog/GTM/Pixel');
+  ok(!col.find(c => c.name === 'quiz_answer').capi, 'quiz_answer não vai pra CAPI');
   const fbc = ev[ev.length - 1].attribution.fbc || '';
   ok(fbc.endsWith('.TESTFBCLID'), '_fbc montado a partir do fbclid');
 
@@ -181,7 +193,8 @@ async function scenarioQuiz() {
   const ob = await outbox(p);
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'InitiateCheckout' && o.payload.call[3].eventID === cta.event_id), 'Pixel: InitiateCheckout com eventID do clique');
   ok(ob.some(o => o.dest === 'capi_n8n' && o.payload.event_name === 'InitiateCheckout' && o.payload.event_id === cta.event_id), 'CAPI (n8n): InitiateCheckout com o mesmo event_id');
-  ok(p.ext.some(x => x.path.endsWith('/eb-events') && x.body.includes(cta.event_id)), 'evento do clique chegou no endpoint eb-events (interceptado)');
+  ok(p.ext.some(x => x.path.endsWith('/eb-collect') && x.body.includes(cta.event_id) && x.body.includes('"capi":true')), 'clique chegou no coletor eb-collect na hora, marcado pra CAPI (interceptado)');
+  ok(!p.ext.some(x => x.path.endsWith('/eb-events')), 'endpoint antigo eb-events não é mais chamado');
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'ViewContent'), 'Pixel: ViewContent na oferta');
 
   await p.goBack();
@@ -255,6 +268,11 @@ async function scenarioCheckout() {
   ok(ob.some(o => o.dest === 'platform_postback' && o.payload.tracking.utm_campaign === 'testeA'), 'postback leva UTMs + visitor_id');
   ok(ev.some(e => e.name === 'upsell_decline') && ev.some(e => e.name === 'downsell_accept'), 'upsell_decline e downsell_accept registrados');
   ok(ev.some(e => e.name === 'chat_step'), 'chat_step registrado');
+  ok(ev.some(e => e.name === 'chat_step_view' && e.props.etapa === 'meta' && e.props.n >= 1) && ev.filter(e => e.name === 'chat_step').every(e => typeof e.props.seg_resposta === 'number'), 'chat: cada pergunta mostrada (chat_step_view) e o tempo até responder');
+  ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.value === 67) && ev.some(e => e.name === 'downsell_offer_view' && e.props.value === 33.5), 'chat: card de preço do upsell e do downsell viram eventos próprios');
+  ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota) && ev.some(e => e.name === 'downsell_botao'), 'chat: qual botão de pagamento apareceu (rota)');
+  ok(ev.some(e => e.name === 'upsell_decline' && e.props.ultima_etapa === 'oferta'), 'recusa do upsell registra a etapa');
+  { const lv = ev.filter(e => e.name === 'chat_leave').pop(); ok(lv && lv.props.viu_oferta && lv.props.viu_downsell && lv.props.resultado === 'downsell_checkout' && lv.props.ultima_etapa === 'downsell', 'saída do chat: etapa, ofertas vistas e resultado ' + JSON.stringify(lv && lv.props)); }
 
   await p.click('#open-app');
   await p.waitForURL(/\/app\//);
@@ -375,6 +393,7 @@ async function scenarioPixChat() {
   ok(await p.locator('.chat-actions button', { hasText: 'Prefiro pagar no checkout' }).count() === 1, 'saída pro checkout normal continua disponível');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
   ok(p.url().includes('email=pix%40teste.com'), 'Pix pago (conferido pelo n8n) → /obrigado/ com o e-mail');
+  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota === 'pix_na_tela' && e.props.metodo_front === 'pix') && ev.some(e => e.name === 'upsell_pix_pago' && typeof e.props.seg_ate_pagar === 'number'), 'Pix na tela: rota registrada e tempo até pagar'); }
   await p.context().close();
 
   globalThis.__pixPolls = 0;
@@ -631,6 +650,10 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
   ok((await p.$$('a.promo[href="#hoje"]')).length === 1 && (await p.$$('[href^="#bonus/"]')).length === 0, 'sem o front: Protocolos mostra "Ritual bloqueado" e esconde os bônus do ritual');
+  ok((await p.$$('#view .pcard[data-prod="acelerador"] .st.ok')).length === 1, 'Protocolos lista o Bumbum Sob Medida como desbloqueado (categoria Plano)');
+  await p.goto(`${BASE}/app/#hoje`);
+  await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+  ok((await p.$$('#view .pcard[data-prod="acelerador"]')).length === 1 && (await p.$$('#view .combo-list')).length === 0, 'tela "Ritual bloqueado" mostra o Sob Medida como cartão de acesso (visual dos Protocolos)');
   await p.goto(`${BASE}/app/#plano`);
   await p.waitForSelector('.plano-card, #curto, .subtabs', { state: 'attached' });
   ok((await p.textContent('#view')).includes('Bumbum Sob Medida') && !/Ritual bloqueado/.test(await p.textContent('#view')), 'sem o front: o Sob Medida (produto pago à parte) continua aberto');
@@ -757,6 +780,23 @@ async function scenarioSaida() {
   await p.context().close();
 }
 
+/* ---------------- Painel /dash (?demo=1) ---------------- */
+async function scenarioDash() {
+  console.log('\n— Painel /dash com dados de exemplo');
+  const p = await newPage();
+  const r = await p.goto(BASE + '/dash/?demo=1');
+  if (!r || r.status() !== 200) { console.log(`  (pulado: /dash respondeu ${r && r.status()}, protegido por senha neste ambiente)`); await p.context().close(); return; }
+  await p.waitForTimeout(800);
+  const et = await p.textContent('#etapas'), rs = await p.textContent('#respostas');
+  ok(/pararam aqui/.test(et) && /~\d+ s/.test(et), 'quiz no painel: onde param e tempo por tela');
+  ok(rs.includes('Qual a sua idade?') && rs.includes('30 a 34 anos') && rs.includes('Compraram'), 'respostas do quiz com texto da pergunta e rótulo da opção');
+  const ch = await p.textContent('#chatResumo') + await p.textContent('#chatEtapas');
+  ok(ch.includes('Viram o downsell') && ch.includes('saíram aqui') && ch.includes('Card R$ 67'), 'chat do upsell/downsell no painel: funil e onde saem');
+  ok(!(await p.evaluate(() => (window.__eb_events || []).length)) && !(await p.evaluate(() => localStorage.getItem('eb_events'))), 'o painel não rastreia ninguém');
+  ok(p.errors.length === 0, 'painel sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -786,6 +826,7 @@ try {
   await scenarioPixChat();
   await scenarioAppDesktop();
   await scenarioVoltaCheckout();
+  await scenarioDash();
   await scenarioPendencias();
 } catch (e) {
   fails++;
