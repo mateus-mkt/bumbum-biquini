@@ -513,3 +513,67 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 .bhero { display: block; width: 100%; height: auto; border-radius: 18px; margin: 4px 0 14px; background: #F5EFE7; }
 .tip:has(.btip-img) { display: flex; gap: 12px; align-items: center; }
 .btip-img { width: 72px; height: 72px; flex: none; border-radius: 14px; object-fit: cover; }
+
+
+/* ============ DESKTOP (≥ 1024 px): menu lateral + conteúdo largo, como o app irmão (lg: barra de baixo some, menu fixo de 256 px à esquerda) ============
+   No celular nada muda. As telas Home/Treinos/Protocolos/Perfil viram grade de 2 colunas; as demais (oferta, bônus, prato…) ficam numa coluna de leitura. */
+.side-brand { display: none; }
+@media (min-width: 1024px) {
+  body.app { padding-bottom: 0; padding-left: 256px; }
+
+  /* barra inferior → menu lateral */
+  .tabbar, .tabbar:has(button.hidden) { top: 0; right: auto; width: 256px; display: flex; flex-direction: column; gap: 6px; padding: 22px 14px; border-top: 0; border-right: 1px solid var(--line); background: #fff; backdrop-filter: none; }
+  .tabbar.hidden { display: none !important; }
+  .side-brand { display: flex; justify-content: center; background: var(--navy); border-radius: 16px; padding: 12px 0; margin: 0 4px 18px; }
+  .side-brand img { height: 40px; width: auto; }
+  .tabbar button { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 13px 16px; border-radius: 14px; font: 700 16px var(--font-b); text-align: left; transition: background .15s; }
+  .tabbar button:hover { background: #F6F1EA; }
+  .tabbar button svg { width: 22px; height: 22px; }
+  .tabbar button.on { background: #FBE9E1; color: var(--terra-2); }
+  .tabbar button.on::before { content: none; }
+  .tabbar button.locked::after { top: 12px; right: 14px; }
+
+  /* conteúdo */
+  .app-main.wrap { max-width: 1080px; padding: 44px 40px 64px; }
+  .pg { font-size: 40px; }
+  .pg-sub { font-size: 17px; }
+  .toast { bottom: 28px; left: calc(50% + 128px); }
+  #view[data-view="oferta"], #view[data-view="bonus"], #view[data-view="bonusDetail"], #view[data-view="prato"], #view[data-view="barriga"], #view[data-view="cha"], #view[data-view="ofertas"] { max-width: 760px; margin-inline: auto; }
+
+  /* telas em grade: títulos, destaques e avisos ocupam a linha toda; cartões, 2 colunas */
+  #view[data-view="hoje"], #view[data-view="treinos"], #view[data-view="protocolos"], #view[data-view="perfil"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; align-items: start; }
+  #view[data-view="hoje"] > *, #view[data-view="treinos"] > *, #view[data-view="protocolos"] > *, #view[data-view="perfil"] > * { margin-top: 0; margin-bottom: 0; }
+  #view[data-view="hoje"] > .pg, #view[data-view="hoje"] > .pg-sub, #view[data-view="hoje"] > .hero, #view[data-view="hoje"] > #lembrete,
+  #view[data-view="treinos"] > :not(.dia-card),
+  #view[data-view="protocolos"] > :not(.pcard),
+  #view[data-view="perfil"] > .pg, #view[data-view="perfil"] > .pg-sub, #view[data-view="perfil"] > .btn, #view[data-view="perfil"] > p { grid-column: 1 / -1; }
+  #view[data-view="treinos"] > .sem-h { margin-top: 12px; }
+  #view[data-view="protocolos"] > .blk { margin-top: 14px; }
+  #view[data-view="hoje"] > .pg, #view[data-view="perfil"] > .pg, #view[data-view="treinos"] > .pg { margin-bottom: -14px; }
+  #view[data-view="perfil"] .btn.dark, #view[data-view="perfil"] > .btn { justify-self: start; width: auto; min-width: 220px; }
+
+  /* Home: o cartão do dia vira vídeo à esquerda + texto e botão à direita */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 32px; align-items: center; padding: 28px; }
+  .hero .hero-video { grid-column: 1; grid-row: 1 / span 5; }
+  .hero > :not(.hero-video) { grid-column: 2; }
+  .hero h2 { font-size: 30px; }
+  .hero-meta { margin: 0 0 16px; }
+
+  /* cartões de produto, mais altos que largos → imagem um pouco maior */
+  .dark-card, .pcard, .combo-orange, .promo { grid-template-columns: 120px 1fr; }
+  .dia-card { height: 100%; }
+
+  /* player do ritual: coluna central, não a tela inteira esticada */
+  .rplayer { align-items: center; padding-left: 24px; padding-right: 24px; }
+  .rplayer > :not(.rp-intro) { width: 100%; max-width: 660px; }
+  .rp-art video { max-height: 44vh; }
+  .rp-intro .pi-bar, .rp-intro .pi-body { width: 100%; max-width: 660px; margin-inline: auto; }
+  .rp-intro .pi-bar { border-bottom: 0; }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .app-main.wrap { padding-left: 28px; padding-right: 28px; }
+  .hero { padding: 22px; column-gap: 22px; }
+  .hero h2 { font-size: 26px; }
+  .hero .btn-white { font-size: 16px; }
+}

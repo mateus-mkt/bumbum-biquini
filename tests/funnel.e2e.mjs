@@ -41,8 +41,8 @@ const browser = await chromium.launch();
 const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
 delete ctxOpts.defaultBrowserType;
 
-async function newPage() {
-  const ctx = await browser.newContext(ctxOpts);
+async function newPage(opts = ctxOpts) {
+  const ctx = await browser.newContext(opts);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
   await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
   await ctx.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout cakto (stub)</h1>' }));
@@ -393,6 +393,34 @@ async function scenarioPixChat() {
   await p.context().close();
 }
 
+/* App no computador (≥ 1024 px): menu lateral à esquerda, conteúdo largo em grade; no celular continua a barra de baixo */
+async function scenarioAppDesktop() {
+  console.log('\n— Cenário 12: app responsivo no computador');
+  const entra = async (p) => { await p.goto(`${BASE}/app/`); await liberar(p, 'front'); await p.evaluate(() => { localStorage.setItem('eb_onb', JSON.stringify({ done: 1 })); localStorage.setItem('eb_welcome', '1'); }); await p.goto(`${BASE}/app/#hoje`); await p.waitForSelector('.hero', { timeout: 15000 }); };
+  let p = await newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await entra(p);
+  const tb = await p.locator('#tabbar').boundingBox();
+  ok(tb.x === 0 && tb.width > 240 && tb.width < 280 && tb.height >= 880, 'desktop: menu lateral fixo à esquerda (~256 px, altura da tela)');
+  ok(await p.$eval('.side-brand', e => getComputedStyle(e).display !== 'none'), 'desktop: logo no topo do menu lateral');
+  const vw = await p.locator('#view').boundingBox();
+  ok(vw.x >= 256 && vw.width > 700, 'desktop: conteúdo ao lado do menu e mais largo que a coluna do celular');
+  ok(await p.$eval('#view', e => getComputedStyle(e).display === 'grid' && e.dataset.view === 'hoje'), 'desktop: Home em grade');
+  ok(await p.$eval('.hero', e => getComputedStyle(e).display === 'grid'), 'desktop: cartão do dia com vídeo ao lado do texto');
+  await p.locator('#tabbar button[data-tab="treinos"]').click();
+  await p.waitForSelector('.dia-card');
+  const [a, b2] = await p.$$eval('.dia-card', els => els.slice(0, 2).map(e => e.getBoundingClientRect().top));
+  ok(Math.abs(a - b2) < 2, 'desktop: Treinos mostra 2 dias lado a lado');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'desktop: sem rolagem horizontal');
+  ok(p.errors.length === 0, 'sem erro de JS no app desktop' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+  p = await newPage();
+  await entra(p);
+  const m = await p.locator('#tabbar').boundingBox();
+  ok(m.width >= 380 && m.y > 700 && m.height < 120, 'celular: barra de baixo continua (sem menu lateral)');
+  ok(await p.$eval('.side-brand', e => getComputedStyle(e).display === 'none'), 'celular: logo do menu lateral escondido');
+  await p.context().close();
+}
+
 /* ---------------- Cenário 4 ---------------- */
 async function scenarioDor() {
   console.log('\n— Cenário 4: frases do resultado seguem a dor marcada no quiz');
@@ -658,6 +686,7 @@ try {
   await scenarioCakto();
   await scenarioUpsellCakto();
   await scenarioPixChat();
+  await scenarioAppDesktop();
   await scenarioVoltaCheckout();
   await scenarioPendencias();
 } catch (e) {
