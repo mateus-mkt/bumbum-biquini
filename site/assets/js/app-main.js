@@ -151,7 +151,7 @@ const VIEWS = {
     const nMeus = meus.length + bonus.length;
     const nFalta = f.length;
     const combo = f.length ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v3.webp" alt="" onerror="this.remove()"></span>
+        <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
         <p>${f.length === 3 ? 'O Sob Medida, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
