@@ -54,8 +54,8 @@ async function api(q, extra = {}) {
 
 function tabela(linhas, cols) {
   if (!linhas || !linhas.length) return '<p class="muted small">Sem dados no período.</p>';
-  return `<table class="d-t"><thead><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${
-    linhas.map(l => `<tr>${cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.f ? c.f(l[c.k], l) : esc(l[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<div class="d-scroll"><table class="d-t"><thead><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${
+    linhas.map(l => `<tr>${cols.map(c => `<td class="${c.n ? 'n' : c.w ? 'w' : ''}">${c.f ? c.f(l[c.k], l) : esc(l[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* barras horizontais de UMA série (sem legenda): título = valor, tooltip nativo por barra */
@@ -244,14 +244,14 @@ function rCliente(c) {
     <h3>Formulários (chat, ficha, relatos)</h3>${tabela(c.formularios, [{ t: 'Tipo', k: 'tipo' }, { t: 'Quando', k: 'quando', f: dataBR },
       { t: 'Respostas', k: 'payload', f: v => esc(Object.entries(v || {}).filter(([k]) => !['tipo', 'email', 'visitor_id', 'at'].includes(k)).map(([k, x]) => k + ': ' + x).join(' · ')) }])}
     <h3>Jornada (últimos 300 eventos)</h3><div class="d-scroll d-jornada">${tabela(c.jornada, [{ t: 'Quando', k: 'ts', f: dataBR }, { t: 'Evento', k: 'evento' }, { t: 'Página', k: 'pagina' },
-      { t: 'Detalhe', k: 'props', f: v => esc(JSON.stringify(v || {}).slice(0, 160)) }])}</div>`;
+      { t: 'Detalhe', k: 'props', w: 1, f: v => esc(JSON.stringify(v || {}).slice(0, 160)) }])}</div>`;
 }
 
 function rAlertas(a) {
   if (a.saude) rSaude(a.saude);
   const sev = { critico: '<span class="st ruim">⛔ crítico</span>', aviso: '<span class="st meio">⚠️ aviso</span>', info: '<span class="st ok">ℹ️ info</span>' };
   $('#alertas').innerHTML = `${tabela(a.alertas, [{ t: 'Quando', k: 'criado_em', f: dataBR }, { t: 'Gravidade', k: 'severidade', f: (v, l) => (l.resolvido_em ? '<span class="st ok">✓ resolvido</span>' : (sev[v] || esc(v))) },
-      { t: 'Origem', k: 'origem' }, { t: 'Tipo', k: 'tipo' }, { t: 'Detalhe', k: 'detalhe' }])}
+      { t: 'Origem', k: 'origem' }, { t: 'Tipo', k: 'tipo' }, { t: 'Detalhe', k: 'detalhe', w: 1 }])}
     <h3>Meta CAPI (7 dias)</h3>${tabela(a.capi, [{ t: 'Evento', k: 'evento' }, { t: 'Origem', k: 'origem' }, { t: 'Aceitos', k: 'ok', n: 1, f: int }, { t: 'Recusados', k: 'erro', n: 1, f: int }])}
     <h3>Conciliação com a Cakto</h3>${tabela(a.conciliacoes, [{ t: 'Início', k: 'iniciado_em', f: dataBR }, { t: 'Lidos', k: 'lidos', n: 1, f: int },
       { t: 'Novos', k: 'inseridos', n: 1, f: int }, { t: 'Atualizados', k: 'atualizados', n: 1, f: int }, { t: 'Erro', k: 'erro' }])}`;
