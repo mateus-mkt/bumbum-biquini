@@ -12,6 +12,7 @@ import { approve, fireBrowserPurchases, lastMethod } from './purchase.js';
 import { brl } from './catalogo.js';
 import { createChat } from './chat.js';
 import { postJSON, outbox } from './outbox.js';
+import { metodoDoFront, pixCriar, pixPago, qrSvg, copiar } from './pix-chat.js';
 
 const U = CONFIG.upsellChat;
 const PRODUTO = U.product;
@@ -37,22 +38,30 @@ export async function run({ list, actions, bar, nome }) {
   const T = 11; c.setTotal(T); let etapa = 0; const passo = () => c.progress(++etapa);
   track('upsell_view', { product: PRODUTO, value: ofertaPreco, method_prev: lastMethod() });
 
-  /* ---- compra: botão 1-clique da Cakto, com fallback pro checkout normal se o script não carregar em 5 s ---- */
+  /* ---- compra ----
+     Pagou o front no Pix → QR Code aqui no chat (sem checkout). Cartão → botão 1-clique da Cakto (fallback pro checkout em 5 s).
+     PicPay/Pagaleve/parcelado/dúvida → checkout normal. O método vem do webhook da Cakto, via n8n (pix-chat.js). */
+  let metodoP = null;
+  const metodo = () => (metodoP ||= platform() === 'cakto' && email ? metodoDoFront(email) : Promise.resolve(''));
   function comprar(kind, cfg) {
-    return new Promise(res => {
+    return new Promise(async res => {
       const value = cfg.price;
+      const irCheckout = source => goCheckout(PRODUTO, { source: 'upsell_chat_' + kind, eventName: kind + '_checkout', offer: cfg.offerId, email, value });
       const aceitar = source => {
         track(kind + '_accept', { product: PRODUTO, value, source });
         if (platform() === 'mock') {
           approve({ product: PRODUTO, value, coupon: '', method: lastMethod() || 'card', customer: { email } });
           location.href = decorate('/obrigado/'); return;
         }
-        goCheckout(PRODUTO, { source: 'upsell_chat_' + kind, eventName: kind + '_checkout', offer: cfg.offerId, email, value });
+        irCheckout();
       };
       const normal = document.createElement('button');
       normal.className = 'opt primary'; normal.textContent = `Quero o ${NOME} por ${brl(value)}`;
       normal.onclick = () => aceitar('checkout');
       if (platform() !== 'cakto' || !cfg.offerId) { res({ normal, aceitar }); return; }
+      const m = await metodo();
+      if (m === 'pix') { track('pix_chat_offer', { kind }); res({ normal, irCheckout, pix: true }); return; }
+      if (m === 'outro') { track('upsell_checkout_metodo', { kind }); res({ normal, aceitar }); return; }
       const box = document.createElement('cakto-upsell-buttons');
       box.innerHTML = `<cakto-upsell-accept bg-color="#C4664A" text-color="#ffffff" upsell-accept-url="${location.origin}/obrigado/" offer-id="${esc(cfg.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Quero o ${NOME} por ${brl(value)}</cakto-upsell-accept>`;
       box.addEventListener('click', e => { if (e.target.closest && e.target.closest('cakto-upsell-accept')) track(kind + '_accept', { product: PRODUTO, value, source: 'cakto_1click' }); });
@@ -68,11 +77,62 @@ export async function run({ list, actions, bar, nome }) {
     });
   }
 
+  /* Pix na tela: cria a cobrança, mostra QR + "copiar código" e confere o pagamento a cada 4 s. Falhou → checkout normal. */
+  async function pagarPix(kind, cfg, irCheckout, ghost, recusar, setParar) {
+    const value = cfg.price;
+    const gera = document.createElement('button'); gera.className = 'opt'; gera.disabled = true; gera.textContent = 'Gerando o seu Pix…';
+    c.setActions([gera]);
+    track(kind + '_accept', { product: PRODUTO, value, source: 'pix_chat' });
+    const j = await pixCriar(email, kind);
+    if (!j.ok) {
+      track('pix_chat_falha', { kind });
+      await c.say('Não consegui gerar o Pix por aqui agora 😔 Sem problema: vou abrir o checkout seguro pra você terminar por lá.', { wait: 900 });
+      irCheckout(); return;
+    }
+    track('pix_chat_gerado', { kind, value });
+    await c.say('', { card: true, wait: 700, html: `<div class="pix-card"><small>PIX · ${esc(brl(j.valor || value))}</small><div class="pix-qr">${qrSvg(j.qr)}</div><p class="pix-how">Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código. Ou leia o QR Code com outro celular.</p><p class="pix-status" aria-live="polite">⏳ Aguardando o pagamento…</p></div>` });
+    const statusEl = () => [...list.querySelectorAll('.pix-status')].pop();
+    const copia = document.createElement('button'); copia.className = 'opt primary'; copia.textContent = '📋 Copiar código Pix';
+    copia.onclick = async () => { const ok = await copiar(j.qr); track('pix_chat_copiar', { kind, ok }); copia.textContent = ok ? '✅ Código copiado! Cole no app do banco' : 'Segure no código acima e copie'; };
+    const outro = document.createElement('button'); outro.className = 'opt ghost'; outro.textContent = 'Prefiro pagar no checkout';
+    outro.onclick = () => { parar(); track(kind + '_checkout', { source: 'pix_chat_prefere_checkout' }); irCheckout(); };
+    c.setActions([copia, outro, ghost]);
+    let vivo = true, busy = false;
+    const parar = () => { vivo = false; clearInterval(timer); document.removeEventListener('visibilitychange', volta); };
+    setParar(parar);
+    const expiraEm = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
+    const confere = async () => {
+      if (!vivo || busy) return; busy = true;
+      const pago = await pixPago(email, kind, j.desde);
+      busy = false;
+      if (!vivo) return;
+      if (pago) {
+        parar(); track(kind + '_pix_pago', { product: PRODUTO, value });
+        const el = statusEl(); if (el) el.textContent = '✅ Pagamento confirmado!';
+        c.clear();
+        await c.say(`Pagamento confirmado! 🎉 O **${NOME}** já está liberado no seu app. Te levando pra lá…`, { wait: 600 });
+        setTimeout(() => { location.href = decorate('/obrigado/' + (email ? '?email=' + encodeURIComponent(email) : '')); }, 1500);
+      } else if (Date.now() > expiraEm) {
+        parar(); track('pix_chat_expirou', { kind });
+        const el = statusEl(); if (el) el.textContent = '⌛ Esse Pix expirou.';
+        const novo = document.createElement('button'); novo.className = 'opt primary'; novo.textContent = 'Gerar um novo Pix';
+        novo.onclick = () => pagarPix(kind, cfg, irCheckout, ghost, recusar, setParar);
+        c.setActions([novo, ghost]);
+      }
+    };
+    const volta = () => { if (document.visibilityState === 'visible') confere(); };   // voltou do app do banco → confere já
+    const timer = setInterval(confere, 4000);
+    document.addEventListener('visibilitychange', volta);
+  }
+
   async function oferta(kind, cfg, recusa) {
     const b = await comprar(kind, cfg);
     const bt = document.createElement('button'); bt.className = 'opt ghost'; bt.textContent = recusa;
     return new Promise(res => {
-      bt.onclick = () => { c.clear(); c.me(recusa); track(kind + '_decline', { product: PRODUTO, value: cfg.price }); res('decline'); };
+      let parar = () => {};
+      const recusar = () => { parar(); c.clear(); c.me(recusa); track(kind + '_decline', { product: PRODUTO, value: cfg.price }); res('decline'); };
+      bt.onclick = recusar;
+      if (b.pix) b.normal.onclick = () => pagarPix(kind, cfg, b.irCheckout, bt, recusar, f => { parar = f; });
       c.setActions([b.cakto ? b.box : b.normal, bt]);
     });
   }
