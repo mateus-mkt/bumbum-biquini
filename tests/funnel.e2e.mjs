@@ -103,7 +103,7 @@ async function scenarioQuiz() {
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
   await p.waitForLoadState('load');
   ok(await imgsOk(p, '.cover .provas img'), 'capa mostra foto de aluna (carregada)');
-  ok((await p.textContent('.cover')).includes('+2.000 alunas'), 'capa mostra +2.000 alunas');
+  ok((await p.textContent('.cover')).includes('+4.000 alunas'), 'capa mostra +4.000 alunas');
   ok((await p.$$eval('.cover .ig-c, .cover .ig-comments', e => e.length)) === 0, 'capa sem comentários estilo Instagram');
   ok(await imgsOk(p, '.logo img'), 'logo (wordmark) do cabeçalho carregou');
   ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');

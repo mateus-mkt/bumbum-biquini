@@ -1,5 +1,7 @@
 # Prompts de imagens (Gemini) — identidade Efeito Biquíni
 
+> 14/12: o produto do upsell virou **Bumbum Sob Medida** e o Mercado do Bumbum saiu de venda. As capas 1 e 2 e a do Kit abaixo estão SUBSTITUÍDAS: use `docs/prompts-imagens-v4.md` (também tem fotos de receitas e chás).
+
 Gerar a arte SEM texto; o título é colocado depois com `scripts/capa.py` (Montserrat). Pedir PNG 2048x2048.
 
 ### BLOCO BASE (cole no começo de TODOS)

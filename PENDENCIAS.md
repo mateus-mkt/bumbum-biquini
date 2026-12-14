@@ -21,7 +21,7 @@ Para esconder as etiquetas sem tirar os mocks: `showPendingLabels: false` em `si
 |---|---|---|---|---|---|
 | #6 | Relatos do beta (prints do WhatsApp, dia 7) + % de satisfação | Oferta, bloco "Prova" (**caixas de relato removidas da tela em 13/12**; voltar ao ter prints; % de satisfação aparece sozinha com `config.satisfacao`) | print 9:14, nome + idade + frase **real e autorizada** | `oferta/index.html` (`.proof`) + `config.satisfacao` | 🟨 |
 | #7 | Fotos de alunas (antes × depois, sem rosto) | Uma por lugar, nunca repetida: capa → prova do quiz → topo do resultado → prova 2 do quiz → bloco Prova (2) → antes do preço (a partir da 7ª) | `scripts/proof.py` → `assets/img/provas/` + `config.provas` (ordem = prioridade) | ✅ 6 no ar (12/12). Dono confirmou que são reais e autorizadas: guarde os termos. Mais fotos entram sozinhas nos lugares vazios |
-| #8 | Nº de alunas | Capa, quiz, oferta | `config.alunas` | ✅ "+2.000 alunas" (nº informado pelo dono, alunas de outros produtos). O texto não diz que fizeram este ritual |
+| #8 | Nº de alunas | Capa, quiz, oferta | `config.alunas` | ✅ "+4.000 alunas" (nº informado pelo dono, atualizado em 14/12; alunas de outros produtos). O texto não diz que fizeram este ritual |
 
 ## Imagens e identidade
 

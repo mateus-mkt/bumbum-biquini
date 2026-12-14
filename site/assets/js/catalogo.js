@@ -7,10 +7,9 @@ import { OFFERS } from './bonus-content.js';
 
 /* rota = onde o app abre o produto depois de liberado */
 export const CATALOGO = [
-  { id: 'acelerador', tag: 'PRATO · 21 DIAS PRONTOS', cat: 'Alimentação', capa: '/assets/img/capa-acelerador-v3.webp', rota: 'prato', resumo: 'O cardápio pronto que faz o bumbum encher sem a barriga ir junto: 84 refeições, lista de compras e 10 receitas de presente. O ritual acorda, o prato enche.' },
-  { id: 'lista',      tag: 'MERCADO · LISTA PRONTA', cat: 'Alimentação', capa: '/assets/img/capa-lista-v3.webp',      rota: 'prato', resumo: 'O que pôr no carrinho pro bumbum encher e o que cortar hoje porque vai direto pra barriga. Sem cardápio, sem enrolação: é só ir ao mercado.' },
-  { id: 'barriga',    tag: 'BARRIGA · 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-v3.webp',    rota: 'barriga', resumo: 'A barriga que te faz pegar a canga. 14 dias de hábitos simples e a respiração de 2 minutos, na cama, pra desinchar e tirar o inchaço do caminho do bumbum.' },
-  { id: 'cha',        tag: 'SHOT · 7 CHÁS ASIÁTICOS', cat: 'Corpo',       capa: '/assets/img/capa-cha-v3.webp',        rota: 'cha', resumo: 'O shot da manhã que acompanha o ritual: 7 chás de mercado e uma agenda pronta de 21 dias pra você acordar com a barriga mais leve.' },
+  { id: 'acelerador', tag: 'SEU PLANO · 21 DIAS ACOMPANHADA', cat: 'Plano', capa: '/assets/img/capa-acelerador-v3.webp', rota: 'plano', resumo: 'O ritual acorda o bumbum; o Sob Medida faz você chegar no dia 21. Seu plano no seu horário, o diário com fotos que só você vê, a lupa dos movimentos, o ritual em áudio e 10 receitas de presente.' },
+  { id: 'barriga',    tag: 'BARRIGA · 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-v3.webp',    rota: 'barriga', resumo: '14 dias de hábitos simples, respiração guiada, Termômetro do Inchaço (veja a SUA barriga ao longo dos dias) e a Pausa Anti-Estufa de 3 minutos para o meio do expediente.' },
+  { id: 'cha',        tag: 'SHOT · 7 CHÁS', cat: 'Corpo',       capa: '/assets/img/capa-cha-v3.webp',        rota: 'cha', resumo: 'O shot da manhã que acompanha o ritual: 7 chás de mercado com timer de preparo e uma agenda visual de 21 dias.' },
 ];
 
 export const infoDe = id => CATALOGO.find(c => c.id === id);

@@ -68,10 +68,9 @@ function toast(msg) {
 /* ---------------- catálogo: próximo produto recomendado ---------------- */
 function recomendado() {
   const foco = ONB().foco;
-  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador', 'lista']
-    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador', 'lista']
-    : foco === 'prato' ? ['acelerador', 'lista', 'barriga', 'cha']
-    : ['acelerador', 'barriga', 'cha', 'lista'];
+  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador']
+    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador']
+    : ['acelerador', 'barriga', 'cha'];
   return ordem.filter(p => !has(p));
 }
 /* ---------------- ícones (traço, estilo lucide) ---------------- */

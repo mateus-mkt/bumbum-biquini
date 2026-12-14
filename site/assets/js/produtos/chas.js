@@ -1,19 +1,19 @@
 /* SHOT ATIVA BUMBUM (7 chás asiáticos) — order bump (R$ 14,90) e item do catálogo do app.
-   Copy própria do Efeito Biquíni. Foco: barriga menos estufada, calça fechando mais fácil, rotina que sustenta o ritual.
+   Copy própria do Efeito Biquíni. Foco: rotina de bebida morna que acompanha o ritual.
    SEM promessa de emagrecimento ou de resultado: é hábito de bebida morna sem açúcar + informação prática.
    REVISAR com profissional de saúde antes de escalar (PENDENCIAS #38). Todos os alertas abaixo são obrigatórios na tela. */
 
 export const INTRO = {
   titulo: 'Shot Ativa Bumbum',
-  gancho: 'O ritual acorda o bumbum. O shot tira a barriga estufada do caminho.',
+  gancho: 'O ritual acorda o bumbum. O shot é o hábito gostoso que acompanha a sua manhã.',
   texto: [
-    'Sabe o inchaço do fim do dia, o botão da calça que você abre escondido? O shot é um chá morno, sem açúcar, de manhã: 7 chás de mercado, o jeito certo de fazer e a hora certa de tomar.',
-    'Ele não substitui o ritual nem o prato. Entra como o hábito gostoso que deixa o dia mais leve e a barriga menos inchada, e que você faz sem esforço.',
+    'O shot é um chá morno, sem açúcar, de manhã: 7 chás de mercado, o jeito certo de fazer e a hora certa de tomar. Um ritual de cuidado que cabe no seu dia.',
+    'Ele não substitui o ritual. Entra como o hábito gostoso que deixa a manhã mais agradável, e que você faz sem esforço.',
   ],
 };
 
 export const ALERTAS_GERAIS = [
-  'Chá é alimento, não remédio. Não trata doença e não substitui acompanhamento médico.',
+  'Chá é bebida, não remédio. Não trata doença e não substitui acompanhamento médico.',
   'Grávidas, mulheres amamentando, crianças e pessoas com doença crônica (pressão, rim, fígado, coração, diabetes) ou que tomam remédio contínuo devem falar com o médico antes de usar qualquer um deles.',
   'Teve reação (coceira, enjoo, diarreia, palpitação)? Para na hora e procure atendimento se continuar.',
   'Sem açúcar. Adoçar derruba o motivo de tomar o chá.',
@@ -23,50 +23,50 @@ export const ALERTAS_GERAIS = [
 /* nome, o que é, como fazer, quando tomar, cuidado */
 export const CHAS = [
   {
-    id: 'hibisco', nome: 'Hibisco', ico: '🌺',
-    resumo: 'Vermelho, azedinho e bom gelado. O queridinho da retenção.',
+    id: 'hibisco', min: 8, nome: 'Hibisco', ico: '🌺',
+    resumo: 'Vermelho, azedinho e bom gelado. Um clássico de verão.',
     fazer: '1 colher de sopa de flores secas em 250 ml de água quase fervendo. Tampa e deixa 8 minutos. Coa.',
     quando: 'Entre as refeições, de manhã ou no meio da tarde. Pode tomar gelado.',
     alerta: 'Pode baixar a pressão. Quem tem pressão baixa, está grávida ou toma remédio para pressão deve evitar. Não tome à noite se ele te deixa com frio.',
   },
   {
-    id: 'cavalinha', nome: 'Cavalinha', ico: '🌿',
-    resumo: 'Erva leve, de efeito diurético suave, usada há muito tempo para o inchaço.',
+    id: 'cavalinha', min: 5, nome: 'Cavalinha', ico: '🌿',
+    resumo: 'Erva leve, de sabor suave, tradicional nas casas brasileiras.',
     fazer: '1 colher de chá da erva seca em 250 ml de água fervente. Abafa 5 minutos e coa.',
-    quando: 'Pela manhã ou até o começo da tarde, para não te acordar de madrugada para ir ao banheiro.',
-    alerta: 'Não use por mais de 5 dias seguidos nem junto com outros diuréticos. Evitar em doença renal ou cardíaca, na gravidez e na amamentação.',
+    quando: 'Pela manhã ou até o começo da tarde.',
+    alerta: 'Não use por mais de 5 dias seguidos. Evitar em doença renal ou cardíaca, na gravidez e na amamentação.',
   },
   {
-    id: 'verde', nome: 'Chá Verde', ico: '🍵',
+    id: 'verde', min: 3, nome: 'Chá Verde', ico: '🍵',
     resumo: 'O clássico: leve e com um pouco de cafeína para a manhã render.',
     fazer: 'Água a 80 °C, não fervendo (ferver amarga). 1 colher de chá de folhas em 250 ml por 3 minutos.',
     quando: 'Manhã ou depois do almoço. Nunca à noite: tem cafeína e atrapalha o sono.',
     alerta: 'Contém cafeína. Evitar na gravidez, com ansiedade, insônia, gastrite ou em uso de anticoagulante. Não tome de estômago vazio se enjoa.',
   },
   {
-    id: 'dente', nome: 'Dente-de-Leão', ico: '🌼',
-    resumo: 'A folha que "desentope" a rotina e ajuda a soltar líquido retido.',
+    id: 'dente', min: 10, nome: 'Dente-de-Leão', ico: '🌼',
+    resumo: 'A folha de sabor amargo e marcante, boa para o meio da manhã.',
     fazer: '1 colher de sopa de folha seca em 250 ml de água fervente. Abafa 10 minutos e coa.',
     quando: 'Meio da manhã. Uma xícara basta.',
-    alerta: 'Evitar com pedra na vesícula, problema nas vias biliares ou doença renal, na gravidez e em uso de diurético. Pode dar azia em algumas pessoas.',
+    alerta: 'Evitar com pedra na vesícula, problema nas vias biliares ou doença renal, na gravidez e se usa diurético. Pode dar azia em algumas pessoas.',
   },
   {
-    id: 'gengibre', nome: 'Gengibre com Limão', ico: '🍋',
+    id: 'gengibre', min: 5, nome: 'Gengibre com Limão', ico: '🍋',
     resumo: 'Quente, picante e cheiroso. Ótimo para o jantar leve e para o frio.',
     fazer: '3 rodelas finas de gengibre fresco em 250 ml de água. Ferve 5 minutos, desliga, espreme meio limão e coa.',
     quando: 'Depois do almoço ou do jantar, morno.',
     alerta: 'Evitar com gastrite ou refluxo ativos e em uso de anticoagulante. Na gravidez, só com liberação médica.',
   },
   {
-    id: 'erva-doce', nome: 'Erva-Doce', ico: '🌾',
+    id: 'erva-doce', min: 8, nome: 'Erva-Doce', ico: '🌾',
     resumo: 'Suave e perfumada. Boa companheira do fim do dia.',
     fazer: '1 colher de chá de sementes em 250 ml de água fervente. Abafa 8 minutos e coa.',
     quando: 'Depois do jantar, morna. Ajuda a fechar o dia.',
     alerta: 'Evitar na gravidez e na amamentação e se tiver alergia a cenoura, aipo ou erva-doce. Não use em quantidade grande.',
   },
   {
-    id: 'carqueja', nome: 'Carqueja', ico: '🌱',
-    resumo: 'Amarga, mas forte. Usada pelas avós para "limpar" depois de excesso.',
+    id: 'carqueja', min: 5, nome: 'Carqueja', ico: '🌱',
+    resumo: 'Amarga e forte. Chá de uso curto e ocasional.',
     fazer: '1 colher de chá da erva seca em 250 ml de água fervente. Abafa 5 minutos. Coa. Amarga mesmo.',
     quando: 'No máximo 1 vez por dia e só 2 a 3 dias por semana. Meia hora antes do almoço.',
     alerta: 'Uso curto. Evitar com pressão baixa, problema no fígado, gravidez e amamentação. Pode interagir com remédio para diabetes.',
@@ -87,16 +87,16 @@ export const AGENDA_NOTA = 'Não precisa tomar os três horários. Escolha 1 ou 
 
 export const SEMANAS = [
   { n: 1, t: 'Semana 1 · Começar leve', d: 'Só 1 chá por dia (o da manhã). O corpo estranha menos e você cria o hábito.' },
-  { n: 2, t: 'Semana 2 · Rotina', d: 'Manhã + noite. Marque no checklist e repare se a barriga acorda menos estufada.' },
+  { n: 2, t: 'Semana 2 · Rotina', d: 'Manhã + noite. Marque no checklist e repare como você se sente ao longo dos dias.' },
   { n: 3, t: 'Semana 3 · Constância', d: 'Manhã, tarde ou noite, como o seu dia permitir. O que vale é fazer sem falhar.' },
 ];
 
 /* 6 boosters: o "shot ativa bumbum" que acompanha o ritual */
 export const BOOSTERS = [
-  { t: 'Copo de água morna com limão ao acordar', d: 'Antes de levantar para o ritual, ou logo depois. Hidrata e acorda o intestino.' },
+  { t: 'Copo de água morna com limão ao acordar', d: 'Antes de levantar para o ritual, ou logo depois. Um jeito gostoso de começar o dia.' },
   { t: 'Shot de gengibre', d: 'Meio dedo de gengibre ralado em 1 copo pequeno de água morna, bebido em 3 goles antes do almoço.' },
   { t: 'Pitada de canela no chá', d: 'Dá sabor sem açúcar. Use só uma pitada.' },
-  { t: 'Folhas de hortelã', d: 'Amassa 5 folhas na xícara antes de colocar a água. Refresca e ajuda na digestão.' },
+  { t: 'Folhas de hortelã', d: 'Amassa 5 folhas na xícara antes de colocar a água. Refresca e perfuma.' },
   { t: 'Chá morno, nunca fervendo', d: 'Muito quente irrita a garganta e o estômago. Espere esfriar 2 minutos.' },
   { t: 'Garrafinha de água do lado da cama', d: 'O que está à vista, você bebe. Chá não substitui a água do dia.' },
 ];
@@ -105,8 +105,8 @@ export const FAQ = [
   ['Posso tomar tudo de uma vez para ir mais rápido?', 'Não. O limite é 3 xícaras por dia somando todos. Mais que isso só traz desconforto e nenhum benefício a mais.'],
   ['Preciso comprar chá importado?', 'Não. Todos os 7 são ervas comuns, vendidas em mercado, casa de produtos naturais ou loja de ervas.'],
   ['Pode usar sachê?', 'Pode, mas a erva solta costuma ter mais sabor e dosagem mais clara. Siga a instrução da embalagem quando for sachê.'],
-  ['Funciona sem o ritual e sem o prato?', 'O chá é um apoio. Quem faz o trabalho de acordar o bumbum é o ritual, e quem sustenta o resultado é o prato.'],
+  ['Substitui o ritual?', 'Não. O chá é um complemento de rotina. O ritual é o seu movimento do dia.'],
   ['Estou grávida ou amamentando. Posso?', 'Não use nenhum dos chás sem liberação do seu médico.'],
   ['Tomo remédio contínuo. Posso?', 'Fale com o seu médico antes. Vários chás interagem com remédio de pressão, diabetes e anticoagulante.'],
-  ['Quanto tempo até notar diferença?', 'Varia de pessoa para pessoa e não prometemos prazo nem número. Muita gente percebe a barriga menos estufada ao longo dos dias em que mantém o hábito junto com a água e o prato certo.'],
+  ['Quanto tempo até notar diferença?', 'Varia de pessoa para pessoa e não prometemos prazo nem número. Cada corpo responde de um jeito. O app oferece a rotina; use o Termômetro do Inchaço (aba Barriga) para acompanhar como você se sente.'],
 ];
