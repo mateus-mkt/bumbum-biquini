@@ -3,99 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Espera! Seu pedido ainda não terminou — Efeito Biquíni</title>
+  <title>Seu acesso está sendo preparado — Efeito Biquíni</title>
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <meta name="theme-color" content="#D7263D">
+  <meta name="theme-color" content="#1F3A4D">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="stylesheet" href="/assets/css/chat.css">
   <link rel="icon" type="image/png" href="/assets/img/icon-192.png">
 </head>
-<body>
-  <div class="urgency">⚠️ <b>NÃO FECHE ESTA PÁGINA.</b> Seu pedido ainda não terminou.</div>
-  <main class="wrap sec center">
-    <div class="steps-done"><span class="on">✓ Compra</span><span class="now">2 · Último passo</span><span>3 · App</span></div>
-    <p class="shout">ESPERA, <span class="nm">LINDA</span>!<br>SEU BUMBUM VAI ACORDAR…<br><span class="red">MAS COM O QUE ELE VAI ENCHER?</span></p>
-    <p class="lead">Parabéns: o seu Efeito Biquíni está garantido. Você acabou de liberar o ritual de 7 minutos, o resultado do seu teste e os 3 bônus. Amanhã cedo, na cama, o seu bumbum <b>acorda</b>.</p>
-    <div class="gift"><b>🎁 PRESENTE SÓ NESTA PÁGINA:</b> quem adiciona o Acelerador agora ganha também as <b>10 receitas rápidas que enchem o bumbum</b> (crepioca de 3 minutos, panqueca de banana, estrogonofe sem creme de leite…).</div>
-    <p class="lead">Mas presta atenção no que vou te falar, porque <b>quase ninguém te conta isso</b>:</p>
-    <div class="card" style="text-align:left">
-      <h3>Músculo acordado sem comida vira músculo acordado… e <span class="red">VAZIO</span>.</h3>
-      <p>O ritual liga o bumbum. Mas o que faz ele <b>encher</b>, ganhar volume e preencher a calça é o que está no seu prato.</p>
-      <p>E aí vem a armadilha: você come mais pra “dar volume”… e quem enche é a <b>barriga</b>. Não o bumbum.</p>
-      <p class="quote-s"><b>O ritual acorda. O prato enche.</b> Sem um, o outro não funciona inteiro.</p>
-    </div>
-
-    <img class="cover-prod" src="/assets/img/capa-acelerador.webp" alt="Capa do Acelerador Bumbum Cheio" width="800" height="600" decoding="async">
-
-    <p class="shout" style="font-size:22px">APRESENTANDO O<br><span class="red">ACELERADOR BUMBUM CHEIO</span></p>
-    <ul class="check" style="text-align:left">
-      <li><b>O que pôr no prato</b> em cada refeição pra o bumbum encher, <b>sem engordar a barriga</b></li>
-      <li><b>Cardápio pronto de 21 dias</b>, o mesmo tempo do seu ritual</li>
-      <li><b>Lista de compras</b> de supermercado comum. Nada de suplemento caro</li>
-      <li><b>Regra do prato pela mão</b>: sem balança, sem contar caloria</li>
-      <li>🎁 <b>10 receitas rápidas que enchem o bumbum</b> (presente, só nesta página)</li>
-      <li>Entra como <b>nova aba no seu app</b>, do lado do ritual</li>
-    </ul>
-
-    <div class="vs">
-      <div class="bad"><h4>Só o ritual</h4><ul><li>Bumbum acorda</li><li>Volume vem devagar</li><li>Risco de “encher” a barriga</li></ul></div>
-      <div class="good"><h4>Ritual + Acelerador</h4><ul><li>Bumbum acorda <b>e enche</b></li><li>Calça preenche mais rápido</li><li>Barriga não vai junto</li></ul></div>
-    </div>
-
-    <div class="card offer-box">
-      <span class="kicker">SÓ AGORA · NESTA PÁGINA</span>
-      <p class="was">Adicione ao seu pedido por apenas</p>
-      <p class="now" data-price="acelerador"></p>
-      <p class="inst">ou <span data-inst="acelerador"></span></p>
-      <button class="btn pulse" id="yes">SIM! QUERO MEU BUMBUM CHEIO →</button>
-      <p class="secure" id="oneclick-note">Um clique: entra no mesmo pagamento. Garantia de 7 dias.</p>
-    </div>
-    <!-- Botões 1-clique da Cakto (Gerador de Upsell, 13/12). Só aparecem com checkout.platform = 'cakto'; o script da Cakto é carregado aí. -->
-    <div class="hidden" id="cakto-box">
-      <cakto-upsell-buttons>
-        <cakto-upsell-accept bg-color="#0f7865" text-color="#ffffff" upsell-accept-url="https://escoladobumbum.com.br/obrigado/" offer-id="4dks4u3" app-base-url="https://app.cakto.com.br" offer-type="upsell" upsell-reject-url="https://escoladobumbum.com.br/downsell/">SIM! QUERO MEU BUMBUM CHEIO →</cakto-upsell-accept>
-        <cakto-upsell-reject upsell-reject-url="https://escoladobumbum.com.br/downsell/">Não, quero só acordar o meu bumbum. Aceito que ele vai ficar vazio.</cakto-upsell-reject>
-      </cakto-upsell-buttons>
-    </div>
-    <button class="no-thanks" id="no">Não, quero só acordar o meu bumbum. Aceito que ele vai ficar vazio.</button>
-  </main>
-  <div id="foot"></div>
+<body class="chat">
+  <header class="chat-head">
+    <img src="/assets/img/icon-192.png" alt="" width="42" height="42">
+    <div><b>Efeito Biquíni <svg viewBox="0 0 24 24" fill="currentColor" aria-label="verificado"><path d="M12 2l2.4 2.1 3.2-.2.9 3.1 2.8 1.6-.9 3.1 1.4 2.9-2.4 2.1-.3 3.2-3.2.4L12 22l-2.4-2.1-3.2-.4-.3-3.2L3.7 14l1.4-2.9-.9-3.1 2.8-1.6.9-3.1 3.2.2z"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></b><small>online agora</small></div>
+  </header>
+  <div class="pbar"><i id="bar"></i></div>
+  <main class="chat-scroll"><div class="chat-list" id="list" aria-live="polite"></div></main>
+  <div class="chat-actions" id="actions"></div>
   <script type="module">
-    import { initTracking, track } from '/assets/js/track.js';
-    import { platform } from '/assets/js/checkout.js';
-    import { price } from '/assets/js/ab.js';
-    import { offerPage } from '/assets/js/oneclick.js';
-    import { lastMethod } from '/assets/js/purchase.js';
-    import { $, $$, applyFlags, fillPrices, footer, nome } from '/assets/js/ui.js';
-
+    import { initTracking } from '/assets/js/track.js';
+    import { applyFlags, nome } from '/assets/js/ui.js';
+    import { run } from '/assets/js/chat-flow.js';
     applyFlags();
     initTracking('upsell', { product: 'acelerador' });
-    $$('.nm').forEach(e => { e.textContent = nome().toUpperCase(); });
-    fillPrices();
-    $('#foot').innerHTML = footer();
-    if (lastMethod() === 'pix') $('#oneclick-note').textContent = 'Você pagou no Pix: é só gerar mais um Pix rapidinho. Garantia de 7 dias.';
-    const o = offerPage('upsell', 'acelerador', '/downsell/');
-    $('#yes').onclick = () => o.accept();
-    $('#no').onclick = () => o.decline();
-    if (platform() === 'cakto') {
-      // aceitar/recusar passam a ser os botões da Cakto (compra em 1 clique no cartão/Pix do pedido anterior)
-      $('#yes').classList.add('hidden'); $('#no').classList.add('hidden'); $('#cakto-box').classList.remove('hidden');
-      $('#cakto-box').addEventListener('click', e => {
-        const el = e.target.closest && e.target.closest('cakto-upsell-accept, cakto-upsell-reject');
-        if (!el) return;
-        if (el.localName === 'cakto-upsell-accept') track('upsell_accept', { product: 'acelerador', value: price('acelerador'), source: 'cakto_1click' });
-        else track('upsell_decline', { product: 'acelerador', value: price('acelerador') });
-      });
-      const sc = document.createElement('script'); sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc);
-      // script da Cakto bloqueado/fora do ar: sem ele os botões viram texto morto → volta pros nossos (checkout normal da oferta)
-      setTimeout(() => {
-        if (customElements.get('cakto-upsell-accept')) return;
-        $('#cakto-box').classList.add('hidden'); $('#yes').classList.remove('hidden'); $('#no').classList.remove('hidden');
-        track('cakto_upsell_fallback', { page: 'upsell' });
-      }, 5000);
-    }
+    run({ list: document.getElementById('list'), actions: document.getElementById('actions'), bar: document.getElementById('bar'), nome: nome() });
   </script>
 </body>
 </html>

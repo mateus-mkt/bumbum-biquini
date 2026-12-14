@@ -1,14 +1,16 @@
-/* App Efeito Biquíni (PWA). Abas: Hoje (ritual guiado) · Prato (Acelerador/Lista) · Bônus · Barriga · Perfil.
-   Estratégia (Ouro VTurb): low ticket é ~80% Pix, e Pix mata o upsell one-click → a ascensão acontece DENTRO do app:
-   abas trancadas visíveis, banner por dia do ritual (nada nos dias 1–2: primeiro a vitória), página de oferta in-app
-   que abre parabenizando o progresso e mostra o próximo problema (loop: bumbum acorda → prato enche → barriga). */
+/* App Efeito Biquíni (PWA). Abas: Home · Treinos · Ofertas · Perfil.
+   Estrutura inspirada no app irmão (treino do dia, jornada, conquistas, escudos, catálogo, combo); conteúdo e copy são nossos.
+   - Home: treino do dia (primeiro dia ainda não concluído), jornada, missão, check-ins.
+   - Treinos: lista de programas (Ritual 21 dias aberto; Barriga e futuros liberam na compra).
+   - Ofertas: catálogo completo. Comprou → "Acessar". Não comprou → preço + "Desbloquear" → tela do COMBO (leve todos por R$ 97).
+   - Perfil: resultado do quiz, conquistas, produtos, sair. */
 import { CONFIG } from './config.js';
 import { track, outbox } from './track.js';
 import { goCheckout } from './checkout.js';
 import { store } from './attribution.js';
 import { postJSON } from './outbox.js';
 import { brl, price } from './ab.js';
-import { has, entitlements, dayOfRitual } from './entitlements.js';
+import { has, entitlements, userEmail, logout } from './entitlements.js';
 import { fireBrowserPurchases } from './purchase.js';
 import { LABELS } from './quiz-data.js';
 import { BONUS, OFFERS } from './bonus-content.js';
@@ -17,16 +19,20 @@ import { provasStrip } from './provas.js';
 import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
 import { openRitual } from './ritual-player.js';
 import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
+import { fichaCard, bindFicha } from './ficha.js';
+import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia } from './catalogo.js';
+import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as AC from './produtos/acelerador.js';
 import * as LI from './produtos/lista.js';
 import * as BA from './produtos/barriga.js';
+import * as CH from './produtos/chas.js';
 import { $, $$, answers, nome } from './ui.js';
 
 /* app.js (entrada) já validou o acesso e iniciou o rastreamento; este módulo só carrega com compra liberada. */
 fireBrowserPurchases();
 
-const DAY = Math.min(dayOfRitual(), 999);
-const SEM = semana(DAY);
+const DIAS = 21;
+let DAY = 1;                      // dia de hoje = primeiro não concluído (1..21; 21 também quando o programa acabou)
 const nm = nome();
 const A = answers().r || {};
 const DOR = dores(A)[0];
@@ -34,75 +40,151 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const map = k => store.get(k) || {};
 const setIn = (k, key, v) => { const m = map(k); if (v) m[key] = v; else delete m[key]; store.set(k, m); };
 const fmtMin = s => `${Math.round(s / 60)} min`;
-$('#day-pill').textContent = DAY > 21 ? `Dia ${DAY} · fase 2` : `Dia ${DAY} de 21`;
-track('app_open', { day: DAY, products: Object.keys(entitlements().products), dor: DOR.key });
-
-const ritual = () => store.get('eb_ritual') || { days: {} };
+const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const ck = (store_, key, label, cls = '') => `<label class="ck ${cls}"><input type="checkbox" data-ck="${store_}|${esc(key)}" ${map(store_)[key] ? 'checked' : ''}><span>${label}</span></label>`;
+const sub = (base, items, cur) => `<nav class="subtabs">${items.map(([k, l]) => `<a href="#${base}/${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+const refreshDay = () => {
+  const d = diaAtual('ritual', DIAS);
+  DAY = Math.min(d, DIAS);
+  const pill = $('#day-pill');
+  pill.textContent = d > DIAS ? '21 de 21 ✓' : `Dia ${DAY} de ${DIAS}`;
+};
+const complete = () => diaAtual('ritual', DIAS) > DIAS;
+const ONB = () => store.get('eb_onb') || {};
 const PROMISE = d => d < 3 ? 'No dia 3, repara na escada: você vai sentir o bumbum trabalhar pela primeira vez.'
   : d <= 7 ? 'Semana 1: a calça jeans começa a vestir diferente atrás.'
   : d <= 14 ? 'Semana 2: a legging e o short param de sobrar atrás.'
-  : d <= 21 ? 'Dia 21: você para de esconder o bumbum.' : 'Você chegou. Agora é manter, todo dia, antes de levantar.';
-const streak = () => {
-  const r = ritual(); let s = 0;
-  for (let d = DAY - (r.days[DAY] ? 0 : 1); d >= 1 && r.days[d]; d--) s++;
-  return s;
-};
-const ck = (store_, key, label, cls = '') => `<label class="ck ${cls}"><input type="checkbox" data-ck="${store_}|${esc(key)}" ${map(store_)[key] ? 'checked' : ''}><span>${label}</span></label>`;
-const sub = (base, items, cur) => `<nav class="subtabs">${items.map(([k, l]) => `<a href="#${base}/${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+  : 'Dia 21: você para de esconder o bumbum.';
 
-/* ---------------- ascensão (banner por dia) ---------------- */
-function ascensao() {
-  let p = null, big = false, line = '';
-  if (DAY >= 21 && !has('barriga')) { p = 'barriga'; big = true; line = 'Dia 21: o bumbum acordou. Agora é a barriga.'; }
-  else if (!has('acelerador') && !has('lista') && DAY >= 10) { p = 'lista'; line = `O essencial pra o bumbum encher, por ${brl(price('lista'))}.`; }
-  else if (!has('acelerador') && !has('lista') && DAY >= 3) { p = 'acelerador'; big = DAY >= 7; line = DAY >= 7 ? 'Sentiu o bumbum acordar? Agora é ENCHER.' : 'Seu bumbum está acordando. Sem o prato certo, ele fica vazio.'; }
-  else if (has('lista') && !has('acelerador') && DAY >= 5) { p = 'acelerador'; line = 'Falta o cardápio pronto de 21 dias + 10 receitas.'; }
-  else if (DAY >= 14 && !has('barriga')) return `<a class="asc dim" href="#barriga"><span>🔒</span><div><b>Barriga de Biquíni</b><small>Libera no dia 21. Faltam ${21 - DAY} dias.</small></div><i>→</i></a>`;
-  if (!p) return '';
-  track('app_ascension_view', { product: p, day: DAY });
-  return `<a class="asc ${big ? 'big' : ''}" href="#oferta/${p}" data-asc="${p}"><span>${OFFERS[p].ico}</span><div><b>${OFFERS[p].shout}</b><small>${line}</small></div><i>→</i></a>`;
+track('app_open', { day: diaAtual('ritual', DIAS), products: Object.keys(entitlements().products), dor: DOR.key, email: !!userEmail() });
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
 }
+
+/* ---------------- catálogo: próximo produto recomendado ---------------- */
+function recomendado() {
+  const foco = ONB().foco;
+  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador', 'lista']
+    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador', 'lista']
+    : foco === 'prato' ? ['acelerador', 'lista', 'barriga', 'cha']
+    : ['acelerador', 'barriga', 'cha', 'lista'];
+  return ordem.filter(p => !has(p));
+}
+/* ---------------- ícones (traço, estilo lucide) ---------------- */
+const SV = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  play: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+  clock: SV('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  flame: SV('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+  dumb: SV('<path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.36-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/>'),
+  lock: SV('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  check: SV('<path d="M20 6 9 17l-5-5"/>'),
+  right: SV('<path d="m9 18 6-6-6-6"/>'),
+  down: SV('<path d="m6 9 6 6 6-6"/>'),
+  arrow: SV('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+  spark: SV('<path d="M9.94 14.06 3 12l6.94-2.06L12 3l2.06 6.94L21 12l-6.94 2.06L12 21z"/>'),
+  shield: SV('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'),
+  user: SV('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+  mail: SV('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'),
+  save: SV('<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>'),
+  vol: SV('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A2 2 0 0 1 5 8.2H3a1 1 0 0 0-1 1v5.6a1 1 0 0 0 1 1h2a2 2 0 0 1 1.4.6l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a10 10 0 0 1 0 12.8"/>'),
+};
+const chip = t => `<span class="chip-o">${IC.spark}${t}</span>`;
 
 /* ---------------- views ---------------- */
 const VIEWS = {
   hoje() {
-    const r = ritual();
-    const doneToday = !!r.days[DAY];
+    const seq = sequencia('ritual', DIAS);
+    const done = complete();
+    const sem = semana(DAY);
     const dj = diaDe(DAY, DOR.key);
-    const s = streak();
-    const dots = Array.from({ length: 21 }, (_, i) => `<i class="${r.days[i + 1] ? 'ok' : ''}${i + 1 === DAY ? ' now' : ''}"></i>`).join('');
-    const ci = CHECKINS[DAY] && !map('eb_checkin')[DAY] ? checkinCard(DAY) : '';
-    const lemb = store.get('eb_lembrete');
+    const cd = done ? DIAS : DAY - 1;
+    const ci = CHECKINS[cd] && feito('ritual', cd) && !map('eb_checkin')[cd] ? checkinCard(cd) : '';
+    const h = new Date().getHours();
+    const sauda = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+    const fase = INTENSIDADE[sem].t.split(' · ')[1] || INTENSIDADE[sem].t;
     return `
-      <h2>${doneToday ? `Feito, ${esc(nm)}. <mark>Seu bumbum acordou hoje.</mark>` : `Bom dia, ${esc(nm)}. <mark>Não levanta ainda.</mark>`}</h2>
-      <p class="dor-line">${DOR.chega}</p>
-      <div class="ritual-card ${doneToday ? 'is-done' : ''}">
-        <div class="rc-art"><img src="/assets/img/ritual/capa.webp" alt="Instrutora fazendo a ponte na cama" width="640" height="360" onerror="this.parentNode.remove()"></div>
-        <small class="rc-eye">DIA ${DAY > 21 ? DAY : `${DAY} DE 21`} · ${INTENSIDADE[SEM].t.toUpperCase()}</small>
-        <b class="rc-title">Ritual de hoje · ${fmtMin(RITUAL_TOTAL)} na cama</b>
-        <p class="rc-sub">${INTENSIDADE[SEM].d}</p>
-        <button class="btn ${doneToday ? 'done' : 'pulse'} big" id="start">${doneToday ? '↻ Fazer de novo' : '▶ COMEÇAR MEU RITUAL'}</button>
-        ${doneToday ? '<p class="small center">✓ Ritual de hoje feito. Amanhã, antes de levantar, tem mais.</p>' : '<button class="link" id="done">Já fiz hoje sem o app ✓</button>'}
-        <details class="rc-steps"><summary>Ver os ${RITUAL.length} movimentos</summary><ol>${RITUAL.map(p => `<li><b>${p.nome}</b> · ${p.work}s</li>`).join('')}</ol></details>
-      </div>
+      <h1 class="pg">${sauda}, ${esc(nm)}!</h1>
+      <p class="pg-sub">Bem-vinda ao Ritual Efeito Biquíni</p>
+      <section class="hero">
+        <small>${done ? 'PROGRAMA CONCLUÍDO' : `TREINO DO DIA · DIA ${DAY} DE ${DIAS}`}</small>
+        <h2>${done ? 'Ritual dos 21 dias' : `Ritual de ${fmtMin(RITUAL_TOTAL)} · ${esc(fase)}`}</h2>
+        <button class="hero-video" data-start="${DAY}" aria-label="Começar o ritual de hoje"><img src="/assets/img/ritual/capa.webp" alt="" width="640" height="360" onerror="this.remove()"><span class="play">${IC.play}</span></button>
+        <p class="hero-meta">${fmtMin(RITUAL_TOTAL)} · ${RITUAL.length} movimentos</p>
+        <button class="btn-white" data-start="${DAY}" id="start">${IC.play}${done ? 'Fazer o ritual de novo' : 'Começar treino de hoje'}</button>
+        <a class="hero-link" href="#treinos">Ver todos os treinos</a>
+      </section>
+      ${jornadaCard(seq)}
+      ${fichaCard()}
       ${ci}
-      <div class="missao card">
-        <small>🎯 MISSÃO DE HOJE</small>
-        <p>${dj.m}</p>
-        ${ck('eb_missao', String(DAY), 'Cumpri a missão')}
-      </div>
-      <blockquote class="frase">“${dj.f}”</blockquote>
-      <div class="dots">${dots}</div>
-      <p class="small"><b>🔥 ${s} ${s === 1 ? 'dia' : 'dias'} seguidos</b> · ${Object.keys(r.days).length}/21 rituais feitos</p>
-      <p class="muted">${PROMISE(DAY)}</p>
-      ${ascensao()}
-      ${lemb ? `<p class="small muted center">⏰ Lembrete diário às ${lemb} no seu calendário.</p>` : `<button class="btn ghost" id="lembrete">⏰ Me lembra todo dia antes de levantar</button>`}`;
+      ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
+      ${feedProdutos()}
+      ${store.get('eb_lembrete') ? '' : `<button class="btn ghost" id="lembrete">⏰ Me lembra todo dia antes de levantar</button>`}`;
+  },
+
+  treinos() {
+    const t = total('ritual', DIAS), pct = Math.round(t / DIAS * 100);
+    const sems = [1, 2, 3].map(s => {
+      const [, fase = ''] = INTENSIDADE[s].t.split(' · ');
+      return `<h2 class="sem-h">Semana ${s} — <span>${esc(fase)}</span></h2><p class="pg-sub">${INTENSIDADE[s].d}</p>
+        ${[1, 2, 3, 4, 5, 6, 7].map(i => diaCard((s - 1) * 7 + i, s, fase)).join('')}`;
+    }).join('');
+    const extra = has('barriga') ? `<nav class="subtabs"><a class="on" href="#treinos">Ritual · 21 dias</a><a href="#barriga">Barriga · 14 dias</a></nav>` : '';
+    return `<h1 class="pg">Treinos do Desafio</h1><p class="pg-sub">Os 21 dias do desafio, um ritual por dia. Marque cada dia como concluído.</p>
+      ${extra}
+      <div class="card prog-geral"><h3>Progresso Geral</h3><div class="bar"><i style="width:${pct}%"></i></div><p>${t} de ${DIAS} treinos concluídos</p></div>
+      ${sems}`;
+  },
+
+  protocolos() {
+    const meus = [...CATALOGO.filter(c => has(c.id)).map(c => c.id)];
+    const bonus = Object.keys(BONUS);
+    const f = faltam(has);
+    const grupos = cat => CATALOGO.filter(c => c.cat === cat);
+    const meusCat = cat => grupos(cat).filter(c => has(c.id)).map(c => cardMeu(c.id)).join('');
+    const bloqCat = cat => grupos(cat).filter(c => !has(c.id)).map(c => cardBloq(c.id)).join('');
+    const sec = (nome, n, html) => html ? `<h3 class="cat">${nome} <em>${n}</em></h3>${html}` : '';
+    const nMeus = meus.length + bonus.length;
+    const nFalta = f.length;
+    const combo = f.length ? `<div class="combo-orange">
+        <span class="cb-img"><img src="/assets/img/capa-acelerador-sq.webp" alt="" onerror="this.remove()"></span>
+        <div><span class="chip-o w">COMBO · ECONOMIZE AGORA</span><h3>${CONFIG.products.combo.name}</h3>
+        <p>${f.length === 4 ? '4 protocolos num pagamento só' : `${f.length} protocolos que faltam, num pagamento só`}</p>
+        <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
+        <p class="cb-eco">Economize ${brl(economia(f)).replace('R$', 'R$ ')}</p>
+        <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o combo ${IC.arrow}</a></div></div>` : '';
+    const prox = recomendado()[0];
+    const promo = prox ? `<a class="promo" href="#oferta/${prox}"><span class="pr-img"><img src="${infoDe(prox).capa}" alt="" onerror="this.remove()"></span>
+        <div><span class="chip-o w">RECOMENDADO PRA VOCÊ</span><h3>${tituloDe(prox)}</h3><p>${infoDe(prox).resumo}</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>` : '';
+    return `<small class="eyebrow-p">BIBLIOTECA DE PROTOCOLOS</small><h1 class="pg">Seus protocolos</h1>
+      <p class="pg-sub">Programas bônus pra intensificar sua transformação. Desbloqueia individualmente.</p>
+      ${promo}
+      <h2 class="blk meus">MEUS PROTOCOLOS <b>${nMeus}</b></h2>
+      ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => has(c.id)).length, meusCat('Alimentação'))}
+      ${sec('CORPO', grupos('Corpo').filter(c => has(c.id)).length, meusCat('Corpo'))}
+      ${sec('BÔNUS DO RITUAL', bonus.length, bonus.map((k, i) => cardBonus(k, i)).join(''))}
+      ${nFalta ? `<h2 class="blk desc">DESCOBRIR MAIS <b>${nFalta}</b></h2>${combo}
+        ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => !has(c.id)).length, bloqCat('Alimentação'))}
+        ${sec('CORPO', grupos('Corpo').filter(c => !has(c.id)).length, bloqCat('Corpo'))}` : ''}`;
+  },
+
+  ofertas() {
+    const L = CONFIG.ofertasApp || [];
+    const dest = L.filter(o => o.destaque), resto = L.filter(o => !o.destaque);
+    const card = (o, w = '') => `<div class="oferta ${w}">${o.img ? `<img src="${o.img}" alt="" loading="lazy">` : ''}<div><h3>${esc(o.titulo)}</h3><p>${esc(o.desc || '')}</p><b>${esc(o.preco || '')}</b>
+      <a class="btn" href="${o.url}" target="_blank" rel="noopener" data-oferta="${esc(o.titulo)}">Comprar Agora</a></div></div>`;
+    return `<h1 class="pg">Ofertas pra você</h1><p class="pg-sub">Acessórios e produtos pra potencializar o seu ritual</p>
+      ${dest.length ? `<small class="eyebrow-p">ESCOLHA DA SEMANA</small>${dest.map(o => card(o, 'dest')).join('')}` : ''}${resto.map(o => card(o)).join('')}`;
   },
 
   prato(sec) {
     if (has('acelerador')) return pratoAcelerador(sec || 'regra');
     if (has('lista')) return pratoLista(sec || 'enche');
-    return oferta('acelerador', { alt: 'lista', locked: true });
+    return ofertaTela('acelerador');
   },
 
   bonus() {
@@ -120,60 +202,122 @@ const VIEWS = {
     const body = b.table
       ? `<div class="btable">${b.table.map(r => `<div class="brow ${A.formato && LABELS.formato[A.formato] && r.f.toLowerCase().includes(LABELS.formato[A.formato].replace(/"/g, '').split(' ')[0]) ? 'mine' : ''}"><h4>${r.f}</h4><p>✅ ${r.yes}</p><p>❌ ${r.no}</p></div>`).join('')}</div>`
       : b.items.map((it, i) => `<div class="card step"><h3>${it.t}</h3><p>${it.how}</p><p class="err">${it.err}</p>${ck('eb_bonus', `${key}-${i}`, key === 'rua' ? 'Fiz hoje' : 'Treinei')}</div>`).join('');
-    return `<a class="back" href="#bonus">← Bônus</a><h2>${b.title}</h2><p class="lead">${b.hook}</p>${body}
+    return `<a class="back" href="#protocolos">← Protocolos</a><h2>${b.title}</h2><p class="lead">${b.hook}</p>${body}
       <div class="tip">💡 ${b.tip}</div>`;
   },
 
+
   barriga(sec) {
     if (has('barriga')) return barrigaOwned(sec || 'hoje');
-    if (DAY >= 21) return oferta('barriga', { locked: true });
-    return `<div class="eyebrow">🔒 Libera no dia 21</div>
-      <h2>Primeiro o bumbum. <mark>Depois a barriga.</mark></h2>
-      <div class="card offer-card dim">
-        <div class="lock">🔒 ${OFFERS.barriga.title}</div>
-        <p>Faltam <b>${21 - DAY} ${21 - DAY === 1 ? 'dia' : 'dias'}</b>. Quando o seu bumbum acordar, o próximo incômodo da praia é a barriga estufada. E ela é, em boa parte, inchaço.</p>
-        <ul class="checks blur">${OFFERS.barriga.itens.map(i => `<li>${i}</li>`).join('')}</ul>
-        <a class="link" href="#oferta/barriga">Não quero esperar: liberar agora →</a>
-      </div>`;
+    return ofertaTela('barriga');
+  },
+
+  cha(sec) {
+    if (!has('cha')) return ofertaTela('cha');
+    return chasOwned(sec || 'hoje');
   },
 
   perfil() {
     const row = (k, v) => v ? `<div class="res-row"><span>${k}</span><b>${esc(v)}</b></div>` : '';
-    const r = ritual(), cks = map('eb_checkin');
-    const cal = Array.from({ length: 21 }, (_, i) => {
-      const d = i + 1, c = cks[d];
-      return `<div class="cal-d ${r.days[d] ? 'ok' : ''} ${d === DAY ? 'now' : ''}"><b>${d}</b>${CHECKINS[d] ? `<span>${c ? '💬' : '❓'}</span>` : ''}</div>`;
+    const seq = sequencia('ritual', DIAS);
+    const mail = userEmail();
+    const t = total('ritual', DIAS);
+    const fmt = iso => iso ? new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') : '';
+    const conq = MARCOS.map(m => {
+      const ok = t >= m.n;
+      return ok ? `<div class="conq ok"><span>${m.ico}</span><b>${m.nome}</b><small>${fmt(dataMarco('ritual', DIAS, m.n))}</small></div>`
+        : `<div class="conq">${IC.lock}<span class="dim">${m.ico}</span><b>${m.nome}</b><small>Complete ${m.n} treinos</small></div>`;
     }).join('');
-    const prods = ['front', 'acelerador', 'lista', 'barriga'].map(p => has(p)
-      ? `<li>✅ ${CONFIG.products[p].name}</li>`
-      : `<li>🔒 ${CONFIG.products[p].name} ${p === 'front' ? '' : `<a href="#oferta/${p}">liberar →</a>`}</li>`).join('');
     const e = CONFIG.empresa;
     return `
-      <div class="eyebrow">Resultado do seu teste</div>
-      <h2>${esc(nm)}, seu bumbum estava <span class="red">ADORMECIDO.</span></h2>
+      <h1 class="pg">Meu Perfil</h1><p class="pg-sub">Gerencie suas informações e preferências</p>
       <div class="card">
-        ${row('Horas sentada por dia', LABELS.horas[A.horas])}
-        ${row('Na escada', LABELS.escada[A.escada])}
-        ${row('Formato', LABELS.formato[A.formato])}
-        ${row('O que mais te incomoda', DOR.chega.replace(/<[^>]+>/g, '').replace(/^Chega de /, '').replace(/\.$/, ''))}
-        ${!A.horas ? '<p class="small muted">Faça o teste pra ver o seu resultado completo.</p>' : ''}
+        <div class="perfil-head"><span class="avatar">${esc((nm || 'E')[0].toUpperCase())}</span><div><b>${esc(nm)}</b><small>${esc(mail)}</small></div></div>
+        <label class="fld" for="pf-nome">Nome Completo</label>
+        <div class="inp">${IC.user}<input id="pf-nome" value="${esc(nm)}" autocomplete="name"></div>
+        <label class="fld" for="pf-mail">E-mail</label>
+        <div class="inp dis">${IC.mail}<input id="pf-mail" value="${esc(mail)}" disabled></div>
+        <button class="btn grad" id="pf-save">${IC.save} Salvar Alterações</button>
       </div>
-      <h3 style="margin-top:20px">O que acontece quando ele acorda</h3>
-      <ol class="tl-app">
-        <li><b>Dia 3</b> Você sente o bumbum trabalhar subindo a escada.</li>
-        <li><b>Semana 1</b> A calça jeans veste diferente atrás.</li>
-        <li><b>Semana 2</b> Legging e short param de sobrar atrás.</li>
-        <li><b>Dia 21</b> ${DOR.dia21}</li>
-      </ol>
-      <h3>Seus 21 dias</h3>
-      <div class="cal">${cal}</div>
-      <p class="small muted">💬 = check-in respondido · ❓ = check-in do dia</p>
-      <button class="btn ghost" id="lembrete">⏰ ${store.get('eb_lembrete') ? 'Refazer lembrete' : 'Me lembra todo dia antes de levantar'}</button>
-      <h3>Seus produtos</h3><ul class="prods">${prods}</ul>
-      <h3>Precisa de ajuda?</h3>
-      <p class="small">${e.whatsapp ? `<a href="https://wa.me/${e.whatsapp}">WhatsApp do suporte</a>` : ''}${e.whatsapp && !/[\[\]]/.test(e.email) ? ' · ' : ''}${/[\[\]]/.test(e.email) ? '' : `<a href="mailto:${e.email}">${e.email}</a>`}</p>`;
+      <div class="card">
+        <h3>Suas conquistas</h3><p class="pg-sub">Marcos que você desbloqueou pelo caminho</p>
+        <div class="conqs">${conq}</div>
+        <p class="small muted">🔥 ${seq.seq} ${seq.seq === 1 ? 'dia seguido' : 'dias seguidos'} · 🛡️ ${seq.escudos} ${seq.escudos === 1 ? 'escudo' : 'escudos'} (cada um cobre 1 dia perdido; você ganha mais aos 7 e 14 dias)</p>
+      </div>
+      <div class="card">
+        <h3>Preferências</h3>
+        <div class="pref"><div><b>Lembrete diário</b><small>${store.get('eb_lembrete') ? `Às ${store.get('eb_lembrete')} no seu calendário` : 'Antes de levantar, todo dia'}</small></div><button class="btn ghost sm" id="lembrete">${store.get('eb_lembrete') ? 'Refazer' : 'Ativar'}</button></div>
+        <div class="pref"><div><b>Meu perfil no app</b><small>Foco, horário e rotina</small></div><button class="btn ghost sm" id="refazer-onb">Refazer</button></div>
+      </div>
+      ${A.horas ? `<div class="card"><h3>Resultado do seu teste</h3>
+        ${row('Horas sentada por dia', LABELS.horas[A.horas])}${row('Na escada', LABELS.escada[A.escada])}${row('Formato', LABELS.formato[A.formato])}
+        ${row('O que mais te incomoda', DOR.chega.replace(/<[^>]+>/g, '').replace(/^Chega de /, '').replace(/\.$/, ''))}</div>` : ''}
+      <p class="small center">${e.whatsapp ? `<a href="https://wa.me/${e.whatsapp}">Falar com o suporte</a>` : ''}${e.whatsapp && !/[\[\]]/.test(e.email) ? ' · ' : ''}${/[\[\]]/.test(e.email) ? '' : `<a href="mailto:${e.email}">${e.email}</a>`}</p>
+      <button class="btn dark" id="sair">Sair</button>`;
   },
 };
+
+/* ---------------- Home: jornada, cartões ---------------- */
+function jornadaCard(seq) {
+  const t = total('ritual', DIAS), pct = Math.round((t / DIAS) * 100);
+  const grupos = [1, 2, 3].map(s => `<span class="dgrp">${[1, 2, 3, 4, 5, 6, 7].map(i => {
+    const d = (s - 1) * 7 + i;
+    return `<i class="${feito('ritual', d) ? 'ok' : ''}${!complete() && d === DAY ? ' now' : ''}"></i>`;
+  }).join('')}</span>`).join('');
+  return `<section class="card jornada">
+    <div class="jr-row"><span><small class="rc-eye inl">SUA JORNADA</small><span class="shield" title="Cada escudo cobre 1 dia perdido sem zerar a sequência">${IC.shield}${seq.escudos}</span></span><b class="pct">${pct}%</b></div>
+    <div class="jr-row"><h2>${complete() ? '21' : `Dia ${DAY}`} <span>de ${DIAS}</span></h2><small class="mut">CONCLUÍDOS</small></div>
+    <div class="dots3">${grupos}</div>
+    <div class="dlab"><small>SEMANA 1</small><small>SEMANA 2</small><small>SEMANA 3</small></div>
+    <p class="small muted">🔥 ${seq.seq} ${seq.seq === 1 ? 'dia seguido' : 'dias seguidos'}</p></section>`;
+}
+/* feed da Home: cartões escuros dos protocolos que ainda faltam */
+function feedProdutos() {
+  const l = recomendado();
+  if (!l.length) return '';
+  return l.map(p => {
+    const o = infoDe(p);
+    track('app_ascension_view', { product: p, day: DAY });
+    return `<a class="dark-card" href="#oferta/${p}" data-asc="${p}"><span class="dc-img"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <div>${chip(o.tag)}<h3>${tituloDe(p)}</h3><p>${o.resumo}</p><div class="dc-row"><span class="btn-white sm">Desbloquear ${IC.arrow}</span><b>${brl(precoDe(p)).replace('R$', 'R$ ')}</b></div></div></a>`;
+  }).join('');
+}
+function diaCard(d, s, fase) {
+  const ok = feito('ritual', d), hoje = !complete() && d === DAY, dj = diaDe(d, DOR.key);
+  return `<article class="dia-card ${ok ? 'ok' : ''} ${hoje ? 'hoje' : ''}">
+    <span class="dc-check">${ok ? IC.check : ''}</span>
+    <div class="dc-body">
+      <div class="dc-tags"><span class="tg">DIA ${d}</span><span class="tg fill">${esc(fase.toUpperCase())}</span>${hoje ? '<span class="tg hl">HOJE</span>' : ''}</div>
+      <h3 class="${ok ? 'strike' : ''}">${hoje ? 'Bora começar! ' : ''}Ritual de ${fmtMin(RITUAL_TOTAL)}</h3>
+      <p>${dj.f}</p>
+      <div class="dc-meta"><span>${IC.clock}${fmtMin(RITUAL_TOTAL)}</span><span>${IC.flame}${INTENSIDADE[s].t.split(' · ')[1] || ''}</span><span>${IC.dumb}${RITUAL.length} movimentos</span></div>
+      <details><summary>Ver movimentos do dia ${IC.down}</summary><ol>${RITUAL.map(p => `<li>${p.nome} <em>${p.work}s</em></li>`).join('')}</ol><p class="mis">🎯 <b>Missão:</b> ${dj.m}</p></details>
+      <button class="btn ${ok ? 'ghost' : 'grad'} sm" data-start="${d}">${IC.play}${ok ? 'Fazer de novo' : 'Iniciar treino guiado'}</button>
+    </div></article>`;
+}
+const cardMeu = id => { const o = infoDe(id); return `<a class="pcard" href="#${o.rota}" data-prod="${id}"><span class="pc-img"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"></span>
+  <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
+const cardBloq = id => { const o = infoDe(id); return `<a class="pcard" href="#oferta/${id}" data-prod="${id}"><span class="pc-img lk"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"><i>${IC.lock}</i></span>
+  <div><span class="st lock">${IC.lock} BLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc"><b>${brl(precoDe(id)).replace('R$', 'R$ ')}</b> Ver detalhes ${IC.right}</span></div></a>`; };
+const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href="#bonus/${k}"><span class="pc-img cover-${k}"><i class="emo">${['📸', '🚶‍♀️', '👙'][i]}</i></span>
+  <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${b.title}</h3><p>${b.hook.split('. ')[0]}.</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
+
+/* ---------------- Chás (order bump) ---------------- */
+function chasOwned(sec) {
+  const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
+  const head = `<div class="eyebrow">✅ Chás Asiáticos</div><h2>Shot <mark>Ativa Bumbum</mark></h2>${sub('cha', tabs, sec)}`;
+  const alertas = `<div class="card alerta"><b>⚠️ Antes de tomar</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+  if (sec === 'chas') return head + CH.CHAS.map(c => `<details class="card chacard"><summary><span>${c.ico}</span><b>${c.nome}</b><small>${c.resumo}</small></summary>
+      <p><b>Como fazer:</b> ${c.fazer}</p><p><b>Quando tomar:</b> ${c.quando}</p><p class="err">⚠️ ${c.alerta}</p></details>`).join('') + alertas;
+  if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p><div class="btable">${CH.AGENDA.map(a => `<div class="brow"><h4>${a.dia}</h4><p>☀️ ${a.manha}</p><p>🌤️ ${a.tarde}</p><p>🌙 ${a.noite}</p></div>`).join('')}</div>
+      <h3>Seu plano de 21 dias</h3>${CH.SEMANAS.map(s => `<div class="card step"><h3>${s.t}</h3><p>${s.d}</p></div>`).join('')}
+      <h3>6 boosters</h3>${CH.BOOSTERS.map(b => `<div class="card step"><h3>${b.t}</h3><p>${b.d}</p></div>`).join('')}`;
+  if (sec === 'faq') return head + CH.FAQ.map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('') + alertas;
+  const dow = (new Date().getDay() + 6) % 7, ag = CH.AGENDA[dow], sem = Math.min(3, Math.ceil(DAY / 7)), s = CH.SEMANAS[sem - 1], k = ymd();
+  return head + `<div class="card"><small class="rc-eye">${ag.dia.toUpperCase()} · ${s.t.toUpperCase()}</small><p>${s.d}</p>
+      ${ck('eb_cha', `${k}|manha`, `☀️ ${ag.manha}`)}${ck('eb_cha', `${k}|tarde`, `🌤️ ${ag.tarde}`)}${ck('eb_cha', `${k}|noite`, `🌙 ${ag.noite}`)}</div>
+    <p class="small muted">Escolha 1 ou 2 por dia. Máximo de 3 xícaras no total.</p>${alertas}`;
+}
 
 /* ---------------- Prato: Acelerador ---------------- */
 function pratoAcelerador(sec) {
@@ -242,27 +386,29 @@ function barrigaOwned(sec) {
 }
 const respiracaoHTML = () => `<div class="card step"><h3>🫁 ${BA.RESPIRACAO.t}</h3><ol>${BA.RESPIRACAO.passos.map(p => `<li>${p}</li>`).join('')}</ol></div>`;
 
-/* ---------------- Oferta in-app ---------------- */
-function oferta(p, { alt = '', locked = false } = {}) {
+/* ---------------- Oferta in-app: produto + COMBO "leve todos" ---------------- */
+function ofertaTela(p) {
+  if (p !== 'combo' && has(p)) { location.hash = infoDe(p)?.rota || 'ofertas'; return ''; }
+  const f = faltam(has);
+  if (!f.length) { location.hash = 'ofertas'; return ''; }
   const o = OFFERS[p];
-  if (!o) return VIEWS.hoje();
-  if (has(p)) { location.hash = p === 'barriga' ? 'barriga' : 'prato'; return ''; }
-  track('app_offer_view', { product: p, day: DAY, locked_tab: locked });
-  const prod = CONFIG.products[p];
-  return `${locked ? '' : '<a class="back" href="#hoje">← Voltar</a>'}
-    <div class="eyebrow">${locked ? '🔒 Aba trancada' : 'Só pra quem já está no ritual'}</div>
-    <h2 class="shout-s big">${o.shout}</h2>
-    <p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p>
-    <p>${o.text}</p>
+  track('combo_view', { from: p, faltam: f.join(','), day: DAY });
+  const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
+  const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
+  return `<a class="back" href="#protocolos">← Protocolos</a>
+    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Combo · Economize agora</div><h2>Leve <mark>tudo</mark> de uma vez.</h2>`}
+    ${p === 'cha' ? `<div class="card"><b>${CH.INTRO.gancho}</b>${CH.INTRO.texto.map(t => `<p>${t}</p>`).join('')}</div>` : ''}
     ${provasStrip({ place: 'full' })}
-    <div class="card offer-card">
-      <div class="lock">${o.ico} ${o.title}</div>
-      <ul class="checks">${o.itens.map(i => `<li>${i}</li>`).join('')}</ul>
-      <p class="price-s"><b>${brl(price(p))}</b> · ou ${prod.installments}x · libera nova aba no app na hora</p>
-      <button class="btn pulse" data-buy="${p}">${o.cta}</button>
-      <p class="small center">Garantia de 7 dias. Compra 100% segura.</p>
-      ${alt ? `<button class="link" data-buy="${alt}">Prefiro só a ${OFFERS[alt].title}, por ${brl(price(alt))} →</button>` : ''}
-    </div>`;
+    <div class="combo-box">
+      <small>COMBO · LEVE ${f.length === 4 ? 'TODOS' : 'O QUE FALTA'}</small>
+      <h3>${CONFIG.products.combo.name}</h3>
+      <ul class="combo-list">${lista}</ul>
+      <p class="combo-price"><s>${brl(somaIndividual(f))}</s> <b>${brl(precoDe('combo'))}</b></p>
+      ${f.length === 4 ? `<p class="small">Economize ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias.</p>'}
+      <button class="btn pulse" data-checkout="combo">QUERO O COMBO →</button>
+      ${soUm}
+    </div>
+    <p class="small center muted">Compra 100% segura.</p>`;
 }
 
 /* ---------------- Check-in (prova) ---------------- */
@@ -293,33 +439,104 @@ function bindCheckin(v) {
   });
 }
 
+
+/* ---------------- Comemoração ---------------- */
+function celebrar(dia, novos) {
+  const t = total('ritual', DIAS), seq = sequencia('ritual', DIAS), pct = Math.round((t / DIAS) * 100);
+  const amanha = dia < DIAS ? diaDe(dia + 1, DOR.key) : null;
+  const novo = novos[novos.length - 1];
+  novos.forEach(m => marcarVisto(m.id));
+  const el = document.createElement('div');
+  el.className = 'modal celebra';
+  el.innerHTML = `<div class="modal-box">
+    <div class="cel-ico">${novo ? novo.ico : '🎉'}</div>
+    <small class="rc-eye">${dia >= DIAS ? 'PROGRAMA CONCLUÍDO' : 'DIA CONCLUÍDO'}</small>
+    <h2>${novo ? `Conquista: <mark>${novo.nome}</mark>` : dia >= DIAS ? 'Você fez os 21 dias!' : `Dia ${dia} feito, ${esc(nm)}!`}</h2>
+    <p>${novo ? novo.texto : dia >= DIAS ? 'O ritual virou rotina. O bumbum acordou.' : 'Mais um dia que o seu bumbum acordou antes de você levantar.'}</p>
+    <div class="cel-stats"><div><b>${t}/${DIAS}</b><small>dias feitos</small></div><div><b>${pct}%</b><small>do programa</small></div><div><b>🔥 ${seq.seq}</b><small>sequência</small></div><div><b>🛡️ ${seq.escudos}</b><small>escudos</small></div></div>
+    <div class="conqs">${MARCOS.map(m => `<div class="conq ${t >= m.n ? 'ok' : ''}"><span>${t >= m.n ? m.ico : '🔒'}</span><small>${m.n}</small></div>`).join('')}</div>
+    ${amanha ? `<p class="small"><b>Amanhã, dia ${dia + 1}:</b> ${amanha.f}</p>` : ''}
+    <button class="btn pulse" data-share>📲 Compartilhar no WhatsApp</button>
+    <button class="btn ghost" data-close>Continuar</button></div>`;
+  document.body.appendChild(el);
+  const share = `Concluí o dia ${dia} do ritual Efeito Biquíni 🍑 ${t}/${DIAS} dias, ${seq.seq} seguidos. 7 minutos, ainda na cama: ${location.origin}/`;
+  el.querySelector('[data-share]').onclick = () => { track('celebration_share', { day: dia }); window.open('https://wa.me/?text=' + encodeURIComponent(share), '_blank'); };
+  el.querySelector('[data-close]').onclick = () => { el.remove(); render(); };
+  track('celebration_view', { day: dia, total: t, marco: novo?.id || null });
+}
+
+/* ---------------- Boas-vindas + onboarding (1ª vez) ---------------- */
+const PERGUNTAS = [
+  { k: 'foco', q: 'O que mais te incomoda hoje?', o: [['bumbum', 'Bumbum sem forma'], ['barriga', 'Barriga estufada'], ['inchaco', 'Inchaço e retenção'], ['prato', 'Não sei o que comer']] },
+  { k: 'acorda', q: 'A que horas você acorda?', o: [['cedo', 'Antes das 6h'], ['manha', 'Entre 6h e 8h'], ['tarde', 'Depois das 8h']] },
+  { k: 'desiste', q: 'O que mais te faz desistir?', o: [['tempo', 'Falta de tempo'], ['cansaco', 'Cansaço'], ['esquecer', 'Esquecer de fazer'], ['resultado', 'Não ver resultado']] },
+  { k: 'dias', q: 'Quantos dias por semana você quer fazer?', o: [['7', 'Todos os dias'], ['5', '5 dias'], ['3', '3 dias']] },
+];
+function boasVindas(force = false, startAt = 0) {
+  if (!force && store.get('eb_welcome')) return;
+  const el = document.createElement('div');
+  el.className = 'modal welcome';
+  const item = (n, ico, t, d) => `<li><span class="wi">${ico}<i>${n}</i></span><div><b>${t}</b><p>${d}</p></div></li>`;
+  const passos = [
+    `<button class="x" data-skip aria-label="Fechar">✕</button><span class="w-ico">👋</span><h2>Bem-vinda!</h2><p class="small">Veja como funciona em 30 segundos</p>
+      <ul class="w-list">${item(1, '🎯', 'Treino do dia', 'Fica no topo da tela inicial: toque no vídeo pra começar o seu ritual.')}${item(2, '🔊', 'Voz e vídeo guiando', 'Uma voz avisa cada movimento e o vídeo 3D mostra como fazer. Os intervalos são automáticos.')}${item(3, '✅', 'Marque seu progresso', 'Ao terminar o ritual o dia é marcado como concluído. Mantenha a sequência e ganhe escudos.')}</ul>`,
+    `<h2>Conta pra gente</h2><p class="small">4 perguntas rápidas pra organizar o app pra você.</p>${PERGUNTAS.map(p => `<fieldset><legend>${p.q}</legend>${p.o.map(([v, l]) => `<label class="opt"><input type="radio" name="${p.k}" value="${v}" ${ONB()[p.k] === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`).join('')}`,
+  ];
+  let i = startAt;
+  const draw = () => {
+    el.innerHTML = `<div class="modal-box">${passos[i]}<button class="btn grad" data-next>${i < passos.length - 1 ? 'Bora começar!' : 'Salvar'}</button></div>`;
+    el.querySelector('[data-next]').onclick = () => {
+      if (i < passos.length - 1) { i++; draw(); return; }
+      const onb = {};
+      PERGUNTAS.forEach(p => { const c = el.querySelector(`input[name="${p.k}"]:checked`); if (c) onb[p.k] = c.value; });
+      store.set('eb_onb', onb); store.set('eb_welcome', 1);
+      track('onboarding_done', onb);
+      el.remove(); render();
+    };
+    const sk = el.querySelector('[data-skip]');
+    if (sk) sk.onclick = () => { store.set('eb_welcome', 1); track('onboarding_skip', { step: i }); el.remove(); };
+  };
+  document.body.appendChild(el); draw();
+}
+
 /* ---------------- roteador ---------------- */
-const TABS = ['hoje', 'prato', 'bonus', 'barriga', 'perfil'];
+const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', prato: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
+  refreshDay();
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
   const v = $('#view');
   let html;
-  if (tab === 'oferta') html = oferta(subk, { alt: subk === 'acelerador' && !has('lista') ? 'lista' : '' });
+  if (tab === 'oferta') html = ofertaTela(subk || 'combo');
   else if (tab === 'bonus' && subk) html = VIEWS.bonusDetail(subk);
   else html = (VIEWS[tab] || VIEWS.hoje)(subk);
   if (!html) return;   // oferta já comprada: redirecionou
   v.innerHTML = html;
-  const cur = TABS.includes(tab) ? tab : (tab === 'oferta' ? (subk === 'barriga' ? 'barriga' : 'prato') : 'hoje');
-  $$('#tabbar button').forEach(b => {
-    b.classList.toggle('on', b.dataset.tab === cur);
-    const lockedTab = (b.dataset.tab === 'prato' && !has('acelerador') && !has('lista')) || (b.dataset.tab === 'barriga' && !has('barriga'));
-    b.classList.toggle('locked', lockedTab);
-  });
+  const cur = TAB_DE[tab] || 'hoje';
+  $$('#tabbar button').forEach(b => { b.classList.toggle('on', b.dataset.tab === cur); if (b.dataset.tab === 'ofertas') b.classList.toggle('hidden', !(CONFIG.ofertasApp || []).length); });
   window.scrollTo(0, 0);
   track('app_tab_view', { tab, sub: subk || null, day: DAY });
   bind(v);
 }
+
+function startRitual(dia) {
+  const jaFeito = feito('ritual', dia);
+  openRitual({
+    day: dia, track,
+    onComplete: () => concluir(dia, 'player', jaFeito),
+  });
+}
+function concluir(dia, how, jaFeito = false) {
+  const r = marcar('ritual', dia);
+  const seq = sequencia('ritual', DIAS);
+  track('ritual_complete', { day: dia, total: total('ritual', DIAS), how, streak: seq.seq, repeat: jaFeito });
+  refreshDay();
+  if (jaFeito) { render(); return; }
+  celebrar(dia, r.novos);
+}
+
 function bind(v) {
-  $('#start', v)?.addEventListener('click', () => openRitual({
-    day: DAY, track,
-    onComplete: () => { markDone('player'); render(); },
-  }));
-  $('#done', v)?.addEventListener('click', () => { markDone('manual'); render(); });
+  $$('[data-start]', v).forEach(b => b.addEventListener('click', () => startRitual(+b.dataset.start)));
+  $$('[data-manual]', v).forEach(b => b.addEventListener('click', () => concluir(+b.dataset.manual, 'manual')));
   $$('#lembrete', v).forEach(b => b.addEventListener('click', () => {
     const { blob, hora } = lembreteICS(A.acorda);
     const a = document.createElement('a');
@@ -345,22 +562,30 @@ function bind(v) {
     window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 Lista Bumbum Cheio${Object.keys(lists).length > 1 ? ` · semana ${w}` : ''}\n\n${falta || 'Tudo em casa ✅'}`)}`, '_blank');
   }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
-  $$('[data-buy]', v).forEach(b => b.addEventListener('click', () => {
-    track('app_locked_cta', { product: b.dataset.buy, day: DAY });
-    goCheckout(b.dataset.buy, { source: 'app_' + b.dataset.buy });
+  $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));
+  $$('[data-checkout]', v).forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.checkout;
+    track(p === 'combo' ? 'combo_click' : 'app_locked_cta', { product: p, day: DAY });
+    const url = goCheckout(p, { source: 'app_' + p });
+    if (!url) toast('Checkout em configuração. Fale com o suporte pra liberar agora.');
   }));
+  $('#sair', v)?.addEventListener('click', () => { if (confirm('Sair deste aparelho? Seu progresso fica salvo no seu e-mail.')) { track('app_logout'); logout(); location.href = '/app/'; } });
+  $('#refazer-onb', v)?.addEventListener('click', () => boasVindas(true, 1));
+  $('#pf-save', v)?.addEventListener('click', () => {
+    const n = $('#pf-nome', v).value.trim().slice(0, 60);
+    if (!n) return toast('Digite o seu nome.');
+    try { const q = JSON.parse(localStorage.getItem('eb_quiz') || 'null') || { nome: '', r: {} }; q.nome = n; localStorage.setItem('eb_quiz', JSON.stringify(q)); } catch (e) { /* ok */ }
+    track('profile_save', {}); toast('Pronto! Nome atualizado.'); setTimeout(() => location.reload(), 700);
+  });
+  bindFicha(v);
   bindCheckin(v);
 }
-function markDone(how) {
-  const r = ritual();
-  if (r.days[DAY]) return;
-  r.days[DAY] = new Date().toISOString();
-  store.set('eb_ritual', r);
-  track('ritual_complete', { day: DAY, total: Object.keys(r.days).length, how, streak: streak() });
-}
+
 $$('#tabbar button').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.tab; }));
 addEventListener('hashchange', render);
 render();
+boasVindas();
+carregarRemoto().then(mudou => { if (mudou) render(); });
 
 /* PWA: offline-first simples */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});

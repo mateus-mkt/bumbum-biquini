@@ -28,7 +28,7 @@
         <li>No <b>dia 3</b>, repara na escada. Você vai sentir.</li>
       </ol>
       <a class="btn pulse" id="open-app" href="/app/">ABRIR MEU APP AGORA →</a>
-      <p class="small muted hidden" id="email-note">Para abrir com tudo liberado, use o <b>link que enviamos para o seu e-mail</b> (olhe também o spam).</p>
+      <p class="small muted" id="email-note">Para entrar, use o <b>mesmo e-mail da sua compra</b>. Sem senha: é só digitar o e-mail.</p>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -45,7 +45,7 @@
     import { CONFIG } from '/assets/js/config.js';
     import { initTracking, track } from '/assets/js/track.js';
     import { fireBrowserPurchases, orders } from '/assets/js/purchase.js';
-    import { visitorId } from '/assets/js/attribution.js';
+    import { visitorId, store } from '/assets/js/attribution.js';
     import { postJSON } from '/assets/js/outbox.js';
     import { mockToken } from '/assets/js/entitlements.js';
     import { $, $$, applyFlags, footer, nome } from '/assets/js/ui.js';
@@ -61,7 +61,7 @@
        Aqui (mock), monta o token com o que foi comprado nesta sessão: abre o app liberado em qualquer aparelho. */
     const bought = [...new Set(orders().map(o => o.product))];
     if (bought.length && !CONFIG.n8n.acesso) $('#open-app').href = '/app/?t=' + mockToken(bought, { nome: nome() });
-    if (!bought.length) $('#email-note').classList.remove('hidden');
+    else { const em = store.get('eb_email'); if (em) $('#open-app').href = '/app/?email=' + encodeURIComponent(em); }   // entra logado com o e-mail da compra
     $('#open-app').addEventListener('click', () => track('app_open_click', { from: 'obrigado' }));
     $('#wa').addEventListener('click', () => {
       track('whatsapp_optin', { from: 'obrigado' });

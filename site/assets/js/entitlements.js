@@ -1,59 +1,72 @@
-/* App: o que ela comprou e em que dia do ritual está.
-   Acesso por link com token (?t=…), que o n8n gera por compra e manda no e-mail/WhatsApp (#36).
-   - mock: o token é base64url de {p:[produtos], s:inicio ISO, n:nome}. NÃO é seguro: qualquer um monta um.
-   - live (CONFIG.n8n.acesso preenchido): o app pergunta ao n8n  GET {acesso}?t=TOKEN → {ok, products[], startedAt, nome}.
-   O resultado fica no localStorage (eb_ent) e a URL é limpa. */
+/* App: quem é a compradora e o que ela comprou.
+   LOGIN SÓ COM E-MAIL (decisão 14/12): ela digita o e-mail da compra; o n8n confere se há compra aprovada.
+     GET {acesso}?e=EMAIL → {ok, products[], startedAt, nome, email}  (ok:false = sem compra / reembolsada)
+   A sessão fica no aparelho (eb_session) e é revalidada ao abrir/voltar ao app (no máx. 1 vez a cada 15 s).
+   Compatível com o link antigo do e-mail (?t=TOKEN → {acesso}?t=TOKEN): continua valendo.
+   Produto "combo" libera os 4 produtos de CONFIG.products.combo.libera.
+   Sem n8n (CONFIG.n8n.acesso vazio): só localhost/mock entra (qualquer e-mail → libera o front) para teste. */
 import { CONFIG } from './config.js';
 import { store } from './attribution.js';
 
-const KEY = 'eb_ent';
+const KEY = 'eb_ent', SESSION = 'eb_session', SYNC_AT = 'eb_sync_at';
+export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 
 export function entitlements() { return store.get(KEY) || { products: {}, startedAt: null }; }
+export function session() { return store.get(SESSION) || null; }
+export function userEmail() { return session()?.email || ''; }
+
+/* expande combo → produtos que ele libera */
+const expand = list => [...new Set(list.flatMap(p => p === 'combo' ? CONFIG.products.combo.libera : [p]))];
+
 export function grant(product, info = {}) {
   const e = entitlements();
-  e.products[product] = { at: new Date().toISOString(), ...info };
-  if (product === 'front' && !e.startedAt) e.startedAt = new Date().toISOString();
+  expand([product]).forEach(p => { if (CONFIG.products[p] && !e.products[p]) e.products[p] = { at: new Date().toISOString(), ...info }; });
+  if (!e.startedAt && (product === 'front')) e.startedAt = new Date().toISOString();
   store.set(KEY, e);
   return e;
 }
 export function has(product) { return !!entitlements().products[product]; }
 export function hasAny() { return Object.keys(entitlements().products).length > 0; }
+
 /* ?unlock= (liberar aba de teste) só em localhost ou com tracking 'mock'. Em produção qualquer um poderia liberar o que não pagou. */
 export function canUnlock() {
   return ['localhost', '127.0.0.1'].includes(location.hostname) || CONFIG.tracking.mode === 'mock';
 }
-/* Reembolso/chargeback/token inválido: tira o que veio de token e esquece o token (liberações de teste ficam). */
-function revokeToken() {
+
+/* Reembolso/chargeback/e-mail sem compra: tira o que veio do n8n e esquece a sessão (liberações de teste ficam). */
+export function logout({ keepTest = true } = {}) {
   const e = entitlements();
-  Object.keys(e.products).forEach(k => { if (/^token/.test(e.products[k].method || '')) delete e.products[k]; });
+  Object.keys(e.products).forEach(k => { if (!keepTest || /^(token|email)/.test(e.products[k].method || '')) delete e.products[k]; });
   if (!Object.keys(e.products).length) e.startedAt = null;
   store.set(KEY, e);
   store.set('eb_token', null);
-}
-export function dayOfRitual() {
-  const q = new URLSearchParams(location.search).get('dia');
-  if (q) return Math.max(1, parseInt(q, 10) || 1);
-  const s = entitlements().startedAt;
-  if (!s) return 1;
-  const start = new Date(s); start.setHours(0, 0, 0, 0);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  return Math.round((today - start) / 864e5) + 1;   // vira o dia à meia-noite, não 24h depois da compra
+  store.set(SESSION, null);
+  store.set(SYNC_AT, 0);
 }
 
-/* ---------- token ---------- */
+/* ?dia=N: atalho de TESTE para abrir o app "no dia N". O dia de verdade vem do progresso (primeiro dia não concluído). */
+export function diaTeste() {
+  const q = new URLSearchParams(location.search).get('dia');
+  return q ? Math.max(1, parseInt(q, 10) || 1) : 0;
+}
+
+/* ---------- token legado (link do e-mail antigo) ---------- */
 const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
-
 export function mockToken(products, { startedAt = new Date().toISOString(), nome = '' } = {}) {
   return b64u(JSON.stringify({ p: products, s: startedAt, n: nome }));
 }
 
-function apply({ products = [], startedAt, nome }, method) {
+function apply({ products = [], startedAt, nome, email }, method) {
   const e = entitlements();
-  products.forEach(p => { if (CONFIG.products[p] && !e.products[p]) e.products[p] = { at: new Date().toISOString(), method }; });
+  const list = expand(products);
+  list.forEach(p => { if (CONFIG.products[p] && !e.products[p]) e.products[p] = { at: new Date().toISOString(), method }; });
+  /* o n8n é a fonte da verdade: o que veio dele e não está mais na lista (reembolso parcial) sai */
+  Object.keys(e.products).forEach(k => { if (/^(token|email)/.test(e.products[k].method || '') && !list.includes(k)) delete e.products[k]; });
   if (startedAt && (!e.startedAt || new Date(startedAt) < new Date(e.startedAt))) e.startedAt = startedAt;
-  if (!e.startedAt && products.includes('front')) e.startedAt = new Date().toISOString();
+  if (!e.startedAt && list.includes('front')) e.startedAt = new Date().toISOString();
   store.set(KEY, e);
+  if (email) store.set(SESSION, { email: email.toLowerCase(), nome: nome || session()?.nome || '', at: session()?.at || new Date().toISOString() });
   if (nome) {
     try {
       const q = JSON.parse(localStorage.getItem('eb_quiz') || 'null') || { nome: '', r: {} };
@@ -62,25 +75,59 @@ function apply({ products = [], startedAt, nome }, method) {
   }
 }
 
-/* Lê ?t= e libera o que o token diz. Retorna {ok, source}. */
-export async function syncAccess() {
-  const url = new URL(location.href);
-  const t = url.searchParams.get('t') || store.get('eb_token');
-  if (!t) return { ok: false, source: 'none' };
-  let res = { ok: false, source: 'none' };
+async function get(params) {
+  const r = await fetch(`${CONFIG.n8n.acesso}?${params}`, { cache: 'no-store' });
+  return r.json();
+}
+
+/* ---------- login por e-mail ---------- */
+export async function loginEmail(email) {
+  email = (email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, reason: 'formato' };
   try {
     if (CONFIG.n8n.acesso) {
-      const r = await fetch(`${CONFIG.n8n.acesso}?t=${encodeURIComponent(t)}`, { cache: 'no-store' });
-      const j = await r.json();
-      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome }, 'token'); res = { ok: true, source: 'n8n' }; }
-      else if (j && j.ok === false) { revokeToken(); res = { ok: false, source: 'recusado' }; }   // n8n disse que não vale (inválido ou reembolsado)
-    } else {
-      const j = JSON.parse(unb64u(t));
-      apply({ products: j.p || [], startedAt: j.s, nome: j.n }, 'token_mock');
-      res = { ok: true, source: 'mock' };
+      const j = await get('e=' + encodeURIComponent(email));
+      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email }, 'email'); store.set(SYNC_AT, Date.now()); return { ok: true }; }
+      return { ok: false, reason: 'sem_compra' };
     }
-    if (res.ok) store.set('eb_token', t);
-  } catch (e) { res = { ok: false, source: 'erro' }; }
-  if (url.searchParams.has('t')) { url.searchParams.delete('t'); history.replaceState(null, '', url.pathname + url.search + url.hash); }
+    if (!canUnlock()) return { ok: false, reason: 'erro' };   // produção sem n8n: nunca abre
+    apply({ products: ['front'], email }, 'email_mock');
+    return { ok: true, mock: true };
+  } catch (e) { return { ok: false, reason: 'erro' }; }
+}
+
+/* ---------- abre o app: valida sessão (e-mail) ou link antigo (?t=) ---------- */
+export async function syncAccess({ force = false } = {}) {
+  const url = new URL(location.href);
+  const t = url.searchParams.get('t') || store.get('eb_token');
+  const s = session();
+  let res = { ok: hasAny() && !!s, source: s ? 'sessao' : 'none' };
+  const qe = (url.searchParams.get('email') || url.searchParams.get('e') || '').trim().toLowerCase();
+  try {
+    if (!s && qe && EMAIL_RE.test(qe) && !url.searchParams.get('t')) {
+      // link do chat de upsell / obrigado: entra direto com o e-mail da compra (o n8n confere se a compra existe)
+      const r = await loginEmail(qe);
+      if (r.ok) res = { ok: true, source: 'email_link' };
+    } else if (url.searchParams.get('t') || (!s && t)) {
+      // link antigo do e-mail da compra
+      if (CONFIG.n8n.acesso) {
+        const j = await get('t=' + encodeURIComponent(t));
+        if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: j.email }, 'token'); res = { ok: true, source: 'n8n' }; }
+        else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
+      } else {
+        const j = JSON.parse(unb64u(t));
+        apply({ products: j.p || [], startedAt: j.s, nome: j.n }, 'token_mock');
+        res = { ok: true, source: 'mock' };
+      }
+      if (res.ok) store.set('eb_token', t);
+    } else if (s && CONFIG.n8n.acesso && (force || Date.now() - (store.get(SYNC_AT) || 0) > 15000)) {
+      const j = await get('e=' + encodeURIComponent(s.email));
+      store.set(SYNC_AT, Date.now());
+      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: s.email }, 'email'); res = { ok: true, source: 'n8n' }; }
+      else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
+    }
+  } catch (e) { if (!res.ok) res = { ok: hasAny(), source: 'erro' }; }   // sem rede: mantém o que o aparelho já tem
+  if (qe) sessionStorage.setItem('eb_prefill', qe);   // se não entrou, o login já vem com o e-mail preenchido
+  if (['t', 'email', 'e'].some(k => url.searchParams.has(k))) { ['t', 'email', 'e'].forEach(k => url.searchParams.delete(k)); history.replaceState(null, '', url.pathname + url.search + url.hash); }
   return res;
 }

@@ -24,14 +24,14 @@ export function finalPrice(product, coupon) {
   return c ? Math.round(p * (100 - c.pct)) / 100 : p;
 }
 
-export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
+export function buildCheckoutUrl(product, { coupon = '', source = '', offer = '', email = '' } = {}) {
   const arm = getArm();
   const pf = platform();
   const vid = visitorId();
   const a = getAttribution();
   if (pf === 'none') return '';
   if (pf === 'mock') return decorate('/checkout-mock/', { p: product, arm, coupon, from: source });
-  let base = (CONFIG.checkout.links[pf] || {})[product]?.[arm];
+  let base = (pf === 'cakto' && offer) || (CONFIG.checkout.links[pf] || {})[product]?.[arm];   // offer: id de oferta específico (chat de upsell R$ 67 / R$ 33,50)
   if (!base) { console.error('[checkout] link ausente', pf, product, arm, '— PENDENTE #15'); return ''; }
   // Cakto: o config guarda só o ID da oferta (ex.: 3e5gaxo) → link completo pay.cakto.com.br/<ID>
   if (pf === 'cakto' && !/^https?:\/\//.test(base)) base = 'https://pay.cakto.com.br/' + base;
@@ -48,14 +48,15 @@ export function buildCheckoutUrl(product, { coupon = '', source = '' } = {}) {
     extra.sck = vid;
     delete extra.vid;
   }
+  if (email && pf === 'cakto') extra.email = email;   // pré-preenche o e-mail no checkout (vem de ?email= do chat)
   if (couponFor(product, coupon)) extra[CONFIG.checkout.couponParam[pf]] = coupon;
   return decorate(base, extra);
 }
 
 /* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega (se houver checkout) */
-export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click' } = {}) {
-  const url = buildCheckoutUrl(product, { coupon, source });
-  const evt = track(eventName, { product, value: finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
+export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click', offer = '', email = '', value = null } = {}) {
+  const url = buildCheckoutUrl(product, { coupon, source, offer, email });
+  const evt = track(eventName, { product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);
   if (url) {
     sessionStorage.setItem('eb_ck_out', JSON.stringify({ ts: Date.now(), product, coupon }));   // oferta.js: voltou do checkout sem comprar → pop-up 50%

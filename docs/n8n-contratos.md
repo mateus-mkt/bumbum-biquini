@@ -112,7 +112,28 @@ GET {CONFIG.n8n.acesso}?t=TOKEN
 Precisa de CORS liberado para o domínio do site (header `Access-Control-Allow-Origin`).
 O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` configurado, o token é base64 de `{p,s,n}` (mock).
 
-**Entrada do app (13/12):** sem compra no aparelho o `/app/` NÃO abre mais em "modo demonstração": mostra a tela de entrada (`gate.js`) com o aviso do e-mail e o formulário "me mandar o link" (`n8n.recuperar`). Motivo: o app instalado na tela inicial do iPhone não herda o que o Safari guardou, e quem trocar de celular ficaria sem acesso. Se `eb-acesso` responder `{ok:false}` para o token guardado (reembolso, chargeback, token inválido), o app remove o acesso daquele aparelho. `?unlock=` só funciona em localhost ou com tracking `mock`.
+**Entrada do app (13/12):** sem compra no aparelho o `/app/` NÃO abre mais em "modo demonstração": mostra a tela de login (`login.js`, só e-mail; antes era `gate.js` com "me mandar o link"). Motivo: o app instalado na tela inicial do iPhone não herda o que o Safari guardou, e quem trocar de celular ficaria sem acesso. Se `eb-acesso` responder `{ok:false}` para o token guardado (reembolso, chargeback, token inválido), o app remove o acesso daquele aparelho. `?unlock=` só funciona em localhost ou com tracking `mock`.
+
+## 5b. Login por e-mail, progresso, combo, chás e ficha (14/12, app no modelo do app irmão)
+
+**Login só com e-mail.** `GET {n8n.acesso}?e=EMAIL` → `{ok, products[], startedAt, nome}` (`ok:false` se não há compra aprovada ou foi reembolsada). O app chama ao entrar, ao abrir (no máximo 1x/15 s) e ao voltar ao foco. Resposta mínima (qualquer pessoa que souber o e-mail entra: limitar tentativas por IP no n8n). `?t=` do link antigo continua valendo. Links com `?email=` (fim do chat de upsell e botão da página de obrigado) entram direto: o app chama o mesmo `?e=` e limpa o e-mail da URL.
+
+**Produtos novos:** `cha` (Chás Asiáticos · Shot Ativa Bumbum, R$ 14,90, order bump do checkout) e `combo` (R$ 97). A venda do **combo** deve gravar os 4 produtos em `products[]`: `acelerador`, `lista`, `barriga`, `cha`. O app já expande o combo no aparelho, mas o n8n precisa devolver os 4 no `eb-acesso`.
+
+**Acelerador custa R$ 67 em todo lugar** (app, LP e chat). No chat o downsell é R$ 33,50 (50%). As ofertas Cakto correspondentes precisam existir (ver PENDENCIAS #45).
+
+**Progresso (opcional).** `n8n.progresso`: `GET ?e=EMAIL` → `{ "days": { "ritual:3": "2026-12-14T10:00:00Z" } }` e `POST {e, programa, dia, done}`. Vazio = fica só no aparelho (localStorage `eb_prog`). Com ele o progresso acompanha a pessoa em outro celular.
+
+**Ficha de garantia e respostas do chat.** `n8n.ficha` (hoje `eb-form`), `POST` texto/JSON:
+
+```json
+{ "tipo": "ficha_garantia", "email": "…", "visitor_id": "…", "nome": "Joana", "idade": 34, "sexo": "Feminino",
+  "motivo_escolha": "…", "quase_desistiu": "…", "produto_ideal": "…", "at": "…" }
+{ "tipo": "chat_upsell", "email": "…", "nome": "Joana", "meta": "…", "area": "a barriga", "compromisso": "dura", "at": "…" }
+{ "tipo": "chat_upsell", "email": "…", "nome": "Joana", "recaida": "ja", "at": "…" }
+```
+
+O n8n precisa tratar os dois `tipo` (planilha/aba "Fichas"). O texto livre da ficha vai só pra cá: não vai pro PostHog/Meta.
 
 ## 6. `n8n.relato` — check-ins do app (prova)
 
@@ -132,7 +153,7 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 |---|---|---|---|
 | `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | rejeita `Origin` fora do nosso domínio e ids fora do formato; guarda fbp/fbc/IP/UA por `visitor_id`; envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration/`quiz_complete` à CAPI; se a Meta recusar, grava em `EB · Alertas`. **Purchase é descartado aqui.** |
 | `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (id 94725) | responde 200 na hora; confere `secret` (falha fechado); grava em `EB · Vendas` (upsert por pedido+evento); `purchase_approved` envia Purchase com `event_id = purchase_<pedido>` e o e-mail de acesso por AWS SES; recusas e falhas viram linha em `EB · Alertas` |
-| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `n8n.acesso` | `?t=<pedido>` → `{ok, products, startedAt, nome}` somando todas as compras do mesmo e-mail; reembolso/chargeback revogam |
+| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `n8n.acesso` | `?e=<email>` (login do app) ou `?t=<pedido>` (link antigo) → `{ok, products, startedAt, nome}` somando todas as compras do mesmo e-mail; reembolso/chargeback revogam |
 | `EB · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=<email>` | `n8n.recuperar` (tela de entrada do app) | responde `{ok:true}` **sempre** (não revela se o e-mail tem compra); se houver compra aprovada sem reembolso, manda o link `/app/?t=<pedido>` por AWS SES (`acesso@msg.automato.pro`); no máximo 1 envio a cada 10 min por e-mail (controle em `EB · Acessos`). **Não testado com compra real** |
 | `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL) | exige `Origin` permitido (e telefone de 10–13 dígitos no `lead`); guarda em `EB · Formulários` |
 | `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | — (Error Trigger) | os 4 acima | grava a execução que falhou em `EB · Alertas` |
