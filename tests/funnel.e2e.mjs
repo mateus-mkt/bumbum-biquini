@@ -157,7 +157,9 @@ async function scenarioQuiz() {
   ok(['prova', 'prova2'].every(id => ev.some(e => e.name === 'quiz_step_view' && e.props.id === id)), 'quiz mostrou as 2 telas de prova');
   ok((await p.textContent('h1')).includes('JOANA'), 'oferta personalizada com o nome');
   await p.waitForLoadState('load');
-  ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna no topo, antes do vídeo');
+  ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna logo abaixo do vídeo');
+  ok(!(await p.$('#hero-provas .prova-badge')) && !(await p.$('#pre-preco-provas .prova-badge')), 'oferta: sem selo "+4.000 alunas" em cima de foto de antes/depois');
+  ok(await p.$eval('#pl', e => e.getBoundingClientRect().bottom + scrollY) <= await p.evaluate(() => innerHeight), 'oferta: vídeo inteiro na 1ª dobra');
   ok(await p.$$eval('#provas-full .prova', els => els.length) >= 2, 'bloco de prova com fotos');
   ok(!!(await p.$('#pre-preco-provas h3')), 'chamada antes do preço');
   { const srcs = await collectProofs(p, 'oferta');
@@ -172,19 +174,27 @@ async function scenarioQuiz() {
   ok((await p.textContent('#prova-h')).includes('canga') && (await p.textContent('#pre-preco-provas h3')).includes('canga'), 'dor = canga (marcou praia/canga) → "tirou a canga" na prova e antes do preço');
   ok((await p.textContent('#dor')).includes('canga'), 'topo do resultado: "Chega de…" com a dor dela');
   ok(ev.find(e => e.name === 'offer_view')?.props.dor === 'praia' || (await events(p)).find(e => e.name === 'offer_view')?.props.dor === 'praia', 'offer_view leva a dor principal (praia)');
-  /* nada trava: botão e página inteira já abertos no load; vídeo toca sozinho */
-  ok(await p.$eval('#cta-top', e => !e.classList.contains('hidden')) && await p.$eval('#sales', e => !e.classList.contains('hidden')), 'botão e página de vendas abertos de cara, sem assistir');
-  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')), 'botão fixo aparece de cara');
+  /* página de vendas aberta no load; botões do topo e fixo só no pitch da VSL 2 (?fast: 53 s / 20); vídeo toca sozinho */
+  ok(await p.$eval('#sales', e => !e.classList.contains('hidden')), 'página de vendas aberta de cara, sem assistir');
+  ok(!(await events(p)).some(e => e.name === 'vsl_pitch') ? await p.$eval('#cta-top', e => e.classList.contains('hidden')) && await p.$eval('#sticky', e => e.classList.contains('hidden')) : true, 'botões do topo e fixo escondidos antes do pitch');
   ok(!(await p.$('#wait')) && !(await p.$('#disc20')), 'sem aviso "botão aparece durante o vídeo" e sem miniatura de 20%');
   await p.waitForTimeout(800);
   ok((await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'vsl2'), 'VSL 2 deu play sozinha (autoplay)');
+  await p.waitForSelector('#cta-top:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'pitch'), 'botões aparecem no pitch (offer_reveal reason pitch)');
   await p.click('.mock-player');                               // pausa manual
   await p.waitForTimeout(200);
   ok((await events(p)).some(e => e.name === 'vsl_pause' && e.props.vsl === 'vsl2'), 'clique no player pausa');
   await shot(p, '02-oferta');
 
   const before = p.url();
+  await p.evaluate(() => scrollTo(0, 0));
   await p.click('#cta-top .cta');
+  await p.waitForTimeout(900);
+  { const e1 = await events(p);
+    ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'topo') && !e1.some(e => e.name === 'cta_click'), 'botão do topo (preço ainda não visto) rola até o preço, sem InitiateCheckout');
+    ok(await p.$eval('.price', e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'bloco de preço na tela depois do clique'); }
+  await p.click('.price .cta');
   await p.waitForTimeout(500);
   ok(p.url() === before, 'checkout desligado: CTA não sai da página');
   const ev2 = await events(p);
@@ -231,7 +241,7 @@ async function scenarioCheckout() {
   console.log('\n— Cenário 2: checkout simulado → chat de upsell → downsell → obrigado → app');
   const p = await newPage();
   await p.goto(`${BASE}/oferta/?${UTM}&ck=mock&reveal=1&arm=37`);
-  await p.click('#cta-top .cta');
+  await p.click('.price .cta');
   await p.waitForURL(/\/checkout-mock\//);
   ok(p.url().includes('utm_source=facebook') && p.url().includes('p=front'), 'checkout recebeu produto + UTMs');
   await shot(p, '05-checkout-mock');
@@ -294,8 +304,8 @@ async function scenarioVoltaCheckout() {
   console.log('\n— Cenário 10: voltou do checkout sem comprar → pop-up 50% na hora');
   let p = await newPage();
   await p.goto(`${BASE}/oferta/?ck=cakto&idle=600000`);
-  await p.waitForSelector('#cta-top .cta');
-  await p.click('#cta-top .cta');
+  await p.waitForSelector('.price .cta');
+  await p.click('.price .cta');
   await p.waitForURL(/pay\.cakto\.com\.br/);
   ok(/^https:\/\/pay\.cakto\.com\.br\/[a-z0-9]+\?/.test(p.url()), 'CTA abre o checkout da Cakto (pay.cakto.com.br/<oferta>)');
   await p.goBack();
@@ -318,7 +328,7 @@ async function scenarioCakto() {
   console.log('\n— Cenário 8: link do checkout Cakto + hash do WhatsApp só no CAPI');
   const p = await newPage();
   await p.goto(`${BASE}/oferta/?${UTM}&arm=37`);
-  await p.waitForSelector('#cta-top .cta');
+  await p.waitForSelector('.price .cta');
   const url = await p.evaluate(async () => {
     const cfg = await import('/assets/js/config.js');
     sessionStorage.setItem('eb_ck', 'cakto');
@@ -340,7 +350,7 @@ async function scenarioCakto() {
   // preço de lançamento (13/12): sem ?arm= o visitante cai no braço 47 → oferta nova da Cakto (R$47), Acelerador R$67 (decisão 14/12)
   const p47 = await newPage();
   await p47.goto(`${BASE}/oferta/?${UTM}`);
-  await p47.waitForSelector('#cta-top .cta');
+  await p47.waitForSelector('.price .cta');
   const def = await p47.evaluate(async () => {
     sessionStorage.setItem('eb_ck', 'cakto');
     const cfg = await import('/assets/js/config.js');
@@ -705,7 +715,7 @@ async function scenarioApp() {
   await p.context().close();
 }
 
-/* ---------------- Cenário 7: popup 50% só em 2 casos (voltar, 60 s parado) + sem rodapé ---------------- */
+/* ---------------- Cenário 7: popup 50% só em 2 casos (voltar, 60 s parado com a VSL parada) + sem rodapé ---------------- */
 async function scenarioSaida() {
   console.log('\n— Cenário 7: popup 50% só por voltar/parado, e sem rodapé');
   let p = await newPage();
@@ -722,7 +732,8 @@ async function scenarioSaida() {
   await p.evaluate(() => window.scrollTo(0, 1000));
   await p.waitForTimeout(400);
   ok(!(await popOn()), 'aba / mouse no topo / rolar pra cima NÃO abrem o popup');
-  await p.waitForTimeout(2600);                                // sem tocar em nada (?fast: 1,5 s em vez de 60 s)
+  /* sem tocar em nada (?fast: 1,5 s em vez de 60 s). O relógio não corre com a VSL tocando (~4,5 s simulada): abre depois do fim */
+  await p.waitForSelector('#exit-pop:not(.hidden)', { timeout: 10000 }).catch(() => {});
   ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'parado (sem interação) → popup de 50%');
   const ev = await events(p);
   ok(ev.some(e => e.name === 'exit_signal' && e.props.kind === 'idle') && !ev.some(e => e.name === 'exit_signal' && ['tab', 'scroll', 'mouse'].includes(e.props.kind)), 'exit_signal rastreado como idle (e nenhum tab/scroll/mouse)');
@@ -833,8 +844,31 @@ async function scenarioPendencias() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 11: botões da oferta e pop-up × VSL ---------------- */
+async function scenarioOfertaBotoes() {
+  console.log('\n— Cenário 11: vídeo com falha libera os botões; pop-up de "parado" não atropela a VSL');
+  let p = await newPage();
+  await p.route(/\/assets\/video\/vsl2\.mp4/, r => r.abort());
+  await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
+  await p.waitForSelector('#cta-top:not(.hidden)', { timeout: 6000 }).catch(() => {});
+  ok(await p.$eval('#cta-top', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
+  await p.context().close();
+  // ?fast: VSL simulada de ~4,5 s, "parado" de 1,5 s → o pop-up só pode abrir depois do fim do vídeo
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/?ck=none&fast=1`);
+  await p.waitForTimeout(3000);
+  ok(await p.$eval('#exit-pop', e => e.classList.contains('hidden')), 'parada assistindo a VSL: pop-up de 50% não abre');
+  await p.waitForSelector('#exit-pop:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  const ev = await events(p);
+  const iEnd = ev.findIndex(e => e.name === 'vsl_end' && e.props.vsl === 'vsl2'), iPop = ev.findIndex(e => e.name === 'exit_offer_view');
+  ok(iEnd >= 0 && iPop > iEnd, 'pop-up de "parado" só depois do fim da VSL');
+  ok(p.errors.length === 0, 'sem erro de JS no cenário 11' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 try {
   await scenarioQuiz();
+  await scenarioOfertaBotoes();
   await scenarioCheckout();
   await scenarioDor();
   await scenarioApp();

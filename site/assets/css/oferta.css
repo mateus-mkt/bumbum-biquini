@@ -65,3 +65,7 @@
 .pop-pl .native-player { width: min(100%, 260px, calc(34vh * 9 / 16)); }
 @media (max-height: 800px) { #exit-pop .check { display: none; } #exit-pop .pop-was { margin: 0; } }
 .snd-badge { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; border: 0; border-radius: 99px; padding: 9px 14px; background: rgba(0,0,0,.78); color: #fff; font: 800 13px var(--font-h); cursor: pointer; white-space: nowrap; }
+/* 1ª dobra: o vídeo inteiro (com as legendas de baixo) cabe na tela do celular, logo abaixo do headline */
+.top .player-wrap .native-player { width: min(100%, 380px, calc(52vh * 9 / 16)); }
+.top .player-wrap .mock-player { max-height: 52vh; }
+.top .play-hl { margin: 8px 0 8px; }

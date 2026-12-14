@@ -58,14 +58,15 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `quiz_step_view` | cada tela exibida (exceto capa) | `step`, `id`, `total` | quiz |
 | `quiz_answer` | resposta dada | `id`, `value` (+ `multi`) | quiz |
 | `quiz_abandon_intercept` / `quiz_abandon_recovered` | voltar no quiz → modal / clicou continuar | `step` | quiz |
-| `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`/`popup`), `t`. Também `vsl_autoplay_muted` (navegador recusou som) e `vsl_unmute` (tocou no selo de som) | quiz, oferta |
+| `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`/`popup`), `t`. Também `vsl_autoplay_muted` (navegador recusou som e tocou mudo), `vsl_autoplay_blocked` (recusou até mudo), `vsl_autoplay_retry{via, muted}` (começou no 1º toque/rolagem depois do bloqueio), `vsl_unmute` (tocou no selo de som) e `vsl_error{code}` (vídeo não carregou) | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
 | `quiz_complete` | fim do loading | `answers`, `has_name`, `dor` (dor principal), `dores` (ordem de força). O nome digitado vai só ao banco | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
-| `offer_reveal` | página de vendas aberta (hoje: no carregamento, `reason: load`) | `reason` | oferta |
-| `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
+| `offer_reveal` | botões do topo e fixo liberados (a página de vendas já abre no carregamento) | `reason`: `pitch` (tempo do vídeo), `video_fail` (erro ou sem tocar em 5 s), `scroll` (rolou até a oferta), `timeout` (70 s), `param` (`?reveal=1`); `t` (s desde o carregamento) | oferta |
+| `cta_scroll` | botão do topo ou fixo clicado **antes** de a pessoa ver o preço: rola até o bloco de preço, sem checkout. Não vai pro Pixel/CAPI | `src` (`topo`/`sticky`) | oferta |
+| `cta_click` | botão que abre o checkout (na oferta: preço, FAQ, e topo/fixo depois de ver o preço) | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
-| `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar) | oferta |
+| `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar; não conta com a VSL tocando; depois que ela pausa ou acaba, 20 s) | oferta |
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
@@ -96,7 +97,8 @@ Leitura: página **`/dash`** (senha), com funil e régua do Ouro VTurb, receita,
 
 1. **Etapa 1 → oferta:** `page_view(quiz)` → `quiz_start` → `quiz_step_view` por `id` → `quiz_complete` → `offer_view`.
    Quebrar por `angle` e `utm_content` (criativo). É aqui que fica 80% do jogo.
-2. **Oferta → compra:** `offer_view` → `offer_reveal` (load) → `vsl_play(vsl2)` (autoplay) → `vsl_pitch` → `cta_click` → `purchase`.
+2. **Oferta → compra:** `offer_view` → `vsl_play(vsl2)` (autoplay) → `vsl_pitch` → `offer_reveal` → `cta_scroll` (opcional) → `cta_click` → `purchase`.
+   Ler `offer_reveal` por `reason` (quantos dependem da reserva) e a taxa de `cta_click` de quem viu o preço.
    Quebrar por `arm` e ler **receita por visitante**, não taxa de conversão.
 3. **Recuperação:** `backredirect_trigger` → `exit_offer_view` → `exit_offer_click`.
 4. **Pós-venda:** `purchase(front)` → `upsell_view` → `upsell_accept`/`downsell_accept`; `app_open` → `ritual_complete` por `day`.
