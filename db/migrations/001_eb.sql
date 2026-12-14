@@ -702,6 +702,14 @@ begin
       on conflict (id) do nothing;
       insert into eb.order_events (order_id, evento, payload, payload_md5) values (v_ab, v_ev, d, md5(d::text)) on conflict do nothing;
       out := out || jsonb_build_object('ok', true, 'order_id', v_ab, 'evento', v_ev, 'enviar_capi', false, 'enviar_acesso', false);
+    elsif v_ev like 'smart\_installment\_%' then
+      -- Parcelamento Inteligente: payload sem contrato publicado. Guarda cru (sem criar pedido); a conciliação mantém o status do pedido.
+      v_ab := coalesce(eb.txt(d->'order_id', 80), eb.txt(d->'order'->'id', 80), eb.txt(d->'parent_order', 80), eb.txt(d->'id', 80), 'parc_' || md5(d::text));
+      insert into eb.order_events (order_id, evento, payload, payload_md5) values (v_ab, v_ev, d, md5(d::text)) on conflict do nothing;
+      if v_ev in ('smart_installment_late', 'smart_installment_refused', 'smart_installment_canceled') then
+        perform eb.alerta('cakto', 'parcelamento', replace(v_ev, 'smart_installment_', 'parcela ') || ' · pedido ' || v_ab, 'aviso');
+      end if;
+      out := out || jsonb_build_object('ok', true, 'order_id', v_ab, 'evento', v_ev, 'enviar_capi', false, 'enviar_acesso', false);
     else
       r := eb.ingest_order(d, v_ev, 'webhook');
       out := out || r;

@@ -47,6 +47,7 @@ insert into r select 'upsell', eb.ingest_cakto($j${"secret":"segredo-teste","eve
 -- 6) cartão recusado + abandono de outra pessoa (sck dentro da URL)
 insert into r select 'recusado', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_refused","data":{"id":"ord-0003","customer":{"name":"Maria","email":"maria@exemplo.com","phone":"21988887777"},"offer":{"id":"z3eh8ft","price":47},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refused","amount":47,"reason":"Saldo insuficiente","refusal_category":"insufficient_funds","paymentMethod":"credit_card","createdAt":"2026-12-15T11:00:00-03:00"}}$j$::jsonb);
 insert into r select 'abandono', eb.ingest_cakto($j${"secret":"segredo-teste","event":"checkout_abandonment","data":{"offer":{"id":"z3eh8ft","name":"Efeito Biquíni","price":47},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"customerName":"Ana","customerEmail":"ana@exemplo.com","customerCellphone":"(31) 98888-1111","checkoutUrl":"https://pay.cakto.com.br/z3eh8ft?utm_source=FB&sck=vis-bbbb-2222&src=FB","createdAt":"2026-12-15T12:00:00-03:00"}}$j$::jsonb);
+insert into r select 'parcela', eb.ingest_cakto($j${"secret":"segredo-teste","event":"smart_installment_late","data":{"id":"parc-77","order_id":"ord-0002","installment":2}}$j$::jsonb);
 
 -- 7) conciliação acha pedido pago que o webhook perdeu
 insert into r select 'conciliacao', eb.ingest_order($j${"id":"ord-0004","customer":{"name":"Bia","email":"bia@exemplo.com"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":23.5,"charged_fees":"0","couponCode":"METADE","paidAt":"2026-12-15T13:00:00-03:00"}$j$::jsonb, 'purchase_approved', 'conciliacao');
@@ -113,6 +114,9 @@ begin
   assert (select visitor_id from eb.checkout_abandonments where email = 'ana@exemplo.com') = 'vis-bbbb-2222', 'sck do abandono';
   assert (select count(*) from eb.alerts where tipo = 'pedido_recuperado' and severidade = 'critico' and detalhe like '%ord-0004%') = 1, 'alerta conciliação';
   assert (select is_test from eb.orders where order_id = 'ord-9999'), 'is_test';
+  assert not exists (select 1 from eb.orders where order_id = 'parc-77'), 'parcela não vira pedido';
+  assert (select count(*) from eb.order_events where order_id = 'ord-0002' and evento = 'smart_installment_late') = 1, 'parcela crua';
+  assert (select count(*) from eb.alerts where tipo = 'parcelamento') = 1, 'alerta parcela';
 
   select count(*) into n from eb.seg_cartao_recusado; assert n = 1, 'seg recusado';
   select count(*) into n from eb.seg_checkout_abandonado; assert n = 1, 'seg abandono';
