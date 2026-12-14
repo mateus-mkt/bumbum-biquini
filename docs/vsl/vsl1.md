@@ -37,3 +37,7 @@ Mesma apresentadora, mesma cama, mesmo plano. Olhar na lente, queixo firme, tom 
 - [ ] Nenhuma frase culpa a espectadora pelo problema (a decisão pode ser cobrada).
 - [ ] Dia 3/semana 1/dia 21 conferidos com o dono.
 - [ ] Lido em voz alta sem tropeçar.
+
+## Imagem atualizada (14/12)
+
+O `site/assets/video/vsl1.mp4` no ar foi corrigido por cima do mp4 já editado, com `scripts/vsl-edit/patch_vsl1.py`: no insert "7 MINUTOS NA CAMA" (30,1–33,6 s) o print do app antigo ("Bom dia, Linda. Não levanta ainda.") virou o app atual (`scripts/vsl-edit/assets/mockup-app-v3.png`). Áudio idêntico (MD5 do áudio decodificado igual), mesmos 2.053 quadros, PSNR médio 45,4 dB fora do trecho. `config.videos.vsl1.src` com `?v=2` para furar cache. `edit_vsl1.py` já aponta para o mockup novo.
