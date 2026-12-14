@@ -910,3 +910,10 @@ create or replace view eb.seg_reembolsou as
 select o.order_id, o.nome, o.email, o.telefone, o.produto, o.valor_venda, o.refund_reason, o.pago_em, o.reembolsado_em,
   eb.dor_de(o.visitor_id, o.contact_id) dor_principal
 from eb.orders o where o.status in ('refunded', 'chargedback') and not o.is_test;
+
+-- ---------- Reclassificação (roda a cada migração): e-mails de teste mudaram → marca pedidos e resolve avisos ----------
+update eb.orders set is_test = true where not is_test and eb.is_test_email(email);
+update eb.checkout_abandonments set is_test = true where not is_test and eb.is_test_email(email);
+update eb.alerts a set resolvido_em = now()
+where a.resolvido_em is null and a.origem = 'conciliacao'
+  and exists (select 1 from eb.orders o where o.is_test and a.detalhe like '%' || o.order_id || '%');

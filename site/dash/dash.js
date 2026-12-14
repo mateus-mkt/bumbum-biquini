@@ -207,7 +207,7 @@ function rCliente(c) {
 function rAlertas(a) {
   if (a.saude) rSaude(a.saude);
   const sev = { critico: '<span class="st ruim">⛔ crítico</span>', aviso: '<span class="st meio">⚠️ aviso</span>', info: '<span class="st ok">ℹ️ info</span>' };
-  $('#alertas').innerHTML = `${tabela(a.alertas, [{ t: 'Quando', k: 'criado_em', f: dataBR }, { t: 'Gravidade', k: 'severidade', f: v => sev[v] || esc(v) },
+  $('#alertas').innerHTML = `${tabela(a.alertas, [{ t: 'Quando', k: 'criado_em', f: dataBR }, { t: 'Gravidade', k: 'severidade', f: (v, l) => (l.resolvido_em ? '<span class="st ok">✓ resolvido</span>' : (sev[v] || esc(v))) },
       { t: 'Origem', k: 'origem' }, { t: 'Tipo', k: 'tipo' }, { t: 'Detalhe', k: 'detalhe' }])}
     <h3>Meta CAPI (7 dias)</h3>${tabela(a.capi, [{ t: 'Evento', k: 'evento' }, { t: 'Origem', k: 'origem' }, { t: 'Aceitos', k: 'ok', n: 1, f: int }, { t: 'Recusados', k: 'erro', n: 1, f: int }])}
     <h3>Conciliação com a Cakto</h3>${tabela(a.conciliacoes, [{ t: 'Início', k: 'iniciado_em', f: dataBR }, { t: 'Lidos', k: 'lidos', n: 1, f: int },
