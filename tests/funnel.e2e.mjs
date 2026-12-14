@@ -631,6 +631,10 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
   ok((await p.$$('a.promo[href="#hoje"]')).length === 1 && (await p.$$('[href^="#bonus/"]')).length === 0, 'sem o front: Protocolos mostra "Ritual bloqueado" e esconde os bônus do ritual');
+  ok((await p.$$('#view .pcard[data-prod="acelerador"] .st.ok')).length === 1, 'Protocolos lista o Bumbum Sob Medida como desbloqueado (categoria Plano)');
+  await p.goto(`${BASE}/app/#hoje`);
+  await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+  ok((await p.$$('#view .pcard[data-prod="acelerador"]')).length === 1 && (await p.$$('#view .combo-list')).length === 0, 'tela "Ritual bloqueado" mostra o Sob Medida como cartão de acesso (visual dos Protocolos)');
   await p.goto(`${BASE}/app/#plano`);
   await p.waitForSelector('.plano-card, #curto, .subtabs', { state: 'attached' });
   ok((await p.textContent('#view')).includes('Bumbum Sob Medida') && !/Ritual bloqueado/.test(await p.textContent('#view')), 'sem o front: o Sob Medida (produto pago à parte) continua aberto');
