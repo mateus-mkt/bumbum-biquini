@@ -722,8 +722,16 @@ async function scenarioSaida() {
   await p.evaluate(() => window.scrollTo(0, 1000));
   await p.waitForTimeout(400);
   ok(!(await popOn()), 'aba / mouse no topo / rolar pra cima NÃO abrem o popup');
-  await p.waitForTimeout(2600);                                // sem tocar em nada (?fast: 1,5 s em vez de 60 s)
-  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'parado (sem interação) → popup de 50%');
+  /* assistindo à VSL não conta como parada: o relógio só corre com o vídeo pausado ou terminado */
+  await p.waitForFunction(() => { const v = document.querySelector('#pl video'); return v && !v.paused && v.currentTime > 0; }, null, { timeout: 8000 }).catch(() => {});
+  ok(await p.$eval('#pl video', v => !v.paused), 'VSL 2 tocando sozinha na oferta');
+  await p.waitForTimeout(2600);                                // sem tocar em nada, mas com o vídeo rodando
+  ok(!(await popOn()), 'VSL tocando + sem interação → popup NÃO abre no meio do vídeo');
+  await p.$eval('#pl video', v => v.pause());                  // pausou (sem gerar interação) → 60 s (?fast: 1,5 s) a partir daqui
+  await p.waitForTimeout(700);
+  ok(!(await popOn()), 'logo depois de pausar ainda não abre (o relógio recomeça na pausa)');
+  await p.waitForTimeout(1900);
+  ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%'), 'parado (sem interação, vídeo pausado) → popup de 50%');
   const ev = await events(p);
   ok(ev.some(e => e.name === 'exit_signal' && e.props.kind === 'idle') && !ev.some(e => e.name === 'exit_signal' && ['tab', 'scroll', 'mouse'].includes(e.props.kind)), 'exit_signal rastreado como idle (e nenhum tab/scroll/mouse)');
   ok(ev.filter(e => e.name === 'exit_offer_view').length === 1, 'popup abriu uma vez só');
