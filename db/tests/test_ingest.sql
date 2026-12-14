@@ -63,6 +63,10 @@ update eb.config set valor = 'tok-dash' where chave = 'dash_token';
 insert into r select 'refund', eb.ingest_cakto($j${"secret":"segredo-teste","event":"refund","data":{"id":"ord-0001","product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"refunded","paidAt":"2026-12-15T10:06:00-03:00","refundedAt":"2026-12-20T10:00:00-03:00","refund_reason":"não gostei"}}$j$::jsonb);
 insert into r select 'teste', eb.ingest_cakto($j${"secret":"segredo-teste","event":"purchase_approved","data":{"id":"ord-9999","customer":{"email":"dono@teste.invalid"},"product":{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"},"status":"paid","amount":47}}$j$::jsonb);
 
+-- 8b) resposta da Meta para um lote do site (ok e recusa)
+select eb.log_capi_lote('{"origem":"site","status":200,"resp":{"events_received":2,"fbtrace_id":"F1"},"eventos":[{"event_id":"e-pv-1","event_name":"PageView"},{"event_id":"e-cta-1","event_name":"InitiateCheckout"}]}');
+select eb.log_capi_lote('{"origem":"site","status":400,"resp":{"error":{"message":"Invalid parameter","fbtrace_id":"F2"}},"eventos":[{"event_id":"e-x","event_name":"Lead"}]}');
+
 -- 9) formulário do chat de upsell com e-mail
 insert into r select 'form', eb.ingest_form('{"tipo":"chat_upsell","email":"joana@exemplo.com","visitor_id":"vis-aaaa-1111","nome":"Joana","meta":"tirar a canga"}');
 
@@ -126,6 +130,9 @@ begin
   assert (eb.dash_api('{"token":"errado","q":"resumo"}')->>'status')::int = 401, 'dash token';
   assert (eb.dash_api('{"token":"tok-dash","q":"drop table"}')->>'status')::int = 400, 'dash consulta';
   assert (eb.dash_api('{"token":"tok-dash","q":"resumo","de":"2026-12-01","ate":"2026-12-31"}')->>'status')::int = 200, 'dash ok';
+  assert (select count(*) from eb.capi_log where origem = 'site' and ok) = 2, 'capi lote ok';
+  assert (select erro from eb.capi_log where event_id = 'e-x') = 'Invalid parameter', 'capi lote erro';
+  assert eb.cfg('graph_version') = 'v27.0', 'graph version';
   raise notice 'TODAS AS ASSERÇÕES OK';
 end $$;
 

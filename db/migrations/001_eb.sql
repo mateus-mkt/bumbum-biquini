@@ -21,9 +21,12 @@ insert into eb.config (chave, valor, descricao) values
   ('app_url', 'https://escoladobumbum.com.br/app/', 'URL do app (link de acesso)'),
   ('site_url', 'https://escoladobumbum.com.br', 'URL do site (event_source_url padrão)'),
   ('emails_teste', '', 'padrões ILIKE separados por vírgula: pedidos desses e-mails viram is_test'),
-  ('graph_version', 'v24.0', 'versão da Graph API da Meta usada na CAPI'),
+  ('graph_version', 'v27.0', 'versão da Graph API da Meta usada na CAPI (v27.0 = mais nova em 14/12/2026; a v24.0 já avisa depreciação)'),
   ('dash_token', '', 'token que o nginx do /dash manda no header X-Dash-Token (mesmo valor de DASH_N8N_TOKEN)')
 on conflict (chave) do nothing;
+
+-- versão antiga gravada na 1ª migração → sobe para a atual
+update eb.config set valor = 'v27.0', atualizado_em = now() where chave = 'graph_version' and valor in ('', 'v21.0', 'v24.0');
 
 create or replace function eb.cfg(p_chave text) returns text language sql stable as
 $$ select coalesce((select valor from eb.config where chave = p_chave), '') $$;
@@ -625,7 +628,7 @@ begin
   returning * into o;
 
   -- conciliação achou venda que o webhook não trouxe
-  if p_origem = 'conciliacao' and (not v_existia or v_status_antes is distinct from o.status) then
+  if p_origem = 'conciliacao' and not o.is_test and (not v_existia or v_status_antes is distinct from o.status) then
     perform eb.alerta('conciliacao', case when v_existia then 'status_corrigido' else 'pedido_recuperado' end,
       'pedido ' || o.order_id || ' (' || o.produto || ', ' || coalesce(o.status, '?') || ', R$ ' || coalesce(o.valor_venda::text, '?') || ')' ||
       case when v_existia then ' status antes: ' || coalesce(v_status_antes, '?') else ' não tinha chegado pelo webhook' end,
@@ -736,11 +739,11 @@ begin
     insert into eb.capi_log (event_id, event_name, origem, ok, status, events_received, fbtrace_id, erro)
     values (e->>'event_id', e->>'event_name', coalesce(p->>'origem', 'site'), v_ok, (eb.num(p->'status'))::int,
             (eb.num(p->'resp'->'events_received'))::int, eb.txt(coalesce(p->'resp'->'fbtrace_id', p->'resp'->'error'->'fbtrace_id'), 80),
-            case when not v_ok then left(coalesce(p->'resp'->'error'->>'message', p->'resp'::text), 1000) end);
+            case when not v_ok then left(coalesce(p->'resp'->'error'->>'message', (p->'resp')::text), 1000) end);
   end loop;
   if not v_ok then
     perform eb.alerta('capi', 'capi_recusou', 'lote de ' || jsonb_array_length(coalesce(p->'eventos', '[]'::jsonb)) || ' evento(s) do site: ' ||
-      left(coalesce(p->'resp'->'error'->>'message', p->'resp'::text), 500), 'aviso');
+      left(coalesce(p->'resp'->'error'->>'message', (p->'resp')::text), 500), 'aviso');
   end if;
 end $$;
 
