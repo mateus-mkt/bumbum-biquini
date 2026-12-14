@@ -1,4 +1,4 @@
-# Efeito Biquíni · funil (quiz → oferta → checkout → upsell → app)
+# Escola · funil (quiz → oferta → checkout → upsell → app)
 
 Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e pronto para plugar.
 

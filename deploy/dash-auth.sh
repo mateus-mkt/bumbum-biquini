@@ -30,7 +30,7 @@ RESOLVER=$(awk '/^nameserver/ { print ($2 ~ /:/ ? "[" $2 "]" : $2); exit }' /etc
 cat > "$CONF" <<EOF
 # gerado por dash-auth.sh no boot: não editar
 location ^~ /dash/api/ {
-  auth_basic "Painel Efeito Biquini";
+  auth_basic "Painel Escola";
   auth_basic_user_file /etc/nginx/dash/htpasswd;
   limit_except GET { deny all; }
   resolver ${RESOLVER:-127.0.0.11} valid=60s ipv6=off;
@@ -48,7 +48,7 @@ location ^~ /dash/api/ {
   add_header X-Robots-Tag "noindex, nofollow" always;
 }
 location ^~ /dash {
-  auth_basic "Painel Efeito Biquini";
+  auth_basic "Painel Escola";
   auth_basic_user_file /etc/nginx/dash/htpasswd;
   add_header Cache-Control "no-store" always;
   add_header X-Robots-Tag "noindex, nofollow" always;

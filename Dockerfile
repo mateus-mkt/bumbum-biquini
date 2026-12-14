@@ -1,4 +1,4 @@
-# Site estático do funil Efeito Biquíni (sem build): nginx servindo site/
+# Site estático do funil da Escola (sem build): nginx servindo site/
 FROM nginx:1.27-alpine
 # openssl: gera o hash da senha do /dash no boot (deploy/dash-auth.sh)
 RUN apk add --no-cache openssl \

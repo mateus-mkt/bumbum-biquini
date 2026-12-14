@@ -1,4 +1,4 @@
-/* Coletor próprio: TODO evento vai pro banco do Efeito Biquíni (Postgres) via n8n (CONFIG.n8n.collect).
+/* Coletor próprio: TODO evento vai pro banco da Escola (Postgres) via n8n (CONFIG.n8n.collect).
    - Lote: junta os eventos por ~400 ms (o quiz dispara vários seguidos) e manda de uma vez.
    - Eventos que antecedem uma navegação (clique no checkout, fim do quiz, aceite do upsell) saem na hora.
    - pagehide / aba escondida: esvazia a fila com sendBeacon (não se perde o último evento).

@@ -24,20 +24,20 @@ Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar dep
 ## O que o Claude confere
 | # | O quê | Onde |
 |---|---|---|
-| a | webhook chegou e rodou sem erro | n8n, execuções de `EB · Cakto → vendas + Purchase CAPI`; Cakto, histórico de entregas do webhook 94725 |
-| b | venda gravada (pedido, produto, valor, `visitor_id` = `sck`) | tabela `EB · Vendas` |
+| a | webhook chegou e rodou sem erro | n8n, execuções de `Escola · Cakto → vendas + Purchase CAPI`; Cakto, histórico de entregas do webhook 94725 |
+| b | venda gravada (pedido, produto, valor, `visitor_id` = `sck`) | tabela `Escola · Vendas` |
 | c | Purchase aceito pela Meta | resposta da CAPI `events_received:1`; no Gerenciador de Eventos, Purchase com `event_id purchase_<pedido>` (só o dono vê) |
 | d | e-mail de acesso entregue | caixa de entrada do comprador de teste; execução do nó SES |
 | e | app libera o produto | `eb-acesso?t=<pedido>` → `ok:true, products:['front']`; abrir `/app/?t=<pedido>` |
-| e2 | tela de entrada e recuperação | abrir `/app/` numa aba anônima: deve mostrar a tela de entrada (não o app); pedir o link pelo e-mail da compra: chega e-mail novo (`EB · Recuperar acesso`); pedir 2x seguidas: só o primeiro envia |
+| e2 | tela de entrada e recuperação | abrir `/app/` numa aba anônima: deve mostrar a tela de entrada (não o app); pedir o link pelo e-mail da compra: chega e-mail novo (`Escola · Recuperar acesso`); pedir 2x seguidas: só o primeiro envia |
 | f | upsell/downsell | aceitar o upsell gera 2º pedido `offer_type: upsell` (Sob Medida) e novo e-mail; o app deve liberar o produto novo (`eb-acesso` devolve `front` + `acelerador`) |
-| g | alertas | `EB · Alertas` sem linha nova (ignorar as 2 linhas `TESTE`) |
+| g | alertas | `Escola · Alertas` sem linha nova (ignorar as 2 linhas `TESTE`) |
 | h | rastreio do funil | PostHog (`cta_click`, `quiz_step_view`…) e eventos CAPI do clique |
 
 ## Se algo falhar
 - Webhook não chegou: Cakto → Apps/Webhooks → histórico; reenviar o evento (doc da Cakto: "Reenviar Evento do Webhook").
-- Purchase recusado: ver linha `purchase_capi_recusou` em `EB · Alertas` (traz a resposta da Meta).
+- Purchase recusado: ver linha `purchase_capi_recusou` em `Escola · Alertas` (traz a resposta da Meta).
 - E-mail não saiu: linha `email_acesso_falhou`; reenviar à mão o link `/app/?t=<pedido>`.
-- Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund`: `eb-acesso` passa a responder `ok:false` e o app perde o acesso na próxima abertura (conferir também que `EB · Recuperar acesso` deixa de mandar e-mail).
+- Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund`: `eb-acesso` passa a responder `ok:false` e o app perde o acesso na próxima abertura (conferir também que `Escola · Recuperar acesso` deixa de mandar e-mail).
 - O acesso é **por produto**: cada pedido (front, Sob Medida) vale até ter o seu `refund`. Um e-mail de teste só perde o app quando todos os pedidos dele estão reembolsados (reembolsar o front e o Sob Medida separadamente). Confira com `eb-acesso?e=<e-mail>` → `{ok:false}`. Pix de teste não pago expira sozinho em 24 h.
 - **Só o front reembolsado** (Sob Medida/Barriga/Shot ainda pagos): o app abre, mas Home, Treinos e os bônus do ritual mostram "Ritual bloqueado" com botão "Voltar ao ritual" (checkout do front), o contador "Dia X de 21" some, e a pessoa entra direto no produto que ainda tem. Os produtos pagos à parte continuam abertos.

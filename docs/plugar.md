@@ -22,7 +22,7 @@ Por que o script da Utmify fica desligado no site: ele reescreve o `sck` do link
 `visitor_id` (a chave que liga visitante, quiz e venda no banco). As UTMs já vão no link do checkout, a Cakto as devolve
 e a integração nativa Cakto → Utmify leva a venda com elas.
 
-1. Utmify → **Dashboards** → criar **"Efeito Biquíni"** e habilitar nele só a conta de anúncio do Efeito Biquíni.
+1. Utmify → **Dashboards** → criar **"Escola"** e habilitar nele só a conta de anúncio da Escola.
 2. Utmify → **Integrações → Webhooks/Credenciais de API** → gerar um **API Token** para esse dashboard.
 3. Cakto → **Integrações → Apps → UTMify** → colar o token, marcar os 6 produtos e os eventos de venda, Pix, recusa, reembolso e chargeback.
 4. Utmify → **Taxas e impostos**: cadastrar a taxa da Cakto (ver em Cakto › Meu Perfil › Taxas) e o imposto.
@@ -59,7 +59,7 @@ Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com
    (campos listados em docs.cakto.com.br/conceitos/webhooks). O webhook também traz `fbc` e `fbp` (conferido na doc em 13/12; vêm do navegador do comprador no checkout e podem vir vazios): o n8n usa os do payload e, se faltarem, recupera os do visitante pelo `sck`.
 4. **Webhook** Cakto -> n8n `.../webhook/eb-cakto` (id 94725) com 18 eventos (lista em `docs/n8n-contratos.md`, assinados em 14/12). O `secret` vem no corpo e no header `X-Cakto-Signature`
    (HMAC-SHA256 de `{timestamp}.{corpo cru}`). O workflow atual confere só o `secret` do corpo (HTTPS obrigatório; a doc aceita); validar a assinatura exigiria
-   `crypto` no Code node, que não verifiquei. A Cakto **não reenvia** se a resposta for não-2xx (só em erro de rede/timeout de 8 s): o webhook do n8n responde 200 na hora (modo "respond immediately") e os erros vão para `EB · Alertas`.
+   `crypto` no Code node, que não verifiquei. A Cakto **não reenvia** se a resposta for não-2xx (só em erro de rede/timeout de 8 s): o webhook do n8n responde 200 na hora (modo "respond immediately") e os erros vão para `Escola · Alertas`.
 5. **Upsell/downsell de 1 clique da Cakto:** os botões vêm do *Gerador de Upsell* (painel: produto > Upsell/Downsell), que gera HTML que precisa ser
    colado na página **como bloco HTML direto**. Hoje `/upsell/` e `/downsell/` têm botões próprios (`oneclick.js`), que não fazem a cobrança de 1 clique
    da Cakto: **ligar isso é um passo manual de painel + troca do botão** (não feito). Pix cai no checkout comum de qualquer forma.
@@ -67,7 +67,7 @@ Verificado na doc/central da Cakto em 13/12 (docs.cakto.com.br e ajuda.cakto.com
    (`event_id = purchase_<id do pedido>`), ver #37.
 7. **Redirect pós-pagamento com `?callback=`:** exige pedir liberação ao Compliance (`compliance@cakto.com.br`, assunto
    "Post Payment Redirect - Liberar Acesso") com URL no ar, e produto com upsell ignora o redirect. Por isso o site não usa `callback`.
-8. **Acesso ao app (#36):** token = id do pedido na Cakto, validado por `EB · Acesso ao app`. O envio do link ao comprador ainda precisa ser montado.
+8. **Acesso ao app (#36):** token = id do pedido na Cakto, validado por `Escola · Acesso ao app`. O envio do link ao comprador ainda precisa ser montado.
 9. Redirect/página de obrigado do produto: apontar para `/upsell/` (front) e `/obrigado/` (demais) é configuração de painel (Upsell/Downsell > página).
 
 ## 3. Conteúdo (trocar mocks)
