@@ -5,7 +5,7 @@
    ============================================================ */
 
 export const CONFIG = {
-  funnel: { name: 'Efeito Biquíni · Quiz Bumbum Adormecido', id: 'eb-quiz-v1', version: '2026-12-12' },
+  funnel: { name: 'Efeito Biquíni · Quiz Bumbum Adormecido', id: 'eb-quiz-v1', version: '2026-12-15' },   // 15/12: coletor próprio (banco eb)
 
   /* Mostra as etiquetas "PENDENTE #n" nos mocks. false = esconde etiqueta, mantém o mock. */
   showPendingLabels: true,
@@ -22,24 +22,24 @@ export const CONFIG = {
 
   products: {
     front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6 },
-    acelerador:{ name: 'Prato Que Empina',        price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },   // R$ 67 em todo lugar (decisão 14/12)
-    lista:     { name: 'Mercado do Bumbum',       price: { '37': 47, '67': 87, '47': 47 },  installments: 6 },
+    /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
+    acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },
     /* Shot Ativa Bumbum (7 chás asiáticos): order bump do checkout (R$ 14,90) e item do catálogo do app */
     cha:       { name: 'Shot Ativa Bumbum', price: { '37': 14.9, '67': 14.9, '47': 14.9 }, installments: 2 },
-    /* Combo "leve todos": libera acelerador + lista + barriga + cha. Preço fixo, igual p/ todas (decisão 14/12). */
-    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 175.9, libera: ['acelerador', 'lista', 'barriga', 'cha'] },
+    /* Combo "leve todos": libera acelerador (Sob Medida + Receitas) + barriga + cha. Preço fixo R$ 97 (decisão 14/12); `de` = soma real dos itens (67 + 47 + 14,90). */
+    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 128.9, libera: ['acelerador', 'barriga', 'cha'] },
   },
 
   /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
      Formato: [{ titulo, desc, preco: 'R$ 19,80', url: 'https://…', destaque: true, img: '/assets/img/…' }] */
   ofertasApp: [],
 
-  /* Upsell em chat (/upsell/): Acelerador a R$ 67 (mesmo preço do app/LP) e, se recusar, 50% (R$ 33,50) só dentro do chat. */
+  /* Upsell em chat (/upsell/): Bumbum Sob Medida (slug acelerador) a R$ 67 (mesmo preço do app/LP) e, se recusar, 50% (R$ 33,50) só dentro do chat. */
   upsellChat: {
     product: 'acelerador',
-    oferta:    { price: 67,   offerId: '46iuyhf', label: 'R$ 67' },     // oferta R$ 67 do Acelerador (Cakto, criada em 14/12). NÃO usar 4dks4u3 (R$ 97) nem gqnkamg (R$ 167)
-    downsell:  { price: 33.5, offerId: 'p6iomc3', label: 'R$ 33,50' },  // oferta R$ 33,50 (50%) do Acelerador (Cakto, criada em 14/12)
+    oferta:    { price: 67,   offerId: '46iuyhf', label: 'R$ 67' },     // oferta R$ 67 do Sob Medida (Cakto, criada em 14/12). NÃO usar 4dks4u3 (R$ 97) nem gqnkamg (R$ 167)
+    downsell:  { price: 33.5, offerId: 'p6iomc3', label: 'R$ 33,50' },  // oferta R$ 33,50 (50%) do Sob Medida (Cakto, criada em 14/12)
     garantiaDias: 7,
     next: '/app/',          // recusou tudo → entrar no app
   },
@@ -79,7 +79,7 @@ export const CONFIG = {
        então o menor número que aparece é 3 (das 23:15 às 23:59). Para chegar a 2 antes da meia-noite, use cadaMin ≤ 44. */
     vagasDia: { inicio: 34, cadaMin: 45, minimo: 2 },
   },
-  alunas: 2000,          // nº real de alunas (informado pelo dono, 12/12). null = esconde o contador
+  alunas: 4000,          // nº real de alunas (informado pelo dono, 12/12; atualizado para 4.000 em 14/12). null = esconde o contador
   /* Prova social: fotos de alunas reais e AUTORIZADAS (informado pelo dono, 12/12), sem rosto.
      Gerar com: python3 scripts/proof.py <foto.jpg> site/assets/img/provas/pN.webp <topo> <base> <cx_antes> <cx_depois> */
   provas: [
@@ -111,13 +111,13 @@ export const CONFIG = {
     // Links por produto e braço. Cupom: a plataforma precisa aceitar o param (ver docs/plugar.md).
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
-      // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */  lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
+      // 1 produto por item (front/acelerador/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
                cha:   { '37': '36otkm7', '67': '36otkm7', '47': '36otkm7' },     // produto Shot Ativa Bumbum (R$ 14,90) · também é o order bump do checkout do front (bump B45yTT3)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
-      hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
-      kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
-      payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
+      hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
+      kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
+      payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
     },
     couponParam: { cakto: 'coupon', hotmart: 'offDiscount', kiwify: 'coupon', payt: 'coupon' },   // cakto: confirmado na central de ajuda (art. 61); os outros NÃO foram verificados
   },
@@ -127,9 +127,12 @@ export const CONFIG = {
     mode: 'live',          // 'mock' = nada externo carrega, tudo vai pro log/painel | 'live' = liga os destinos com ID (ligado em 13/12: Pixel + PostHog + n8n/CAPI)
     meta:    { pixelId: '29533713639628194' },       // Pixel do Efeito Biquíni (não validado no Gerenciador; a CAPI aceitou o ID+token em 13/12)
     gtm:     { id: '' },                             // PENDENTE #24
-    posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ Efeito Biquíni em 13/12; chave pública). Só envia com mode:'live'
+    posthog: { key: 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', host: 'https://us.i.posthog.com' }, // projeto 669233 (renomeado p/ "Escola" em 14/12; chave pública). Só envia com mode:'live'
     clarity: { id: '' },                             // PENDENTE #26
-    utmify:  { enabled: false },                     // PENDENTE #27 — script de UTMs da Utmify
+    /* Utmify: a venda e as UTMs chegam pela integração nativa Cakto → Utmify (o nosso link do checkout já leva utm_*).
+       O script de UTMs fica DESLIGADO de propósito: o próprio site já carrega as UTMs entre páginas (attribution.js) e o
+       script, ligado sem `data-utmify-prevent-xcod-sck`, troca o `sck` do link (aqui sck = visitor_id, chave do banco). */
+    utmify:  { enabled: false },
     // Eventos que vão server-side (n8n → Meta CAPI). Mesmo event_id do browser = dedupe.
     capiEvents: ['page_view', 'offer_view', 'cta_click', 'lead', 'purchase', 'exit_offer_click', 'quiz_complete'],
     // Mapa evento interno → evento padrão Meta
@@ -143,13 +146,17 @@ export const CONFIG = {
 
   /* ---------- n8n (PENDENTE #23/#28) ---------- */
   n8n: {
-    events:   'https://n8n.automato.pro/webhook/eb-events',   // webhook eventos server-side (→ Meta CAPI, PostHog server, planilha)
+    collect:  'https://n8n.automato.pro/webhook/eb-collect',  // TODOS os eventos → banco eb (Postgres) + Meta CAPI dos mapeados (adapters/collector.js)
+    events:   'https://n8n.automato.pro/webhook/eb-events',   // ANTIGO (até 15/12): só eventos da CAPI; substituído por `collect`, não é mais chamado
     lead:     'https://n8n.automato.pro/webhook/eb-form',   // webhook lead (Teste D: WhatsApp no quiz)
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"
     acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?e=EMAIL (login) ou ?t=TOKEN (link antigo) → {ok, products[], startedAt, nome, email}. Vazio = mock local. PENDENTE #36
     progresso:'',   // PENDENTE: GET ?e=EMAIL → {days:{'ritual:3':iso}} · POST {e, programa, dia, done}. Vazio = só localStorage (docs/n8n-contratos.md)
     recuperar:'https://n8n.automato.pro/webhook/eb-recuperar',   // GET ?e=EMAIL → manda o link do app por e-mail se houver compra (resposta sempre {ok:true}). Vazio = só instruções
+    pixInfo:  'https://n8n.automato.pro/webhook/eb-pix-info',     // GET ?e=EMAIL → {ok, metodo, ja_tem, recente}: como o front foi pago (webhook da Cakto). Vazio = sem Pix na tela (só 1-clique/checkout)
+    pixCriar: 'https://n8n.automato.pro/webhook/eb-pix-criar',    // GET ?e=&o=oferta|downsell&sck=&utm_* → {ok, qr, expira, valor, desde}: cria o Pix na Cakto (API) p/ mostrar o QR no chat
+    pixStatus:'https://n8n.automato.pro/webhook/eb-pix-status',   // GET ?e=&o=&d=<desde ISO> → {ok, pago}: o Pix foi pago? (polling do chat)
     ficha:    'https://n8n.automato.pro/webhook/eb-form',   // ficha de garantia do app + respostas do chat de upsell (tipo: 'ficha_garantia' | 'chat_upsell'). PENDENTE: o fluxo do n8n precisa tratar esses tipos (docs/n8n-contratos.md)
     relato:   'https://n8n.automato.pro/webhook/eb-form',   // webhook check-ins do app (dias 3/7/14/21) → prova do beta
   },

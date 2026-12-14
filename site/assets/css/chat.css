@@ -41,6 +41,13 @@ body.chat { background: #EFE6DA; color: var(--ink); font-family: var(--font-b); 
 .oferta-card .inst { color: var(--ink-2); font-size: 14px; }
 .oferta-card .gar { margin-top: 10px; font-size: 13.5px; color: var(--ink-2); }
 
+.pix-card { text-align: center; }
+.pix-card small { font: 800 11.5px var(--font-h); letter-spacing: .12em; color: var(--terra); }
+.pix-qr { width: min(230px, 100%); margin: 10px auto; padding: 8px; background: #fff; border: 2px solid var(--navy); border-radius: 14px; }
+.pix-qr svg { display: block; width: 100%; height: auto; }
+.pix-how { font-size: 14px; color: var(--ink-2); }
+.pix-status { margin-top: 8px !important; font: 800 14.5px var(--font-h); color: var(--navy); }
+.chat-actions .opt[disabled] { opacity: .7; cursor: default; }
 .chat-actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); background: rgba(239, 230, 218, .96); border-top: 1px solid rgba(0, 0, 0, .06); max-width: 100%; }
 .chat-actions:empty { display: none; }
 .chat-actions .opt, .chat-actions .opt-link { width: 100%; max-width: 560px; margin: 0 auto; min-height: 52px; border: 2px solid var(--navy); background: #fff; color: var(--navy); border-radius: 99px; font: 800 16px var(--font-h); cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 16px; text-decoration: none; }

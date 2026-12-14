@@ -47,7 +47,7 @@ A tela promete: (a) por que o agachamento nunca acordou o bumbum; (b) o moviment
 1. Vagas, "turma começa hoje", "sai do ar", contagem: o relógio do site é fictício (#16). Só entra com lote/prazo real.
 2. Preço em reais: muda por braço/oferta. Só âncora ("menos que um mês de academia", e **só enquanto o preço for menor que a mensalidade citada**) e "metade do preço".
 3. "Por tempo limitado / só agora" no popup: **só se o cupom METADE realmente expirar** na Cakto. Conferir antes.
-4. Números sem fonte: "1 em cada 2", "90%", "300% mais rápido", "+2.000 alunas fizeram o ritual" (as 2.000 são de outros produtos, #8).
+4. Números sem fonte: "1 em cada 2", "90%", "300% mais rápido", "+4.000 alunas fizeram o ritual" (as 4.000 são de outros produtos, #8).
 5. Garantia de resultado. Fala sempre em sensação/objetivo ("a ideia é", "o plano é") e "cada corpo responde de um jeito". Dia 3/7/21 são as metas da página de oferta: **confirmar com o dono se há beta que sustente** antes de publicar.
 6. Credencial: a apresentadora não diz ser médica, fisioterapeuta ou professora. Não cita estudo (#29).
 7. Antes e depois, depoimento ou "aluna" gerados por IA: proibido. Só as fotos reais autorizadas (`config.provas`) e comentários reais.

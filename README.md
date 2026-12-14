@@ -1,4 +1,4 @@
-# Efeito Biquíni · funil (quiz → oferta → checkout → upsell → app)
+# Escola · funil (quiz → oferta → checkout → upsell → app)
 
 Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e pronto para plugar.
 
@@ -8,7 +8,7 @@ Site estático (HTML/CSS/JS puro, sem build) servido de `site/`. Tudo mockado e 
 | `/oferta/` | Resultado + mini VSL 2 + página de vendas (aberta de cara; vídeo com autoplay) |
 | `/saida/` | Oferta de saída 50% (cupom METADE, 24 h). Na oferta, popup 50% com vídeo ao clicar em voltar ou ficar 60 s parado; `?exit=1` abre direto |
 | `/checkout-mock/` | Simulador de plataforma (cartão, Pix, recusa, abandono). Liga com `?ck=mock` |
-| `/upsell/`, `/obrigado/` | Pós-venda. `/upsell/` é um chat estilo WhatsApp (Acelerador R$ 67 → R$ 33,50 → app logado). `/downsell/` redireciona pro chat |
+| `/upsell/`, `/obrigado/` | Pós-venda. `/upsell/` é um chat estilo WhatsApp (Bumbum Sob Medida R$ 67 → R$ 33,50 → app logado). `/downsell/` redireciona pro chat |
 | `/app/` | App PWA no modelo do app irmão: abas Home · Treinos · Protocolos · Perfil (+ Ofertas se houver itens), ritual guiado por voz (7 min), jornada de 21 dias, conquistas/sequência/escudos, ficha de garantia, catálogo com combo R$ 97 e bump dos Chás. Login só com e-mail da compra (#36, #45) |
 
 ## Rodar local
@@ -17,7 +17,7 @@ cd site && python3 -m http.server 8765
 # abrir http://localhost:8765/?debug=1  (painel de eventos + atalhos para todas as páginas)
 ```
 
-Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,lista,barriga` (app) · `?speed=N` (player do ritual).
+Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,barriga,cha` (app) · `?speed=N` (player do ritual).
 Pós-venda (WhatsApp + e-mail por evento): `docs/pos-venda.md`.
 
 ## Testar

@@ -203,7 +203,9 @@ const RENDER = {
     lis.forEach((li, k) => setTimeout(() => li.classList.add('done'), step * (k + 1)));
     setTimeout(() => {
       S.completed = new Date().toISOString(); save();
-      track('quiz_complete', { answers: S.r, has_name: !!S.nome });
+      const ds = dores(S.r);
+      // dor principal = base da personalização (oferta, recuperação). O nome vai só pro banco próprio (private), não pros analytics.
+      track('quiz_complete', { answers: S.r, has_name: !!S.nome, dor: ds[0].key, dores: ds.map(d => d.key) }, { private: S.nome ? { nome: S.nome } : undefined });
       disarmBackRedirect();
       location.href = decorate('/oferta/');
     }, step * (lis.length + 1.2));

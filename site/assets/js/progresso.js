@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { store } from './attribution.js';
 import { postJSON } from './outbox.js';
-import { userEmail, diaTeste } from './entitlements.js';
+import { userEmail, diaTeste, has } from './entitlements.js';
 
 const KEY = 'eb_prog';
 
@@ -18,6 +18,7 @@ export const MARCOS = [
   { n: 21, id: 'efeito',  nome: 'Efeito Biquíni',   ico: '👙', texto: '21 dias. O ritual virou rotina. O bumbum acordou.' },
 ];
 export const ESCUDOS_INICIAIS = 2;
+export const ESCUDOS_ANTI = 3;   // Plano Anti-Desistência (Bumbum Sob Medida): +3 escudos
 
 const all = () => store.get(KEY) || {};
 const k = (prog, dia) => `${prog}:${dia}`;
@@ -57,7 +58,7 @@ export const marcosAtingidos = (prog, dias) => MARCOS.filter(m => m.n <= total(p
 const diaKey = iso => { const d = new Date(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 export function sequencia(prog, dias, hoje = new Date()) {
   const datas = feitos(prog, dias).map(d => ({ d, t: diaKey(all()[k(prog, d)]) })).sort((a, b) => a.t - b.t);
-  let escudos = ESCUDOS_INICIAIS, seq = 0, melhor = 0, usados = 0;
+  let escudos = ESCUDOS_INICIAIS + (has('acelerador') ? ESCUDOS_ANTI : 0), seq = 0, melhor = 0, usados = 0;
   if (!datas.length) return { seq: 0, melhor: 0, escudos, usados, hojeFeito: false };
   const set = new Set(datas.map(x => x.t));
   const t0 = datas[0].t, tH = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();

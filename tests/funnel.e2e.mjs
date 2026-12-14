@@ -1,4 +1,4 @@
-/* E2E do funil Efeito Biquíni (Playwright, viewport de celular).
+/* E2E do funil da Escola (Playwright, viewport de celular).
    Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
          SHOTS=./shots  → salva screenshot de cada página
    Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.
@@ -41,8 +41,8 @@ const browser = await chromium.launch();
 const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
 delete ctxOpts.defaultBrowserType;
 
-async function newPage() {
-  const ctx = await browser.newContext(ctxOpts);
+async function newPage(opts = ctxOpts) {
+  const ctx = await browser.newContext(opts);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
   await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
   await ctx.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout cakto (stub)</h1>' }));
@@ -58,7 +58,7 @@ async function newPage() {
       if (em) {
         if (globalThis.__revogado) resp = { ok: false };
         else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
-        else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'lista', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
+        else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
       }
       if (t === 'pedido-teste' && !globalThis.__revogado) resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
@@ -66,6 +66,22 @@ async function newPage() {
         try { const j = JSON.parse(Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()); if (Array.isArray(j.p)) resp = { ok: true, products: j.p, startedAt: j.s, nome: j.n }; } catch (e) { /* inválido */ }
       }
       return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
+    }
+    if (/\/eb-pix-(info|criar|status)$/.test(u.pathname)) {   // Pix na tela (mock do n8n): o e-mail do teste escolhe o cenário
+      const em = (u.searchParams.get('e') || '').toLowerCase();
+      const j = b => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(b) });
+      if (u.pathname.endsWith('/eb-pix-info')) {
+        const porVid = { 'vid-pix-teste': 'pix@teste.com', 'vid-cartao-teste': 'cartao@teste.com' }[u.searchParams.get('v') || ''];   // sem e-mail na URL: acha pelo visitor_id
+        const email = em || porVid || '';
+        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[email];
+        return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
+      }
+      const oN8n = u.searchParams.get('o');
+      if (!u.pathname.endsWith('/eb-pix-info') && !['oferta', 'downsell'].includes(oN8n)) return j({ ok: false, reason: 'oferta_invalida' });   // como o n8n real: só 'oferta' e 'downsell'
+      if (u.pathname.endsWith('/eb-pix-criar')) return j(em === 'pixfalha@teste.com' ? { ok: false, reason: 'cakto' } : { ok: true, qr: '00020126580014BR.GOV.BCB.PIX0136aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee5204000053039865406' + (u.searchParams.get('o') === 'downsell' ? '33.50' : '67.00') + '5802BR5909EFEITOBIQ6009SAO PAULO62070503***6304ABCD', expira: new Date(Date.now() + 1800000).toISOString(), valor: u.searchParams.get('o') === 'downsell' ? 33.5 : 67, oferta: u.searchParams.get('o'), desde: new Date(Date.now() - 120000).toISOString() });
+      if (globalThis.__soDownsellPaga && u.searchParams.get('o') !== 'downsell') return j({ ok: true, pago: false });
+      globalThis.__pixPolls = (globalThis.__pixPolls || 0) + 1;
+      return j({ ok: true, pago: globalThis.__pixPolls >= 2 });   // 1º conferência: ainda não; 2ª: pago
     }
     if (u.pathname.endsWith('/eb-recuperar')) return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: '{"ok":true}' });
     return r.fulfill({ status: 204, headers: cors });
@@ -87,7 +103,7 @@ async function scenarioQuiz() {
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
   await p.waitForLoadState('load');
   ok(await imgsOk(p, '.cover .provas img'), 'capa mostra foto de aluna (carregada)');
-  ok((await p.textContent('.cover')).includes('+2.000 alunas'), 'capa mostra +2.000 alunas');
+  ok((await p.textContent('.cover')).includes('+4.000 alunas'), 'capa mostra +4.000 alunas');
   ok((await p.$$eval('.cover .ig-c, .cover .ig-comments', e => e.length)) === 0, 'capa sem comentários estilo Instagram');
   ok(await imgsOk(p, '.logo img'), 'logo (wordmark) do cabeçalho carregou');
   ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');
@@ -122,6 +138,18 @@ async function scenarioQuiz() {
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
   ok(new Set(ev.map(e => e.arm)).size === 1, `braço de preço sticky (${ev[0].arm})`);
+  // coletor próprio (banco eb): TODO evento sai em lote, o fim do quiz leva a dor e o nome vai só pra ele
+  await p.waitForTimeout(700);   // lote da página atual sai em ~400 ms
+  const obq = await outbox(p);
+  const evAll = await events(p);
+  const col = obq.filter(o => o.dest === 'collector').flatMap(o => o.payload.events);
+  const faltou = evAll.filter(e => !col.some(c => c.event_id === e.event_id)).map(e => e.name);
+  ok(!faltou.length, `coletor recebeu todos os ${evAll.length} eventos (faltou: ${faltou.join(',') || 'nenhum'})`);
+  const qc = col.find(c => c.name === 'quiz_complete');
+  ok(qc && qc.props.dor && Array.isArray(qc.props.dores) && qc.capi && qc.meta.event_name === 'CompleteRegistration', 'quiz_complete no coletor leva dor/dores e vai pra CAPI');
+  ok(qc && qc.private && qc.private.nome === 'Joana', 'nome do quiz vai só no campo private do coletor');
+  ok(!JSON.stringify(obq.filter(o => ['posthog', 'gtm', 'meta'].includes(o.dest))).includes('Joana'), 'nome não vai pra PostHog/GTM/Pixel');
+  ok(!col.find(c => c.name === 'quiz_answer').capi, 'quiz_answer não vai pra CAPI');
   const fbc = ev[ev.length - 1].attribution.fbc || '';
   ok(fbc.endsWith('.TESTFBCLID'), '_fbc montado a partir do fbclid');
 
@@ -165,7 +193,8 @@ async function scenarioQuiz() {
   const ob = await outbox(p);
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'InitiateCheckout' && o.payload.call[3].eventID === cta.event_id), 'Pixel: InitiateCheckout com eventID do clique');
   ok(ob.some(o => o.dest === 'capi_n8n' && o.payload.event_name === 'InitiateCheckout' && o.payload.event_id === cta.event_id), 'CAPI (n8n): InitiateCheckout com o mesmo event_id');
-  ok(p.ext.some(x => x.path.endsWith('/eb-events') && x.body.includes(cta.event_id)), 'evento do clique chegou no endpoint eb-events (interceptado)');
+  ok(p.ext.some(x => x.path.endsWith('/eb-collect') && x.body.includes(cta.event_id) && x.body.includes('"capi":true')), 'clique chegou no coletor eb-collect na hora, marcado pra CAPI (interceptado)');
+  ok(!p.ext.some(x => x.path.endsWith('/eb-events')), 'endpoint antigo eb-events não é mais chamado');
   ok(ob.some(o => o.dest === 'meta' && o.payload.call[1] === 'ViewContent'), 'Pixel: ViewContent na oferta');
 
   await p.goBack();
@@ -212,10 +241,11 @@ async function scenarioCheckout() {
   await p.goto(`${BASE}/upsell/?ck=mock&speed=40&email=teste%40exemplo.com`);   // speed: o "digitando…" fica rápido no teste
   const btn = await chatAteOferta(p);
   const chat = await p.textContent('.chat-list');
-  ok(/R\$\s?247/.test(chat) && /R\$\s?67/.test(chat) && /boas-vindas/i.test(chat), 'chat: valor R$ 247 e oferta de boas-vindas R$ 67');
+  ok(/R\$\s?192/.test(chat) && /R\$\s?67/.test(chat) && /boas-vindas/i.test(chat), 'chat: valor R$ 192 e oferta de boas-vindas R$ 67');
   ok(chat.includes('parabéns') && chat.includes('Semana 3') && chat.includes('selos de 3, 7, 14 e 21'), 'chat: parabéns, linha do tempo das 3 semanas e selos (consciência e jornada)');
-  ok(chat.includes('O ritual acorda. O prato enche.') && chat.includes('O risco é todo meu'), 'chat: problema (acorda × enche) e garantia');
-  ok(['Regra do prato', 'Cardápio pronto de 21 dias', 'Lista de compras', 'Tabela de trocas', '10 receitas'].every(t => chat.includes(t)), 'chat lista todos os benefícios e o presente do Acelerador');
+  ok(chat.includes('O ritual acorda. O seu plano faz chegar.') && chat.includes('por volta do dia 4') && chat.includes('O risco é todo meu'), 'chat: problema novo (largar no dia 4), mecanismo e garantia');
+  ok(['Meu Plano', 'Diário da Evolução', 'Lupa do Movimento', 'Ritual em Áudio', 'Plano Anti-Desistência', '10 receitas'].every(t => chat.includes(t)) && !/card[áa]pio|84 refei/i.test(chat), 'chat lista os 3 entregáveis + 3 bônus (sem cardápio)');
+  ok((await p.evaluate(() => JSON.parse(localStorage.getItem('eb_chat') || '{}'))).area === 'a barriga', 'respostas do chat ficam salvas no aparelho (eb_chat) para o Meu plano');
   await shot(p, '06-upsell-chat');
   await btn('Agora não').click({ force: true });
   await p.waitForSelector('.chat-actions button:has-text("33,50")', { timeout: 30000 });
@@ -238,6 +268,11 @@ async function scenarioCheckout() {
   ok(ob.some(o => o.dest === 'platform_postback' && o.payload.tracking.utm_campaign === 'testeA'), 'postback leva UTMs + visitor_id');
   ok(ev.some(e => e.name === 'upsell_decline') && ev.some(e => e.name === 'downsell_accept'), 'upsell_decline e downsell_accept registrados');
   ok(ev.some(e => e.name === 'chat_step'), 'chat_step registrado');
+  ok(ev.some(e => e.name === 'chat_step_view' && e.props.etapa === 'meta' && e.props.n >= 1) && ev.filter(e => e.name === 'chat_step').every(e => typeof e.props.seg_resposta === 'number'), 'chat: cada pergunta mostrada (chat_step_view) e o tempo até responder');
+  ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.value === 67) && ev.some(e => e.name === 'downsell_offer_view' && e.props.value === 33.5), 'chat: card de preço do upsell e do downsell viram eventos próprios');
+  ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota) && ev.some(e => e.name === 'downsell_botao'), 'chat: qual botão de pagamento apareceu (rota)');
+  ok(ev.some(e => e.name === 'upsell_decline' && e.props.ultima_etapa === 'oferta'), 'recusa do upsell registra a etapa');
+  { const lv = ev.filter(e => e.name === 'chat_leave').pop(); ok(lv && lv.props.viu_oferta && lv.props.viu_downsell && lv.props.resultado === 'downsell_checkout' && lv.props.ultima_etapa === 'downsell', 'saída do chat: etapa, ofertas vistas e resultado ' + JSON.stringify(lv && lv.props)); }
 
   await p.click('#open-app');
   await p.waitForURL(/\/app\//);
@@ -311,9 +346,9 @@ async function scenarioCakto() {
     const cfg = await import('/assets/js/config.js');
     const ab = await import('/assets/js/ab.js');
     const ck = await import('/assets/js/checkout.js');
-    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('lista'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
+    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('barriga'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
   });
-  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 47, `braço padrão 47: front R$${def.front}, Acelerador R$${def.up}, Lista R$${def.down}`);
+  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 47, `braço padrão 47: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
   ok(def.offer === 'z3eh8ft' && def.url.startsWith('https://pay.cakto.com.br/z3eh8ft?'), 'CTA do braço 47 aponta para a oferta R$47 da Cakto (z3eh8ft)');
   await p47.close();
   // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
@@ -336,10 +371,117 @@ async function scenarioUpsellCakto() {
   const btn = await chatAteOferta(p);
   ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'oferta R$ 67 (46iuyhf) vira botão 1-clique da Cakto no chat');
   /* script da Cakto não carrega no teste (rede bloqueada) → em 5 s volta o botão normal de checkout, sem deixar a venda parada */
-  await p.waitForSelector('.chat-actions button:has-text("Quero o Prato Que Empina")', { timeout: 12000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Bumbum Sob Medida")', { timeout: 12000 });
   ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem o script da Cakto em 5 s o botão normal de checkout assume (fallback)');
-  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn("Quero o Prato Que Empina").click({ force: true })]);
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 8000 }).then(() => true).catch(() => false), btn("Quero o Bumbum Sob Medida").click({ force: true })]);
   ok(nav && p.url().includes('email=teste%40exemplo.com'), 'checkout da oferta R$ 67 (pay.cakto.com.br/46iuyhf) abre com o e-mail do ?email= pré-preenchido');
+  await p.context().close();
+}
+
+/* Pix na tela: quem pagou o front no Pix vê o QR no chat; PicPay/outros vão pro checkout; cartão segue o 1-clique */
+async function scenarioPixChat() {
+  console.log('\n— Cenário 9b: Pix na tela do chat de upsell');
+  let p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=pix%40teste.com`);
+  let btn = await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'quem pagou o front no Pix NÃO vê o botão 1-clique (vê o botão de Pix)');
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
+  await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
+  ok(await p.$eval('.pix-qr svg', e => e.querySelectorAll('path')[0].getAttribute('d').length > 500), 'QR Code do Pix desenhado no chat (SVG local)');
+  ok((await p.textContent('.pix-card')).includes('R$') && (await p.textContent('.pix-card')).includes('67'), 'cartão do Pix mostra o valor R$ 67');
+  ok(await p.locator('.chat-actions button', { hasText: 'Copiar código Pix' }).count() === 1, 'botão "Copiar código Pix" disponível');
+  ok(await p.locator('.chat-actions button', { hasText: 'Prefiro pagar no checkout' }).count() === 1, 'saída pro checkout normal continua disponível');
+  await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
+  ok(p.url().includes('email=pix%40teste.com'), 'Pix pago (conferido pelo n8n) → /obrigado/ com o e-mail');
+  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota === 'pix_na_tela' && e.props.metodo_front === 'pix') && ev.some(e => e.name === 'upsell_pix_pago' && typeof e.props.seg_ate_pagar === 'number'), 'Pix na tela: rota registrada e tempo até pagar'); }
+  await p.context().close();
+
+  globalThis.__pixPolls = 0;
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=pixfalha%40teste.com`);
+  btn = await chatAteOferta(p);
+  const [nav] = await Promise.all([p.waitForURL(/pay\.cakto\.com\.br\/46iuyhf/, { timeout: 12000 }).then(() => true).catch(() => false), btn('Quero o Bumbum Sob Medida').click({ force: true })]);
+  ok(nav, 'cobrança Pix recusada pela Cakto → cai no checkout normal (a venda não para)');
+  await p.context().close();
+
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=outro%40teste.com`);
+  btn = await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept') && !!e.querySelector('button.primary')), 'PicPay/outros: sem 1-clique, botão de checkout normal');
+  await p.context().close();
+
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40&email=cartao%40teste.com`);
+  await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'quem pagou no cartão segue o 1-clique da Cakto');
+  ok(p.errors.length === 0, 'sem erro de JS no Pix na tela' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
+  /* A Cakto abre o upsell SEM e-mail na URL: o chat acha a compra pelo visitor_id (n8n devolve o e-mail) — bug do teste real */
+  const comVid = async vid => { const q = await newPage(); await q.goto(`${BASE}/`); await q.evaluate(v => { localStorage.removeItem('eb_email'); localStorage.setItem('eb_vid', v); document.cookie = 'eb_vid=' + v + '; path=/'; }, vid); return q; };
+  globalThis.__pixPolls = 0; globalThis.__soDownsellPaga = true;
+  p = await comVid('vid-pix-teste');
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
+  btn = await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'sem e-mail na URL: acha o Pix pelo visitor_id e NÃO mostra o 1-clique');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('eb_email') || 'null')) === 'pix@teste.com', 'e-mail devolvido pelo n8n fica guardado (eb_email)');
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
+  await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
+  ok((await p.textContent('.pix-card')).includes('67'), 'sem e-mail na URL: QR do upsell (R$ 67) aparece no chat');
+  await btn('Agora não').click({ force: true });                    // sai do Pix do upsell sem pagar → vai pro downsell
+  await p.waitForSelector('.oferta-card', { timeout: 40000 });
+  await p.waitForSelector('.chat-actions button:has-text("Quero o Bumbum Sob Medida")', { timeout: 40000 });
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'downsell também fica no Pix (não cai no 1-clique/checkout da Cakto)');
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
+  await p.waitForFunction(() => document.querySelectorAll('.pix-card .pix-qr svg').length >= 2, null, { timeout: 10000 });   // o cartão do upsell continua na conversa
+  ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
+  await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
+  ok(p.url().includes('email=pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido');
+  globalThis.__soDownsellPaga = false;
+  ok(p.errors.length === 0, 'sem erro de JS (Pix sem e-mail na URL)' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
+  /* cartão sem e-mail na URL: segue o 1-clique; voltando do checkout (bfcache) o botão não fica preso em "processando" */
+  p = await comVid('vid-cartao-teste');
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
+  await chatAteOferta(p);
+  const pageshow = () => p.evaluate(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+  ok(await p.$eval('.chat-actions', e => e.querySelector('cakto-upsell-accept')?.getAttribute('offer-id') === '46iuyhf'), 'cartão sem e-mail na URL: segue o 1-clique');
+  const velha = await p.$eval('.chat-actions cakto-upsell-buttons', e => (e.dataset.t = 'velha', 1));
+  await pageshow();
+  ok(await p.$eval('.chat-actions', e => !!e.querySelector('cakto-upsell-accept') && !e.querySelector('[data-t="velha"]')), 'voltou do cache sem ter clicado: botão 1-clique recriado do zero');
+  await p.locator('.chat-actions cakto-upsell-accept').click({ force: true });
+  await pageshow();
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept') && !!e.querySelector('button.primary')), 'clicou no 1-clique e voltou do checkout: troca por botão normal (nada de "processando" eterno)');
+  await p.context().close();
+}
+
+/* App no computador (≥ 1024 px): menu lateral à esquerda, conteúdo largo em grade; no celular continua a barra de baixo */
+async function scenarioAppDesktop() {
+  console.log('\n— Cenário 12: app responsivo no computador');
+  const entra = async (p) => { await p.goto(`${BASE}/`); await p.evaluate(() => { localStorage.setItem('eb_onb', JSON.stringify({ done: 1 })); localStorage.setItem('eb_welcome', '1'); }); await p.goto(`${BASE}/app/?email=ok%40teste.com`); await p.waitForSelector('.hero', { timeout: 15000 }); };
+  let p = await newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await entra(p);
+  const tb = await p.locator('#tabbar').boundingBox();
+  ok(tb.x === 0 && tb.width > 240 && tb.width < 280 && tb.height >= 880, 'desktop: menu lateral fixo à esquerda (~256 px, altura da tela)');
+  ok(await p.$eval('.side-brand', e => getComputedStyle(e).display !== 'none'), 'desktop: logo no topo do menu lateral');
+  const vw = await p.locator('#view').boundingBox();
+  ok(vw.x >= 256 && vw.width > 700, 'desktop: conteúdo ao lado do menu e mais largo que a coluna do celular');
+  ok(await p.$eval('#view', e => getComputedStyle(e).display === 'grid' && e.dataset.view === 'hoje'), 'desktop: Home em grade');
+  ok(await p.$eval('.hero', e => getComputedStyle(e).display === 'grid'), 'desktop: cartão do dia com vídeo ao lado do texto');
+  await p.locator('#tabbar button[data-tab="treinos"]').click();
+  await p.waitForSelector('.dia-card');
+  const [a, b2] = await p.$$eval('.dia-card', els => els.slice(0, 2).map(e => e.getBoundingClientRect().top));
+  ok(Math.abs(a - b2) < 2, 'desktop: Treinos mostra 2 dias lado a lado');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'desktop: sem rolagem horizontal');
+  ok(p.errors.length === 0, 'sem erro de JS no app desktop' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+  p = await newPage();
+  await entra(p);
+  const m = await p.locator('#tabbar').boundingBox();
+  const vh = await p.evaluate(() => window.innerHeight);
+  ok(m.x === 0 && m.width >= 380 && Math.abs(m.y + m.height - vh) < 2 && m.height < 120, 'celular: barra de baixo continua (sem menu lateral)');
+  ok(await p.$eval('.side-brand', e => getComputedStyle(e).display === 'none'), 'celular: logo do menu lateral escondido');
   await p.context().close();
 }
 
@@ -481,20 +623,77 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
-  /* compra liberada: Acelerador, Lista, Barriga e Chás */
-  for (const pr of ['acelerador', 'lista', 'barriga', 'cha']) await liberar(p, pr);
+  /* só o Sob Medida liberado: faltam Barriga + Shot (R$ 61,90 < kit R$ 97) → nada de kit, só os avulsos */
+  await liberar(p, 'acelerador');
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.st.ok')).length >= 4 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
-  await p.goto(`${BASE}/app/?dia=4#prato/cardapio`);
-  await p.waitForSelector('.refeicao', { state: 'attached' });
-  ok((await p.$$('.refeicao')).length === 84, 'cardápio com 84 refeições (21 dias × 4)');
+  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'quem já tem o Sob Medida não vê o kit (sairia mais caro que os avulsos)');
+  await p.goto(`${BASE}/app/#oferta/barriga`);
+  await p.waitForSelector('.combo-box');
+  ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="barriga"]')).length === 1, 'oferta da Barriga sem kit: só o botão de comprar a Barriga');
+  await p.goto(`${BASE}/app/#oferta/combo`);
+  await p.waitForSelector('#view');
+  ok(p.url().includes('#protocolos'), '#oferta/combo sem vantagem volta pra Protocolos');
+
+  /* compra liberada: Sob Medida, Barriga e Chás */
+  for (const pr of ['acelerador', 'barriga', 'cha']) await liberar(p, pr);
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('.st.ok')).length >= 3 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  /* front reembolsado, mas Sob Medida/Barriga/Shot pagos: ritual (Home, Treinos, bônus) bloqueado e comprável; produtos seguem abertos */
+  await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('eb_ent')); delete e.products.front; localStorage.setItem('eb_ent', JSON.stringify(e)); });
+  for (const h of ['hoje', 'treinos', 'bonus']) {
+    await p.goto(`${BASE}/app/#${h}`);
+    await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+    ok(/Ritual bloqueado/.test(await p.textContent('#view')) && (await p.$$('[data-start]')).length === 0, `sem o front: #${h} mostra "Ritual bloqueado" (sem treino) com opção de voltar ao ritual`);
+  }
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('a.promo[href="#hoje"]')).length === 1 && (await p.$$('[href^="#bonus/"]')).length === 0, 'sem o front: Protocolos mostra "Ritual bloqueado" e esconde os bônus do ritual');
+  ok((await p.$$('#view .pcard[data-prod="acelerador"] .st.ok')).length === 1, 'Protocolos lista o Bumbum Sob Medida como desbloqueado (categoria Plano)');
+  await p.goto(`${BASE}/app/#hoje`);
+  await p.waitForSelector('[data-checkout="front"]', { state: 'attached' });
+  ok((await p.$$('#view .pcard[data-prod="acelerador"]')).length === 1 && (await p.$$('#view .combo-list')).length === 0, 'tela "Ritual bloqueado" mostra o Sob Medida como cartão de acesso (visual dos Protocolos)');
+  await p.goto(`${BASE}/app/#plano`);
+  await p.waitForSelector('.plano-card, #curto, .subtabs', { state: 'attached' });
+  ok((await p.textContent('#view')).includes('Bumbum Sob Medida') && !/Ritual bloqueado/.test(await p.textContent('#view')), 'sem o front: o Sob Medida (produto pago à parte) continua aberto');
+  await liberar(p, 'front');
+  await p.goto(`${BASE}/app/?dia=4#prato`);
+  await p.waitForSelector('.plano-card, #curto');
+  ok(p.url().includes('#plano') && (await p.textContent('#view')).includes('Bumbum Sob Medida'), '#prato (link antigo) leva ao Bumbum Sob Medida');
+  ok(!/card[áa]pio|84 refei|palma|punho|enche o bumbum/i.test(await p.textContent('body')), 'sem cardápio, porções ou "enche o bumbum" no app');
+  await p.goto(`${BASE}/app/#plano/receitas`);
+  await p.waitForSelector('.rec-card');
+  ok((await p.$$('.rec-card')).length === 10, 'Receitas: 10 receitas');
+  await p.goto(`${BASE}/app/#plano/receitas/crepioca`); await p.waitForSelector('[data-rec-lista]');
+  await p.click('[data-rec-lista]');
+  await p.goto(`${BASE}/app/#plano/receitas/lista`); await p.waitForSelector('.ck.item');
+  ok((await p.$$('.ck.item')).length === 4, 'Receitas: "pôr na minha lista" monta a lista de mercado (4 ingredientes da crepioca)');
+  await p.goto(`${BASE}/app/#plano/lupa`); await p.waitForSelector('#lupa-v');
+  ok((await p.$$('[data-lupa-clip]')).length === 6 && (await p.$$('#duv-lista details')).length >= 30, 'Lupa: 6 movimentos e tira-dúvidas');
+  await p.goto(`${BASE}/app/#plano/audio`); await p.waitForSelector('audio');
+  ok((await p.$$('audio')).length === 2 && (await p.request.get(`${BASE}/assets/audio/ritual-longo/ritual-7min.mp3`)).status() === 200, 'Ritual em Áudio: 7 e 3 min (arquivos existem)');
+  await p.goto(`${BASE}/app/#plano/constancia`); await p.waitForSelector('.ck');
+  ok((await p.textContent('#view')).includes('5 escudos'), 'Anti-Desistência: 5 escudos (2 + 3)');
+  await p.goto(`${BASE}/app/#plano/diario`); await p.waitForSelector('#dia-file', { state: 'attached' });
+  ok((await p.textContent('#view')).includes('só neste aparelho'), 'Diário avisa que fotos ficam só no aparelho');
+  await p.goto(`${BASE}/app/#barriga/termometro`); await p.waitForSelector('[data-termo]');
+  await p.click('[data-termo="n|4"]'); await p.waitForTimeout(150);
+  ok((await p.$$('.nivel.on')).length === 1, 'Termômetro do Inchaço registra o nível do dia');
+  await p.goto(`${BASE}/app/#barriga/respirar`); await p.waitForSelector('#resp-go');
+  ok((await p.textContent('.resp')).includes('Grávida') && !(await p.textContent('.resp')).includes('puxa o umbigo'), 'Respiração guiada leva os alertas e não usa mais o vácuo abdominal');
   await p.goto(`${BASE}/app/#cha/chas`);
   await p.waitForSelector('.chacard', { state: 'attached' });
-  ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas'), 'Chás: 7 chás com os alertas de saúde (grávidas, remédio contínuo)');
+  ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas') && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: 7 chás com alertas e linguagem neutra (sem desentope/limpar)');
+  await p.goto(`${BASE}/app/#cha/receitas`);
+  await p.waitForSelector('.cha-receita', { state: 'attached' });
+  ok((await p.$$('.cha-receita')).length === 7 && (await p.$$('.cha-receita [data-infusao]')).length === 7 && (await p.$$('.cha-receita ol.passos li')).length >= 28 && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: aba Receitas com 7 receitas (ingredientes, passo a passo, timer)');
+  await p.click('#rc-hibisco summary'); await p.click('#rc-hibisco [data-infusao]');
+  ok((await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 8:00') || (await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 07:5') || /Infusão: \d+:\d\d/.test(await p.textContent('#rc-hibisco .coz-timer')), 'Receita do hibisco: timer de infusão inicia');
   await p.goto(`${BASE}/app/#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8, 'Barriga: checklist de 8 hábitos');
+  ok(!/card[áa]pio/i.test(await p.textContent('#view')), 'Barriga sem cardápio');
 
   let txt = '';
   for (const h of ['hoje', 'treinos', 'protocolos', 'prato', 'bonus', 'bonus/pose', 'barriga', 'perfil']) {
@@ -581,6 +780,23 @@ async function scenarioSaida() {
   await p.context().close();
 }
 
+/* ---------------- Painel /dash (?demo=1) ---------------- */
+async function scenarioDash() {
+  console.log('\n— Painel /dash com dados de exemplo');
+  const p = await newPage();
+  const r = await p.goto(BASE + '/dash/?demo=1');
+  if (!r || r.status() !== 200) { console.log(`  (pulado: /dash respondeu ${r && r.status()}, protegido por senha neste ambiente)`); await p.context().close(); return; }
+  await p.waitForTimeout(800);
+  const et = await p.textContent('#etapas'), rs = await p.textContent('#respostas');
+  ok(/pararam aqui/.test(et) && /~\d+ s/.test(et), 'quiz no painel: onde param e tempo por tela');
+  ok(rs.includes('Qual a sua idade?') && rs.includes('30 a 34 anos') && rs.includes('Compraram'), 'respostas do quiz com texto da pergunta e rótulo da opção');
+  const ch = await p.textContent('#chatResumo') + await p.textContent('#chatEtapas');
+  ok(ch.includes('Viram o downsell') && ch.includes('saíram aqui') && ch.includes('Card R$ 67'), 'chat do upsell/downsell no painel: funil e onde saem');
+  ok(!(await p.evaluate(() => (window.__eb_events || []).length)) && !(await p.evaluate(() => localStorage.getItem('eb_events'))), 'o painel não rastreia ninguém');
+  ok(p.errors.length === 0, 'painel sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -589,7 +805,7 @@ async function scenarioPendencias() {
   const listed = new Set([...md.matchAll(/^\|\s*#(\d+)\s*\|/gm)].map(m => +m[1]));
   const p = await newPage();
   const found = new Set();
-  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#prato', '/app/#barriga', '/app/#cha', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#plano', '/app/#barriga', '/app/#cha', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
     await p.goto(BASE + u);
     await p.waitForTimeout(300);
     (await p.$$eval('[data-pend]', els => els.map(e => +e.dataset.pend))).forEach(n => found.add(n));
@@ -607,7 +823,10 @@ try {
   await scenarioSaida();
   await scenarioCakto();
   await scenarioUpsellCakto();
+  await scenarioPixChat();
+  await scenarioAppDesktop();
   await scenarioVoltaCheckout();
+  await scenarioDash();
   await scenarioPendencias();
 } catch (e) {
   fails++;
