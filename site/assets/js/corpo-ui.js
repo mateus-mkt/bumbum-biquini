@@ -74,9 +74,18 @@ export function bindCorpo(v, ctx) {
 /* ----- Shot: cards com foto + timer ----- */
 export function chaCardsHTML(ctx) {
   return `<div class="cha-grid">${CH.CHAS.map(c => `<details class="card chacard"><summary><span class="cha-foto"><img src="/assets/img/chas/${c.id}.webp" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${c.ico}'}))"></span><b>${c.nome}</b><small>${c.resumo}</small></summary>
-    <p><b>Como fazer:</b> ${c.fazer}</p><p><b>Quando tomar:</b> ${c.quando}</p>
-    <button class="btn ghost sm" data-infusao="${c.min}" data-cha="${c.id}">⏱ Timer de ${c.min} min</button><div class="coz-timer" hidden></div>
-    <p class="err">⚠️ ${c.alerta}</p></details>`).join('')}</div>`;
+    <p><b>Quando tomar:</b> ${c.quando}</p>
+    <p class="err">⚠️ ${c.alerta}</p><a class="btn ghost sm" href="#cha/receitas">Ver a receita →</a></details>`).join('')}</div>`;
+}
+/* ----- Shot: aba Receitas (ingredientes, passo a passo, timer) ----- */
+export function chaReceitasHTML() {
+  return `<div class="card"><b>☕ 7 receitas de chá</b><p>Todas sem açúcar, para 1 xícara. Abra a receita, toque no timer e deixe a infusão no ponto certo.</p></div>
+  <div class="cha-grid cha-rec">${CH.CHAS.map(c => { const r = CH.RECEITAS[c.id]; return `<details class="card chacard cha-receita" id="rc-${c.id}"><summary><span class="cha-foto"><img src="/assets/img/chas/${c.id}.webp" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${c.ico}'}))"></span><b>${c.nome}</b><small>⏱ ${c.min} min · ${r.rende}</small></summary>
+    <h4>Ingredientes</h4><ul class="ing">${r.ing.map(i => `<li>${i}</li>`).join('')}</ul>
+    <h4>Modo de preparo</h4><ol class="passos">${r.passos.map(p => `<li>${p}</li>`).join('')}</ol>
+    <button class="btn grad sm" data-infusao="${c.min}" data-cha="${c.id}">⏱ Timer de ${c.min} min</button><div class="coz-timer" hidden></div>
+    <p><b>Quando tomar:</b> ${c.quando}</p><p class="dica-cha">💡 ${r.dica}</p>
+    <p class="err">⚠️ ${c.alerta}</p></details>`; }).join('')}</div>`;
 }
 /* agenda visual: grade dia × (manhã/tarde/noite) com o dia de hoje destacado */
 export function agendaVisualHTML() {

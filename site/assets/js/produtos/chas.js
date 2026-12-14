@@ -73,6 +73,53 @@ export const CHAS = [
   },
 ];
 
+/* Receitas dos chás (aba "Receitas"): ingredientes e passo a passo. Sem quantidade que vire dose terapêutica,
+   sem promessa de efeito. O timer usa `min` de cada chá. `dica` = variação de sabor/serviço, nunca de "força". */
+export const RECEITAS = {
+  hibisco: {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de sopa de flores secas de hibisco', '250 ml de água', 'Gelo e folhinhas de hortelã (opcional, para servir gelado)'],
+    passos: ['Esquente a água até quase ferver (as primeiras bolinhas no fundo da panela).', 'Coloque o hibisco na xícara e despeje a água por cima.', 'Tampe com um pratinho e deixe 8 minutos.', 'Coe. Tome morno ou espere esfriar e sirva com gelo.'],
+    dica: 'Para o gelado: faça em jarra, deixe esfriar e leve à geladeira. Ele fica ótimo com rodelas de laranja e hortelã, sem açúcar.',
+  },
+  cavalinha: {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de chá da erva cavalinha seca', '250 ml de água'],
+    passos: ['Ferva a água.', 'Coloque a erva na xícara e despeje a água fervente.', 'Abafe com um pratinho por 5 minutos.', 'Coe e tome morno.'],
+    dica: 'Compre em loja de produtos naturais ou farmácia de manipulação, de marca com lote e validade. Erva velha perde o sabor.',
+  },
+  verde: {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de chá de folhas de chá verde', '250 ml de água a 80 °C'],
+    passos: ['Ferva a água e espere 2 a 3 minutos (ela não pode estar fervendo, senão amarga).', 'Coloque as folhas na xícara e despeje a água.', 'Deixe 3 minutos, sem passar disso.', 'Coe e tome morno, de manhã ou depois do almoço.'],
+    dica: 'Ficou amargo? A água estava quente demais ou passou do tempo. Na próxima, tire o chá 30 segundos antes.',
+  },
+  dente: {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de sopa de folhas secas de dente-de-leão', '250 ml de água'],
+    passos: ['Ferva a água.', 'Coloque as folhas na xícara e despeje a água fervente.', 'Abafe por 10 minutos.', 'Coe e tome morno, no meio da manhã.'],
+    dica: 'É amargo mesmo. Uma casca de limão na infusão ajuda no sabor (sem açúcar).',
+  },
+  gengibre: {
+    rende: '1 xícara (250 ml)',
+    ing: ['3 rodelas finas de gengibre fresco', '250 ml de água', '½ limão'],
+    passos: ['Coloque a água e o gengibre numa panelinha.', 'Quando ferver, conte 5 minutos em fogo baixo.', 'Desligue, espreme o meio limão e coe.', 'Tome morno, depois do almoço ou do jantar.'],
+    dica: 'Esprema o limão só depois de desligar o fogo: o gosto fica mais fresco. Sobrou gengibre? Guarde fatiado no congelador.',
+  },
+  'erva-doce': {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de chá de sementes de erva-doce', '250 ml de água'],
+    passos: ['Amasse de leve as sementes com as costas de uma colher (libera o aroma).', 'Ferva a água e despeje sobre as sementes.', 'Abafe por 8 minutos.', 'Coe e tome morno, depois do jantar.'],
+    dica: 'Combina com uma casquinha de laranja. Bom para fechar o dia com calma, sem tela.',
+  },
+  carqueja: {
+    rende: '1 xícara (250 ml)',
+    ing: ['1 colher de chá da erva carqueja seca', '250 ml de água'],
+    passos: ['Ferva a água.', 'Coloque a erva na xícara e despeje a água fervente.', 'Abafe por 5 minutos.', 'Coe e tome devagar, meia hora antes do almoço.'],
+    dica: 'É o mais amargo dos sete e de uso curto: só 2 a 3 dias por semana. Veja o alerta antes de usar.',
+  },
+};
+
 /* Agenda de 7 dias (repete nas 3 semanas dos 21 dias) */
 export const AGENDA = [
   { dia: 'Segunda',  manha: 'Chá Verde (cedo)',         tarde: 'Hibisco gelado',     noite: 'Erva-Doce' },

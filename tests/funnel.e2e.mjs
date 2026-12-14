@@ -636,6 +636,11 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#cha/chas`);
   await p.waitForSelector('.chacard', { state: 'attached' });
   ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas') && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: 7 chás com alertas e linguagem neutra (sem desentope/limpar)');
+  await p.goto(`${BASE}/app/#cha/receitas`);
+  await p.waitForSelector('.cha-receita', { state: 'attached' });
+  ok((await p.$$('.cha-receita')).length === 7 && (await p.$$('.cha-receita [data-infusao]')).length === 7 && (await p.$$('.cha-receita ol.passos li')).length >= 28 && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: aba Receitas com 7 receitas (ingredientes, passo a passo, timer)');
+  await p.click('#rc-hibisco summary'); await p.click('#rc-hibisco [data-infusao]');
+  ok((await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 8:00') || (await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 07:5') || /Infusão: \d+:\d\d/.test(await p.textContent('#rc-hibisco .coz-timer')), 'Receita do hibisco: timer de infusão inicia');
   await p.goto(`${BASE}/app/#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8, 'Barriga: checklist de 8 hábitos');

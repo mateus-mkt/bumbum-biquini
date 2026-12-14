@@ -25,7 +25,7 @@ import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, mar
 import * as BA from './produtos/barriga.js';
 import * as CH from './produtos/chas.js';
 import { planoView, bindPlano } from './plano-ui.js';
-import { termometroHTML, bindTermometro, respiracaoHTML, pausaHTML, bindCorpo, chaCardsHTML, agendaVisualHTML } from './corpo-ui.js';
+import { termometroHTML, bindTermometro, respiracaoHTML, pausaHTML, bindCorpo, chaCardsHTML, chaReceitasHTML, agendaVisualHTML } from './corpo-ui.js';
 import { $, $$, answers, nome } from './ui.js';
 
 /* app.js (entrada) já validou o acesso e iniciou o rastreamento; este módulo só carrega com compra liberada. */
@@ -320,10 +320,11 @@ const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href=
 
 /* ---------------- Chás (order bump) ---------------- */
 function chasOwned(sec) {
-  const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
+  const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['receitas', 'Receitas'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
   const head = `<div class="eyebrow">✅ Shot Ativa Bumbum</div><h2>Seu shot da <mark>manhã</mark></h2>${sub('cha', tabs, sec)}`;
   const alertas = `<div class="card alerta"><b>🤍 O seu cuidado vem primeiro</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
   if (sec === 'chas') return head + chaCardsHTML(ctx) + alertas;
+  if (sec === 'receitas') return head + chaReceitasHTML() + alertas;
   if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p>${agendaVisualHTML()}
       <h3>Seu plano de 21 dias</h3>${CH.SEMANAS.map(s => `<div class="card step"><h3>${s.t}</h3><p>${s.d}</p></div>`).join('')}
       <h3>6 dicas</h3>${CH.BOOSTERS.map(b => `<div class="card step"><h3>${b.t}</h3><p>${b.d}</p></div>`).join('')}`;
