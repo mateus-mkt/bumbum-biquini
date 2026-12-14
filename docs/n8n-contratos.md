@@ -59,7 +59,7 @@ No real, cada plataforma manda o próprio formato: o n8n **normaliza para este c
   "ts": "2026-12-12T10:00:00.000Z",
   "order_id": "MOCK-AB12CD",
   "event_id": "<uuid usado também pelo Purchase do browser>",
-  "product": "front | acelerador | lista | barriga",
+  "product": "front | acelerador | barriga | cha | combo",
   "arm": "37",
   "value": 37,
   "currency": "BRL",
@@ -118,9 +118,9 @@ O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` config
 
 **Login só com e-mail.** `GET {n8n.acesso}?e=EMAIL` → `{ok, products[], startedAt, nome}` (`ok:false` se não há compra aprovada ou foi reembolsada). O app chama ao entrar, ao abrir (no máximo 1x/15 s) e ao voltar ao foco. Resposta mínima (qualquer pessoa que souber o e-mail entra: limitar tentativas por IP no n8n). `?t=` do link antigo continua valendo. Links com `?email=` (fim do chat de upsell e botão da página de obrigado) entram direto: o app chama o mesmo `?e=` e limpa o e-mail da URL.
 
-**Produtos novos:** `cha` (Shot Ativa Bumbum, R$ 14,90, order bump do checkout) e `combo` (R$ 97). A venda do **combo** deve gravar os 4 produtos em `products[]`: `acelerador`, `lista`, `barriga`, `cha`. O app já expande o combo no aparelho, mas o n8n precisa devolver os 4 no `eb-acesso`.
+**Produtos novos:** `cha` (Shot Ativa Bumbum, R$ 14,90, order bump do checkout) e `combo` (R$ 97). A venda do **combo** deve gravar os 3 produtos em `products[]`: `acelerador`, `barriga`, `cha` (o `lista` foi aposentado em 14/12; se o n8n ainda devolver `lista`, o app ignora). O app expande o combo no aparelho; o n8n devolve os produtos no `eb-acesso`.
 
-**Acelerador custa R$ 67 em todo lugar** (app, LP e chat). No chat o downsell é R$ 33,50 (50%). As ofertas Cakto correspondentes precisam existir (ver PENDENCIAS #45).
+**Bumbum Sob Medida (slug `acelerador`) custa R$ 67 em todo lugar** (app, LP e chat). No chat o downsell é R$ 33,50 (50%). As ofertas Cakto correspondentes precisam existir (ver PENDENCIAS #45).
 
 **Progresso (opcional).** `n8n.progresso`: `GET ?e=EMAIL` → `{ "days": { "ritual:3": "2026-12-14T10:00:00Z" } }` e `POST {e, programa, dia, done}`. Vazio = fica só no aparelho (localStorage `eb_prog`). Com ele o progresso acompanha a pessoa em outro celular.
 
@@ -148,7 +148,7 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
 - **Sem e-mail na URL (15/12):** a página de upsell aberta pela Cakto nem sempre traz `?email=`. O chat então chama `eb-pix-info?v=<visitor_id>`, recebe o e-mail da compra, guarda em `eb_email` e usa nos demais endpoints (evento `pix_chat_email_resolvido`). Valor inválido em `v` vira `sem-visitor` (resposta `{ok:false}`). Sem isso o chat caía no 1-clique da Cakto, cujo token é de uso único: o downsell ia parar no checkout comum.
 - **1-clique (cartão):** se a pessoa toca no botão da Cakto e volta pelo "Voltar" (página restaurada do cache), o botão fica em "processando"; o chat troca por um botão normal de checkout (evento `cakto_1click_voltou`).
 - **Risco aceito:** abrir o Pix do upsell, não pagar e depois pagar também o do downsell gera 2 vendas do mesmo produto (reembolsável).
-- **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Prato**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `EB · Alertas` (`pix_cakto_recusou`).
+- **Segurança:** o oferta/valor são decididos no servidor (`46iuyhf` R$ 67 / `p6iomc3` R$ 33,50); só cria cobrança se o e-mail tem compra do front **aprovada, no Pix, há ≤ 6 h e sem o Sob Medida**. A API da Cakto é chamada com a credencial OAuth2 `Cakto API · Efeito Biquíni` (client credentials), que nunca vai ao navegador. `X-Idempotency-Key` = oferta + e-mail + janela de 10 min (clique duplo não gera 2 cobranças). Falha da Cakto vira linha em `EB · Alertas` (`pix_cakto_recusou`).
 - **Credencial da Cakto (15/12):** a credencial OAuth2 nativa do n8n **não funciona**: ela sempre manda `grant_type=client_credentials` e o endpoint `/public_api/token/` responde `unsupported_grant_type`. O nó `Token Cakto` pede o token com **Basic Auth** (credencial `Cakto API basic · Efeito Biquíni`: usuário = client_id, senha = client_secret), sem corpo; o nó seguinte usa `Authorization: Bearer <access_token>`. A chave da API precisa dos escopos **`read`, `write` e `payments`** (sem `write` a Cakto responde `insufficient_scope`). O Custom Auth do n8n também não serviu para este endpoint (`invalid_client`). O Pix criado vem com R$ 0,99 de taxa somada (R$ 67 → R$ 67,99).
 - **Cobrança:** `POST /public_api/payments/` (`paymentMethod:'pix'`, 1 item `offerId`, cliente com nome/e-mail/telefone da venda do front, IP e `sck`). **CPF não é enviado**: se a Cakto exigir, só um teste real mostra (aí o chat teria que pedir o CPF).
 - **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).

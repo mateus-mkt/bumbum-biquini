@@ -5,10 +5,10 @@ Base: seção 9 da oferta + Ouro VTurb (funil de métricas / hacks e ofertas). C
 ## Por que assim (VTurb)
 
 - **Pix mata o upsell one-click.** ~80% do low ticket paga no Pix, e quem paga no Pix sai da página e não volta para o upsell (Davi Meurer, Matheus Matuta, Thiago Roas). A saída é pôr pontos de ascensão **fora** do checkout: onboarding no WhatsApp, e-mail pós-compra, banner na área de membros e CTA dentro das aulas. Isso **triplicou** a conversão de upsell (Davi Meurer).
-  - No app: abas Prato/Barriga trancadas com 🔒, banner por dia do ritual e página de oferta in-app.
+  - No app: abas Plano/Barriga trancadas com 🔒, banner por dia do ritual e página de oferta in-app.
   - Aqui: as mensagens dos dias 7, 10 e 21.
 - **Upsell abre parabenizando e explicando o que ela comprou.** Sem isso ela acha que o que comprou não funciona e o reembolso sobe (João Campos, Bruno Tassitani).
-- **Loop de upsell:** cada oferta resolve o problema criado pela anterior (André Victor). Bumbum acorda → prato enche → barriga.
+- **Loop de upsell:** cada oferta resolve o problema criado pela anterior (André Victor). Bumbum acorda → plano e evolução → barriga.
 - **Recuperação é lucro puro sobre tráfego já pago:** +15% a +40% de faturamento.
   - Funil separado **por evento**: Pix gerado, cartão recusado, carrinho, reembolso.
   - SMS 2–3 min depois do Pix gerado levou a conversão do Pix de ~55% para 75% (Jeoacas).
@@ -34,10 +34,10 @@ Base: seção 9 da oferta + Ouro VTurb (funil de métricas / hacks e ofertas). C
 |---|---|---|---|---|---|
 | 1 | `purchase_approved` (front) | na hora | WA + e-mail | utilidade | — |
 | 2 | `purchase_approved` (front) | 21h do mesmo dia | WA | utilidade | — |
-| 3 | front aprovado e sem upsell aprovado | 1–2 h depois | WA + e-mail | marketing | comprou acelerador ou lista |
+| 3 | front aprovado e sem upsell aprovado | 1–2 h depois | WA + e-mail | marketing | comprou acelerador (Bumbum Sob Medida) |
 | 4 | ritual diário | horário de acordar | WA | utilidade | opt-in "receber meu ritual" |
 | 5 | dia 3 | 12h | WA | utilidade | — |
-| 6 | dia 7 sem upsell | 12h | WA + e-mail | marketing | comprou acelerador ou lista |
+| 6 | dia 7 sem upsell | 12h | WA + e-mail | marketing | comprou acelerador (Bumbum Sob Medida) |
 | 7 | dia 10 sem upsell e sem clique no D7 | 12h | WA + e-mail | marketing | idem |
 | 8 | dia 14 | 12h | e-mail | — | — |
 | 9 | dia 21 sem barriga | 9h | WA + e-mail | marketing | comprou barriga |
@@ -98,21 +98,21 @@ Os dias saem de `startedAt` do acesso (dia 1 = dia da compra).
 **WhatsApp** 🎙️
 > {{nome}}, parabéns de novo pelo Efeito Biquíni. Amanhã o seu bumbum começa a acordar.
 >
-> Mas preciso te falar uma coisa que quase ninguém conta: **músculo acordado sem o prato certo fica acordado… e vazio.** E se você come mais "pra dar volume", quem enche é a barriga.
+> Mas preciso te falar uma coisa que quase ninguém conta: **a maioria larga por volta do dia 4**, e sem ver a própria evolução o espelho engana.
 >
-> O **Prato Que Empina** te dá o cardápio pronto de 21 dias, a lista de compras e 10 receitas rápidas. Entra como nova aba no seu app.
+> O **Bumbum Sob Medida** monta o seu plano no seu horário, guarda a sua evolução (fotos só no seu aparelho), mostra onde sentir cada movimento e ainda traz de presente 10 receitas rápidas. Entra como nova aba no seu app.
 >
 > 👉 {{link_checkout_acelerador}}
 >
 > Responda PARE pra não receber mais.
 
-**E-mail 1** · Assunto: `O ritual acorda. O prato enche.` (mesmo texto + 3 bullets do Prato Que Empina)
+**E-mail 1** · Assunto: `O ritual acorda. O seu plano faz chegar.` (mesmo texto + 3 bullets: Meu Plano, Diário da Evolução, Lupa do Movimento)
 
-**E-mail 2 (+1 dia)** · Assunto: `Por que a coxa cresce e o bumbum não (parte 2)`
-> Você já sabe a parte 1: o bumbum dormiu de tanto ficar sentada. A parte 2 é o prato. Sem proteína em toda refeição, o bumbum acordado não tem com o que encher. O Prato Que Empina resolve isso com a mão, sem balança: {{link_checkout_acelerador}}
+**E-mail 2 (+1 dia)** · Assunto: `Por que quase todo mundo larga no dia 4`
+> Não é falta de força de vontade: é não ver a mudança. O Diário da Evolução junta as suas fotos e medidas e mostra a linha do tempo só pra você: {{link_checkout_acelerador}}
 
-**E-mail 3 (+2 dias)** · Assunto: `Só a lista, então?`
-> Se o cardápio pronto não é pra você, leva só a **Mercado do Bumbum**: o que enche o bumbum e o que vai direto pra barriga, por {{preco_lista}}. {{link_checkout_lista}}
+**E-mail 3 (+2 dias)** · Assunto: `Metade do preço, só hoje`
+> Se o valor foi o que pesou, o Bumbum Sob Medida sai por {{preco_downsell}} neste link: {{link_checkout_downsell}}. Mesma entrega, 7 dias de garantia.
 
 ## 4. Ritual diário (horário de acordar · utilidade · só com opt-in)
 
@@ -139,28 +139,28 @@ Rodapé fixo: `Responda PARE pra não receber mais.`
 **WhatsApp** 🎙️
 > {{nome}}, uma semana! 🔥 Sentiu o bumbum acordar?
 >
-> **Agora é encher.** O ritual acordou o músculo. O que faz ele preencher a calça é o prato. E é aqui que a maioria trava: come mais pra dar volume e enche a barriga.
+> **Agora é não largar.** O ritual acordou o músculo. O que faz ele continuar acordando é a constância, e aí o seu plano e a sua evolução fazem diferença.
 >
-> O Prato Que Empina já está esperando dentro do seu app, na aba 🍽️ Prato: {{link_app}}#prato
+> O Bumbum Sob Medida já está esperando dentro do seu app, na aba 🎯 Plano: {{link_app}}#plano
 >
 > Responda PARE pra não receber mais.
 
-**E-mail 1** · Assunto: `Sentiu o bumbum acordar? Agora é encher`
+**E-mail 1** · Assunto: `Sentiu o bumbum acordar? Agora é não largar`
 
 **E-mail 2 (+1 dia)** · Assunto: `A calça jeans já veste diferente?` (prova: relatos autorizados do check-in do dia 7)
 
-**E-mail 3 (+2 dias)** · Assunto: `Seu cardápio de amanhã (amostra grátis)`
-> Mostra o dia 8 do cardápio. "Os outros 20 estão no Prato Que Empina."
+**E-mail 3 (+2 dias)** · Assunto: `Uma receita de presente (amostra grátis)`
+> Mostra a receita do dia (ex.: crepioca em 3 minutos). "As outras 9 estão de presente no Bumbum Sob Medida."
 
 ## 7. Dia 10 sem upsell (12h) · só se não clicou no D7
 
 **WhatsApp**
-> {{nome}}, dia 10. O cardápio pronto não é pra você? Tudo bem.
-> Mas não deixa o bumbum acordar e a barriga encher no lugar dele. A **Mercado do Bumbum** é só o essencial: o que enche o bumbum e o que vai pra barriga, por {{preco_lista}}.
-> 👉 {{link_app}}#oferta/lista
+> {{nome}}, dia 10. É aqui que muita gente perde o ritmo.
+> O Bumbum Sob Medida tem mensagens de retomada e uma versão de 1 minuto pra dia ruim, e agora sai por {{preco_downsell}}.
+> 👉 {{link_app}}#oferta/acelerador
 > Responda PARE pra não receber mais.
 
-**E-mails 1–3:** mesmo eixo (lista "vai pra barriga" como amostra no e-mail 2).
+**E-mails 1–3:** mesmo eixo (Diário da Evolução como amostra no e-mail 2).
 
 ## 8. Dia 14 (e-mail)
 

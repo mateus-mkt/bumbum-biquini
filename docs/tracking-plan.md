@@ -68,8 +68,8 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
-| `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Acelerador | `product`, `value`, `method_prev` | upsell |
-| `downsell_*` | Lista (mesmos sufixos) | idem | downsell |
+| `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Bumbum Sob Medida (`acelerador`) | `product`, `value`, `method_prev` | upsell |
+| `downsell_*` | Bumbum Sob Medida a R$ 33,50 (mesmos sufixos) | idem | downsell |
 | `thankyou_view` | obrigado | `orders` | obrigado |
 | `whatsapp_optin` · `app_open_click` | botões do obrigado | `from` | obrigado |
 | `app_open` · `app_tab_view` · `app_bonus_view` · `app_locked_cta` | app | `day`, `products` / `tab`, `sub` / `bonus` / `product` | app |
