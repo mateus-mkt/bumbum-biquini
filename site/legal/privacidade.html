@@ -18,9 +18,11 @@
 
     <h3>2. Dados que coletamos</h3>
     <ul>
-      <li><b>Respostas do teste:</b> idade, rotina, objetivo, formato do bumbum e demais respostas que você escolhe dar. Ficam no seu navegador e, se você avançar, entram no seu resultado.</li>
-      <li><b>Dados de contato:</b> nome e WhatsApp, apenas se você informar.</li>
-      <li><b>Dados de compra:</b> nome, e-mail, telefone, produto, valor, forma de pagamento e situação do pedido, enviados pela plataforma de pagamento. Não recebemos nem guardamos número de cartão nem dados do Pix: o pagamento é processado pela Cakto.</li>
+      <li><b>Respostas do teste:</b> idade, rotina, objetivo, formato do bumbum, o nome que você digitar e demais respostas que você escolhe dar. Elas montam o seu resultado e são guardadas no nosso banco de dados junto com o identificador do visitante, para personalizar a oferta e as mensagens que você recebe. O nome digitado no teste não é enviado à Meta nem à ferramenta de análise.</li>
+      <li><b>Dados de contato:</b> nome, e-mail e WhatsApp, apenas se você informar (no checkout, no app ou nas conversas da página).</li>
+      <li><b>Respostas de formulários e conversas da página</b> (por exemplo, a conversa depois da compra e a ficha da garantia).</li>
+      <li><b>Dados de compra:</b> nome, e-mail, telefone, produto, valor, forma de pagamento e situação do pedido, enviados pela plataforma de pagamento. Também recebemos, quando a plataforma informa: desconto e cupom, taxas, parcelas, bandeira e os 4 últimos dígitos do cartão, motivo de uma recusa ou de um pedido de reembolso, e o código Pix copia-e-cola com o vencimento de uma cobrança em aberto (para você conseguir concluir o pagamento). Não recebemos o número completo do cartão, CPF nem endereço: o pagamento é processado pela Cakto.</li>
+      <li><b>Pedido iniciado e não concluído:</b> se você preencher o checkout e não finalizar, a Cakto nos informa nome, e-mail, telefone e o produto.</li>
       <li><b>Uso do app:</b> dias de ritual concluídos e check-ins que você registra.</li>
       <li><b>Fotos, medidas e anotações do Diário da Evolução (Bumbum Sob Medida):</b> ficam <u>somente no seu aparelho</u> (armazenamento do navegador). Não enviamos nem guardamos essas fotos e medidas em nenhum servidor nosso e não temos acesso a elas. Se você trocar de aparelho ou limpar os dados do navegador, elas se perdem. O vídeo-resumo é gerado no seu aparelho e só é compartilhado se você tocar em compartilhar. O registro do Termômetro do Inchaço também fica só no seu aparelho.</li>
       <li><b>Dados de navegação:</b> identificador do visitante gerado pelo site, páginas visitadas, cliques, origem do anúncio (parâmetros UTM), identificadores de anúncio da Meta (cookies <i>_fbp</i> e <i>_fbc</i>), endereço IP, tipo de aparelho e navegador.</li>
@@ -31,6 +33,7 @@
       <li><b>Entregar o que você comprou</b> (montar o resultado, liberar o acesso ao app e enviar o link por e-mail): execução de contrato.</li>
       <li><b>Atendimento, garantia e reembolso:</b> execução de contrato e cumprimento de obrigação legal.</li>
       <li><b>Medir e melhorar os anúncios e o site</b> (eventos de navegação e de compra enviados à Meta e à ferramenta de análise): legítimo interesse e, quando exigido, consentimento.</li>
+      <li><b>Personalizar ofertas e mensagens de acompanhamento</b> com base nas suas respostas e no que você fez no site (por exemplo, lembrar de um Pix gerado e não pago): legítimo interesse, e você pode pedir para não receber.</li>
       <li><b>Prevenir fraude e uso indevido do acesso:</b> legítimo interesse.</li>
     </ul>
 
@@ -40,7 +43,7 @@
       <li><b>Meta</b> (Pixel e API de Conversões): eventos como visualização de página, clique de compra e compra, com identificadores técnicos e, nos eventos de compra, dados de contato em formato criptografado (hash).</li>
       <li><b>PostHog</b>, ferramenta de análise de uso do site.</li>
       <li><b>Amazon Web Services (SES)</b>, para o envio do e-mail com o seu link de acesso.</li>
-      <li><b>n8n</b>, ferramenta de automação que recebe os eventos do site e os pedidos e os guarda no nosso banco de dados.</li>
+      <li><b>n8n</b>, ferramenta de automação que recebe os eventos do site e os pedidos e os guarda no nosso banco de dados, num servidor contratado por nós.</li>
       <li>Autoridades, quando houver obrigação legal ou ordem judicial.</li>
     </ul>
     <p>Não vendemos os seus dados.</p>
@@ -52,7 +55,7 @@
     <p>Usamos cookies e armazenamento local do navegador para guardar o seu progresso no teste, medir visitas e anúncios e manter o seu acesso ao app. Você pode apagar ou bloquear cookies nas configurações do navegador; algumas partes do site podem deixar de funcionar direito.</p>
 
     <h3>7. Por quanto tempo guardamos</h3>
-    <p>Pelo tempo necessário para as finalidades acima e para cumprir obrigações legais, fiscais e de defesa em processos. Dados de navegação e de anúncios são mantidos pelo prazo das ferramentas usadas e depois eliminados ou anonimizados.</p>
+    <p>Pelo tempo necessário para as finalidades acima e para cumprir obrigações legais, fiscais e de defesa em processos. Dados de navegação e respostas do teste de quem não comprou nem deixou contato ficam no nosso banco por até 13 meses e depois são eliminados. Dados de compra ficam pelo prazo exigido pela lei fiscal e de defesa do consumidor. Nas ferramentas de terceiros (Meta, PostHog), valem os prazos delas.</p>
 
     <h3>8. Seus direitos</h3>
     <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados; acesso; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; informação sobre com quem compartilhamos; e a retirada do consentimento. Para isso, escreva para o contato acima. Se não ficar satisfeita com a resposta, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>

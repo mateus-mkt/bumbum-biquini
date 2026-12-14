@@ -11,7 +11,24 @@ Vazio = não envia nada (hoje é assim: tudo vai só pro log local `eb_outbox`).
 
 ---
 
-## 1. `n8n.events` — eventos server-side → Meta CAPI
+## 0. `n8n.collect` — coletor de todos os eventos (14/12, substitui o item 1)
+
+`POST https://n8n.automato.pro/webhook/eb-collect` (workflow `EB · Coletor de eventos`, `x8FQM0NSZjvfmW2V`), enviado pelo
+`adapters/collector.js` em lote:
+
+```json
+{ "v": 1, "sent_at": "2026-12-15T10:00:00.000Z", "who": { "email": "<se o app/chat já souber>" },
+  "events": [ { "event_id": "…", "name": "quiz_complete", "ts": "…", "url": "…", "visitor_id": "…", "session_id": "…",
+                "page": "quiz", "arm": "37", "angle": "praia", "attribution": { … }, "props": { "dor": "praia", "dores": ["praia","calca"] },
+                "private": { "nome": "Joana" }, "capi": true, "meta": { "event_name": "CompleteRegistration", "custom_data": { … } } } ] }
+```
+
+Fluxo: valida o lote (Origin dos 3 domínios, ids, tamanho) → `eb.ingest_events(lote, ip, ua)` grava tudo e devolve
+só os eventos humanos com `capi:true`, já no formato da Graph API → CAPI (`/{graph_version}/{pixel_id}/events`) →
+`eb.log_capi_lote`. Robô (IP da Meta, UA de robô/headless) é gravado com `is_bot` e **não vai à Meta**.
+O `/eb-events` antigo fica no ar até o site novo ser publicado e depois é despublicado.
+
+## 1. `n8n.events` — eventos server-side → Meta CAPI (LEGADO, ver item 0)
 
 Enviado pelo adapter `capi` (`adapters/capi-n8n.js`) para os eventos em `CONFIG.tracking.capiEvents`.
 
@@ -166,25 +183,36 @@ Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
 
 ---
 
-## Workflows no n8n (n8n.automato.pro, projeto pessoal) — todos PUBLICADOS em 13/12
+## Workflows no n8n (n8n.automato.pro) — estado em 14/12
 
-| Workflow | Webhook | Serve a | Faz |
-|---|---|---|---|
-| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | `/webhook/eb-events` | `n8n.events` | rejeita `Origin` fora do nosso domínio e ids fora do formato; guarda fbp/fbc/IP/UA por `visitor_id`; envia PageView/ViewContent/InitiateCheckout/Lead/CompleteRegistration/`quiz_complete` à CAPI; se a Meta recusar, grava em `EB · Alertas`. **Purchase é descartado aqui.** |
-| `EB · Cakto → vendas + Purchase CAPI` (`zUiaP3HvDh9MF2f5`) | `/webhook/eb-cakto` | webhook da Cakto (id 94725) | responde 200 na hora; confere `secret` (falha fechado); grava em `EB · Vendas` (upsert por pedido+evento); `purchase_approved` envia Purchase com `event_id = purchase_<pedido>` e o e-mail de acesso por AWS SES; recusas e falhas viram linha em `EB · Alertas` |
-| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `n8n.acesso` | `?e=<email>` (login do app) ou `?t=<pedido>` (link antigo) → `{ok, products, startedAt, nome}` somando todas as compras do mesmo e-mail; reembolso/chargeback revogam |
-| `EB · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=<email>` | `n8n.recuperar` (tela de entrada do app) | responde `{ok:true}` **sempre** (não revela se o e-mail tem compra); se houver compra aprovada sem reembolso, manda o link `/app/?t=<pedido>` por AWS SES (`acesso@msg.automato.pro`); no máximo 1 envio a cada 10 min por e-mail (controle em `EB · Acessos`). **Não testado com compra real** |
-| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | `/webhook/eb-form` | `n8n.lead`, `n8n.whatsapp`, `n8n.relato` (mesma URL) | exige `Origin` permitido (e telefone de 10–13 dígitos no `lead`); guarda em `EB · Formulários` |
-| `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | — (Error Trigger) | os 4 acima | grava a execução que falhou em `EB · Alertas` |
+Todos com `errorWorkflow = EB · Alertas de erro`. Banco: credencial **`Postgres · Efeito Biquíni`** → `sites_eb-db` (ver `docs/banco-eb.md`).
 
-Tabelas (Data tables): `EB · Visitantes`, `EB · Formulários`, `EB · Acessos`, `EB · Vendas`, `EB · Config`, `EB · Alertas`. `EB · Config` não é usada por nenhum workflow; `EB · Acessos` guarda só o último envio de link por e-mail (limite de 10 min). `EB · Alertas` tem `origem`, `tipo`, `detalhe`, `criado_em`; **não há e-mail/WhatsApp de alerta (decisão do dono)**: olhar a tabela.
+| Workflow | Entrada | Faz |
+|---|---|---|
+| `EB · Coletor de eventos (site → banco + CAPI)` (`x8FQM0NSZjvfmW2V`) | POST `/webhook/eb-collect` | item 0 |
+| `EB · Cakto → vendas + banco` (`zUiaP3HvDh9MF2f5`) | POST `/webhook/eb-cakto` (webhook Cakto 94725) | **Ramo 1** (legado): normaliza e grava em `EB · Vendas` (data table lida por `eb-acesso`, `eb-recuperar` e Pix do chat). **Ramo 2**: `eb.ingest_cakto` grava cru + pedido completo + abandono com `visitor_id` + alertas e chama `EB · Ações de venda` |
+| `EB · Ações de venda (Purchase + acesso)` (`yRBUVlgG1bNrdKdz`) | sub-workflow | Purchase na CAPI com valor sem taxa e `event_id = purchase_<pedido>` → `eb.log_capi`; e-mail de acesso por AWS SES **1x por pedido** (falhou → `eb.acesso_falhou` libera o reenvio e alerta) |
+| `EB · Conciliação Cakto` (`H9QVtEsZF3bGL7DG`) | a cada 30 min (janela de 3 dias); manual = 90 dias | token Cakto → `orders` paginado → `eb.conciliar` → mesmas ações de venda para o que o webhook perdeu |
+| `EB · Painel (/dash → banco)` (`1ZoApmVXq3vZui0H`) | GET `/webhook/eb-dash` com header `X-Dash-Token` | `eb.dash_api`: só consultas fixas. Quem chama é o nginx do site (`/dash/api/`), nunca o navegador direto |
+| `EB · Lead, WhatsApp e relatos` (`G0drJAI2haaGZUfq`) | POST `/webhook/eb-form` | `EB · Formulários` + `eb.ingest_form` (ligado à pessoa por e-mail/visitor_id) |
+| `EB · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `?e=` ou `?t=` → `{ok, products, startedAt, nome}` (lê `EB · Vendas`) |
+| `EB · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=` | link do app por SES, 1 a cada 10 min |
+| `EB · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`) | `eb-pix-info` / `eb-pix-criar` / `eb-pix-status` | item 5c |
+| `EB · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `EB · Alertas` |
+| `EB · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/*.sql` (ver `docs/banco-eb.md`) |
+| `EB · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado**, despublicar depois do deploy do site novo |
 
-Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks): `{secret, event, data}`; `data.id` é a chave de dedupe; upsell/downsell chegam como `purchase_approved` com `offer_type` `upsell|downsell` e `parent_order`; `sck`, `utm_*`, `fbc`, `fbp` voltam; webhook V2 manda `data` como lista (o normalizador aceita os dois). Resposta não-2xx não é reenviada; timeout é 8 s.
+**Eventos assinados no webhook 94725 (14/12):** `purchase_approved`, `purchase_refused`, `pix_gerado`, `pix_expirado`,
+`picpay_gerado`, `openfinance_nubank_gerado`, `refund`, `refund_requested`, `chargeback`, `dispute_defense_requested`,
+`purchase_email_failed`, `checkout_abandonment` e os 6 `smart_installment_*` (o Parcelamento Inteligente está ligado nos
+6 produtos). O formato do payload do Parcelamento Inteligente não está documentado: ele é guardado cru em
+`order_events` e gera alerta em atraso/recusa/cancelamento, sem mexer no pedido (a conciliação mantém o status).
+
+Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks): `{secret, event, data}`; `data.id` é a chave de dedupe; upsell/downsell chegam como `purchase_approved` com `offer_type` `upsell|downsell` e `parent_order`; `sck`, `utm_*`, `fbc`, `fbp` voltam; webhook V2 manda `data` como lista (os dois ramos aceitam). Resposta não-2xx não é reenviada; timeout é 8 s. Se o n8n ou o banco cair, a conciliação de 30 em 30 min recupera o pedido e avisa no `/dash`.
 
 **Limites conhecidos:**
-- O token da CAPI está dentro dos 2 nós HTTP (decisão do dono) e o `CAKTO_SECRET` no Code `Normalizar Cakto`: visíveis a quem abre/exporta o workflow. Não vão para o repo.
+- O token da CAPI está dentro dos nós HTTP (decisão do dono; o MCP do n8n não cria credenciais) e o `CAKTO_SECRET` no Code `Normalizar Cakto` e em `eb.config`: visíveis a quem abre/exporta o workflow ou lê o banco. Não vão para o repo.
 - A checagem de `Origin` não é autenticação: `curl` forja o header. Não há validação por assinatura (`X-Cakto-Signature`).
-- A Meta avisou que a Graph `v21.0` está depreciada (versão atual não verificada por mim).
-- Reenvio do mesmo webhook pela Cakto manda o e-mail de acesso 2x (mesmo link, sem dano); o Purchase não duplica (`event_id` fixo, janela de ~48 h da Meta, não verificada por mim).
-- Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados.
-- Nenhuma compra real passou por aqui ainda: roteiro em `docs/teste-compra.md`.
+- Graph API `v27.0` (a mais nova em 14/12; a v24.0 avisava depreciação). Fica em `eb.config.graph_version`.
+- Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados (próxima etapa, usa os `seg_*`).
+- Nenhuma compra real passou pelo fluxo novo ainda: roteiro em `docs/teste-compra.md`.

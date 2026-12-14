@@ -1,6 +1,7 @@
-/* Server-side: evento vai p/ webhook n8n, que monta e envia a Meta CAPI
-   (IP e user agent o n8n pega do request; token CAPI fica SÓ no n8n). */
-import { outbox, postJSON } from '../outbox.js';
+/* Meta CAPI (server-side): o ENVIO agora sai pelo coletor (adapters/collector.js → n8n /eb-collect → banco →
+   Graph API), com o mesmo event_id do Pixel. Este adapter só registra no log local (eb_outbox, painel ?debug=1)
+   o corpo que a CAPI recebe, para auditoria e para os testes. IP e user agent o n8n pega do request. */
+import { outbox } from '../outbox.js';
 import { customData } from './meta-pixel.js';
 
 export default {
@@ -8,7 +9,7 @@ export default {
   init() {},
   send(evt, cfg) {
     if (!cfg.tracking.capiEvents.includes(evt.name)) return;
-    const body = {
+    outbox('capi_n8n', {
       source: 'browser',
       event_name: cfg.tracking.metaMap[evt.name] || evt.name,
       internal_event: evt.name,
@@ -25,9 +26,7 @@ export default {
       },
       custom_data: customData(evt),
       context: { arm: evt.arm, angle: evt.angle, page: evt.page, session_id: evt.session_id, funnel_id: evt.funnel_id },
-      attribution: evt.attribution,
-    };
-    if (cfg.tracking.mode === 'live' || cfg.n8n.events) postJSON(cfg.n8n.events, body);
-    outbox('capi_n8n', body);
+      via: 'collector',
+    });
   },
 };

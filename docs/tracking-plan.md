@@ -26,10 +26,11 @@ Modo `mock` (padrão): nenhum script externo carrega. Tudo vai para o console, p
 |---|---|---|
 | `gtm` | **todos** os eventos em `dataLayer` (`event: eb_<nome>`, `event_id`, `eb_page`, `eb_arm`, `eb_angle`, `visitor_id`, props achatadas `eb_*`) | `tracking.gtm.id` |
 | `meta` (Pixel) | só os mapeados em `tracking.metaMap` (standard events); custom só se `sendCustomToMeta: true` | `tracking.meta.pixelId` |
-| `capi` (n8n) | os listados em `tracking.capiEvents` → POST em `n8n.events` (o n8n chama a CAPI com o token) | `n8n.events` |
+| `collector` | **todos** os eventos, em lote (400 ms, até 20; clique de checkout, `quiz_complete`, `lead`, compra e `page_leave` saem na hora; `sendBeacon` no `pagehide`) → POST em `n8n.collect` (`/eb-collect`). Cada evento leva `capi: true` se estiver em `metaMap` e em `capiEvents`, com o nome/custom_data da Meta; dados privados (o nome do quiz) vão só aqui, em `private` | `n8n.collect` + modo `live` |
+| `capi` | só registro local (`eb_outbox`, `via: collector`): quem manda à CAPI é o n8n a partir do coletor, sem robô | — |
 | `posthog` | todos (`capture`); `identify(visitor_id)` + `register` de arm, angle, funnel_id | `tracking.posthog.key/host` |
 | `clarity` | todos como `event`; tags `arm`, `angle` e `step` (quiz) | `tracking.clarity.id` |
-| `utmify` | script de UTMs; registra o link do checkout no `cta_click`. A venda chega via integração da plataforma | `tracking.utmify.enabled` |
+| `utmify` | script de UTMs (com `data-utmify-prevent-xcod-sck`). **Desligado de propósito**: o site já leva as UTMs ao checkout e o `sck` é o nosso `visitor_id`. A venda entra na Utmify pela integração nativa Cakto → Utmify | `tracking.utmify.enabled` |
 
 ### Mapeamento Meta (`config.tracking.metaMap`)
 
@@ -52,14 +53,14 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | evento | quando | props | página |
 |---|---|---|---|
 | `page_view` | toda página, 1x | `page` | todas |
-| `page_leave` | `pagehide` (só gtm/posthog) | `page`, `seconds` | todas |
+| `page_leave` | `pagehide` (só gtm/posthog/coletor) | `page`, `seconds` | todas |
 | `quiz_start` | clique no botão da capa | `angle` | quiz |
 | `quiz_step_view` | cada tela exibida (exceto capa) | `step`, `id`, `total` | quiz |
 | `quiz_answer` | resposta dada | `id`, `value` (+ `multi`) | quiz |
 | `quiz_abandon_intercept` / `quiz_abandon_recovered` | voltar no quiz → modal / clicou continuar | `step` | quiz |
 | `vsl_play` · `vsl_pause` · `vsl_progress{pct 25/50/75}` · `vsl_pitch` · `vsl_end` | player (mock ou vturb) | `vsl` (`vsl1`/`vsl2`/`popup`), `t`. Também `vsl_autoplay_muted` (navegador recusou som) e `vsl_unmute` (tocou no selo de som) | quiz, oferta |
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
-| `quiz_complete` | fim do loading | `answers`, `has_name` | quiz |
+| `quiz_complete` | fim do loading | `answers`, `has_name`, `dor` (dor principal), `dores` (ordem de força). O nome digitado vai só ao banco | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
 | `offer_reveal` | página de vendas aberta (hoje: no carregamento, `reason: load`) | `reason` | oferta |
 | `cta_click` | qualquer botão de compra | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
@@ -68,12 +69,28 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
-| `upsell_view` / `upsell_accept` / `upsell_decline` / `upsell_checkout` | Bumbum Sob Medida (`acelerador`) | `product`, `value`, `method_prev` | upsell |
-| `downsell_*` | Bumbum Sob Medida a R$ 33,50 (mesmos sufixos) | idem | downsell |
+| `upsell_view` | abriu o chat de upsell (ainda sem preço) | `product`, `value`, `method_prev` | upsell |
+| `chat_step_view` / `chat_step` | cada pergunta do chat mostrada / respondida | `etapa` (texto; até 14/12 ia em `step`, que o PostHog lê como número e perde), `n` (ordem), `seg` desde a abertura / `choice`, `seg_resposta` | upsell |
+| `upsell_offer_view` / `downsell_offer_view` | card de preço R$ 67 / card de 50% (R$ 33,50, a interceptação "Espera…" depois do "Agora não") | `value`, `valor_cheio`, `seg` | upsell |
+| `upsell_botao` / `downsell_botao` | qual botão de pagamento apareceu | `rota` (`pix_na_tela`, `cakto_1clique`, `checkout`), `metodo_front`, `value` | upsell |
+| `upsell_accept` / `upsell_decline` / `upsell_checkout` / `upsell_pix_pago` | clicou para pagar (`source`: `cakto_1click`, `pix_chat`, `checkout`) / recusou (com `ultima_etapa`) / foi ao checkout / pagou o Pix da tela (`seg_ate_pagar`) | `product`, `value` | upsell |
+| `downsell_*` | mesmos sufixos para os R$ 33,50 | idem | upsell |
+| `pix_chat_offer` · `pix_chat_gerado` · `pix_chat_copiar` · `pix_chat_expirou` · `pix_chat_falha` · `cakto_1click_voltou` · `cakto_upsell_fallback` | detalhes do pagamento dentro do chat | `kind` | upsell |
+| `chat_leave` | saiu da página do chat (1x) | `ultima_etapa`, `n`, `respondeu`, `seg`, `viu_oferta`, `viu_downsell`, `pix_aberto`, `resultado` (`upsell_checkout`, `downsell_recusou`, `foi_pro_app`…) | upsell |
+| `upsell_to_app` | recusou tudo e tocou em "Acessar meu app" | `logged` + estado do chat | upsell |
 | `thankyou_view` | obrigado | `orders` | obrigado |
 | `whatsapp_optin` · `app_open_click` | botões do obrigado | `from` | obrigado |
 | `app_open` · `app_tab_view` · `app_bonus_view` · `app_locked_cta` | app | `day`, `products` / `tab`, `sub` / `bonus` / `product` | app |
 | `ritual_play` / `ritual_complete` | ritual do dia | `day` (+ `total` dias feitos) | app |
+
+## Banco próprio (fonte da verdade)
+
+Tudo que o coletor recebe e tudo que a Cakto manda cai no Postgres `eb` (ver **`docs/banco-eb.md`**): visitante com
+first-touch imutável, log de todos os eventos, quiz com dor, pessoa (e-mail/telefone ↔ visitantes), pedidos completos,
+abandonos com `visitor_id`, formulários, log da CAPI e alertas. Chave de junção site ↔ Cakto: `sck = visitor_id`.
+O PostHog recebe só `email_sha256` como propriedade da pessoa (nunca o e-mail em claro).
+
+Leitura: página **`/dash`** (senha), com funil e régua do Ouro VTurb, receita, segmentos, cliente 360 e alertas.
 
 ## Funis para montar (PostHog)
 
