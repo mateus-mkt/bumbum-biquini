@@ -40,6 +40,7 @@ Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar dep
 - E-mail não saiu: linha `email_acesso_falhou`; reenviar à mão o link `/app/?t=<pedido>`.
 - Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund`: `eb-acesso` passa a responder `ok:false` e o app perde o acesso na próxima abertura (conferir também que `EB · Recuperar acesso` deixa de mandar e-mail).
 - O acesso é **por produto**: cada pedido (front, Sob Medida) vale até ter o seu `refund`. Um e-mail de teste só perde o app quando todos os pedidos dele estão reembolsados (reembolsar o front e o Sob Medida separadamente). Confira com `eb-acesso?e=<e-mail>` → `{ok:false}`. Pix de teste não pago expira sozinho em 24 h.
+- **Só o front reembolsado** (Sob Medida/Barriga/Shot ainda pagos): o app abre, mas Home, Treinos e os bônus do ritual mostram "Ritual bloqueado" com botão "Voltar ao ritual" (checkout do front), o contador "Dia X de 21" some, e a pessoa entra direto no produto que ainda tem. Os produtos pagos à parte continuam abertos.
 
 ## Valores esperados no Pix (teste de 14/12 passou)
 A Cakto soma ao comprador a **Taxa de serviço de R$ 0,99** em cada venda (conta, `fees_retrieve` → `customerFees`; reembolsável). Por isso o webhook traz `amount` e `valor` com R$ 0,99 a mais que a oferta:
