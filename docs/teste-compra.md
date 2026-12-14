@@ -30,7 +30,7 @@ Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar dep
 | d | e-mail de acesso entregue | caixa de entrada do comprador de teste; execução do nó SES |
 | e | app libera o produto | `eb-acesso?t=<pedido>` → `ok:true, products:['front']`; abrir `/app/?t=<pedido>` |
 | e2 | tela de entrada e recuperação | abrir `/app/` numa aba anônima: deve mostrar a tela de entrada (não o app); pedir o link pelo e-mail da compra: chega e-mail novo (`EB · Recuperar acesso`); pedir 2x seguidas: só o primeiro envia |
-| f | upsell/downsell | aceitar o upsell gera 2º pedido `offer_type: upsell` (Sob Medida) e novo e-mail; o app deve liberar o produto novo (`eb-acesso` devolve `front` + `acelerador`) |
+| f | upsell/downsell | aceitar o upsell gera 2º pedido (Sob Medida) e novo e-mail. Quando a cobrança sai pelo **nosso Pix** (`eb-pix-info`), a venda chega com `tipo_oferta: main`, não `upsell`/`downsell` (só o 1-clique da Cakto usa esses tipos); o app deve liberar o produto novo (`eb-acesso` devolve `front` + `acelerador`) |
 | g | alertas | `EB · Alertas` sem linha nova (ignorar as 2 linhas `TESTE`) |
 | h | rastreio do funil | PostHog (`cta_click`, `quiz_step_view`…) e eventos CAPI do clique |
 
@@ -40,3 +40,13 @@ Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar dep
 - E-mail não saiu: linha `email_acesso_falhou`; reenviar à mão o link `/app/?t=<pedido>`.
 - Depois do teste: pedir reembolso do Pix de teste no painel (garantia de 7 dias). O reembolso dispara `refund`: `eb-acesso` passa a responder `ok:false` e o app perde o acesso na próxima abertura (conferir também que `EB · Recuperar acesso` deixa de mandar e-mail).
 - O acesso é **por produto**: cada pedido (front, Sob Medida) vale até ter o seu `refund`. Um e-mail de teste só perde o app quando todos os pedidos dele estão reembolsados (reembolsar o front e o Sob Medida separadamente). Confira com `eb-acesso?e=<e-mail>` → `{ok:false}`. Pix de teste não pago expira sozinho em 24 h.
+
+## Valores esperados no Pix (teste de 14/12 passou)
+A Cakto soma ao comprador a **Taxa de serviço de R$ 0,99** em cada venda (conta, `fees_retrieve` → `customerFees`; reembolsável). Por isso o webhook traz `amount` e `valor` com R$ 0,99 a mais que a oferta:
+| Oferta | Preço da oferta | Pix cobrado |
+|---|---|---|
+| Front com cupom `METADE` (`z3eh8ft`) | R$ 23,50 | R$ 24,49 |
+| Sob Medida (`46iuyhf`) | R$ 67,00 | R$ 67,99 |
+| Sob Medida downsell (`p6iomc3`) | R$ 33,50 | R$ 34,49 |
+
+Resultado do teste: webhook ok, 2 vendas gravadas, Purchase aceito pela Meta (`events_received: 1`), e-mail de acesso aceito pelo SES, `eb-acesso` → `front` + `acelerador`, `EB · Alertas` sem linha nova. A coluna `capi_enviado` de `EB · Vendas` continua `false` mesmo com o Purchase aceito (a linha é gravada antes do envio); conferir pela execução do n8n, não por ela.
