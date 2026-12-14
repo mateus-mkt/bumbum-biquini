@@ -22,13 +22,13 @@ export const CONFIG = {
 
   products: {
     front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6 },
-    acelerador:{ name: 'Acelerador Bumbum Cheio', price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },   // R$ 67 em todo lugar (decisão 14/12)
-    lista:     { name: 'Lista Bumbum Cheio',      price: { '37': 47, '67': 87, '47': 47 },  installments: 6 },
+    acelerador:{ name: 'Prato Que Empina',        price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },   // R$ 67 em todo lugar (decisão 14/12)
+    lista:     { name: 'Mercado do Bumbum',       price: { '37': 47, '67': 87, '47': 47 },  installments: 6 },
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },
-    /* Chás Asiáticos · Shot Ativa Bumbum: order bump do checkout (R$ 14,90) e item do catálogo do app */
-    cha:       { name: 'Chás Asiáticos · Shot Ativa Bumbum', price: { '37': 14.9, '67': 14.9, '47': 14.9 }, installments: 2 },
+    /* Shot Ativa Bumbum (7 chás asiáticos): order bump do checkout (R$ 14,90) e item do catálogo do app */
+    cha:       { name: 'Shot Ativa Bumbum', price: { '37': 14.9, '67': 14.9, '47': 14.9 }, installments: 2 },
     /* Combo "leve todos": libera acelerador + lista + barriga + cha. Preço fixo, igual p/ todas (decisão 14/12). */
-    combo:     { name: 'Combo Efeito Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 175.9, libera: ['acelerador', 'lista', 'barriga', 'cha'] },
+    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 175.9, libera: ['acelerador', 'lista', 'barriga', 'cha'] },
   },
 
   /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
@@ -61,9 +61,9 @@ export const CONFIG = {
 
   /* PENDENTE #18 — valores "de" (ancoragem) dos bônus. Placeholder até você definir. */
   bonus: [
-    { key: 'pose',   name: 'Pose de Biquíni',  desc: '5 jeitos de ficar em pé e sentar na praia e na foto que valorizam o bumbum NA HORA.', value: 47 },
-    { key: 'rua',    name: 'Bumbum na Rua',    desc: '3 gatilhos do dia a dia (escada, fila, pia) que fazem o glúteo trabalhar sem tempo extra.', value: 37 },
-    { key: 'certo',  name: 'Biquíni Certo',    desc: 'Qual modelo, corte e cor valorizam o SEU formato de bumbum.', value: 27 },
+    { key: 'pose',   name: 'Pose de Biquíni',  desc: 'Aquela foto de biquíni que você apagava? 5 poses que valorizam o bumbum NA HORA, na praia e na câmera.', value: 47 },
+    { key: 'rua',    name: 'Bumbum na Rua',    desc: '3 gatilhos do dia a dia (escada, fila, pia) que fazem o bumbum trabalhar sem 1 minuto extra e sem ninguém perceber.', value: 37 },
+    { key: 'certo',  name: 'Biquíni Certo',    desc: 'O biquíni que achata × o biquíni que levanta: o modelo, o corte e a cor certos pro SEU formato de bumbum.', value: 27 },
   ],
   appValue: 97,   // PENDENTE #18 — valor "de" do app/ritual na ancoragem
 
@@ -113,8 +113,8 @@ export const CONFIG = {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/lista/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
       cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */  lista: { '37': 'x7tv2b3', '67': '3fevky3', '47': 'x7tv2b3' }, barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
-               cha:   { '37': '36otkm7', '67': '36otkm7', '47': '36otkm7' },     // produto Chás Asiáticos (R$ 14,90) · também é o order bump do checkout do front (bump B45yTT3)
-               combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Combo Efeito Biquíni Completo (R$ 97)
+               cha:   { '37': '36otkm7', '67': '36otkm7', '47': '36otkm7' },     // produto Shot Ativa Bumbum (R$ 14,90) · também é o order bump do checkout do front (bump B45yTT3)
+               combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       payt:    { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, lista: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

@@ -7,10 +7,10 @@ import { OFFERS } from './bonus-content.js';
 
 /* rota = onde o app abre o produto depois de liberado */
 export const CATALOGO = [
-  { id: 'acelerador', tag: 'ALIMENTAÇÃO · CARDÁPIO 21 DIAS', cat: 'Alimentação', capa: '/assets/img/capa-acelerador-v2.webp', rota: 'prato', resumo: 'Cardápio de 21 dias, lista de compras, regra do prato e 10 receitas. O ritual acorda, o prato enche.' },
-  { id: 'lista',      tag: 'ALIMENTAÇÃO · O ESSENCIAL', cat: 'Alimentação', capa: '/assets/img/capa-lista-v2.webp',      rota: 'prato', resumo: 'O que pôr no prato pra o bumbum encher e o que cortar porque vai direto pra barriga.' },
-  { id: 'barriga',    tag: 'PROTOCOLO · BARRIGA EM 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-v2.webp',    rota: 'barriga', resumo: 'Protocolo de 14 dias pra desinchar a barriga, com checklist diário e a respiração que murcha.' },
-  { id: 'cha',        tag: 'BÔNUS · SHOT ATIVA BUMBUM', cat: 'Corpo',       capa: '/assets/img/capa-cha-v2.webp',        rota: 'cha', resumo: '7 chás, a agenda da semana e 6 boosters pra desinchar e sustentar o ritual. Plano de 21 dias.' },
+  { id: 'acelerador', tag: 'PRATO · 21 DIAS PRONTOS', cat: 'Alimentação', capa: '/assets/img/capa-acelerador-v3.webp', rota: 'prato', resumo: 'O cardápio pronto que faz o bumbum encher sem a barriga ir junto: 84 refeições, lista de compras e 10 receitas de presente. O ritual acorda, o prato enche.' },
+  { id: 'lista',      tag: 'MERCADO · LISTA PRONTA', cat: 'Alimentação', capa: '/assets/img/capa-lista-v3.webp',      rota: 'prato', resumo: 'O que pôr no carrinho pro bumbum encher e o que cortar hoje porque vai direto pra barriga. Sem cardápio, sem enrolação: é só ir ao mercado.' },
+  { id: 'barriga',    tag: 'BARRIGA · 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-v3.webp',    rota: 'barriga', resumo: 'A barriga que te faz pegar a canga. 14 dias de hábitos simples e a respiração de 2 minutos, na cama, pra desinchar e tirar o inchaço do caminho do bumbum.' },
+  { id: 'cha',        tag: 'SHOT · 7 CHÁS ASIÁTICOS', cat: 'Corpo',       capa: '/assets/img/capa-cha-v3.webp',        rota: 'cha', resumo: 'O shot da manhã que acompanha o ritual: 7 chás de mercado e uma agenda pronta de 21 dias pra você acordar com a barriga mais leve.' },
 ];
 
 export const infoDe = id => CATALOGO.find(c => c.id === id);

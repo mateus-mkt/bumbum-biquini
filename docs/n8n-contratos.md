@@ -118,7 +118,7 @@ O app guarda o resultado no aparelho e limpa o `?t=` da URL. Sem `acesso` config
 
 **Login só com e-mail.** `GET {n8n.acesso}?e=EMAIL` → `{ok, products[], startedAt, nome}` (`ok:false` se não há compra aprovada ou foi reembolsada). O app chama ao entrar, ao abrir (no máximo 1x/15 s) e ao voltar ao foco. Resposta mínima (qualquer pessoa que souber o e-mail entra: limitar tentativas por IP no n8n). `?t=` do link antigo continua valendo. Links com `?email=` (fim do chat de upsell e botão da página de obrigado) entram direto: o app chama o mesmo `?e=` e limpa o e-mail da URL.
 
-**Produtos novos:** `cha` (Chás Asiáticos · Shot Ativa Bumbum, R$ 14,90, order bump do checkout) e `combo` (R$ 97). A venda do **combo** deve gravar os 4 produtos em `products[]`: `acelerador`, `lista`, `barriga`, `cha`. O app já expande o combo no aparelho, mas o n8n precisa devolver os 4 no `eb-acesso`.
+**Produtos novos:** `cha` (Shot Ativa Bumbum, R$ 14,90, order bump do checkout) e `combo` (R$ 97). A venda do **combo** deve gravar os 4 produtos em `products[]`: `acelerador`, `lista`, `barriga`, `cha`. O app já expande o combo no aparelho, mas o n8n precisa devolver os 4 no `eb-acesso`.
 
 **Acelerador custa R$ 67 em todo lugar** (app, LP e chat). No chat o downsell é R$ 33,50 (50%). As ofertas Cakto correspondentes precisam existir (ver PENDENCIAS #45).
 

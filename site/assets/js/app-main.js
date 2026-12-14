@@ -151,12 +151,12 @@ const VIEWS = {
     const nMeus = meus.length + bonus.length;
     const nFalta = f.length;
     const combo = f.length ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v2.webp" alt="" onerror="this.remove()"></span>
-        <div><span class="chip-o w">COMBO · ECONOMIZE AGORA</span><h3>${CONFIG.products.combo.name}</h3>
-        <p>${f.length === 4 ? '4 protocolos num pagamento só' : `${f.length} protocolos que faltam, num pagamento só`}</p>
+        <span class="cb-img"><img src="/assets/img/capa-combo-v3.webp" alt="" onerror="this.remove()"></span>
+        <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
+        <p>${f.length === 4 ? 'O prato, o mercado, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
-        <p class="cb-eco">Economize ${brl(economia(f)).replace('R$', 'R$ ')}</p>
-        <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o combo ${IC.arrow}</a></div></div>` : '';
+        <p class="cb-eco">Você economiza ${brl(economia(f)).replace('R$', 'R$ ')}</p>
+        <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o kit completo ${IC.arrow}</a></div></div>` : '';
     const prox = recomendado()[0];
     const promo = prox ? `<a class="promo" href="#oferta/${prox}"><span class="pr-img"><img src="${infoDe(prox).capa}" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">RECOMENDADO PRA VOCÊ</span><h3>${tituloDe(prox)}</h3><p>${infoDe(prox).resumo}</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>` : '';
@@ -305,8 +305,8 @@ const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href=
 /* ---------------- Chás (order bump) ---------------- */
 function chasOwned(sec) {
   const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
-  const head = `<div class="eyebrow">✅ Chás Asiáticos</div><h2>Shot <mark>Ativa Bumbum</mark></h2>${sub('cha', tabs, sec)}`;
-  const alertas = `<div class="card alerta"><b>⚠️ Antes de tomar</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+  const head = `<div class="eyebrow">✅ Shot Ativa Bumbum</div><h2>Seu shot da <mark>manhã</mark></h2>${sub('cha', tabs, sec)}`;
+  const alertas = `<div class="card alerta"><b>🤍 O seu cuidado vem primeiro</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
   if (sec === 'chas') return head + CH.CHAS.map(c => `<details class="card chacard"><summary><span>${c.ico}</span><b>${c.nome}</b><small>${c.resumo}</small></summary>
       <p><b>Como fazer:</b> ${c.fazer}</p><p><b>Quando tomar:</b> ${c.quando}</p><p class="err">⚠️ ${c.alerta}</p></details>`).join('') + alertas;
   if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p><div class="btable">${CH.AGENDA.map(a => `<div class="brow"><h4>${a.dia}</h4><p>☀️ ${a.manha}</p><p>🌤️ ${a.tarde}</p><p>🌙 ${a.noite}</p></div>`).join('')}</div>
@@ -322,7 +322,7 @@ function chasOwned(sec) {
 /* ---------------- Prato: Acelerador ---------------- */
 function pratoAcelerador(sec) {
   const tabs = [['regra', 'Regra'], ['cardapio', 'Cardápio'], ['compras', 'Compras'], ['receitas', '🎁 Receitas'], ['trocas', 'Trocas']];
-  const head = `<div class="eyebrow">✅ Acelerador Bumbum Cheio</div><h2>O ritual acorda. <mark>O prato enche.</mark></h2>${sub('prato', tabs, sec)}`;
+  const head = `<div class="eyebrow">✅ Prato Que Empina</div><h2>O ritual acorda. <mark>O prato enche.</mark></h2>${sub('prato', tabs, sec)}`;
   const today = Math.min(Math.max(DAY, 1), 21);
   if (sec === 'cardapio') {
     return head + `<p class="small">Hoje é o seu <b>dia ${today}</b>. Ele já está aberto.</p>` + AC.CARDAPIO.slice(1).map((d, i) => `
@@ -350,7 +350,7 @@ function comprasHTML(lists, open) {
 /* ---------------- Prato: Lista ---------------- */
 function pratoLista(sec) {
   const tabs = [['enche', 'Enche'], ['barriga', 'Corta'], ['compras', 'Compras'], ['cardapio', '🔒 Cardápio']];
-  const head = `<div class="eyebrow">✅ Lista Bumbum Cheio</div><h2>O que pôr no prato pra o bumbum <mark>encher</mark>.</h2>${sub('prato', tabs, sec)}`;
+  const head = `<div class="eyebrow">✅ Mercado do Bumbum</div><h2>O que pôr no prato pra o bumbum <mark>encher</mark>.</h2>${sub('prato', tabs, sec)}`;
   if (sec === 'barriga') return head + `<h3>Vai direto pra barriga: corta hoje</h3>` + LI.BARRIGA.map(([t, d]) => `<div class="brow cut"><h4>❌ ${t}</h4><p>${d}</p></div>`).join('');
   if (sec === 'compras') return head + comprasHTML({ 1: LI.LISTA_BASE }, 1);
   if (sec === 'cardapio') {
@@ -396,16 +396,16 @@ function ofertaTela(p) {
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
   const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
   return `<a class="back" href="#protocolos">← Protocolos</a>
-    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Combo · Economize agora</div><h2>Leve <mark>tudo</mark> de uma vez.</h2>`}
-    ${p === 'cha' ? `<div class="card"><b>${CH.INTRO.gancho}</b>${CH.INTRO.texto.map(t => `<p>${t}</p>`).join('')}</div>` : ''}
+    ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O prato que enche, o mercado, a barriga de biquíni e o shot da manhã. Você não precisa comprar aos poucos.</p>`}
+    ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
     <div class="combo-box">
-      <small>COMBO · LEVE ${f.length === 4 ? 'TODOS' : 'O QUE FALTA'}</small>
+      <small>KIT · LEVE ${f.length === 4 ? 'OS 4' : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
       <h3>${CONFIG.products.combo.name}</h3>
       <ul class="combo-list">${lista}</ul>
       <p class="combo-price"><s>${brl(somaIndividual(f))}</s> <b>${brl(precoDe('combo'))}</b></p>
-      ${f.length === 4 ? `<p class="small">Economize ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias.</p>'}
-      <button class="btn pulse" data-checkout="combo">QUERO O COMBO →</button>
+      ${f.length === 4 ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
+      <button class="btn pulse" data-checkout="combo">QUERO O KIT COMPLETO →</button>
       ${soUm}
     </div>
     <p class="small center muted">Compra 100% segura.</p>`;
@@ -559,7 +559,7 @@ function bind(v) {
       return f.length ? `*${g}*\n${f.map(x => '▫️ ' + x).join('\n')}` : '';
     }).filter(Boolean).join('\n\n');
     track('shopping_list_share', { week: w });
-    window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 Lista Bumbum Cheio${Object.keys(lists).length > 1 ? ` · semana ${w}` : ''}\n\n${falta || 'Tudo em casa ✅'}`)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(`🛒 Mercado do Bumbum${Object.keys(lists).length > 1 ? ` · semana ${w}` : ''}\n\n${falta || 'Tudo em casa ✅'}`)}`, '_blank');
   }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
   $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));

@@ -100,19 +100,19 @@ Os dias saem de `startedAt` do acesso (dia 1 = dia da compra).
 >
 > Mas preciso te falar uma coisa que quase ninguém conta: **músculo acordado sem o prato certo fica acordado… e vazio.** E se você come mais "pra dar volume", quem enche é a barriga.
 >
-> O **Acelerador Bumbum Cheio** te dá o cardápio pronto de 21 dias, a lista de compras e 10 receitas rápidas. Entra como nova aba no seu app.
+> O **Prato Que Empina** te dá o cardápio pronto de 21 dias, a lista de compras e 10 receitas rápidas. Entra como nova aba no seu app.
 >
 > 👉 {{link_checkout_acelerador}}
 >
 > Responda PARE pra não receber mais.
 
-**E-mail 1** · Assunto: `O ritual acorda. O prato enche.` (mesmo texto + 3 bullets do Acelerador)
+**E-mail 1** · Assunto: `O ritual acorda. O prato enche.` (mesmo texto + 3 bullets do Prato Que Empina)
 
 **E-mail 2 (+1 dia)** · Assunto: `Por que a coxa cresce e o bumbum não (parte 2)`
-> Você já sabe a parte 1: o bumbum dormiu de tanto ficar sentada. A parte 2 é o prato. Sem proteína em toda refeição, o bumbum acordado não tem com o que encher. O Acelerador resolve isso com a mão, sem balança: {{link_checkout_acelerador}}
+> Você já sabe a parte 1: o bumbum dormiu de tanto ficar sentada. A parte 2 é o prato. Sem proteína em toda refeição, o bumbum acordado não tem com o que encher. O Prato Que Empina resolve isso com a mão, sem balança: {{link_checkout_acelerador}}
 
 **E-mail 3 (+2 dias)** · Assunto: `Só a lista, então?`
-> Se o cardápio pronto não é pra você, leva só a **Lista Bumbum Cheio**: o que enche o bumbum e o que vai direto pra barriga, por {{preco_lista}}. {{link_checkout_lista}}
+> Se o cardápio pronto não é pra você, leva só a **Mercado do Bumbum**: o que enche o bumbum e o que vai direto pra barriga, por {{preco_lista}}. {{link_checkout_lista}}
 
 ## 4. Ritual diário (horário de acordar · utilidade · só com opt-in)
 
@@ -141,7 +141,7 @@ Rodapé fixo: `Responda PARE pra não receber mais.`
 >
 > **Agora é encher.** O ritual acordou o músculo. O que faz ele preencher a calça é o prato. E é aqui que a maioria trava: come mais pra dar volume e enche a barriga.
 >
-> O Acelerador Bumbum Cheio já está esperando dentro do seu app, na aba 🍽️ Prato: {{link_app}}#prato
+> O Prato Que Empina já está esperando dentro do seu app, na aba 🍽️ Prato: {{link_app}}#prato
 >
 > Responda PARE pra não receber mais.
 
@@ -150,13 +150,13 @@ Rodapé fixo: `Responda PARE pra não receber mais.`
 **E-mail 2 (+1 dia)** · Assunto: `A calça jeans já veste diferente?` (prova: relatos autorizados do check-in do dia 7)
 
 **E-mail 3 (+2 dias)** · Assunto: `Seu cardápio de amanhã (amostra grátis)`
-> Mostra o dia 8 do cardápio. "Os outros 20 estão no Acelerador."
+> Mostra o dia 8 do cardápio. "Os outros 20 estão no Prato Que Empina."
 
 ## 7. Dia 10 sem upsell (12h) · só se não clicou no D7
 
 **WhatsApp**
 > {{nome}}, dia 10. O cardápio pronto não é pra você? Tudo bem.
-> Mas não deixa o bumbum acordar e a barriga encher no lugar dele. A **Lista Bumbum Cheio** é só o essencial: o que enche o bumbum e o que vai pra barriga, por {{preco_lista}}.
+> Mas não deixa o bumbum acordar e a barriga encher no lugar dele. A **Mercado do Bumbum** é só o essencial: o que enche o bumbum e o que vai pra barriga, por {{preco_lista}}.
 > 👉 {{link_app}}#oferta/lista
 > Responda PARE pra não receber mais.
 
