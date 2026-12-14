@@ -66,7 +66,7 @@ CLIPS = {
         'São sete minutos, deitada na cama, antes de levantar.',
         'Sem academia, sem peso, sem equipamento.',
         'Cabe na sua manhã.'], inserts=[
-        dict(kind='img', src='scripts/vsl-edit/assets/mockup-app-novo.png', t0=0.04, t1=0.5, scale=0.88, title='7 MINUTOS NA CAMA')]),
+        dict(kind='img', src='scripts/vsl-edit/assets/mockup-app-v3.png', t0=0.04, t1=0.5, scale=0.88, title='7 MINUTOS NA CAMA')]),
     'T5': dict(part=8, sentences=[
         'Olha o primeiro movimento: deitada, joelhos dobrados, aperta o bumbum por três segundos e solta.',
         'Só ele.',

@@ -42,3 +42,12 @@ Igual à VSL 1. Abertura B: olhar caloroso no "não é culpa sua". Pós-pitch (T
 - [ ] Linha do tempo conferida com o dono.
 - [ ] Nenhuma frase culpa pelo problema (só cobra a decisão).
 - [ ] Lead C só enquanto o Carnaval fizer sentido.
+
+## Imagens atualizadas (14/12)
+
+O `site/assets/video/vsl2.mp4` no ar foi corrigido **por cima do mp4 já editado** (sem os clipes originais), com `scripts/vsl-edit/patch_vsl2.py`:
+- **T2:** o print do app antigo ("Bom dia, Linda. Não levanta ainda.") virou o app atual (`scripts/vsl-edit/assets/mockup-app-v3.png`, gerado por `shot_app.mjs` + `mockup_app.py`).
+- **T7:** os 3 cartões chapados com emoji viraram as capas que o app usa (`capa-pose-v2`, `capa-rua-v2`, `capa-certo-v2`). Cada capa agora entra junto com a legenda do nome (antes vinha ~0,4 s adiantada); a do Biquíni Certo fica até o fim da frase (+0,8 s, com o mesmo escurecimento).
+- Áudio idêntico (MD5 do áudio decodificado igual), mesma duração e quadros (2.679), quadros fora dos trechos com PSNR médio 45,9 dB. `config.videos.vsl2.src` com `?v=2` para furar cache.
+
+`edit_vsl2.py` já aponta para as imagens novas (`mockup-app-v3.png`, `capa-*-v2.webp`), caso a VSL 2 seja reeditada a partir dos clipes. A sincronia das capas com a fala no `edit_vsl2.py` (frações `t0/t1` de T7) continua a antiga.
