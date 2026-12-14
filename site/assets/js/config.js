@@ -29,11 +29,11 @@ export const CONFIG = {
 
   /* PENDENTE #44 — comentários estilo Instagram na capa do quiz. SÓ comentários REAIS e autorizados (print/DM/post de verdade).
      Formato: [{ user:'Nome', text:'...', time:'3 h', likes:12, replies:[{ user:'Nome', text:'...', time:'2 h', likes:3, owner:true }] }] */
-  comentarios: [   // PENDENTE #44: prints de comentários reais enviados pelo dono em 13/12 (sobrenome abreviado)
-    { user: 'Nathy R.', text: 'Top demais essa explicação prof, ninguém fala desse jeito', time: '4 h', likes: 9 },
-    { user: 'Fernanda A.', text: 'Era exatamente o que eu precisava ouvir hoje, obrigada 🥹', time: '3 h', likes: 4 },
-    { user: 'Daniela C.', text: 'Já me inscrevi 💪', time: '1 h', likes: 2 },
-  ],
+  comentarios: [],   // vazio = bloco some da capa (removido a pedido do dono em 14/12). Dados guardados abaixo p/ reuso:
+  // { user: 'Nathy R.', text: 'Top demais essa explicação prof, ninguém fala desse jeito', time: '4 h', likes: 9 },
+  // { user: 'Fernanda A.', text: 'Era exatamente o que eu precisava ouvir hoje, obrigada 🥹', time: '3 h', likes: 4 },
+  // { user: 'Daniela C.', text: 'Já me inscrevi 💪', time: '1 h', likes: 2 },
+
 
   /* #42 — caso da Carla (contadora) abaixo do botão da tela "você não está sozinha". Foto enviada pelo dono (13/12). Texto escrito por mim, sem número nem prazo: conferir com a Carla. */
   depoCarla: { nome: 'Carla', profissao: 'contadora', texto: 'Carla, contadora, passa o dia todo sentada. Esse é o antes e depois dela com o nosso método: o bumbum que estava "desligado" voltou a aparecer, de perfil.', img: '/assets/img/quiz/carla.webp' },
