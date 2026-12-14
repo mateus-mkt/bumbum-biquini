@@ -722,12 +722,14 @@ async function scenarioSaida() {
   await p.evaluate(() => window.scrollTo(0, 1000));
   await p.waitForTimeout(400);
   ok(!(await popOn()), 'aba / mouse no topo / rolar pra cima NÃO abrem o popup');
-  /* assistindo à VSL não conta como parada: o relógio só corre com o vídeo pausado ou terminado */
-  await p.waitForFunction(() => { const v = document.querySelector('#pl video'); return v && !v.paused && v.currentTime > 0; }, null, { timeout: 8000 }).catch(() => {});
-  ok(await p.$eval('#pl video', v => !v.paused), 'VSL 2 tocando sozinha na oferta');
-  await p.waitForTimeout(2600);                                // sem tocar em nada, mas com o vídeo rodando
-  ok(!(await popOn()), 'VSL tocando + sem interação → popup NÃO abre no meio do vídeo');
-  await p.$eval('#pl video', v => v.pause());                  // pausou (sem gerar interação) → 60 s (?fast: 1,5 s) a partir daqui
+  /* assistindo à VSL não conta como parada: o relógio só corre com o vídeo pausado ou terminado.
+     ?fast usa a simulação do player (89 s a 20x ≈ 4,5 s), sem <video>. */
+  const tocando = () => p.$eval('#pl .mock-player', e => e.classList.contains('playing'));
+  ok(await tocando(), 'VSL 2 tocando sozinha na oferta');
+  await p.waitForTimeout(1900);                                // > 1,5 s sem tocar em nada, mas com o vídeo rodando
+  ok(await tocando() && !(await popOn()), 'VSL tocando + sem interação → popup NÃO abre no meio do vídeo');
+  await p.$eval('#pl .mock-player', e => e.click());           // pausou → 60 s (?fast: 1,5 s) contam a partir daqui
+  ok(!(await tocando()), 'VSL pausada');
   await p.waitForTimeout(700);
   ok(!(await popOn()), 'logo depois de pausar ainda não abre (o relógio recomeça na pausa)');
   await p.waitForTimeout(1900);
