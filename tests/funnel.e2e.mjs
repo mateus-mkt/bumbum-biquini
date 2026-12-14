@@ -604,6 +604,18 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
+  /* só o Sob Medida liberado: faltam Barriga + Shot (R$ 61,90 < kit R$ 97) → nada de kit, só os avulsos */
+  await liberar(p, 'acelerador');
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'quem já tem o Sob Medida não vê o kit (sairia mais caro que os avulsos)');
+  await p.goto(`${BASE}/app/#oferta/barriga`);
+  await p.waitForSelector('.combo-box');
+  ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="barriga"]')).length === 1, 'oferta da Barriga sem kit: só o botão de comprar a Barriga');
+  await p.goto(`${BASE}/app/#oferta/combo`);
+  await p.waitForSelector('#view');
+  ok(p.url().includes('#protocolos'), '#oferta/combo sem vantagem volta pra Protocolos');
+
   /* compra liberada: Sob Medida, Barriga e Chás */
   for (const pr of ['acelerador', 'barriga', 'cha']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`);

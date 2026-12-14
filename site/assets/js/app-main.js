@@ -20,7 +20,7 @@ import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
 import { openRitual } from './ritual-player.js';
 import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
 import { fichaCard, bindFicha } from './ficha.js';
-import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia } from './catalogo.js';
+import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia, kitVale } from './catalogo.js';
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as BA from './produtos/barriga.js';
 import * as CH from './produtos/chas.js';
@@ -150,7 +150,7 @@ const VIEWS = {
     const sec = (nome, n, html) => html ? `<h3 class="cat">${nome} <em>${n}</em></h3>${html}` : '';
     const nMeus = meus.length + bonus.length;
     const nFalta = f.length;
-    const combo = f.length ? `<div class="combo-orange">
+    const combo = kitVale(f) ? `<div class="combo-orange">
         <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
         <p>${f.length === 3 ? 'O Sob Medida, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
@@ -367,6 +367,8 @@ function ofertaTela(p) {
   if (p !== 'combo' && has(p)) { location.hash = infoDe(p)?.rota || 'ofertas'; return ''; }
   const f = faltam(has);
   if (!f.length) { location.hash = 'ofertas'; return ''; }
+  const kit = kitVale(f);
+  if (p === 'combo' && !kit) { location.hash = 'protocolos'; return ''; }   // kit não compensa: sem kit, só os produtos avulsos
   const o = OFFERS[p];
   track('combo_view', { from: p, faltam: f.join(','), day: DAY });
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
@@ -375,7 +377,13 @@ function ofertaTela(p) {
     ${o ? `<div class="eyebrow">Só pra quem já está no ritual</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O Bumbum Sob Medida, a Barriga de Biquíni e o Shot da manhã, com as receitas de presente. Você não precisa comprar aos poucos.</p>`}
     ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
-    <div class="combo-box">
+    ${!kit ? `<div class="combo-box">
+      <small>${tituloDe(p).toUpperCase()}</small>
+      <ul class="combo-list"><li><img src="${infoDe(p).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(p)}</b><small>${brl(precoDe(p))}</small></span></li></ul>
+      <p class="combo-price"><b>${brl(precoDe(p))}</b></p>
+      <p class="small">Libera no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>
+      <button class="btn pulse" data-checkout="${p}">QUERO DESBLOQUEAR →</button>
+    </div>` : `<div class="combo-box">
       <small>KIT · LEVE ${f.length === 3 ? 'OS 3' : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
       <h3>${CONFIG.products.combo.name}</h3>
       <ul class="combo-list">${lista}</ul>
@@ -383,7 +391,7 @@ function ofertaTela(p) {
       ${f.length === 3 ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
       <button class="btn pulse" data-checkout="combo">QUERO O KIT COMPLETO →</button>
       ${soUm}
-    </div>
+    </div>`}
     <p class="small center muted">Compra 100% segura.</p>`;
 }
 
