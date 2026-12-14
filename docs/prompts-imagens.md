@@ -10,7 +10,7 @@ Composição: um único elemento principal grande e centralizado, ocupando cerca
 REGRAS: NENHUM texto, letra, número, logotipo ou marca d'água na imagem. Sem mãos deformadas. Nada de pele exposta além de roupa esportiva comum. Nada de corpo feminino em destaque sexualizado. Visual leve, acolhedor, feminino e premium, não "fitness agressivo".
 ```
 
-### 1) Acelerador Bumbum Cheio — `capa-acelerador-sq`
+### 1) Acelerador Bumbum Cheio — `capa-acelerador-v2`
 ```
 [BLOCO BASE] +
 Elemento principal: um prato fundo redondo branco visto de cima em 45 graus, montado com a "regra do prato": metade de folhas e legumes coloridos, um quarto de proteína (frango grelhado e ovo cozido), um quarto de carboidrato (arroz e batata-doce), com abacate fatiado e um fio de azeite. Vapor suave subindo. Ao lado, um talher dourado discreto.
@@ -18,7 +18,7 @@ Fundo: degradê azul-marinho #1F3A4D (topo) para azul-marinho mais escuro (base)
 Sensação: nutrição que "enche" o bumbum, abundância saudável.
 ```
 
-### 2) Lista Bumbum Cheio — `capa-lista-sq`
+### 2) Lista Bumbum Cheio — `capa-lista-v2`
 ```
 [BLOCO BASE] +
 Elemento principal: uma sacola de papel kraft de mercado, aberta, transbordando alimentos 3D: abacate, banana, ovos, batata-doce, folhas verdes, tomate, aveia, iogurte, grão-de-bico. Na frente da sacola, uma prancheta/lista de compras 3D com linhas e vários "checks" verdes (sem nenhum texto legível, apenas riscos e ícones de check).
@@ -26,7 +26,7 @@ Fundo: degradê verde-folha escuro (base) para verde mais vivo (topo), brilho qu
 Sensação: mercado sem esforço, tudo pronto, lista pronta.
 ```
 
-### 3) Barriga de Biquíni — `capa-barriga-sq`
+### 3) Barriga de Biquíni — `capa-barriga-v2`
 ```
 [BLOCO BASE] +
 Elemento principal: uma personagem 3D feminina (mesmo universo do ritual: mulher brasileira, pele morena clara, cabelo castanho preso em rabo de cavalo, sorriso tranquilo) deitada de costas em um tapete de yoga creme, joelhos dobrados e pés no chão, mãos suavemente sobre o abdômen em um movimento de respiração e controle de core. Roupa esportiva azul-marinho de top e legging, SEM barriga exposta. Uma pequena chama estilizada dourada brilha suavemente ao lado do tapete como símbolo de "ativação".
@@ -34,7 +34,7 @@ Fundo: degradê terracota #C4664A, quarto claro com luz de janela ao fundo, boke
 Sensação: leveza, conforto, rotina curta e gostosa.
 ```
 
-### 4) Chás Asiáticos · Shot Ativa Bumbum — `capa-cha-sq` (também Cakto)
+### 4) Chás Asiáticos · Shot Ativa Bumbum — `capa-cha-v2` (também Cakto)
 ```
 [BLOCO BASE] +
 Elemento principal: um bule de cerâmica creme com detalhes azul-marinho e uma xícara pequena sem alça de chá verde fumegante em primeiro plano. Ao redor, em arranjo harmônico, os 7 ingredientes em 3D: flor de hibisco vermelha, cavalinha (hastes verdes), folhas de chá verde, flor de dente-de-leão amarela, rodela de limão com raiz de gengibre, sementes de erva-doce, ramo de carqueja. Vapor suave em espiral subindo da xícara.
@@ -42,7 +42,7 @@ Fundo: degradê verde-azulado profundo (teal) #1F5F66 para azul-marinho, luz que
 Sensação: ritual de chás, calma, bem-estar, bonito de postar.
 ```
 
-### 5) Combo Efeito Biquíni Completo — novo `capa-combo-sq` (também Cakto)
+### 5) Combo Efeito Biquíni Completo — `capa-combo-v2` (também Cakto)
 ```
 [BLOCO BASE] +
 Elemento principal: um "kit" 3D empilhado como presente, no centro: um prato com a regra do prato, uma sacola kraft com alimentos, uma xícara de chá fumegante e um tapete de yoga creme enrolado, tudo amarrado por uma grande fita amarelo-dourado #FFD54A com laço. Pequenas estrelinhas/brilhos dourados ao redor transmitem "tudo incluso".

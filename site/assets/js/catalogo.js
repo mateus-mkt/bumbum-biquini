@@ -7,10 +7,10 @@ import { OFFERS } from './bonus-content.js';
 
 /* rota = onde o app abre o produto depois de liberado */
 export const CATALOGO = [
-  { id: 'acelerador', tag: 'ALIMENTAÇÃO · CARDÁPIO 21 DIAS', cat: 'Alimentação', capa: '/assets/img/capa-acelerador-sq.webp', rota: 'prato', resumo: 'Cardápio de 21 dias, lista de compras, regra do prato e 10 receitas. O ritual acorda, o prato enche.' },
-  { id: 'lista',      tag: 'ALIMENTAÇÃO · O ESSENCIAL', cat: 'Alimentação', capa: '/assets/img/capa-lista-sq.webp',      rota: 'prato', resumo: 'O que pôr no prato pra o bumbum encher e o que cortar porque vai direto pra barriga.' },
-  { id: 'barriga',    tag: 'PROTOCOLO · BARRIGA EM 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-sq.webp',    rota: 'barriga', resumo: 'Protocolo de 14 dias pra desinchar a barriga, com checklist diário e a respiração que murcha.' },
-  { id: 'cha',        tag: 'BÔNUS · SHOT ATIVA BUMBUM', cat: 'Corpo',       capa: '/assets/img/capa-cha-sq.webp',        rota: 'cha', resumo: '7 chás, a agenda da semana e 6 boosters pra desinchar e sustentar o ritual. Plano de 21 dias.' },
+  { id: 'acelerador', tag: 'ALIMENTAÇÃO · CARDÁPIO 21 DIAS', cat: 'Alimentação', capa: '/assets/img/capa-acelerador-v2.webp', rota: 'prato', resumo: 'Cardápio de 21 dias, lista de compras, regra do prato e 10 receitas. O ritual acorda, o prato enche.' },
+  { id: 'lista',      tag: 'ALIMENTAÇÃO · O ESSENCIAL', cat: 'Alimentação', capa: '/assets/img/capa-lista-v2.webp',      rota: 'prato', resumo: 'O que pôr no prato pra o bumbum encher e o que cortar porque vai direto pra barriga.' },
+  { id: 'barriga',    tag: 'PROTOCOLO · BARRIGA EM 14 DIAS', cat: 'Corpo',       capa: '/assets/img/capa-barriga-v2.webp',    rota: 'barriga', resumo: 'Protocolo de 14 dias pra desinchar a barriga, com checklist diário e a respiração que murcha.' },
+  { id: 'cha',        tag: 'BÔNUS · SHOT ATIVA BUMBUM', cat: 'Corpo',       capa: '/assets/img/capa-cha-v2.webp',        rota: 'cha', resumo: '7 chás, a agenda da semana e 6 boosters pra desinchar e sustentar o ritual. Plano de 21 dias.' },
 ];
 
 export const infoDe = id => CATALOGO.find(c => c.id === id);
