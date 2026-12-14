@@ -1,5 +1,7 @@
 /* Painel interno /dash. Lê /dash/api/?q=… (nginx com senha → n8n /eb-dash → eb.dash() no Postgres).
    Nada de rastreamento aqui (não chama initTracking). ?demo=1 mostra dados fictícios (para ver o layout sem banco). */
+import { SCREENS } from '/assets/js/quiz-data.js';
+
 const API = '/dash/api/';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,6 +14,12 @@ const pct = (a, b) => (num(b) > 0 ? (100 * num(a) / num(b)) : null);
 const fpct = p => (p == null ? '—' : p.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%');
 const dataBR = v => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const hoje = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+/* textos do quiz (pergunta e rótulo de cada opção) a partir das próprias telas */
+const semTag = t => String(typeof t === 'function' ? '' : t || '').replace(/<[^>]+>/g, '').replace(/\{nome\},?\s*/g, '').trim();
+const TELAS = Object.fromEntries(SCREENS.map((sc, i) => [sc.id, { ordem: i, q: semTag(sc.q) || sc.label || sc.id,
+  op: Object.fromEntries((sc.options || []).map(o => (Array.isArray(o) ? [o[0], o[2] || o[0]] : [o.value ?? o.v, o.label ?? o.l ?? o.value]))) }]));
+const tela = id => TELAS[id]?.q || id;
+const rotulo = (id, v) => TELAS[id]?.op?.[v] || v;
 const menos = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
 
 /* Régua do Ouro VTurb (págs. 14, 23, 44, 50, 53, 55, 62): [mínimo, bom] em % */
@@ -121,7 +129,11 @@ function rFunil(f) {
   FUNIL = f;
   const et = f.etapas_quiz || [];
   const base = num(et[0]?.visitantes) || 1;
-  $('#etapas').innerHTML = et.length ? barrasH(et.map(e => ({ l: `${e.step}. ${e.id}`, v: e.visitantes, extra: fpct(pct(e.visitantes, base)) }))) : '<p class="muted small">Sem dados.</p>';
+  const seg = v => (v == null ? '' : ` · ~${String(v).replace('.', ',')} s`);
+  $('#etapas').innerHTML = et.length ? barrasH(et.map(e => ({ l: `${e.step}. ${e.id}`, v: e.visitantes,
+    extra: `${fpct(pct(e.visitantes, base))}${num(e.parou_aqui) ? ` · ${int(e.parou_aqui)} pararam aqui` : ''}${seg(e.seg_mediana)}` })))
+    + (f.abandono_quiz ? `<p class="muted small">Tentaram sair no meio: ${int(f.abandono_quiz.intercept)} · voltaram pelo aviso: ${int(f.abandono_quiz.recuperou)}. Tempo = mediana na tela.</p>` : '')
+    : '<p class="muted small">Sem dados.</p>';
   const vs = f.vsl || [];
   $('#vsl').innerHTML = vs.length ? ['vsl1', 'vsl2', 'popup'].filter(k => vs.some(x => x.vsl === k)).map(k => {
     const l = vs.filter(x => x.vsl === k); const b = num(l[0]?.visitantes) || 1;
@@ -140,6 +152,18 @@ function rPor(g) {
     { t: 'Compras', k: 'compras', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl },
     { t: 'R$/visitante', k: 'receita', n: 1, f: (v, l) => (num(l.visitas) ? brl(num(v) / num(l.visitas)) : '—') },
   ]);
+}
+
+/* respostas do quiz: cada opção com quantas chegaram à oferta, ao checkout e compraram */
+function rRespostas(r) {
+  const ps = Object.entries(r.perguntas || {}).sort((a, b) => (TELAS[a[0]]?.ordem ?? 999) - (TELAS[b[0]]?.ordem ?? 999));
+  $('#respResumo').textContent = `${int(r.respondentes)} começaram a responder · ${int(r.completaram)} terminaram (${fpct(pct(r.completaram, r.respondentes))})`;
+  $('#respostas').innerHTML = ps.length ? ps.map(([id, linhas]) => `<details class="d-resp"${TELAS[id]?.ordem < 4 ? ' open' : ''}><summary><b>${esc(tela(id))}</b> <small class="muted">${esc(id)} · ${int(linhas.reduce((a, l) => a + num(l.qtd), 0))} respostas</small></summary>
+    ${tabela(linhas, [{ t: 'Opção', k: 'opcao', f: v => esc(rotulo(id, v)) }, { t: 'Pessoas', k: 'qtd', n: 1, f: int },
+      { t: '%', k: 'pct', n: 1, f: v => fpct(v == null ? null : num(v)) }, { t: 'Viram a oferta', k: 'oferta', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.qtd))}</small>` },
+      { t: 'Checkout', k: 'checkout', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.qtd))}</small>` },
+      { t: 'Compraram', k: 'compras', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.qtd))}</small>` }])}</details>`).join('')
+    : '<p class="muted small">Ninguém respondeu o quiz no período.</p>';
 }
 
 function rReceita(r) {
@@ -218,7 +242,7 @@ function rAlertas(a) {
 async function carregar() {
   const err = e => `<div class="d-aviso ruim">⛔ Não consegui ler o banco (${esc(e.message)}). Confira o serviço eb-db e o workflow "EB · Painel" no n8n.</div>`;
   $('#saude').innerHTML = '<div class="d-aviso">Carregando…</div>';
-  const tarefas = [['resumo', rResumo], ['funil', rFunil], ['receita', rReceita], ['segmentos', rSegmentos], ['alertas', rAlertas]];
+  const tarefas = [['resumo', rResumo], ['funil', rFunil], ['respostas', rRespostas], ['receita', rReceita], ['segmentos', rSegmentos], ['alertas', rAlertas]];
   const res = await Promise.allSettled(tarefas.map(([q]) => api(q)));
   res.forEach((r, i) => { if (r.status === 'fulfilled') tarefas[i][1](r.value); });
   const falha = res.find(r => r.status === 'rejected');
@@ -252,8 +276,13 @@ function demo(q) {
     funil: { por: { criativo: [{ chave: 'praia-v3|120', visitas: 700, fim: 300, oferta: 290, pitch: 80, checkout: 95, compras: 48, receita: 3100 }, { chave: 'academia-v1|121', visitas: 520, fim: 190, oferta: 180, pitch: 40, checkout: 55, compras: 25, receita: 1650 }],
         angulo: [{ chave: 'praia', visitas: 900, fim: 380, oferta: 360, pitch: 95, checkout: 120, compras: 60, receita: 4100 }], braco: [{ chave: '47', visitas: 1600, fim: 640, oferta: 610, pitch: 150, checkout: 190, compras: 92, receita: 6420 }],
         dia: dias.map((d, i) => ({ chave: d, visitas: 200 + i * 10, fim: 80 + i * 4, oferta: 78, pitch: 20, checkout: 26, compras: 12, receita: 850 })) },
-      etapas_quiz: ['idade', 'horas', 'sozinha', 'filhos', 'nome', 'compromisso', 'vsl1', 'escada', 'treina', 'formato'].map((id, i) => ({ step: i + 1, id, visitantes: Math.round(1050 * Math.pow(0.95, i)) })),
+      etapas_quiz: ['idade', 'horas', 'sozinha', 'filhos', 'nome', 'compromisso', 'vsl1', 'escada', 'treina', 'formato'].map((id, i) => ({ step: i + 1, id, visitantes: Math.round(1050 * Math.pow(0.95, i)), parou_aqui: Math.round(1050 * Math.pow(0.95, i) * 0.05), seg_mediana: id === 'vsl1' ? 48 : 6 + i })),
+      abandono_quiz: { intercept: 120, recuperou: 41 },
       vsl: [{ vsl: 'vsl2', marco: 'play', visitantes: 540 }, { vsl: 'vsl2', marco: '25%', visitantes: 380 }, { vsl: 'vsl2', marco: '50%', visitantes: 250 }, { vsl: 'vsl2', marco: 'pitch', visitantes: 150 }, { vsl: 'vsl2', marco: 'fim', visitantes: 90 }] },
+    respostas: { respondentes: 1050, completaram: 640, perguntas: {
+      idade: [{ opcao: '30-34', qtd: 320, pct: 30.5, oferta: 200, checkout: 70, compras: 34 }, { opcao: '35-39', qtd: 290, pct: 27.6, oferta: 180, checkout: 55, compras: 27 }, { opcao: '25-29', qtd: 210, pct: 20, oferta: 110, checkout: 30, compras: 12 }],
+      horas: [{ opcao: '8+', qtd: 410, pct: 41, oferta: 260, checkout: 90, compras: 44 }, { opcao: '6-8', qtd: 330, pct: 33, oferta: 200, checkout: 60, compras: 28 }],
+      desejo: [{ opcao: 'canga', qtd: 500, pct: 78, oferta: 330, checkout: 110, compras: 55 }, { opcao: 'jeans', qtd: 380, pct: 59, oferta: 240, checkout: 70, compras: 31 }] } },
     receita: { dia: dias.map((d, i) => ({ dia: d, pagos: 18 + i, bruto: 700 + i * 60, liquido: 630 + i * 55 })),
       produto: [{ produto: 'front', tipo: 'main', pagos: 92, bruto: 4324, liquido: 4095, pendentes: 42, recusados: 9, devolvidos: 3 }, { produto: 'cha', tipo: 'orderbump', pagos: 31, bruto: 461.9, liquido: 420, pendentes: 0, recusados: 0, devolvidos: 0 }, { produto: 'acelerador', tipo: 'upsell', pagos: 18, bruto: 1206, liquido: 1110, pendentes: 4, recusados: 0, devolvidos: 1 }],
       metodo: [{ metodo: 'pix', total: 120, pagos: 78, bruto: 3900 }, { metodo: 'credit_card', total: 30, pagos: 21, bruto: 1300 }],

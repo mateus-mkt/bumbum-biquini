@@ -784,7 +784,7 @@ begin
   if eb.cfg('dash_token') = '' or coalesce(p->>'token', '') <> eb.cfg('dash_token') then
     return jsonb_build_object('status', 401, 'body', jsonb_build_object('erro', 'não autorizado'));
   end if;
-  if v_q not in ('resumo', 'funil', 'receita', 'segmentos', 'cliente', 'alertas') then
+  if v_q not in ('resumo', 'funil', 'respostas', 'receita', 'segmentos', 'cliente', 'alertas') then
     return jsonb_build_object('status', 400, 'body', jsonb_build_object('erro', 'consulta desconhecida'));
   end if;
   begin v_de := nullif(p->>'de', '')::date; exception when others then v_de := null; end;

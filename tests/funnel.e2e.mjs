@@ -774,6 +774,21 @@ async function scenarioSaida() {
   await p.context().close();
 }
 
+/* ---------------- Painel /dash (?demo=1) ---------------- */
+async function scenarioDash() {
+  console.log('\n— Painel /dash com dados de exemplo');
+  const p = await newPage();
+  const r = await p.goto(BASE + '/dash/?demo=1');
+  if (!r || r.status() !== 200) { console.log(`  (pulado: /dash respondeu ${r && r.status()}, protegido por senha neste ambiente)`); await p.context().close(); return; }
+  await p.waitForTimeout(800);
+  const et = await p.textContent('#etapas'), rs = await p.textContent('#respostas');
+  ok(/pararam aqui/.test(et) && /~\d+ s/.test(et), 'quiz no painel: onde param e tempo por tela');
+  ok(rs.includes('Qual a sua idade?') && rs.includes('30 a 34 anos') && rs.includes('Compraram'), 'respostas do quiz com texto da pergunta e rótulo da opção');
+  ok(!(await p.evaluate(() => (window.__eb_events || []).length)) && !(await p.evaluate(() => localStorage.getItem('eb_events'))), 'o painel não rastreia ninguém');
+  ok(p.errors.length === 0, 'painel sem erro de JS' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+}
+
 /* ---------------- Cenário 3 ---------------- */
 async function scenarioPendencias() {
   console.log('\n— Cenário 3: todo PENDENTE #n está no PENDENCIAS.md');
@@ -803,6 +818,7 @@ try {
   await scenarioPixChat();
   await scenarioAppDesktop();
   await scenarioVoltaCheckout();
+  await scenarioDash();
   await scenarioPendencias();
 } catch (e) {
   fails++;

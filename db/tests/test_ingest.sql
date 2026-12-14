@@ -21,6 +21,15 @@ insert into r select 'site1', eb.ingest_events($j${"events":[
  {"event_id":"e-cta-1","name":"cta_click","ts":1797264200000,"visitor_id":"vis-aaaa-1111","page":"oferta","attribution":{"utm_source":"","fbp":"fb.1.1.1"},"props":{"product":"front","value":47},"capi":true,"meta":{"event_name":"InitiateCheckout","custom_data":{"value":47,"currency":"BRL"}}}
 ]}$j$::jsonb, '200.10.10.10', 'Mozilla/5.0 (iPhone)');
 
+-- 1b) outra visitante: a tela 2 dela é outra (filhos), e ela para ali
+insert into r select 'quiz2', eb.ingest_events($j${"events":[
+ {"event_id":"e2-qs","name":"quiz_start","ts":1797265000000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{}},
+ {"event_id":"e2-v1","name":"quiz_step_view","ts":1797265001000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{"step":1,"id":"idade","total":27}},
+ {"event_id":"e2-a1","name":"quiz_answer","ts":1797265010000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{"step":1,"id":"idade","value":"25-34"}},
+ {"event_id":"e2-v2","name":"quiz_step_view","ts":1797265013000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{"step":2,"id":"filhos","total":27}},
+ {"event_id":"e2-a2","name":"quiz_answer","ts":1797265020000,"visitor_id":"vis-eeee-5555","page":"quiz","attribution":{},"props":{"step":2,"id":"desejo","value":["canga","jeans"]}}
+]}$j$::jsonb, '200.20.20.20', 'Mozilla/5.0 (Android)');
+
 -- e-mail conhecido no aparelho (who) liga o visitante à pessoa
 insert into r select 'who', eb.ingest_events('{"who":{"email":"Carla@Exemplo.com"},"events":[{"event_id":"e-app-1","name":"app_open","ts":1797264000000,"visitor_id":"vis-cccc-3333","page":"app","attribution":{},"props":{}}]}', '200.1.1.1', 'Mozilla/5.0');
 
@@ -140,9 +149,28 @@ begin
   raise notice 'TODAS AS ASSERÇÕES OK';
 end $$;
 
+-- painel: telas do quiz por id, onde param, tempo, e respostas por opção
+do $$
+declare f jsonb := eb.dash('funil', '2026-12-01', '2026-12-31', null); rs jsonb := eb.dash('respostas', '2026-12-01', '2026-12-31', null); e jsonb;
+begin
+  select x into e from jsonb_array_elements(f->'etapas_quiz') x where x->>'id' = 'filhos';
+  assert (e->>'visitantes')::int = 1 and (e->>'parou_aqui')::int = 1, 'tela filhos ' || f->'etapas_quiz';
+  select x into e from jsonb_array_elements(f->'etapas_quiz') x where x->>'id' = 'idade';
+  assert (e->>'seg_mediana')::numeric = 12, 'tempo na tela idade ' || e;
+  assert (rs->>'respondentes')::int = 2, 'respondentes ' || rs;
+  select x into e from jsonb_array_elements(rs->'perguntas'->'idade') x where x->>'opcao' = '35-44';
+  assert (e->>'qtd')::int = 1 and (e->>'pct')::numeric = 50 and (e->>'checkout')::int = 1, 'opção 35-44 ' || e;
+  select x into e from jsonb_array_elements(rs->'perguntas'->'desejo') x where x->>'opcao' = 'canga';
+  assert (e->>'qtd')::int = 2, 'multi canga ' || e;
+  assert not (rs->'perguntas' ? 'nome'), 'nome fora das respostas';
+  assert (eb.dash_api('{"token":"tok-dash","q":"respostas"}')->>'status')::int = 200, 'dash_api respostas';
+  raise notice 'PAINEL DO QUIZ OK';
+end $$;
+
 -- painel (002_dash.sql): cada consulta devolve JSON sem erro
 select left(eb.dash('resumo', '2026-12-01', '2026-12-31', null)::text, 400) as resumo;
 select left(eb.dash('funil', '2026-12-01', '2026-12-31', null)::text, 300) as funil;
+select left(eb.dash('respostas', '2026-12-01', '2026-12-31', null)::text, 300) as respostas;
 select left(eb.dash('receita', '2026-12-01', '2026-12-31', null)::text, 300) as receita;
 select left(eb.dash('segmentos', '2026-12-01', '2026-12-31', null)::text, 300) as segmentos;
 select left(eb.dash('cliente', null, null, 'joana@exemplo.com')::text, 600) as cliente;

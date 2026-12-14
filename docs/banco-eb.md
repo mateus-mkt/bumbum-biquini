@@ -51,7 +51,7 @@ Sem CPF e sem endereço (minimização, LGPD).
 | `eb.conciliar({results})` | `EB · Conciliação Cakto` (30 em 30 min) | importa o que o webhook perdeu e corrige status; alerta |
 | `eb.ingest_form(dados)` | `EB · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
 | `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `EB · Ações de venda`, coletor | resultado da Meta e do SES |
-| `eb.dash_api({token,q,de,ate,email})` | `EB · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil`, `receita`, `segmentos`, `cliente`, `alertas`) |
+| `eb.dash_api({token,q,de,ate,email})` | `EB · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil` com telas do quiz por id, onde param e tempo por tela, `respostas` com cada opção × oferta/checkout/compra, `receita`, `segmentos`, `cliente`, `alertas`) |
 | `eb.alerta(origem, tipo, detalhe, severidade)` | todos, inclusive `EB · Alertas de erro` | linha em `alerts` |
 
 **Valor do Purchase = valor pago sem a taxa do comprador** (decisão do dono): `amount − charged_fees` no webhook;

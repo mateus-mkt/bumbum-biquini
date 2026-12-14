@@ -1,6 +1,6 @@
 -- ============================================================
 -- Painel /dash: UMA função, consultas fixas (o navegador nunca manda SQL).
--- eb.dash(q, de, ate, email) → jsonb. q: resumo | funil | receita | segmentos | cliente | alertas
+-- eb.dash(q, de, ate, email) → jsonb. q: resumo | funil | respostas | receita | segmentos | cliente | alertas
 -- Período em datas de São Paulo. Pedidos de teste (is_test) e robôs ficam de fora.
 -- ============================================================
 create or replace function eb.dash(p_q text, p_de date, p_ate date, p_email text default null)
@@ -71,9 +71,22 @@ begin
     select jsonb_build_object(
       'por', (select jsonb_object_agg(g, linhas) from (
                 select g, jsonb_agg(to_jsonb(agg) - 'g' order by case when g = 'dia' then chave end, visitas desc) linhas from agg group by g) t),
-      'etapas_quiz', (select coalesce(jsonb_agg(jsonb_build_object('step', step, 'id', id, 'visitantes', n) order by step), '[]') from (
-                select (props->>'step')::int step, max(props->>'id') id, count(distinct visitor_id) n
-                from ev where name = 'quiz_step_view' group by 1) s),
+      -- por TELA (id), não por número: as telas visíveis mudam conforme as respostas. parou_aqui = última tela de quem não terminou.
+      'etapas_quiz', (select coalesce(jsonb_agg(jsonb_build_object('step', step, 'id', id, 'visitantes', n, 'parou_aqui', parou,
+                        'seg_mediana', seg) order by step, id), '[]') from (
+                select sv.id, min(sv.step) step, count(distinct sv.visitor_id) n,
+                  (select count(*) from eb.quiz q where not q.completou and q.ultima_etapa_id = sv.id
+                     and q.visitor_id in (select x.visitor_id from ev x where x.name = 'quiz_step_view')) parou,
+                  round((percentile_cont(0.5) within group (order by sv.seg) filter (where sv.seg between 0 and 600))::numeric, 1) seg
+                from (select e2.visitor_id, e2.props->>'id' id, (e2.props->>'step')::int step,
+                        extract(epoch from (lead(e2.ts) over (partition by e2.visitor_id order by e2.ts) - e2.ts)) seg
+                      from eb.events e2
+                      where e2.name = 'quiz_step_view' and e2.ts >= de and e2.ts < ate and not e2.is_bot and e2.visitor_id is not null) sv
+                where sv.id is not null
+                group by sv.id) s),
+      'abandono_quiz', (select jsonb_build_object(
+                  'intercept', count(distinct visitor_id) filter (where name = 'quiz_abandon_intercept'),
+                  'recuperou', count(distinct visitor_id) filter (where name = 'quiz_abandon_recovered')) from ev),
       'vsl', (select coalesce(jsonb_agg(jsonb_build_object('vsl', vsl, 'marco', marco, 'visitantes', n) order by vsl, ordem), '[]') from (
                 select props->>'vsl' vsl,
                   case name when 'vsl_play' then 'play' when 'vsl_progress' then (props->>'pct') || '%' when 'vsl_pitch' then 'pitch' else 'fim' end marco,
@@ -84,6 +97,37 @@ begin
                   'sinal', count(distinct visitor_id) filter (where name = 'exit_signal'),
                   'popup', count(distinct visitor_id) filter (where name = 'exit_offer_view'),
                   'clique', count(distinct visitor_id) filter (where name = 'exit_offer_click')) from ev)
+    ) into r;
+
+  elsif p_q = 'respostas' then
+    -- cada opção de cada pergunta: quantas escolheram e quantas dessas chegaram à oferta, ao checkout e compraram o front
+    with q as (
+      select q.visitor_id, q.respostas, q.completou from eb.quiz q join eb.visitors v using (visitor_id)
+      where not v.is_bot and coalesce(q.iniciado_em, q.atualizado_em) >= de and coalesce(q.iniciado_em, q.atualizado_em) < ate),
+    resp as (
+      select q.visitor_id, kv.key pergunta,
+        case when jsonb_typeof(kv.value) = 'array' then a.v else kv.value #>> '{}' end opcao
+      from q cross join lateral jsonb_each(q.respostas) kv
+      left join lateral jsonb_array_elements_text(case when jsonb_typeof(kv.value) = 'array' then kv.value else '[]' end) a(v) on true
+      where kv.key not in ('nome') and (jsonb_typeof(kv.value) <> 'array' or a.v is not null)),
+    alc as (
+      select e.visitor_id, bool_or(e.name = 'offer_view') oferta, bool_or(e.name in ('cta_click', 'exit_offer_click')) checkout
+      from eb.events e where e.visitor_id in (select visitor_id from q) and e.name in ('offer_view', 'cta_click', 'exit_offer_click') group by 1),
+    cmp as (select distinct visitor_id from eb.orders where not is_test and status = 'paid' and produto = 'front' and visitor_id in (select visitor_id from q)),
+    tot as (select pergunta, count(distinct visitor_id) n from resp group by 1)
+    select jsonb_build_object(
+      'respondentes', (select count(*) from q),
+      'completaram', (select count(*) from q where completou),
+      'perguntas', (select coalesce(jsonb_object_agg(pergunta, linhas), '{}') from (
+        select r.pergunta, jsonb_agg(jsonb_build_object('opcao', r.opcao, 'qtd', r.qtd, 'pct', round(100.0 * r.qtd / nullif(t.n, 0), 1),
+                 'oferta', r.oferta, 'checkout', r.checkout, 'compras', r.compras) order by r.qtd desc) linhas
+        from (select resp.pergunta, coalesce(resp.opcao, '(vazio)') opcao, count(distinct resp.visitor_id) qtd,
+                count(distinct resp.visitor_id) filter (where alc.oferta) oferta,
+                count(distinct resp.visitor_id) filter (where alc.checkout) checkout,
+                count(distinct resp.visitor_id) filter (where cmp.visitor_id is not null) compras
+              from resp left join alc using (visitor_id) left join cmp using (visitor_id)
+              group by 1, 2) r join tot t using (pergunta)
+        group by r.pergunta) x)
     ) into r;
 
   elsif p_q = 'receita' then
