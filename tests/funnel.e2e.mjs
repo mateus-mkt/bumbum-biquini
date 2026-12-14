@@ -558,7 +558,7 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/?speed=60#hoje`);
   await p.waitForSelector('#start');
   await p.click('#start', { force: true });
-  await p.waitForSelector('.rp-intro');
+  await p.waitForSelector('.rp-intro').catch(async e => { console.log('DEBUG ent=', await p.evaluate(() => localStorage.getItem('eb_ent')), 'url=', p.url(), 'view=', (await p.textContent('#view')).replace(/\s+/g, ' ').slice(0, 200), 'player=', await p.evaluate(() => document.body.className + ' | ' + [...document.body.children].map(c => c.className || c.tagName).join(',')); throw e; });
   ok((await p.$$('.pi-list li')).length === 9 && (await p.$$('.pose-svg')).length === 0, 'abertura do ritual lista os 9 movimentos (sem boneco palito)');
   await shot(p, '17-app-intro');
   await p.click('[data-go]', { force: true });
