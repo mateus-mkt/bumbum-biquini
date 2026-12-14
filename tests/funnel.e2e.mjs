@@ -250,7 +250,7 @@ async function scenarioCheckout() {
   await p.context().close();
 
   /* /downsell/ saiu: links antigos caem no chat (regra do nginx; o servidor de teste estático só confere que a rota não é mais uma página própria) */
-  const q = await (await newPage()).request.get(`${BASE}/downsell/`);
+  const q = await (await newPage()).request.get(`${BASE}/downsell/`, { maxRedirects: 0 });
   ok(q.status() === 404 || q.status() === 302 || q.status() === 301, '/downsell/ não é mais uma página (nginx redireciona pro chat)');
 }
 
