@@ -154,3 +154,50 @@ Fundo: areia/creme #F5EFE7 com sombra suave e luz quente de fim de tarde; um bri
 ```
 
 Dicas: se o Gemini errar uma letra do banner, diga "refaça o banner idêntico, só corrigindo o texto X para Y". Me mande os arquivos: eu conferi preço/acentos, ajusto o que precisar e subo no checkout de cada produto.
+
+---
+
+# Imagens do CONTEÚDO dos bônus (uma prancha por bônus)
+
+Diferente das capas (1 elemento só): aqui cada prompt gera **uma prancha** com todos os itens do bônus (as 5 poses, os 3 gatilhos, os cortes de biquíni), para usar dentro das telas dos bônus no app. Anexe `site/assets/img/ritual/capa.webp` como referência da personagem ("mesma personagem da imagem de referência").
+Se o Gemini errar números ou desenhar letras, peça: "refaça idêntico, sem nenhum texto". Os números em círculo são opcionais: tire a frase se ele errar. Peça também as poses uma a uma (1:1) se quiser recortar cada uma.
+
+## BLOCO BASE DAS PRANCHAS (cole antes de cada um)
+```
+Ilustração em animação 3D premium (acabamento tipo Pixar/Disney), luz quente e suave de fim de tarde, cores saturadas porém elegantes, alto detalhe. Paleta da marca: azul-marinho #1F3A4D, terracota #C4664A, creme #F5EFE7, verde-folha, detalhes dourados #FFD54A.
+Prancha organizada em grade, células de bordas arredondadas com fundo creme e sombra suave, cada célula com margem de respiro e UM único elemento claro. Visual leve, acolhedor, feminino e premium.
+REGRAS: nenhum texto, letra, logotipo ou marca d'água (exceto o que eu pedir). Personagem sempre vestida de forma comum e elegante, enquadramento respeitoso, proporções estilizadas de animação, sem foco sexualizado. Sem mãos ou pés deformados.
+```
+
+## Bônus 1 — Pose de Biquíni: as 5 poses (`pose-prancha`, 2048×2048 ou 3:2)
+```
+[BLOCO BASE DAS PRANCHAS] +
+Prancha 3 colunas x 2 linhas (5 células + a 6ª, em destaque, com uma câmera de celular 3D dourada e um coração). A MESMA personagem da imagem de referência (mulher brasileira, pele morena clara, cabelo castanho em rabo de cavalo) na praia ao pôr do sol, de biquíni terracota com canga creme na cintura, uma pose por célula, corpo inteiro:
+1) De lado a 45 graus, peso na perna de trás, joelho da frente levemente dobrado, quadril para trás.
+2) Em pé, apoiada só na PONTA do pé da frente, calcanhar levantado, perna alongada.
+3) Em pé com um joelho cruzado na frente do outro, tronco girado para a câmera.
+4) Sentada na canga, de lado, apoiada em um quadril, as duas pernas dobradas para o mesmo lado, uma mão apoiada atrás.
+5) DE COSTAS, pés afastados, peso em uma perna, olhando por cima do ombro, com uma pessoa fotografando ao fundo na altura do quadril.
+Em cada célula um pequeno círculo terracota com o número da pose (1 a 5), único texto permitido. Fundo de cada célula: pôr do sol de praia desfocado em degradê pêssego/dourado.
+```
+
+## Bônus 2 — Bumbum na Rua: os 3 gatilhos (`rua-prancha`, 3 colunas, 3:2)
+```
+[BLOCO BASE DAS PRANCHAS] +
+Prancha em 3 colunas, uma por gatilho, a MESMA personagem da referência com roupa casual (calça jeans clara, tênis branco, camiseta azul-marinho), expressão tranquila, ninguém ao redor percebendo nada:
+1) ESCADA: subindo uma escada de rua, o pé INTEIRO apoiado no degrau (calcanhar incluso), sacola de compras na mão; pequenas faíscas douradas no bumbum e uma seta terracota apontando para o calcanhar.
+2) FILA: em pé na fila de um mercado, com o carrinho, olhando o celular; um brilho dourado suave e discreto no bumbum e um relógio 3D marcando 5 segundos.
+3) PIA: na cozinha, lavando louça, uma perna levemente estendida para trás com o joelho esticado, tronco reto; brilho dourado no bumbum e um relógio marcando 3 segundos.
+Em cada célula o número (1, 2, 3) em círculo terracota, único texto permitido. Fundos: escada de rua ensolarada, corredor de mercado desfocado, cozinha clara.
+```
+
+## Bônus 3 — Biquíni Certo: o que levanta × o que achata (`certo-prancha`, 3:2)
+```
+[BLOCO BASE DAS PRANCHAS] +
+Sem pessoa: peças de biquíni 3D em vista de cima (flat lay) sobre areia clara com sombra suave, dividida em duas metades.
+Metade ESQUERDA (fundo creme, selo redondo vermelho-queimado com um X): o que ACHATA — calcinha preta lisa, bem baixa e esticada; sunquíni reto; hot pant reta na lateral; tecido liso e escuro.
+Metade DIREITA (fundo areia dourada, selo redondo verde com um check): o que LEVANTA — calcinha de cintura alta com FRANZIDO atrás em terracota; corte cavado asa-delta (high-leg) em creme; laterais finas de amarrar em azul-marinho; calcinha com babado/laço atrás e estampa grande de cor viva; um tecido canelado e um de crochê ao lado. No centro da divisão, uma fita métrica 3D dourada. Detalhes: uma concha, um óculos de sol e uma folha de palmeira.
+Único texto permitido: nenhum (use só os ícones de X e check).
+```
+
+Observações: as pranchas são para dentro do app (telas dos bônus); as capas 1:1 dos bônus continuam as de cima. Quando você mandar os arquivos, eu recorto cada célula, otimizo em webp e coloco nas telas.

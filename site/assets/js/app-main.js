@@ -201,9 +201,11 @@ const VIEWS = {
     track('app_bonus_view', { bonus: key });
     const body = b.table
       ? `<div class="btable">${b.table.map(r => `<div class="brow ${A.formato && LABELS.formato[A.formato] && r.f.toLowerCase().includes(LABELS.formato[A.formato].replace(/"/g, '').split(' ')[0]) ? 'mine' : ''}"><h4>${r.f}</h4><p>✅ ${r.yes}</p><p>❌ ${r.no}</p></div>`).join('')}</div>`
-      : b.items.map((it, i) => `<div class="card step"><h3>${it.t}</h3><p>${it.how}</p><p class="err">${it.err}</p>${ck('eb_bonus', `${key}-${i}`, key === 'rua' ? 'Fiz hoje' : 'Treinei')}</div>`).join('');
-    return `<a class="back" href="#protocolos">← Protocolos</a><h2>${b.title}</h2><p class="lead">${b.hook}</p>${body}
-      <div class="tip">💡 ${b.tip}</div>`;
+      : b.items.map((it, i) => `<div class="card step">${it.img ? `<img class="bimg" src="/assets/img/bonus/${it.img}.webp" alt="${esc(it.t)}" loading="lazy" width="520" height="520">` : ''}<h3>${it.t}</h3><p>${it.how}</p><p class="err">${it.err}</p>${ck('eb_bonus', `${key}-${i}`, key === 'rua' ? 'Fiz hoje' : 'Treinei')}</div>`).join('');
+    const hero = b.hero ? `<img class="bhero" src="/assets/img/bonus/${b.hero}.webp" alt="${esc(b.title)}: o que achata e o que levanta" width="900" height="478">` : '';
+    const tipImg = b.tipImg ? `<img class="btip-img" src="/assets/img/bonus/${b.tipImg}.webp" alt="" width="72" height="72">` : '';
+    return `<a class="back" href="#protocolos">← Protocolos</a><h2>${b.title}</h2><p class="lead">${b.hook}</p>${hero}${body}
+      <div class="tip">${tipImg}<span>💡 ${b.tip}</span></div>`;
   },
 
 
