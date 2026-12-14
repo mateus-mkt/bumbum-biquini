@@ -76,6 +76,8 @@ async function newPage(opts = ctxOpts) {
         const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[email];
         return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
       }
+      const oN8n = u.searchParams.get('o');
+      if (!u.pathname.endsWith('/eb-pix-info') && !['oferta', 'downsell'].includes(oN8n)) return j({ ok: false, reason: 'oferta_invalida' });   // como o n8n real: só 'oferta' e 'downsell'
       if (u.pathname.endsWith('/eb-pix-criar')) return j(em === 'pixfalha@teste.com' ? { ok: false, reason: 'cakto' } : { ok: true, qr: '00020126580014BR.GOV.BCB.PIX0136aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee5204000053039865406' + (u.searchParams.get('o') === 'downsell' ? '33.50' : '67.00') + '5802BR5909EFEITOBIQ6009SAO PAULO62070503***6304ABCD', expira: new Date(Date.now() + 1800000).toISOString(), valor: u.searchParams.get('o') === 'downsell' ? 33.5 : 67, oferta: u.searchParams.get('o'), desde: new Date(Date.now() - 120000).toISOString() });
       if (globalThis.__soDownsellPaga && u.searchParams.get('o') !== 'downsell') return j({ ok: true, pago: false });
       globalThis.__pixPolls = (globalThis.__pixPolls || 0) + 1;

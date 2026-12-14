@@ -105,7 +105,14 @@ export async function run({ list, actions, bar, nome }) {
     if (!j.ok) {
       track('pix_chat_falha', { kind });
       await c.say('Não consegui gerar o Pix por aqui agora 😔 Sem problema: vou abrir o checkout seguro pra você terminar por lá.', { wait: 900 });
-      irCheckout(); return;
+      irCheckout();
+      /* se o checkout não abrir (bloqueio, volta pelo cache), o botão não pode ficar preso em "Gerando o seu Pix…" */
+      setTimeout(() => {
+        const abrir = document.createElement('button'); abrir.className = 'opt primary'; abrir.textContent = `Abrir o checkout (${brl(value)})`;
+        abrir.onclick = () => irCheckout();
+        c.setActions([abrir, ghost]);
+      }, 4000);
+      return;
     }
     track('pix_chat_gerado', { kind, value });
     await c.say('', { card: true, wait: 700, html: `<div class="pix-card"><small>PIX · ${esc(brl(j.valor || value))}</small><div class="pix-qr">${qrSvg(j.qr)}</div><p class="pix-how">Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código. Ou leia o QR Code com outro celular.</p><p class="pix-status" aria-live="polite">⏳ Aguardando o pagamento…</p></div>` });

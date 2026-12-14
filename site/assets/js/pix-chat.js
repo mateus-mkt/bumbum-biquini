@@ -42,10 +42,12 @@ export async function metodoDoFront({ email, vid } = {}) {
 }
 
 /* Cria a cobrança Pix. kind: 'oferta' | 'downsell'. → { ok:true, qr, expira, valor, desde } | { ok:false } */
+/* O chat chama a 1ª oferta de 'upsell'; o n8n só conhece 'oferta' e 'downsell' (senão responde oferta_invalida). */
+const ofertaDoN8n = kind => (kind === 'downsell' ? 'downsell' : 'oferta');
 export async function pixCriar(email, kind) {
   const u = CONFIG.n8n.pixCriar;
   if (!u || !email) return { ok: false };
-  const j = await getJSON(`${u}?${qs({ e: email, o: kind, sck: visitorId(), ...carryParams() })}`, 25000);
+  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), sck: visitorId(), ...carryParams() })}`, 25000);
   return j && j.ok === true && typeof j.qr === 'string' && j.qr.length > 20 ? j : { ok: false };
 }
 
@@ -53,7 +55,7 @@ export async function pixCriar(email, kind) {
 export async function pixPago(email, kind, desde) {
   const u = CONFIG.n8n.pixStatus;
   if (!u) return false;
-  const j = await getJSON(`${u}?${qs({ e: email, o: kind, d: desde })}`, 6000);
+  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), d: desde })}`, 6000);
   return !!(j && j.ok === true && j.pago === true);
 }
 
