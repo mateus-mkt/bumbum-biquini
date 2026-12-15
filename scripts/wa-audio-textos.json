@@ -1,0 +1,9 @@
+{
+  "falar":     {"voz": "coral", "estilo": "bia", "texto": "Oi, aqui é a Bia, do Efeito Biquíni. Eu vi que você fez o teste e deixou o seu ritual separado. Eu só queria entender o que te travou. Escolhe aqui embaixo que eu te respondo agora."},
+  "preco":     {"voz": "coral", "estilo": "bia", "texto": "É a dúvida mais comum, e eu entendo. Divide o valor por vinte e um dias e dá menos que um café por dia. E se você não sentir o bumbum acordar, devolvemos tudo em sete dias. Seu link já está aqui embaixo."},
+  "funciona":  {"voz": "coral", "estilo": "bia", "texto": "Funciona porque não é exercício de academia. O seu bumbum dormiu de tanto você ficar sentada. O ritual acorda esse músculo, na cama, antes de levantar. Por isso funciona até pra quem já agachou muito e só viu a coxa crescer."},
+  "confiavel": {"voz": "coral", "estilo": "bia", "texto": "O pagamento é pela Cakto, que é uma plataforma de pagamento grande. O acesso chega na hora no seu e-mail. E você tem sete dias de garantia. Não gostou, pede o dinheiro de volta, sem pergunta nenhuma."},
+  "tempo":     {"voz": "coral", "estilo": "bia", "texto": "São sete minutos. Na cama, antes de levantar. Sem roupa de academia, sem sair de casa. Se dá tempo de escovar os dentes, dá tempo do ritual."},
+  "pagamento": {"voz": "coral", "estilo": "bia", "texto": "Se o Pix ou o cartão deu problema, não se preocupa, acontece muito. O link que eu mandei já leva seus dados preenchidos. O Pix leva um minuto."},
+  "sob":       {"voz": "nova",  "estilo": "ritual", "texto": "Eu sei que você disse não pro Sob Medida hoje. Ele ajusta o ritual ao seu corpo e te dá três escudos extras, pra um dia perdido não zerar a sua sequência. Eu segurei o valor de trinta e três reais e cinquenta centavos até a meia-noite. O link está aqui embaixo."}
+}
