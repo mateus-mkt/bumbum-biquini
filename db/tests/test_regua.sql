@@ -97,6 +97,10 @@ select eb.regua_tick(pg_temp.at('23 hours 5 min'));
 select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('ana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'abandono: 1ª mensagem às 9:00');
 select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).payload::text like '%Seu ritual ficou separado%', 'abandono: contexto certo');
 
+-- os testes 5-8 conferem o texto das respostas: sem áudio (o grupo 19 testa com áudio)
+create temp table cfg_audio as select chave, valor from eb.config where chave like 'wa\_audio\_%';
+update eb.config set valor = '' where chave like 'wa\_audio\_%';
+
 -- ---------- 5) Paula toca "Pode falar": respostas automáticas e conversa aberta ----------
 create temp table ent as select eb.wa_entrada(jsonb_build_object('telefone', '552187650002', 'wamid', 'wamid.in.1', 'tipo', 'button',
   'payload', 'falar:' || (pg_temp.env('paula@exemplo.com', 'p2_quebra')).id, 'texto', 'Pode falar', 'origem', 'meta')) r;
@@ -271,6 +275,10 @@ select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006',
 update eb.config set valor = '5511987650006' where chave = 'telefones_teste';
 select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19c', 'tipo', 'interactive', 'payload', 'preco:0', 'texto', 'Preço')))->>'repassar' = 'true', 'telefone de teste: repassa');
 select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19d', 'tipo', 'interactive', 'payload', 'tempo:0', 'texto', 'Sem tempo')))->'acoes') = 1, 'telefone de teste: resposta automática continua');
+-- com áudio configurado, a resposta abre com a nota de voz e depois vem o texto/lista
+update eb.config set valor = 'https://escoladobumbum.com.br/assets/audio/wa/' || substr(chave, 10) || '.ogg' where chave like 'wa\_audio\_%';
+select pg_temp.ok(eb.cfg('wa_audio_falar') like 'https://%.ogg', 'áudio da Bia configurado (ogg)');
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' from (select eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19e', 'tipo', 'interactive', 'payload', 'falar:1', 'texto', 'Pode falar')) r) x) = 'audio', 'com áudio: a resposta abre com a nota de voz');
 -- painel: a régua aparece com os números do teste (testes = true inclui is_test)
 select pg_temp.ok(jsonb_array_length(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') > 0, 'dash: régua × passo com dados');
 select pg_temp.ok(exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') e where e->>'regua' = 'pix' and (e->>'agendadas')::int > 0), 'dash: Pix com envios agendados');
