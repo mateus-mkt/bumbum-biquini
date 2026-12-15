@@ -117,3 +117,17 @@ details.faq p { color: var(--ink-2); }
 /* logo (ícone + nome) */
 .logo { display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 17px var(--font-h); color: var(--navy); letter-spacing: -.01em; }
 .logo img { width: auto; height: 40px; flex: none; }
+
+/* ---------- captura de contato (A/B: fim do quiz × janela do comprar) ---------- */
+.inp { width: 100%; font: 600 18px var(--font-b); padding: 16px; border-radius: 14px; border: 2px solid var(--line); margin-bottom: 12px; background: #fff; color: var(--ink); }
+.inp:focus { outline: 0; border-color: var(--terra); }
+.inp.bad { border-color: var(--red); }
+.cap-err { min-height: 1.2em; margin: -4px 0 8px; color: var(--red); font-weight: 700; font-size: 14px; text-align: left; }
+.cap-card { position: relative; background: var(--paper); border-radius: 22px; padding: 26px 20px 18px; box-shadow: var(--shadow); max-height: 94vh; overflow-y: auto; }
+.cap-card h2 { font: 900 22px/1.2 var(--font-h); color: var(--navy); margin: 0 18px 6px; }
+.cap-sub { color: var(--ink-2); font-size: 15px; margin: 0 0 14px; }
+.cap-l { display: block; text-align: left; font-weight: 700; font-size: 14px; color: var(--ink-2); }
+.cap-l .inp { margin-top: 6px; font-size: 17px; padding: 14px; }
+.cap-x { position: absolute; top: 6px; right: 10px; border: 0; background: none; font-size: 28px; line-height: 1; color: var(--muted); cursor: pointer; }
+.cap-safe { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.cap-card .btn { width: 100%; }

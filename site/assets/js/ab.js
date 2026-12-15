@@ -15,6 +15,24 @@ export function getArm() {
   return a;
 }
 
+/* Braço da captura de contato (sticky por visitante): 'quiz' = WhatsApp no fim do quiz | 'compra' = janela ao clicar em comprar.
+   ?cap=quiz|compra força (QA). Ver captura.js. */
+export function getCaptura() {
+  const arms = CONFIG.captura?.arms || {};
+  const keys = Object.keys(arms);
+  if (!keys.length) return 'nenhum';
+  const q = new URLSearchParams(location.search).get('cap');
+  if (q && keys.includes(q)) { store.set('eb_cap', q); return q; }
+  let a = store.get('eb_cap');
+  if (a && keys.includes(a) && arms[a] > 0) return a;
+  const total = keys.reduce((s, k) => s + arms[k], 0);
+  if (!total) return 'nenhum';
+  let r = Math.random() * total;
+  a = keys.find(k => (r -= arms[k]) < 0) || keys[0];
+  store.set('eb_cap', a);
+  return a;
+}
+
 /* ?a=praia  ou  utm_content contendo a chave (ex.: "g2_praia_corpoA") */
 export function getAngle() {
   const q = new URLSearchParams(location.search);

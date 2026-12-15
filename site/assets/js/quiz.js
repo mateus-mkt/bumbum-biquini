@@ -7,9 +7,9 @@ import { initTracking, track } from './track.js';
 import { getAngle } from './ab.js';
 import { armBackRedirect, disarmBackRedirect } from './backredirect.js';
 import { mountPlayer } from './player.js';
-import { decorate, visitorId } from './attribution.js';
-import { postJSON } from './outbox.js';
+import { decorate } from './attribution.js';
 import { $, applyFlags } from './ui.js';
+import { mascara, foneOk, fone55, digitos, salvarContato, enviarLead } from './captura.js';
 
 const FAST = new URLSearchParams(location.search).has('fast');
 const KEY = 'eb_quiz';
@@ -172,19 +172,36 @@ const RENDER = {
     $('#cont').onclick = next;
   },
 
+  /* braço 'quiz' do A/B de captura: nome (se ainda não deu) + WhatsApp, obrigatórios. Validação básica: só dígitos, 10–11 com DDD. */
   whatsapp() {
-    root.innerHTML = `<div class="info"><div class="info-ico">📲</div><h2>Pra onde eu mando o seu ritual, {nome}?</h2><p>Digite seu WhatsApp com DDD. Seu resultado também fica salvo lá.</p></div>
-      <input id="wa" class="inp" inputmode="tel" placeholder="(11) 91234-5678" maxlength="16"><button class="btn" id="cont" disabled>Ver meu resultado</button>`.replace(/\{nome\}/g, esc(nm()));
-    const i = $('#wa'), c = $('#cont');
-    i.oninput = () => { let d = i.value.replace(/\D/g, '').slice(0, 11); i.value = d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}${d.length > 7 ? '-' + d.slice(7) : ''}` : d; c.disabled = d.length < 10; };
-    c.onclick = async () => {
-      const phone = '55' + i.value.replace(/\D/g, '');
+    const pedeNome = !S.nome;
+    root.innerHTML = `<div class="info"><div class="info-ico">📲</div><h2>Seu resultado está pronto, {nome}. Pra onde eu mando?</h2><p>Digite seu WhatsApp com DDD. Te aviso por lá se precisar.</p></div>
+      ${pedeNome ? '<input id="wa-nome" class="inp" autocomplete="given-name" placeholder="Seu primeiro nome" maxlength="40">' : ''}
+      <input id="wa" class="inp" inputmode="tel" autocomplete="tel-national" placeholder="(11) 91234-5678" maxlength="22">
+      <p class="cap-err" id="wa-err" aria-live="polite"></p>
+      <button class="btn" id="cont">Ver meu resultado</button>`.replace(/\{nome\}/g, esc(pedeNome ? 'linda' : nm()));
+    const i = $('#wa'), c = $('#cont'), err = $('#wa-err'), n = $('#wa-nome');
+    mascara(i);
+    track('capture_view', { where: 'quiz', pede_nome: pedeNome });
+    (n || i).focus();
+    c.onclick = () => {
+      if (root.dataset.locked) return;
+      if (n && !n.value.trim()) { err.textContent = 'Coloca o seu primeiro nome.'; n.classList.add('bad'); track('capture_invalid', { where: 'quiz', campos: ['nome'] }); return; }
+      if (!foneOk(i.value)) {
+        err.textContent = 'Confere o número: DDD + número, só os dígitos.'; i.classList.add('bad');
+        track('capture_invalid', { where: 'quiz', campos: ['whatsapp'], digitos: digitos(i.value).length });
+        return;
+      }
+      root.dataset.locked = 1;
+      if (n) { S.nome = n.value.trim().slice(0, 40); }
+      const phone = fone55(i.value);
       S.whatsapp = phone; save();
-      const ph = await sha256(phone);
-      track('lead', { user_data: { ph: [ph] }, source: 'quiz_whatsapp' });
-      postJSON(CONFIG.n8n.lead, { phone, nome: S.nome, respostas: S.r, visitor_id: visitorId() });
+      salvarContato({ nome: S.nome, phone });
+      enviarLead({ nome: S.nome, phone, source: 'quiz', respostas: S.r });
+      track('capture_submit', { where: 'quiz' });
       next();
     };
+    i.onkeydown = e => { if (e.key === 'Enter') c.click(); };
   },
 
   loading() {
@@ -228,11 +245,6 @@ function onBackQuiz() {
   document.body.appendChild(m);
   track('quiz_abandon_intercept', { step: idx });
   $('#stay').onclick = () => { m.remove(); track('quiz_abandon_recovered', { step: idx }); };
-}
-
-async function sha256(s) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
 /* boot */

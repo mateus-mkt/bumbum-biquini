@@ -179,5 +179,18 @@ select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-luana-1',
 select pg_temp.ok(eb.brindes('luana@exemplo.com') = '{cha}', 'Shot de presente liberado');
 select pg_temp.ok(eb.brindes('paula@exemplo.com') = '{}', 'sem brinde p/ quem não recebeu a oferta');
 
+-- ---------- 15) braço "compra": janela do site + abandono da Cakto 10 min depois = 1 régua só ----------
+update eb.config set valor = 'dry_run' where chave = 'wa_modo';
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'compra', 'phone', '11987650006', 'nome', 'Carla', 'email', 'carla@exemplo.com'));
+update eb.forms set recebido_em = pg_temp.at('4 days 1 hour') where nome = 'Carla';
+select eb.regua_tick(pg_temp.at('4 days 1 hour 20 min'));
+select pg_temp.cakto('checkout_abandonment', jsonb_build_object('offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'customerName', 'Carla', 'customerEmail', 'carla@exemplo.com', 'customerCellphone', '11987650006', 'createdAt', pg_temp.iso('4 days 1 hour 25 min')));
+select eb.regua_tick(pg_temp.at('4 days 1 hour 50 min'));
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'carla@exemplo.com' and w.passo = 'p1_quebra') = 1,
+  'janela do site + abandono da Cakto: 1 quebra-padrão só');
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'carla@exemplo.com' and w.status = 'dry_run') = 1,
+  'braço compra: o 1º contato saiu');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

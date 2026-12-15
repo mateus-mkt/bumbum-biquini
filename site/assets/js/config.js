@@ -152,7 +152,7 @@ export const CONFIG = {
     postback: '',   // webhook que a PLATAFORMA chama (venda, pix, recusa, abandono) — usado só no checkout mock p/ simular
     whatsapp: 'https://n8n.automato.pro/webhook/eb-form',   // webhook opt-in "receber meu ritual no WhatsApp"
     acesso:   'https://n8n.automato.pro/webhook/eb-acesso',   // GET ?e=EMAIL (login) ou ?t=TOKEN (link antigo) → {ok, products[], startedAt, nome, email}. Vazio = mock local. PENDENTE #36
-    progresso:'',   // PENDENTE: GET ?e=EMAIL → {days:{'ritual:3':iso}} · POST {e, programa, dia, done}. Vazio = só localStorage (docs/n8n-contratos.md)
+    progresso:'https://n8n.automato.pro/webhook/eb-progresso',   // GET ?e=EMAIL → {days:{'ritual:3':iso}} · POST {e, programa, dia, done}: progresso no servidor (banco eb; a régua da compradora usa)
     recuperar:'https://n8n.automato.pro/webhook/eb-recuperar',   // GET ?e=EMAIL → manda o link do app por e-mail se houver compra (resposta sempre {ok:true}). Vazio = só instruções
     pixInfo:  'https://n8n.automato.pro/webhook/eb-pix-info',     // GET ?e=EMAIL → {ok, metodo, ja_tem, recente}: como o front foi pago (webhook da Cakto). Vazio = sem Pix na tela (só 1-clique/checkout)
     pixCriar: 'https://n8n.automato.pro/webhook/eb-pix-criar',    // GET ?e=&o=oferta|downsell&sck=&utm_* → {ok, qr, expira, valor, desde}: cria o Pix na Cakto (API) p/ mostrar o QR no chat
@@ -166,8 +166,15 @@ export const CONFIG = {
 
   /* ---------- Quiz ---------- */
   quiz: {
-    captureWhatsapp: false,   // Teste D: pede WhatsApp antes do resultado
     nameFallback: 'Linda',
+  },
+
+  /* ---------- Captura de contato p/ a recuperação (A/B sticky por visitante; decisão 15/12) ----------
+     quiz   = nome + WhatsApp obrigatórios no fim do quiz, antes do resultado
+     compra = nome + WhatsApp + e-mail numa janela ao clicar em comprar
+     Peso 0 tira o braço (?cap=quiz|compra ainda força p/ QA). Métrica: receita por visitante em 7 dias (/dash). */
+  captura: {
+    arms: { quiz: 50, compra: 50 },
   },
 };
 

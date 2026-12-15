@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { decorate, visitorId, getAttribution } from './attribution.js';
 import { getArm, price } from './ab.js';
 import { track, isDebug } from './track.js';
+import { contato, precisaCapturar, abrirCaptura, digitos } from './captura.js';
 
 export function platform() {
   const q = new URLSearchParams(location.search).get('ck');
@@ -48,13 +49,25 @@ export function buildCheckoutUrl(product, { coupon = '', source = '', offer = ''
     extra.sck = vid;
     delete extra.vid;
   }
-  if (email && pf === 'cakto') extra.email = email;   // pré-preenche o e-mail no checkout (vem de ?email= do chat)
+  if (pf === 'cakto') {
+    // pré-preenche o checkout com o que ela já deu (captura do quiz/janela, chat): ninguém digita 2 vezes (Cakto, central art. 61)
+    const c = contato();
+    if (c.nome) extra.name = c.nome;
+    if (email || c.email) extra.email = email || c.email;
+    if (c.phone) extra.phone = digitos(c.phone);
+  }
   if (couponFor(product, coupon)) extra[CONFIG.checkout.couponParam[pf]] = coupon;
   return decorate(base, extra);
 }
 
 /* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega (se houver checkout) */
 export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click', offer = '', email = '', value = null } = {}) {
+  // braço 'compra' do A/B de captura: pede nome + WhatsApp + e-mail antes de abrir a Cakto (uma vez por aparelho)
+  if (platform() === 'cakto' && precisaCapturar(product)) {
+    track('capture_gate', { product, source, coupon });
+    abrirCaptura({ source }).then(() => goCheckout(product, { coupon, source, eventName, offer, email, value }), () => {});
+    return '';
+  }
   const url = buildCheckoutUrl(product, { coupon, source, offer, email });
   const evt = track(eventName, { product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);

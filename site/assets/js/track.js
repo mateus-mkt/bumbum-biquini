@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { push, outbox } from './outbox.js';
 import { captureAttribution, getAttribution, visitorId, sessionId, uuid, decorateInternalLinks } from './attribution.js';
-import { getArm, getAngle } from './ab.js';
+import { getArm, getAngle, getCaptura } from './ab.js';
 import metaPixel from './adapters/meta-pixel.js';
 import capi from './adapters/capi-n8n.js';
 import gtm from './adapters/gtm.js';
@@ -25,7 +25,7 @@ let ready = false;
 export function context() {
   return {
     visitor_id: visitorId(), session_id: sessionId(),
-    arm: getArm(), angle: getAngle(), page: PAGE,
+    arm: getArm(), angle: getAngle(), captura: getCaptura(), page: PAGE,
     funnel_id: CONFIG.funnel.id, funnel_version: CONFIG.funnel.version,
   };
 }

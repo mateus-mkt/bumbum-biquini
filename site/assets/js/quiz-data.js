@@ -6,6 +6,8 @@
    ============================================================ */
 import { dores } from './dor.js';
 import { CONFIG } from './config.js';
+import { getCaptura } from './ab.js';
+import { contato } from './captura.js';
 import { provasStrip, provasDe } from './provas.js';
 
 const brl = v => (v == null ? 'R$ ??' : 'R$' + v);
@@ -124,8 +126,8 @@ export const SCREENS = [
   { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Pra liberar o seu ritual, preciso saber:', lock: '✅🔓 Seu ritual está pronto e prestes a ser liberado!',
     options: [['amanha', '😍', 'Topo! Começo amanhã cedo'], ['hoje', '🤩', 'Topo, quero começar hoje'], ['duvida', '🙂', 'Topo, mas ainda tenho dúvidas']] },
 
-  /* ---------- Teste D: captura WhatsApp ---------- */
-  { id: 'whatsapp', type: 'whatsapp', cond: () => CONFIG.quiz.captureWhatsapp },
+  /* ---------- Captura (braço 'quiz' do A/B): nome + WhatsApp obrigatórios antes do resultado ---------- */
+  { id: 'whatsapp', type: 'whatsapp', cond: () => getCaptura() === 'quiz' && !contato().phone },
 
   /* ---------- 12. MONTANDO O RITUAL ---------- */
   { id: 'loading', type: 'loading' },

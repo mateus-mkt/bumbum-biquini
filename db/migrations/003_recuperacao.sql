@@ -615,7 +615,12 @@ begin
              eb.is_test_email(f.email), null, null, null, null
       from eb.forms f where f.tipo = 'lead' and f.recebido_em > p_agora - interval '4 days'
     ),
-    a1 as (select distinct on (contact_id) * from a where contact_id is not null order by contact_id, t0 desc),
+    a0 as (select distinct on (contact_id) * from a where contact_id is not null order by contact_id, t0 desc),
+    -- mesma régua repetida em 24 h (2º Pix, abandono da Cakto depois da janela do site) continua a instância anterior:
+    -- ref/t0 do 1º gatilho, dados (pedido, Pix, status) do mais novo
+    a1 as (select a0.contact_id, a0.telefone, a0.email, a0.nome, a0.visitor_id, a0.regua, f.ref, f.t0, a0.is_test, a0.pedido, a0.produto, a0.pix_code, a0.status
+           from a0 cross join lateral (select a.ref, a.t0 from a where a.contact_id = a0.contact_id and a.regua = a0.regua
+                                         and a.t0 > a0.t0 - interval '24 hours' order by a.t0 limit 1) f),
     b as (   -- B: compradora (front pago, sem reembolso)
       select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'compra' regua, o.order_id ref, coalesce(o.pago_em, o.criado_em) t0,
              o.is_test, o.order_id pedido, coalesce(o.produto_nome, 'Efeito Biquíni') produto, null::text pix_code, o.status

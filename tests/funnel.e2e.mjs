@@ -4,7 +4,9 @@
    Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.
    Cenário 2 (?ck=mock): oferta → checkout simulado → chat de upsell (R$ 67, recusa) → downsell R$ 33,50 (aceita) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
-   Cenário 5: app — login por e-mail, boas-vindas, 5 abas, catálogo/combo, ritual guiado (?speed), comemoração, produtos liberados. */
+   Cenário 5: app — login por e-mail, boas-vindas, 5 abas, catálogo/combo, ritual guiado (?speed), comemoração, produtos liberados.
+   Cenário 13: captura A/B (quiz × compra) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
+   Os outros cenários rodam no braço 'quiz' da captura (fixado no aparelho), salvo quando dizem outro. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -41,8 +43,11 @@ const browser = await chromium.launch();
 const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
 delete ctxOpts.defaultBrowserType;
 
-async function newPage(opts = ctxOpts) {
+async function newPage(opts = ctxOpts, { captura = 'quiz' } = {}) {
   const ctx = await browser.newContext(opts);
+  // sendBeacon não passa pelo ctx.route: desliga p/ o postJSON cair no fetch (interceptado) e nada de teste vazar pro n8n real
+  await ctx.addInitScript(() => { try { Object.defineProperty(navigator, 'sendBeacon', { value: () => false }); } catch (e) { /* ok */ } });
+  if (captura) await ctx.addInitScript(c => { if (!localStorage.getItem('eb_cap')) localStorage.setItem('eb_cap', JSON.stringify(c)); }, captura);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
   await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
   await ctx.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout cakto (stub)</h1>' }));
@@ -92,6 +97,89 @@ async function newPage(opts = ctxOpts) {
   p.on('pageerror', e => p.errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) p.errors.push(m.text()); });
   return p;
+}
+
+/* ---------------- Cenário 13: captura A/B ---------------- */
+async function scenarioCaptura() {
+  console.log('\n— Cenário 13: captura de contato A/B (fim do quiz × janela do comprar)');
+  // braço quiz: tela obrigatória antes do resultado, validação básica
+  const a = await newPage(ctxOpts, { captura: 'quiz' });
+  await a.goto(`${BASE}/?${UTM}&fast=1&idle=600000&ck=cakto`);
+  await a.click('#start');
+  for (let g = 0; g < 70 && !(await a.$('#wa')); g++) {
+    await a.waitForTimeout(120);
+    if (await a.$('#nm')) { await a.fill('#nm', 'Joana'); await a.click('#cont'); continue; }
+    if (await a.$('#pl')) { await a.click('#cont'); continue; }
+    if (await a.$('.opt.multi')) { await a.click('.opt.multi >> nth=0'); await a.click('#cont'); continue; }
+    if (await a.$('.opt')) { await a.click('.opt >> nth=0'); await a.waitForTimeout(250); continue; }
+    if (await a.$('.load')) break;
+    if (await a.$('#cont')) { await a.click('#cont'); continue; }
+  }
+  ok(!!(await a.$('#wa')), 'braço quiz: tela do WhatsApp aparece antes do resultado');
+  await shot(a, '13-captura-quiz');
+  await a.fill('#wa', '1191234');
+  await a.click('#cont');
+  ok((await a.textContent('#wa-err')).includes('Confere o número'), 'número curto: aviso e não avança');
+  ok(!!(await a.$('#wa')), 'número curto: continua na tela');
+  await a.fill('#wa', '55 (11) 91234-5678');
+  await a.click('#cont');
+  await a.waitForURL(/\/oferta\//, { timeout: 20000 });
+  ok(true, 'número válido (com 55 na frente): segue pro resultado');
+  await a.waitForLoadState('load');
+  const ca = await a.evaluate(() => JSON.parse(localStorage.getItem('eb_contato') || '{}'));
+  ok(ca.phone === '5511912345678' && ca.nome === 'Joana', 'contato salvo no aparelho (55 + DDD + número) ' + JSON.stringify(ca));
+  const evA = await events(a);
+  ok(evA.some(e => e.name === 'capture_invalid') && evA.some(e => e.name === 'capture_submit'), 'eventos capture_invalid e capture_submit');
+  ok(evA.every(e => e.captura === 'quiz'), 'todo evento leva o braço da captura');
+  ok(a.ext.some(x => x.path.endsWith('/eb-form') && /"source":"quiz"/.test(x.body) && /5511912345678/.test(x.body)), 'lead (source quiz) enviado ao n8n');
+  // checkout do braço quiz: sem janela, com nome e telefone pré-preenchidos
+  await a.goto(`${BASE}/oferta/?reveal=1&ck=cakto&idle=600000`);
+  await a.waitForSelector('.price .cta');
+  await a.evaluate(() => document.querySelector('.price').scrollIntoView());
+  await a.waitForTimeout(400);
+  const [reqA] = await Promise.all([a.waitForRequest(/pay\.cakto\.com\.br/, { timeout: 8000 }).catch(() => null), a.click('.price .cta')]);
+  ok(!!reqA, 'braço quiz: comprar vai direto pra Cakto (sem janela)');
+  const ua = reqA && new URL(reqA.url());
+  ok(ua && ua.searchParams.get('name') === 'Joana' && ua.searchParams.get('phone') === '11912345678', 'Cakto pré-preenchida (name, phone sem 55)');
+  await a.waitForLoadState('load');
+  ok(a.errors.length === 0, 'sem erro de JS no braço quiz' + (a.errors.length ? ': ' + a.errors.join(' | ') : ''));
+  await a.context().close();
+
+  // braço compra: quiz sem a tela; janela no comprar
+  const b = await newPage(ctxOpts, { captura: 'compra' });
+  await b.goto(`${BASE}/oferta/?${UTM}&reveal=1&ck=cakto&idle=600000`);
+  await b.waitForSelector('.price .cta');
+  await b.evaluate(() => document.querySelector('.price').scrollIntoView());
+  await b.waitForTimeout(400);
+  await b.click('.price .cta');
+  await b.waitForSelector('.cap-modal', { timeout: 5000 }).catch(() => {});
+  ok(!!(await b.$('.cap-modal')), 'braço compra: comprar abre a janela');
+  await shot(b, '13-captura-compra');
+  await b.fill('#cap-nome', 'Ana Paula');
+  await b.fill('#cap-tel', '11 9123');
+  await b.fill('#cap-email', 'ana@exemplo');
+  await b.click('#cap-ok');
+  ok((await b.textContent('#cap-err')).includes('Confere o número'), 'janela: número curto barrado');
+  ok(!(await events(b)).some(e => e.name === 'cta_click'), 'InitiateCheckout só depois de preencher');
+  await b.fill('#cap-tel', '(21) 99876-5432');
+  await b.click('#cap-ok');
+  ok((await b.textContent('#cap-err')).includes('e-mail'), 'janela: e-mail inválido barrado');
+  await b.fill('#cap-email', 'ana@exemplo.com');
+  const [reqB] = await Promise.all([b.waitForRequest(/pay\.cakto\.com\.br/, { timeout: 8000 }).catch(() => null), b.click('#cap-ok')]);
+  const ub = reqB && new URL(reqB.url());
+  ok(ub && ub.searchParams.get('name') === 'Ana Paula' && ub.searchParams.get('email') === 'ana@exemplo.com' && ub.searchParams.get('phone') === '21998765432',
+    'Cakto abre com nome, e-mail e telefone');
+  ok(ub && ub.searchParams.get('sck') && ub.searchParams.get('utm_campaign') === 'testeA', 'sck e UTMs mantidos');
+  ok(b.ext.some(x => x.path.endsWith('/eb-form') && /"source":"compra"/.test(x.body) && /ana@exemplo.com/.test(x.body)), 'lead (source compra) enviado ao n8n');
+  // 2ª vez: não pede de novo
+  await b.goto(`${BASE}/oferta/?reveal=1&ck=cakto&idle=600000`);
+  await b.waitForSelector('.price .cta');
+  await b.evaluate(() => document.querySelector('.price').scrollIntoView());
+  await b.waitForTimeout(400);
+  const [reqB2] = await Promise.all([b.waitForRequest(/pay\.cakto\.com\.br/, { timeout: 8000 }).catch(() => null), b.click('.price .cta')]);
+  ok(!!reqB2, 'já preencheu: segue direto pra Cakto');
+  ok(b.errors.length === 0, 'sem erro de JS no braço compra' + (b.errors.length ? ': ' + b.errors.join(' | ') : ''));
+  await b.context().close();
 }
 
 /* ---------------- Cenário 1 ---------------- */
@@ -934,6 +1022,7 @@ async function scenarioOfertaBotoes() {
 
 try {
   await scenarioQuiz();
+  await scenarioCaptura();
   await scenarioOfertaBotoes();
   await scenarioCheckout();
   await scenarioDor();
