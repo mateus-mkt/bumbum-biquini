@@ -391,6 +391,7 @@ begin
     p := coalesce(e->'props', '{}'::jsonb) - 'user_data';
     -- braço do A/B de captura (quiz | compra) vem no topo do evento: guarda em props p/ medir receita por visitante (/dash)
     if eb.txt(e->'captura', 10) in ('quiz', 'compra') then p := p || jsonb_build_object('captura', eb.txt(e->'captura', 10)); end if;
+    if p ? 'captura' and coalesce(p->>'captura', '') not in ('quiz', 'compra') then p := p - 'captura'; end if;
 
     insert into eb.events (event_id, visitor_id, session_id, name, ts, page, url, referrer, arm, angle, funnel_version,
                            utm_source, utm_campaign, utm_content, props, ip, ua, is_bot, capi)

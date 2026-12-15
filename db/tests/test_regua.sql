@@ -155,7 +155,9 @@ update eb.wa_envios set wamid = 'wamid.out.1', status = 'enviado' where id = (pg
 select eb.wa_status('{"wamid":"wamid.out.1","status":"read"}');
 select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).status = 'lido', 'status lido');
 select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).id, 'ok', false, 'erro', jsonb_build_object('code', 131026, 'message', 'Message undeliverable')));
-select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = '5511987650004' and motivo = 'sem_whatsapp'), '131026 → suprime o número');
+select pg_temp.ok(not exists (select 1 from eb.wa_supressao where chave = '5511987650004'), '131026 na 1ª vez: não suprime (pode ser passageiro)');
+select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).id, 'ok', false, 'erro', jsonb_build_object('code', 131026, 'message', 'Message undeliverable')));
+select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = '5511987650004' and motivo = 'sem_whatsapp'), '131026 na 2ª vez → suprime o número');
 
 -- ---------- 11) modo teste: só o telefone de teste ----------
 update eb.config set valor = 'teste' where chave = 'wa_modo';
@@ -265,10 +267,15 @@ select pg_temp.ok((select lidos from eb.v_wa_ab where grupo = 'eb_quebra_2' and 
 
 -- ---------- 19) mensagens à mão pelo Chatwoot + painel Recuperação ----------
 -- status de wamid que não é da régua = atendente chamou o número: repassa o status e a resposta dele volta p/ a inbox por 7 dias
+-- status que chega antes do wa_resultado gravar o wamid (envio nosso recente ao mesmo número) NÃO é atendimento humano
+select pg_temp.ok((eb.wa_status(jsonb_build_object('status', 'delivered', 'wamid', 'wamid.AINDA.NAO', 'telefone', '5511987650006'))->>'adiado')::boolean
+  and not exists (select 1 from eb.wa_humano where telefone = '5511987650006'), 'status adiantado (envio recente do mesmo número): não vira humano');
+update eb.wa_envios set criado_em = now() - interval '2 hours' where telefone = '5511987650006';
 create temp table r19 as select eb.wa_status(jsonb_build_object('status', 'delivered', 'wamid', 'wamid.MANUAL.1', 'telefone', '5511987650006')) humano;
 select pg_temp.ok((select (humano->>'repassar')::boolean and not (humano->>'conhecido')::boolean from r19), 'status de wamid desconhecido: repassa ao Chatwoot');
 select pg_temp.ok(exists (select 1 from eb.wa_humano where telefone = '5511987650006' and ate > now() + interval '6 days'), 'número atendido à mão fica 7 dias em wa_humano');
 select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19a', 'tipo', 'text', 'texto', 'obrigada!')))->>'repassar' = 'true', 'resposta de quem o atendente chamou volta ao Chatwoot (lead conhecido)');
+select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19x', 'tipo', 'text', 'texto', 'pode me ajudar com meu acesso?')))->'acoes') = 0, 'número atendido à mão: robô não responde por cima do atendente');
 update eb.wa_humano set ate = now() - interval '1 minute' where telefone = '5511987650006';
 select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b', 'tipo', 'text', 'texto', 'oi de novo')))->>'repassar' = 'false', 'depois dos 7 dias volta ao normal (lead não vai pro Chatwoot)');
 -- telefone de teste: sempre repassa (e as respostas automáticas continuam)
@@ -286,6 +293,42 @@ select pg_temp.ok(jsonb_array_length(eb.dash_recuperacao(current_date - 400, cur
 select pg_temp.ok(exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') e where e->>'regua' = 'pix' and (e->>'agendadas')::int > 0), 'dash: Pix com envios agendados');
 select pg_temp.ok(jsonb_typeof(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'ganchos') = 'array', 'dash: ganchos A × B (array)');
 select pg_temp.ok(eb.dash_recuperacao()->>'modo' = 'dry_run', 'dash: mostra o modo da régua');
+
+-- ---------- 20) correções da revisão independente (15/12) ----------
+update eb.config set valor = '' where chave = 'telefones_teste' and false;
+-- 20a) Pix criado 21:30: nada sai às 21:35 (fora de 09–21h); no dia seguinte p1_pix (copia-e-cola) sai, não vira "atrasado"
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-late', 'customer', jsonb_build_object('name', 'Lia Tarde', 'email', 'lia@exemplo.com', 'phone', '5511987650010'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('11 hours 30 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDALIA')));
+select eb.regua_tick(pg_temp.at('11 hours 35 min'));
+select pg_temp.ok(pg_temp.env('lia@exemplo.com', 'p1_pix') is null or (pg_temp.env('lia@exemplo.com', 'p1_pix')).id is null, '20a) fora de 09–21h não envia nem registra');
+select eb.regua_tick(pg_temp.at('23 hours 5 min'));
+select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'dry_run', '20a) 09h seguinte: p1_pix (Pix) sai, não é pulado como atrasado');
+
+-- 20b) "Não quero receber" (marketing) não barra o acesso (utilidade)
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-opt', 'customer', jsonb_build_object('name', 'Olga Opt', 'email', 'olga@exemplo.com', 'phone', '5511987650011'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('23 hours'), 'paidAt', pg_temp.iso('23 hours')));
+insert into eb.wa_supressao (chave, canal, motivo, detalhe) values ('5511987650011', 'whatsapp', 'optout', 'teste');
+select eb.regua_tick(pg_temp.at('23 hours 10 min'));
+select pg_temp.ok((pg_temp.env('olga@exemplo.com', 'b1_acesso')).status = 'dry_run', '20b) opt-out de marketing não barra o acesso (utilidade)');
+
+-- 20c) compra antiga (1ª ativação): não manda "acesso liberado" dias depois
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-old', 'customer', jsonb_build_object('name', 'Vera Velha', 'email', 'vera@exemplo.com', 'phone', '5511987650012'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('-9 days'), 'paidAt', pg_temp.iso('-9 days')));
+select eb.regua_tick(pg_temp.at('23 hours 20 min'));
+select pg_temp.ok((pg_temp.env('vera@exemplo.com', 'b1_acesso')).motivo = 'atrasado', '20c) compra de 9 dias atrás: b1_acesso pulado como atrasado');
+
+-- 20d) envio reservado que ninguém confirmou em 15 min vira falha com alerta
+update eb.wa_envios set status = 'pendente', modo = 'teste', criado_em = pg_temp.at('22 hours') where id = (pg_temp.env('lia@exemplo.com', 'p1_pix')).id;
+select eb.regua_tick(pg_temp.at('23 hours 30 min'));
+select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'falhou' and exists (select 1 from eb.alerts where tipo = 'envio_sem_resultado'), '20d) pendente sem resultado vira falhou + alerta');
+
+-- 20e) captura inválida vinda do cliente não vira braço
+select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(jsonb_build_object('event_id', 'rt-cap-x', 'name', 'page_view', 'ts', extract(epoch from now()) * 1000,
+  'visitor_id', 'vis-captura-x1', 'page', 'quiz', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('captura', 'LIXO')))), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+select pg_temp.ok(not exists (select 1 from eb.events where event_id = 'rt-cap-x' and props ? 'captura'), '20e) props.captura inválida é descartada');
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

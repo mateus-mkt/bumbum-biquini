@@ -685,6 +685,13 @@ begin
   if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
   if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;
 
+  -- envio reservado que nunca recebeu resultado (n8n caiu entre o tick e o envio): vira falha visível, não fica pendente para sempre
+  with x as (update eb.wa_envios set status = 'falhou', custo = 0, erro = 'sem_resultado (n8n não devolveu o envio em 15 min)'
+             where status = 'pendente' and criado_em < p_agora - interval '15 minutes' and modo <> 'dry_run' returning id)
+  select count(*) into v_n from x;
+  if v_n > 0 then perform eb.alerta('whatsapp', 'envio_sem_resultado', v_n || ' envio(s) reservado(s) sem resultado há mais de 15 min: conferir o workflow da régua.', 'critico'); end if;
+  v_n := 0;
+
   for i in
     with a as (   -- A: não comprou o front (últimos 4 dias)
       select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id,
@@ -755,6 +762,7 @@ begin
       exit when not i.compradora;
     end loop;
     continue when ps.passo is null;
+    continue when eb.wa_na_janela(p_agora) > p_agora;   -- fora de 09–21h: espera, mesmo que o passo tenha vencido de madrugada
 
     -- decide: manda (template ou sessão) ou pula, com motivo
     v_motivo := null; v_tipo := 'template'; v_oferta := ps.oferta; v_vence := null;
@@ -764,13 +772,17 @@ begin
     -- atrasado (só A): o passo seguinte também já venceu → este perdeu o sentido
     if not i.compradora then
       select p.* into nx from eb.wa_passos p where p.regua = i.regua and p.ativo and p.ordem > ps.ordem order by p.ordem limit 1;
-      if nx.passo is not null and eb.wa_passo_due(nx, i.t0, i.contact_id) <= p_agora then v_motivo := 'atrasado'; end if;
+      -- (se os dois só vencem juntos porque a janela empurrou ambos para 09h, este ainda vale: não é atraso de verdade)
+      if nx.passo is not null and eb.wa_passo_due(nx, i.t0, i.contact_id) <= p_agora and eb.wa_passo_due(nx, i.t0, i.contact_id) > v_due then v_motivo := 'atrasado'; end if;
+    elsif ps.passo in ('b1_acesso', 'b2_plano') and p_agora - i.t0 > interval '1 day' then
+      v_motivo := 'atrasado';   -- compra antiga (ex.: 1ª ativação da régua): não manda "acesso liberado" nem "falta seu plano" dias depois
     end if;
 
     if v_motivo is null then
       if v_tel is null then v_motivo := 'sem_telefone';
       elsif not eb.fone_valido(v_tel) then v_motivo := 'telefone_invalido';
-      elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp') then v_motivo := 'suprimido';
+      elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp'
+                    and (s.motivo <> 'optout' or t.categoria = 'marketing')) then v_motivo := 'suprimido';   -- "não quero receber" barra marketing; acesso/Pix (utilidade) seguem
       elsif t.chave is null then v_motivo := 'sem_texto';
       end if;
     end if;
@@ -923,8 +935,9 @@ begin
     ev := eb.wa_evento('em_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'email_sent' else 'email_failed' end,
             jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'variante', e.variante, 'grupo', e.grupo), 'email');
   else
-    update eb.wa_envios set status = case when v_ok then 'enviado' else 'falhou' end, wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
-      enviado_em = case when v_ok then now() end, custo = case when v_ok then custo else 0 end,
+    update eb.wa_envios set status = case when v_ok then (case when status in ('entregue', 'lido') then status else 'enviado' end) else 'falhou' end,
+      wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
+      enviado_em = case when v_ok then coalesce(enviado_em, now()) else enviado_em end, custo = case when v_ok then custo else 0 end,
       erro = case when not v_ok then left(coalesce(p->'erro'->>'code', '') || ' ' || coalesce(p->'erro'->>'message', p::text), 500) end
     where id = e.id;
     ev := eb.wa_evento('wa_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'wa_sent' else 'wa_failed' end,
@@ -938,16 +951,21 @@ end $$;
 -- erros da Meta que mudam o que fazer com o número
 create or replace function eb.wa_tratar_erro(p_tel text, p_code int, p_msg text) returns void language plpgsql as $$
 begin
-  if p_code in (131026, 131021) then   -- sem WhatsApp / não pode receber; o próprio número
+  if p_code = 131021 or (p_code = 131026 and (select count(*) from eb.wa_envios w where w.telefone = p_tel and w.status = 'falhou' and w.erro like '131026%') >= 2) then
+    -- 131021 (o próprio número) suprime na hora; 131026 (não entregável: pode ser passageiro) só na 2ª vez
     insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (p_tel, 'whatsapp', 'sem_whatsapp', p_code || ' ' || coalesce(p_msg, ''))
     on conflict (chave) do nothing;
+  elsif p_code = 131026 then
+    perform eb.alerta('whatsapp', 'entrega_131026', 'não entregável (131026) para um número: segue na régua; suprime se repetir.', 'info');
+  elsif p_code = 0 then
+    perform eb.alerta('whatsapp', 'rede', 'falha de rede/timeout ao falar com a Graph API (sem código da Meta). Conferir o n8n.', 'aviso');
   elsif p_code = 131049 then
     perform eb.alerta('whatsapp', 'limite_meta', 'a Meta segurou um marketing p/ preservar o engajamento (131049). Normal em volume; se subir muito, reduzir templates.', 'info');
   elsif p_code in (131048, 131056, 368) then
     perform eb.alerta('whatsapp', 'limite_envio', 'erro ' || p_code || ': ' || coalesce(p_msg, '') || '. Conferir qualidade do número.', 'critico');
   elsif p_code in (132000, 132001, 132005, 132007, 132012, 132015, 132016) then
     perform eb.alerta('whatsapp', 'template', 'erro ' || p_code || ' no template: ' || coalesce(p_msg, ''), 'critico');
-  elsif p_code in (190, 0, 10, 200) then
+  elsif p_code in (190, 10, 200) then
     perform eb.alerta('whatsapp', 'token', 'erro ' || p_code || ' (token/permissão): ' || coalesce(p_msg, ''), 'critico');
   end if;
 end $$;
@@ -966,6 +984,10 @@ create or replace function eb.wa_status(p jsonb) returns jsonb language plpgsql 
 declare e eb.wa_envios; v_st text := eb.txt(p->'status', 20); v_ts timestamptz := coalesce(eb.ts(p->'ts'), now()); ev jsonb; v_code int;
 begin
   select * into e from eb.wa_envios where wamid = eb.txt(p->'wamid', 200) order by id desc limit 1;
+  if e.id is null and exists (select 1 from eb.wa_envios w where w.telefone = eb.fone_wa(eb.txt(p->'telefone', 30)) and w.criado_em > now() - interval '10 minutes' and w.status <> 'pulado') then
+    -- status chegou antes do wa_resultado gravar o wamid (ou é a 2ª mensagem de uma resposta com áudio + texto): não é atendimento humano
+    return jsonb_build_object('ok', true, 'conhecido', false, 'repassar', false, 'adiado', true);
+  end if;
   if e.id is null then
     -- wamid que não é da régua = mensagem enviada à mão (Chatwoot): o n8n repassa o status ao Chatwoot e a resposta da pessoa também voltará p/ lá
     if eb.fone_wa(eb.txt(p->'telefone', 30)) is not null and eb.fone_wa(eb.txt(p->'telefone', 30)) <> '' then
@@ -1001,13 +1023,13 @@ declare
   v_texto text := eb.txt(p->'texto', 2000); v_gat text; v_envio bigint; v_cid bigint; c eb.contacts; v_ent bigint;
   r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text; v_var text;
   v_body text; v_dor eb.dor_textos; v_id bigint; ev jsonb; v_ph jsonb := '[]'::jsonb; v_preco numeric; v_vence timestamptz;
-  v_norm text; v_rep boolean;
+  v_norm text; v_rep boolean; v_grp text;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'motivo', 'sem_telefone'); end if;
   -- gatilho: payload do botão ("falar:123"), id da linha da lista ou o texto do botão (Chatwoot só repassa o texto)
   if v_payload <> '' then
     v_gat := split_part(v_payload, ':', 1);
-    v_envio := nullif(regexp_replace(split_part(v_payload, ':', 2), '\D', '', 'g'), '')::bigint;
+    v_envio := nullif(left(regexp_replace(split_part(v_payload, ':', 2), '\D', '', 'g'), 15), '')::bigint;
   end if;
   v_norm := lower(btrim(regexp_replace(coalesce(v_texto, ''), '[^[:alnum:][:space:]?]', '', 'g')));
   if v_gat is null or v_gat = '' then
@@ -1026,7 +1048,7 @@ begin
   if v_gat not in (select gatilho from eb.wa_respostas) then v_gat := 'texto'; end if;
 
   -- pessoa
-  select * into c from eb.contacts where telefone = v_tel order by contact_id limit 1;
+  select * into c from eb.contacts where eb.fone_wa(telefone) = v_tel order by contact_id limit 1;
   if c.contact_id is null and v_envio is not null then select * into c from eb.contacts where contact_id = (select contact_id from eb.wa_envios where id = v_envio); end if;
   if v_envio is null then
     select id into v_envio from eb.wa_envios where telefone = v_tel and status not in ('pulado') order by id desc limit 1;
@@ -1057,6 +1079,10 @@ begin
   v_rep := v_cid is null or v_comp or eb.fone_teste(v_tel)
            or exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now());
   -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
+  -- número atendido à mão (7 dias): só o "sair" é automático; o resto é conversa com o atendente
+  if v_gat <> 'sair' and exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now()) then
+    return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
+  end if;
   if v_comp and v_gat not in ('sair', 'explica_sob') then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
   end if;
@@ -1078,9 +1104,11 @@ begin
   v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 end;
 
   v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
-  insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, modo, custo, variante, email_status)
+  v_grp := (select w.grupo from eb.wa_envios w where w.contact_id = v_cid and w.grupo is not null and w.status <> 'pulado' order by w.id desc limit 1);   -- e o par A/B (receita das quebras passa pela conversa)
+  if v_grp is null then v_var := null; end if;
+  insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, modo, custo, variante, grupo, email_status)
   values (coalesce(v_cid, 0), v_vid, v_tel, c.email, 'conversa', v_gat, coalesce(eb.txt(p->'wamid', 200), 'in_' || v_ent), 'sessao', null, null, v_oferta,
-          case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, v_var, null)
+          case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, v_var, v_grp, null)
   on conflict (contact_id, regua, ref, passo) do nothing
   returning id into v_id;
   if v_id is null then return jsonb_build_object('ok', true, 'repassar', v_rep, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph)); end if;
@@ -1220,7 +1248,7 @@ with e as (
     count(*) filter (where entregue_em is not null) entregues, count(*) filter (where lido_em is not null) lidos,
     count(*) filter (where respondeu_em is not null) tocaram, count(*) filter (where clicou_em is not null) cliques,
     sum(custo) custo
-  from eb.wa_envios where grupo is not null and variante is not null and status not in ('pulado', 'dry_run') and not is_test
+  from eb.wa_envios where grupo is not null and variante is not null and status not in ('pulado', 'dry_run', 'pendente') and not is_test
   group by 1, 2),
 v as (
   select grupo, variante, count(distinct order_id) vendas, coalesce(sum(valor_venda), 0) receita
@@ -1262,8 +1290,8 @@ where not a.is_test and a.produto = 'front'
 create or replace function eb.dash_recuperacao(p_de date default null, p_ate date default null, p_testes boolean default false)
 returns jsonb language plpgsql stable as $$
 declare
-  v_de  timestamptz := (coalesce(p_de, current_date - 30))::timestamp at time zone 'America/Sao_Paulo';
-  v_ate timestamptz := (coalesce(p_ate, current_date) + 1)::timestamp at time zone 'America/Sao_Paulo';
+  v_de  timestamptz := (coalesce(p_de, eb.local(now())::date - 30))::timestamp at time zone 'America/Sao_Paulo';
+  v_ate timestamptz := (coalesce(p_ate, eb.local(now())::date) + 1)::timestamp at time zone 'America/Sao_Paulo';
   r jsonb; q jsonb; l jsonb; a jsonb; c jsonb; s jsonb; f jsonb; res jsonb;
 begin
   -- régua × passo
