@@ -1,0 +1,183 @@
+-- Teste da régua de recuperação (rodar num banco DESCARTÁVEL com 001, 002 e 003 aplicados):
+--   psql -d eb_teste -v ON_ERROR_STOP=1 -f db/migrations/001_eb.sql -f db/migrations/002_dash.sql \
+--        -f db/migrations/003_recuperacao.sql -f db/tests/test_regua.sql
+-- Tudo dentro de uma transação desfeita no fim. O relógio é simulado (eb.regua_tick(p_agora)).
+-- Telefones fictícios (DDD 11/21/31, 9 + 8 dígitos). Payloads no formato do webhook da Cakto.
+\set ON_ERROR_STOP 1
+begin;
+update eb.config set valor = 'segredo-teste' where chave = 'cakto_secret';
+update eb.config set valor = '%@teste.invalid' where chave = 'emails_teste';
+update eb.config set valor = 'dry_run' where chave = 'wa_modo';
+update eb.config set valor = '5521977776666' where chave = 'telefones_teste';
+update eb.config set valor = 'https://escoladobumbum.com.br' where chave = 'site_url';
+
+create temp table t_base as   -- ontem 10:00 em São Paulo
+select (((now() at time zone 'America/Sao_Paulo')::date - 1) + time '10:00') at time zone 'America/Sao_Paulo' b0;
+
+create or replace function pg_temp.at(p interval) returns timestamptz language sql stable as $$ select b0 + p from t_base $$;
+create or replace function pg_temp.iso(p interval) returns text language sql stable as
+$$ select to_char(pg_temp.at(p) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') $$;
+create or replace function pg_temp.cakto(ev text, d jsonb) returns jsonb language sql as
+$$ select eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', ev, 'data', d)) $$;
+create or replace function pg_temp.env(p_email text, p_passo text) returns eb.wa_envios language sql stable as $$
+  select w.* from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = p_email and w.passo = p_passo order by w.id desc limit 1
+$$;
+create or replace function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
+begin if not coalesce(cond, false) then raise exception 'FALHOU: %', msg; end if; end $$;
+
+-- ---------- pessoas ----------
+-- Luana: fez o quiz (dor luz), viu o popup de 50%, deixou o WhatsApp no fim do quiz (braço A)
+select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
+  jsonb_build_object('event_id', 'rt-l1', 'name', 'page_view', 'ts', extract(epoch from pg_temp.at('-1 min')) * 1000, 'visitor_id', 'vis-luana-0001', 'page', 'quiz',
+    'attribution', jsonb_build_object('utm_source', 'FB', 'utm_campaign', 'camp|1202', 'utm_medium', 'cj|1203', 'utm_content', 'ad|1204', 'utm_term', 'Instagram_Reels')),
+  jsonb_build_object('event_id', 'rt-l2', 'name', 'quiz_complete', 'ts', extract(epoch from pg_temp.at('0 min')) * 1000, 'visitor_id', 'vis-luana-0001', 'page', 'quiz',
+    'attribution', '{}'::jsonb, 'props', jsonb_build_object('dor', 'luz', 'dores', jsonb_build_array('luz')), 'private', jsonb_build_object('nome', 'luana')),
+  jsonb_build_object('event_id', 'rt-l3', 'name', 'exit_offer_view', 'ts', extract(epoch from pg_temp.at('2 min')) * 1000, 'visitor_id', 'vis-luana-0001', 'page', 'oferta', 'attribution', '{}'::jsonb)
+)), '200.1.1.1', 'Mozilla/5.0 (iPhone)');
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650001', 'nome', 'Luana', 'visitor_id', 'vis-luana-0001'));
+update eb.forms set recebido_em = pg_temp.at('0 min') where nome = 'Luana';
+update eb.contacts set email = 'luana@exemplo.com' where telefone = '5511987650001';
+
+-- Paula: gerou Pix às 10:00 (sem quiz)
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-pix-1', 'customer', jsonb_build_object('name', 'Paula Souza', 'email', 'paula@exemplo.com', 'phone', '5521987650002'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('0 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDAPAULA')));
+
+-- Ana: abandonou o checkout às 22:30 de ontem
+select pg_temp.cakto('checkout_abandonment', jsonb_build_object('offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'customerName', 'Ana', 'customerEmail', 'ana@exemplo.com', 'customerCellphone', '(31) 98765-0003', 'createdAt', pg_temp.iso('12 hours 30 min')));
+
+-- Bia (compradora): pagou o front no Pix às 10:00
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-comp-1', 'customer', jsonb_build_object('name', 'Beatriz Lima', 'email', 'beatriz@exemplo.com', 'phone', '5511987650004'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('0 min'), 'paidAt', pg_temp.iso('0 min')));
+
+-- Inês: telefone inválido (sequência repetida); Tati: pedido de teste com telefone que não é de teste
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11999999999', 'nome', 'Inês', 'email', 'ines@exemplo.com'));
+select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-tst-1', 'customer', jsonb_build_object('name', 'Tati', 'email', 'tati@teste.invalid', 'phone', '5511987650005'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'refused', 'paymentMethod', 'credit_card', 'amount', 47, 'createdAt', pg_temp.iso('0 min')));
+update eb.forms set recebido_em = pg_temp.at('0 min') where nome = 'Inês';
+
+-- ---------- 1) +2 min: nada ainda ----------
+select pg_temp.ok((select coalesce(array_agg(x->>'passo'), '{}') from jsonb_array_elements(eb.regua_tick(pg_temp.at('2 min'))->'envios') x) = '{b1_acesso}',
+  '+2 min: só o acesso da compradora (Pix vence no +3)');
+
+-- ---------- 2) +5 min: Pix (utilidade, com o código) e o acesso da compradora ----------
+create temp table r5 as select eb.regua_tick(pg_temp.at('5 min')) r;
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).status = 'dry_run', 'Pix: passo 1 reservado em dry_run');
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).payload::text like '%000201PIXDAPAULA%', 'Pix: copia-e-cola na mensagem');
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).categoria = 'utility', 'Pix: template de utilidade');
+select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).template = 'eb_acesso', 'compradora: acesso');
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'tati@teste.invalid') = 0, 'pedido de teste fora');
+select pg_temp.ok((select (x->>'enviar')::boolean from r5, jsonb_array_elements(r->'envios') x limit 1) = false, 'dry_run não manda enviar');
+select pg_temp.ok((select r->'posthog'->>'api_key' from r5) like 'phc_%', 'lote do PostHog com a chave');
+select pg_temp.ok(exists (select 1 from eb.events where name = 'wa_scheduled' and visitor_id is not distinct from (pg_temp.env('paula@exemplo.com', 'p1_pix')).visitor_id), 'jornada: wa_scheduled');
+
+-- ---------- 3) +25 min: lead do quiz (1ª mensagem com a cena da dor dela) ; inválido pula ----------
+select eb.regua_tick(pg_temp.at('25 min'));
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).template = 'eb_quebra_1', 'lead: 1ª mensagem = eb_quebra_1');
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).payload::text like '%apagar a luz%', 'lead: cena da dor luz');
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).payload::text like '%Luana%', 'lead: nome');
+select pg_temp.ok((pg_temp.env('ines@exemplo.com', 'p1_quebra')).motivo = 'telefone_invalido', 'telefone inválido pula');
+select pg_temp.ok(eb.fone_valido('5531987650003') and not eb.fone_valido('5520987650003') and not eb.fone_valido('553187650003'), 'validação do servidor');
+select pg_temp.ok(eb.fone_wa('553187650003') = '5531987650003', 'wa_id sem o 9 volta com o 9');
+
+-- ---------- 4) +45 min: quebra do Pix (sem toque) ; +35 min a compradora que pagou no Pix e não viu o chat ----------
+select eb.regua_tick(pg_temp.at('45 min'));
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p2_quebra')).template = 'eb_quebra_2', 'Pix: quebra-padrão no +40');
+select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b2_plano')).template = 'eb_falta_plano', 'compradora Pix sem chat: falta o plano');
+select pg_temp.ok((select destino from eb.wa_links where id = (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).link_id) like '%/upsell/?email=beatriz%40exemplo.com%', 'link do /upsell/ com e-mail');
+
+-- ---------- 4b) abandono às 22:30 → nada à noite; primeira mensagem às 9:00 ----------
+select eb.regua_tick(pg_temp.at('12 hours 45 min'));
+select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).id is null, 'abandono 22:30: nada fora da janela');
+select pg_temp.ok(eb.local(eb.wa_na_janela(pg_temp.at('12 hours 45 min')))::time = '09:00', 'janela: 22:45 → 9:00');
+select eb.regua_tick(pg_temp.at('23 hours 5 min'));
+select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).template = 'eb_quebra_1', 'abandono: 1ª mensagem às 9:00');
+select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).payload::text like '%Seu ritual ficou separado%', 'abandono: contexto certo');
+
+-- ---------- 5) Paula toca "Pode falar": respostas automáticas e conversa aberta ----------
+create temp table ent as select eb.wa_entrada(jsonb_build_object('telefone', '552187650002', 'wamid', 'wamid.in.1', 'tipo', 'button',
+  'payload', 'falar:' || (pg_temp.env('paula@exemplo.com', 'p2_quebra')).id, 'texto', 'Pode falar', 'origem', 'meta')) r;
+update eb.wa_entrada set recebido_em = pg_temp.at('50 min') where wamid = 'wamid.in.1';
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' from ent) = 'interactive', '"Pode falar" → lista de dúvidas (sem áudio configurado)');
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p2_quebra')).respondeu_em is not null, 'toque registrado no envio');
+select pg_temp.ok(exists (select 1 from eb.events where name = 'wa_reply' and props->>'gatilho' = 'falar'), 'jornada: wa_reply');
+create temp table ent2 as select eb.wa_entrada(jsonb_build_object('telefone', '5521987650002', 'wamid', 'wamid.in.2', 'tipo', 'interactive', 'payload', 'preco', 'origem', 'meta')) r;
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->'text'->>'body' from ent2) like '%R$ 2,24 por dia%', 'objeção preço: preço por dia do preço cheio');
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->'text'->>'body' from ent2) like '%/r/%', 'objeção preço: link rastreado');
+select pg_temp.ok(eb.wa_entrada(jsonb_build_object('telefone', '5521987650002', 'wamid', 'wamid.in.2', 'payload', 'preco'))->>'repetido' = 'true', 'mesma mensagem 2x não responde 2x');
+
+-- conversa aberta: o D1 19h sai como mensagem livre (grátis), não template
+update eb.wa_entrada set recebido_em = pg_temp.at('1 day 8 hours') where wamid = 'wamid.in.2';
+select eb.regua_tick(pg_temp.at('1 day 9 hours 5 min'));
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).tipo = 'sessao', 'conversa aberta: passo vira mensagem livre');
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).custo = 0, 'mensagem livre não custa');
+
+-- ---------- 7) último preço visto e link que vence ----------
+select eb.regua_tick(pg_temp.at('2 days 9 hours 5 min'));   -- D2 19:05
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).template = 'eb_metade_shot', 'viu o 50%: oferta final = metade + Shot');
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).oferta = 'metade_shot', 'oferta registrada');
+create temp table lk as select * from eb.wa_links where id = (pg_temp.env('luana@exemplo.com', 'p2_final')).link_id;
+select pg_temp.ok((select destino from lk) like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&name=Luana%', 'Cakto com cupom e nome');
+select pg_temp.ok((select destino from lk) like '%phone=11987650001%', 'telefone pré-preenchido (sem 55)');
+select pg_temp.ok((select destino from lk) like '%utm_campaign=camp%7C1202%' and (select destino from lk) like '%utm_term=Instagram_Reels%', 'UTMs do anúncio mantidas');
+select pg_temp.ok((select destino from lk) like '%src=wa_lead_p2_final%' and (select destino from lk) like '%sck=vis-luana-0001%', 'src marca a recuperação; sck = visitor_id');
+select pg_temp.ok((select vence_em from lk) is not null, 'oferta de metade vence');
+select pg_temp.ok((eb.wa_clique((select id from lk), '200.1.1.9', 'Mozilla/5.0 (iPhone)'))->>'vencido' = 'false', 'clique dentro do prazo');
+select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).clicou_em is not null, 'clique registrado no envio');
+update eb.wa_links set vence_em = now() - interval '1 min' where id = (select id from lk);
+select pg_temp.ok((eb.wa_clique((select id from lk), '200.1.1.9', 'Mozilla/5.0'))->>'destino' not like '%coupon=METADE%', 'vencido: sem cupom');
+select pg_temp.ok((eb.wa_clique((select id from lk), '173.252.70.1', 'facebookexternalhit/1.1'))->>'robo' = 'true', 'prévia do WhatsApp não conta clique');
+select pg_temp.ok((select cliques from eb.wa_links where id = (select id from lk)) = 2, '2 cliques humanos');
+
+-- ---------- 8) opt-out ----------
+select eb.wa_entrada(jsonb_build_object('telefone', '5531987650003', 'wamid', 'wamid.in.3', 'tipo', 'button', 'texto', 'Não quero receber', 'origem', 'chatwoot'));
+select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = '5531987650003' and motivo = 'optout'), 'opt-out pelo texto do botão (Chatwoot)');
+select eb.regua_tick(pg_temp.at('2 days 9 hours 10 min'));
+select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p3_final')).motivo, 'suprimido') in ('suprimido', 'atrasado'), 'suprimida não recebe');
+
+-- ---------- 9) comprou → sai da régua A ----------
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-pix-1', 'customer', jsonb_build_object('email', 'paula@exemplo.com'),
+  'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'), 'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99',
+  'paidAt', pg_temp.iso('2 days 9 hours'), 'src', 'wa_pix_p3_link_novo'));
+select eb.regua_tick(pg_temp.at('2 days 9 hours 15 min'));
+select pg_temp.ok(coalesce((pg_temp.env('paula@exemplo.com', 'p4_final')).status, 'nenhum') in ('nenhum', 'pulado'), 'comprou: oferta final não sai');
+select pg_temp.ok(exists (select 1 from eb.v_wa_vendas where order_id = 'rt-pix-1' and atribuicao = 'src' and regua = 'pix'), 'venda recuperada atribuída (src)');
+
+-- ---------- 10) status da Meta e erro "sem WhatsApp" ----------
+update eb.wa_envios set wamid = 'wamid.out.1', status = 'enviado' where id = (pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).id;
+select eb.wa_status('{"wamid":"wamid.out.1","status":"read"}');
+select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).status = 'lido', 'status lido');
+select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).id, 'ok', false, 'erro', jsonb_build_object('code', 131026, 'message', 'Message undeliverable')));
+select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = '5511987650004' and motivo = 'sem_whatsapp'), '131026 → suprime o número');
+
+-- ---------- 11) modo teste: só o telefone de teste ----------
+update eb.config set valor = 'teste' where chave = 'wa_modo';
+select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-tst-2', 'customer', jsonb_build_object('name', 'Dono', 'email', 'dono@teste.invalid', 'phone', '5521977776666'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'refused', 'paymentMethod', 'credit_card', 'amount', 47, 'createdAt', pg_temp.iso('3 days')));
+create temp table rt as select eb.regua_tick(pg_temp.at('3 days 10 min')) r;
+select pg_temp.ok((select count(*) from rt, jsonb_array_elements(r->'envios') x) = 1, 'modo teste: 1 envio');
+select pg_temp.ok((select x->>'telefone' from rt, jsonb_array_elements(r->'envios') x) = '5521977776666', 'modo teste: só o telefone de teste (mesmo com pedido de teste)');
+select pg_temp.ok((select (x->>'enviar')::boolean from rt, jsonb_array_elements(r->'envios') x), 'modo teste: envia de verdade');
+
+-- ---------- 12) teto de templates de marketing (A) ----------
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id)
+  where c.email = 'luana@exemplo.com' and w.tipo = 'template' and w.categoria = 'marketing' and w.status <> 'pulado') <= 3, 'teto A respeitado');
+
+-- ---------- 13) progresso no servidor ----------
+select eb.progresso_salvar('{"e":"Beatriz@exemplo.com","programa":"ritual","dia":3,"done":true}');
+select pg_temp.ok(eb.progresso_ler('beatriz@exemplo.com')->'days' ? 'ritual:3', 'progresso salvo e lido');
+
+-- ---------- 14) brinde: pagou com METADE depois da oferta metade_shot ----------
+update eb.wa_envios set status = 'enviado', enviado_em = now() - interval '1 hour' where id = (pg_temp.env('luana@exemplo.com', 'p2_final')).id;
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-luana-1', 'customer', jsonb_build_object('name', 'Luana', 'email', 'luana@exemplo.com', 'phone', '5511987650001'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'), 'couponCode', 'METADE',
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 24.49, 'charged_fees', '0.99', 'paidAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')));
+select pg_temp.ok(eb.brindes('luana@exemplo.com') = '{cha}', 'Shot de presente liberado');
+select pg_temp.ok(eb.brindes('paula@exemplo.com') = '{}', 'sem brinde p/ quem não recebeu a oferta');
+
+do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
+rollback;

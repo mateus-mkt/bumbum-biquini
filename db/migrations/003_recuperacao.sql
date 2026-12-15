@@ -1,0 +1,1081 @@
+-- ============================================================
+-- Escola · recuperação por WhatsApp (API oficial) + e-mail espelho
+-- Idempotente. Regras da régua ficam AQUI; o n8n só chama:
+--   eb.regua_tick()          a cada 5 min → mensagens a enviar (já reservadas, sem duplicar)
+--   eb.wa_resultado(p)       resposta da Graph API / SES de cada envio
+--   eb.wa_status(p)          status da Meta (sent/delivered/read/failed)
+--   eb.wa_entrada(p)         mensagem recebida (toque no botão, texto) → respostas automáticas
+--   eb.wa_clique(id, ip, ua) redirecionador /r/<id> → destino (ou "vencido")
+--   eb.progresso_salvar / eb.progresso_ler, eb.wa_qualidade_salvar
+-- Rastreamento: todo passo vira evento na jornada (eb.events, page = 'whatsapp' | 'email') ligado ao visitor_id
+-- da pessoa, e as funções devolvem `posthog` (lote pronto p/ /batch/, distinct_id = visitor_id, igual ao site).
+-- Atribuição: o link mantém as UTMs do anúncio que trouxe a pessoa (Utmify credita o criativo) e marca a
+-- recuperação em src=wa_<régua>_<passo> (Utmify → UTMs → agrupar por src). sck = visitor_id (chave do banco).
+-- Ver docs/recuperacao-whatsapp.md.
+-- ============================================================
+
+-- ---------- Configuração ----------
+insert into eb.config (chave, valor, descricao) values
+  ('wa_modo', 'dry_run', 'desligado | dry_run (calcula e grava, não envia) | teste (envia só p/ telefones_teste) | producao'),
+  ('telefones_teste', '5531994811420', 'telefones (com 55) que recebem de verdade no modo teste, mesmo com pedido de teste'),
+  ('wa_janela', '09:00-21:00', 'horário de envio (São Paulo). Fora dele o passo espera o próximo início'),
+  ('wa_teto_a', '3', 'máx. templates de marketing por pessoa na régua de quem não comprou (72 h)'),
+  ('wa_teto_b', '4', 'máx. templates de marketing por compradora em 21 dias'),
+  ('wa_custo_marketing', '0.32', 'R$ por template de marketing (estimativa; conferir tabela oficial da Meta)'),
+  ('wa_custo_utilidade', '0.035', 'R$ por template de utilidade (estimativa)'),
+  ('wa_idioma', 'pt_BR', 'idioma dos templates'),
+  ('wa_video_prova', '', 'URL pública (https) do vídeo da Bia no topo do template eb_prova'),
+  ('wa_audio_falar', '', 'URL pública do áudio (ogg/opus ou mp3) da Bia: resposta ao "Pode falar"'),
+  ('wa_audio_preco', '', 'áudio da Bia: objeção preço'),
+  ('wa_audio_funciona', '', 'áudio da Bia: objeção "funciona pra mim?"'),
+  ('wa_audio_confiavel', '', 'áudio da Bia: objeção "é confiável?"'),
+  ('wa_audio_tempo', '', 'áudio da Bia: objeção "sem tempo"'),
+  ('wa_audio_pagamento', '', 'áudio da Bia: Pix/cartão'),
+  ('wa_audio_sob', '', 'áudio (voz do ritual): Sob Medida p/ compradora'),
+  ('posthog_key', 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', 'chave pública do PostHog (a mesma do site) p/ eventos do servidor'),
+  ('chatwoot_url', '', 'URL do webhook da inbox WhatsApp Cloud do Chatwoot (o n8n repassa o webhook da Meta p/ lá)')
+on conflict (chave) do nothing;
+
+-- ---------- Telefone ----------
+-- formato único: 55 + DDD + 9 + 8 dígitos. O wa_id da Meta às vezes vem sem o 9 (12 dígitos): devolve o 9.
+create or replace function eb.fone_wa(p text) returns text language sql immutable as $$
+  select case
+    when d ~ '^55[1-9][0-9][6-9][0-9]{7}$' then substr(d, 1, 4) || '9' || substr(d, 5)
+    else eb.fone(d) end
+  from (select regexp_replace(coalesce(p, ''), '\D', '', 'g') d) x
+$$;
+
+-- checagem do servidor antes de enviar (a tela só confere dígitos e tamanho)
+create or replace function eb.fone_valido(p text) returns boolean language sql immutable as $$
+  select coalesce(p ~ '^55[1-9][1-9]9[0-9]{8}$'
+    and substr(p, 3, 2)::int = any (array[11,12,13,14,15,16,17,18,19,21,22,24,27,28,31,32,33,34,35,37,38,
+        41,42,43,44,45,46,47,48,49,51,53,54,55,61,62,63,64,65,66,67,68,69,71,73,74,75,77,79,
+        81,82,83,84,85,86,87,88,89,91,92,93,94,95,96,97,98,99])
+    and substr(p, 6) !~ '^(.)\1{7}$'
+    and substr(p, 6) not in ('12345678', '23456789', '87654321', '98765432'), false)
+$$;
+
+create or replace function eb.fone_teste(p text) returns boolean language sql stable as $$
+  select coalesce(p, '') <> '' and p = any (select btrim(x) from unnest(string_to_array(eb.cfg('telefones_teste'), ',')) x)
+$$;
+
+create or replace function eb.urlenc(p text) returns text language sql immutable as $$
+  select coalesce(string_agg(case when ch ~ '^[A-Za-z0-9_.~-]$' then ch
+                  else upper(regexp_replace(encode(convert_to(ch, 'UTF8'), 'hex'), '(..)', '%\1', 'g')) end, '' order by i), '')
+  from regexp_split_to_table(coalesce(p, ''), '') with ordinality t(ch, i)
+$$;
+
+create or replace function eb.primeiro_nome(p text) returns text language sql immutable as $$
+  select coalesce(initcap(lower(nullif(split_part(btrim(regexp_replace(coalesce(p, ''), '[^[:alpha:] ]', '', 'g')), ' ', 1), ''))), 'Linda')
+$$;
+
+create or replace function eb.local(p timestamptz) returns timestamp language sql immutable as
+$$ select p at time zone 'America/Sao_Paulo' $$;
+
+-- "16/12 às 19h" / "16/12 às 19h30"
+create or replace function eb.quando_txt(p timestamptz) returns text language sql immutable as $$
+  select to_char(eb.local(p), 'DD/MM') || ' às ' || to_char(eb.local(p), 'FMHH24') || 'h' ||
+         case when to_char(eb.local(p), 'MI') <> '00' then to_char(eb.local(p), 'MI') else '' end
+$$;
+
+-- empurra p/ dentro da janela de envio
+create or replace function eb.wa_na_janela(p timestamptz) returns timestamptz language plpgsql stable as $$
+declare ini time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 1), '')::time, '09:00');
+        fim time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 2), '')::time, '21:00');
+        l timestamp := eb.local(p);
+begin
+  if l::time < ini then return (l::date + ini) at time zone 'America/Sao_Paulo'; end if;
+  if l::time >= fim then return (l::date + 1 + ini) at time zone 'America/Sao_Paulo'; end if;
+  return p;
+end $$;
+
+-- ---------- Tabelas ----------
+create table if not exists eb.wa_supressao (
+  chave      text primary key,              -- telefone (55…) ou e-mail
+  canal      text not null default 'whatsapp',   -- whatsapp | email
+  motivo     text not null,                 -- optout | sem_whatsapp | invalido | manual
+  detalhe    text,
+  criado_em  timestamptz not null default now()
+);
+
+-- passos de cada régua (o conteúdo fica em wa_textos; trocar timing/ligar/desligar aqui, sem mexer no código)
+create table if not exists eb.wa_passos (
+  regua        text not null,               -- pix | cartao | abandono | lead | compra | downsell | reembolso
+  passo        text not null,
+  ordem        int  not null,
+  apos         interval,                    -- tempo depois do gatilho … ou
+  dia          int,                         -- … dia N depois do gatilho (0 = mesmo dia) às `hora`
+  hora         time,
+  template     text not null,               -- chave em wa_textos (= nome do template na Meta)
+  se_janela    text not null default 'sessao',   -- conversa aberta (24 h): 'sessao' manda como mensagem livre (grátis) | 'pula'
+  so_sem_toque boolean not null default false,   -- ela já tocou num botão desde o gatilho → não manda template
+  oferta       text,                        -- cheio | final | sob_medida | downsell | barriga | kit | upsell_chat | app
+  vence        text,                        -- 24h | meianoite | 48h (o link para de funcionar)
+  ativo        boolean not null default true,
+  primary key (regua, passo)
+);
+
+-- textos: corpo do template (igual ao aprovado na Meta), variáveis, botões, versão de sessão e e-mail espelho
+create table if not exists eb.wa_textos (
+  chave        text primary key,
+  categoria    text not null,               -- marketing | utility
+  header       text,                        -- video | null
+  header_cfg   text,                        -- chave em eb.config com a URL da mídia
+  corpo        text not null,               -- {{1}}…{{n}}, na ordem de `vars`
+  vars         text[] not null default '{}',-- nome, pedido, produto, pix, contexto, cena, consequencia, prazo
+  botoes       jsonb not null default '[]', -- [{tipo:'url', texto}|{tipo:'quick_reply', texto, payload}] na ordem da Meta
+  email_assunto text
+);
+
+create table if not exists eb.wa_links (
+  id           text primary key,
+  envio_id     bigint,
+  contact_id   bigint,
+  oferta       text,
+  destino      text not null,
+  destino_vencido text,                     -- vazio = página "essa condição acabou" do site
+  vence_em     timestamptz,
+  cliques      int not null default 0,
+  primeiro_clique timestamptz,
+  ultimo_clique timestamptz,
+  criado_em    timestamptz not null default now()
+);
+
+create table if not exists eb.wa_envios (
+  id           bigserial primary key,
+  contact_id   bigint not null,
+  visitor_id   text,
+  telefone     text,
+  email        text,
+  regua        text not null,
+  passo        text not null,
+  ref          text not null,               -- pedido, abandono, form ou wamid de entrada
+  tipo         text not null,               -- template | sessao | nenhum
+  template     text,
+  categoria    text,
+  oferta       text,
+  link_id      text,
+  status       text not null,               -- pulado | dry_run | pendente | enviado | entregue | lido | falhou
+  motivo       text,                        -- por que pulou / falhou
+  modo         text,
+  wamid        text,
+  erro         text,
+  custo        numeric(8,4) not null default 0,
+  email_status text,                        -- null | pendente | enviado | falhou | sem_email | suprimido
+  payload      jsonb,
+  is_test      boolean not null default false,
+  criado_em    timestamptz not null default now(),
+  enviado_em   timestamptz,
+  entregue_em  timestamptz,
+  lido_em      timestamptz,
+  respondeu_em timestamptz,
+  clicou_em    timestamptz,
+  unique (contact_id, regua, ref, passo)
+);
+create index if not exists wa_envios_wamid on eb.wa_envios (wamid);
+create index if not exists wa_envios_contact on eb.wa_envios (contact_id, criado_em);
+create index if not exists wa_envios_criado on eb.wa_envios (criado_em);
+
+create table if not exists eb.wa_entrada (
+  id           bigserial primary key,
+  wamid        text unique,
+  telefone     text not null,
+  contact_id   bigint,
+  tipo         text,                        -- button | interactive | text | audio | image | …
+  gatilho      text,                        -- falar | preco | funciona | confiavel | tempo | entrar | pago | sair | texto | explica_sob
+  texto        text,
+  envio_id     bigint,                      -- envio cujo botão foi tocado (payload "gatilho:envio_id")
+  origem       text,                        -- meta | chatwoot
+  recebido_em  timestamptz not null default now()
+);
+create index if not exists wa_entrada_tel on eb.wa_entrada (telefone, recebido_em);
+
+create table if not exists eb.progresso (
+  email        text not null,
+  programa     text not null,
+  dia          int not null,
+  feito_em     timestamptz not null,
+  recebido_em  timestamptz not null default now(),
+  primary key (email, programa, dia)
+);
+
+create table if not exists eb.wa_qualidade (
+  id           bigserial primary key,
+  quality_rating text,
+  messaging_limit text,
+  status       text,
+  payload      jsonb,
+  lido_em      timestamptz not null default now()
+);
+
+-- cena da dor principal (quiz → eb.quiz.dor_principal). Template: pergunta neutra; áudio e sessão aprofundam.
+create table if not exists eb.dor_textos (
+  dor          text primary key,
+  cena         text not null,
+  consequencia text not null,
+  desejo       text not null
+);
+
+-- respostas automáticas dentro da conversa aberta (quem não comprou + botões das compradoras)
+create table if not exists eb.wa_respostas (
+  gatilho      text primary key,
+  audio_cfg    text,                        -- chave em eb.config com a URL do áudio (vazio = só texto)
+  texto        text not null,               -- {nome} {link} {preco} {preco_dia} {cena} {desejo}
+  oferta       text,                        -- link gerado: final_conversa | downsell | …
+  lista        boolean not null default false   -- manda a lista de dúvidas depois
+);
+
+-- ---------- Conteúdo (fonte: docs/recuperacao-whatsapp.md) ----------
+insert into eb.dor_textos values
+  ('praia', 'Você ainda passa o dia de praia com a canga amarrada, esperando todo mundo entrar no mar pra levantar?',
+            'Se nada mudar, o Carnaval vai ser de canga amarrada de novo.', 'tirar a canga e andar na areia sem pensar em quem está atrás'),
+  ('roupa', 'Você ainda puxa a blusa pra baixo toda vez que levanta da cadeira?',
+            'Se nada mudar, a legging continua sobrando atrás e a blusa comprida continua sendo o seu uniforme.', 'vestir jeans e legging que ficam cheios atrás'),
+  ('luz', 'Você ainda pede pra apagar a luz antes de tirar a roupa?',
+          'Se nada mudar, a luz continua apagada e você continua se escondendo de quem quer te ver.', 'deixar a luz acesa e se sentir desejada'),
+  ('foto', 'Você ainda apaga toda foto em que aparece de costas?',
+           'Se nada mudar, vai ser mais um verão sem nenhuma foto sua de biquíni.', 'postar a foto de costas sem apagar'),
+  ('academia', 'Você ainda treina escondida no canto da academia, de blusa comprida?',
+               'Se nada mudar, você continua pagando academia e vendo só a coxa crescer.', 'treinar sem vergonha de quem está atrás'),
+  ('escada', 'Você ainda deixa todo mundo subir a escada na sua frente?',
+             'Se nada mudar, você continua escolhendo onde ficar pra ninguém olhar o seu bumbum.', 'subir a escada na frente sem pensar nisso'),
+  ('piada', 'Você ainda ri junto quando alguém faz piada de "tábua" ou "reta"?',
+            'Se nada mudar, a piada continua, e você continua rindo junto.', 'ouvir um elogio no lugar da piada'),
+  ('bonita', 'Você ainda desvia o olho quando passa pelo espelho?',
+             'Se nada mudar, o espelho continua sendo o lugar que você evita.', 'se olhar no espelho e gostar do que vê')
+on conflict (dor) do update set cena = excluded.cena, consequencia = excluded.consequencia, desejo = excluded.desejo;
+
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto) values
+  ('eb_pix_pendente', 'utility', null, null,
+   E'Oi, {{1}}. O Pix do seu pedido #{{2}} ({{3}}) foi gerado e ainda não foi pago.\n\nPagamento pela Cakto. É só copiar o código abaixo e colar no app do seu banco:\n\n{{4}}\n\nSe preferir cartão, toque no botão.',
+   '{nome,pedido,produto,pix}', '[{"tipo":"url","texto":"Pagar agora"},{"tipo":"quick_reply","texto":"Já paguei","payload":"pago"}]',
+   'Seu Pix ainda não foi pago'),
+  ('eb_cartao_recusado', 'utility', null, null,
+   E'Oi, {{1}}. O banco recusou o pagamento do seu pedido #{{2}} ({{3}}).\n\nIsso acontece muito em compra online e não tem nada a ver com você. Pagamento pela Cakto.\n\nDá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão preenchidos.',
+   '{nome,pedido,produto}', '[{"tipo":"url","texto":"Pagar no Pix"}]',
+   'O banco recusou o seu pagamento'),
+  ('eb_quebra_1', 'marketing', null, null,
+   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nSua vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa sobre isso. Está aí?',
+   '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu ritual ficou salvo'),
+  ('eb_quebra_2', 'marketing', null, null,
+   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni.\n\n{{2}}\n\nPreciso te falar uma coisa rapidinho. Está aí?',
+   '{nome,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu pedido ainda está separado'),
+  ('eb_prova', 'marketing', 'video', 'wa_video_prova',
+   E'Oi, {{1}}. Gravei esse vídeo pensando no que você me contou no teste.\n\n{{2}}\n\nNão é genética e não é falta de treino. O seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.\n\nSeu acesso continua separado no botão.',
+   '{nome,cena}', '[{"tipo":"url","texto":"Quero meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Gravei isso pensando em você'),
+  ('eb_link_novo', 'marketing', null, null,
+   E'Oi, {{1}}. O Pix do seu pedido venceu, mas o seu ritual continua separado.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo'),
+  ('eb_metade', 'marketing', null, null,
+   E'Oi, {{1}}. Última mensagem sobre o seu ritual.\n\n{{2}}\n\nConsegui liberar o Efeito Biquíni pela metade: de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã'),
+  ('eb_metade_shot', 'marketing', null, null,
+   E'Oi, {{1}}. Última mensagem sobre o seu ritual.\n\n{{2}}\n\nO Efeito Biquíni continua pela metade, R$ 23,50. E entrando até {{3}}, eu coloco o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente'),
+  ('eb_acesso', 'utility', null, null,
+   E'Oi, {{1}}. Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).\n\nToque no botão pra abrir o app. Salve este número: é por aqui que você fala com a gente.',
+   '{nome,pedido}', '[{"tipo":"url","texto":"Abrir o app"}]',
+   'Seu acesso ao Efeito Biquíni está liberado'),
+  ('eb_falta_plano', 'marketing', null, null,
+   E'Oi, {{1}}. Seu ritual está liberado.\n\nFalta uma coisa antes do dia 1: montar o seu plano. São poucas perguntinhas e leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Montar meu plano"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Falta montar o seu plano'),
+  ('eb_downsell', 'marketing', null, null,
+   E'Oi, {{1}}. Sobre o Bumbum Sob Medida que você viu hoje no chat.\n\nVocê disse não pros R$ 33,50. Eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.',
+   '{nome}', '[{"tipo":"url","texto":"Quero por R$ 33,50"},{"tipo":"quick_reply","texto":"Me explica","payload":"explica_sob"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Segurei os R$ 33,50 até meia-noite'),
+  ('eb_d4', 'marketing', null, null,
+   E'Oi, {{1}}. Hoje é o dia em que a maioria larga o ritual.\n\nNão é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.\n\nO Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o Sob Medida"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Hoje é o dia em que a maioria larga'),
+  ('eb_barriga', 'marketing', null, null,
+   E'Oi, {{1}}. O bumbum acordou. Agora o olho vai pra barriga.\n\nO Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.\n\nEntrando até {{2}}, o Shot Ativa Bumbum vai de presente.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Quero a barriga"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Agora o olho vai pra barriga'),
+  ('eb_kit', 'marketing', null, null,
+   E'Oi, {{1}}. Dia 10 do seu ritual.\n\nQuem chega aqui quer o resto do corpo junto. Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo'),
+  ('eb_d21', 'utility', null, null,
+   E'Oi, {{1}}. Hoje é o dia 21 do seu ritual.\n\nTira a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compara no app. Depois me conta como ficou.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir o app"}]',
+   'Dia 21: hora da foto de comparação'),
+  ('eb_reembolso', 'utility', null, null,
+   E'Oi, {{1}}. Recebemos o pedido de reembolso do pedido #{{2}}. Ele segue normalmente, você não precisa fazer mais nada.\n\nSe o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está no app. Se quiser, me conta o motivo respondendo aqui.',
+   '{nome,pedido}', '[{"tipo":"url","texto":"Abrir o app"}]',
+   'Recebemos o seu pedido de reembolso')
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto;
+
+insert into eb.wa_respostas (gatilho, audio_cfg, texto, oferta, lista) values
+  ('falar', 'wa_audio_falar', E'{nome}, o que te travou?\n\nEscolhe aqui embaixo que eu te respondo agora.', null, true),
+  ('preco', 'wa_audio_preco', E'Dá {preco_dia} por dia nos 21 dias. Menos que um café.\n\nE tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.\n\nSeu link, com os seus dados já preenchidos:\n{link}', 'final_conversa', false),
+  ('funciona', 'wa_audio_funciona', E'Funciona porque não é exercício de academia. É acordar o músculo que dormiu de tanto você ficar sentada: 7 minutos na cama, antes de levantar.\n\nPor isso funciona mesmo pra quem já agachou muito e só viu a coxa crescer.\n\nSeu link:\n{link}', 'final_conversa', false),
+  ('confiavel', 'wa_audio_confiavel', E'O pagamento é pela Cakto, a plataforma de pagamento. O acesso chega na hora, no seu e-mail.\n\nE tem garantia de 7 dias: não gostou, pede o dinheiro de volta, sem perguntas.\n\nSeu link:\n{link}', 'final_conversa', false),
+  ('tempo', 'wa_audio_tempo', E'São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.\n\nSe dá tempo de escovar os dentes, dá tempo do ritual.\n\nSeu link:\n{link}', 'final_conversa', false),
+  ('entrar', null, E'Aqui está. Os seus dados já vão preenchidos, é só escolher Pix ou cartão:\n{link}', 'final_conversa', false),
+  ('pago', null, E'Se você acabou de pagar, o acesso chega no seu e-mail em alguns minutos. Se não chegar, responde aqui com o seu e-mail.', null, false),
+  ('sair', null, E'Pronto. Não te mando mais mensagens por aqui.', null, false),
+  ('texto', null, E'{nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora:', null, true),
+  ('explica_sob', 'wa_audio_sob', E'O Sob Medida ajusta o ritual ao seu corpo e te dá 3 escudos extras pra um dia perdido não zerar a sua sequência.\n\nR$ 33,50 até meia-noite:\n{link}', 'downsell_conversa', false)
+on conflict (gatilho) do update set audio_cfg = excluded.audio_cfg, texto = excluded.texto, oferta = excluded.oferta, lista = excluded.lista;
+
+-- Réguas. A: não comprou o front (1 pessoa = 1 régua: a última ação vence). B: compradora.
+insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence) values
+  ('pix',      'p1_pix',       1, '3 min',   null, null,    'eb_pix_pendente',    'sessao', false, 'cheio',       null),
+  ('pix',      'p2_quebra',    2, '40 min',  null, null,    'eb_quebra_2',        'pula',   true,  null,          null),
+  ('pix',      'p3_link_novo', 3, null,      1,    '19:00', 'eb_link_novo',       'sessao', false, 'cheio',       null),
+  ('pix',      'p4_final',     4, null,      2,    '19:00', 'eb_metade',          'sessao', true,  'final',       '24h'),
+  ('cartao',   'p1_recusado',  1, '5 min',   null, null,    'eb_cartao_recusado', 'sessao', false, 'cheio',       null),
+  ('cartao',   'p2_quebra',    2, '2 hours', null, null,    'eb_quebra_2',        'pula',   true,  null,          null),
+  ('cartao',   'p3_final',     3, null,      2,    '19:00', 'eb_metade',          'sessao', false, 'final',       '24h'),
+  ('abandono', 'p1_quebra',    1, '15 min',  null, null,    'eb_quebra_1',        'pula',   false, null,          null),
+  ('abandono', 'p2_prova',     2, null,      1,    '10:00', 'eb_prova',           'sessao', true,  'cheio',       null),
+  ('abandono', 'p3_final',     3, null,      2,    '19:00', 'eb_metade',          'sessao', false, 'final',       '24h'),
+  ('lead',     'p1_quebra',    1, '20 min',  null, null,    'eb_quebra_1',        'pula',   false, null,          null),
+  ('lead',     'p2_final',     2, null,      2,    '19:00', 'eb_metade',          'sessao', false, 'final',       '24h'),
+  ('compra',   'b1_acesso',    1, '0 min',   null, null,    'eb_acesso',          'sessao', false, 'app',         null),
+  ('compra',   'b2_plano',     2, '30 min',  null, null,    'eb_falta_plano',     'sessao', false, 'upsell_chat', null),
+  ('compra',   'b4_d4',        4, null,      3,    '19:00', 'eb_d4',              'sessao', false, 'sob_medida',  null),
+  ('compra',   'b5_barriga',   5, null,      7,    '19:00', 'eb_barriga',         'sessao', false, 'barriga',     '48h'),
+  ('compra',   'b6_kit',       6, null,      10,   '19:00', 'eb_kit',             'sessao', false, 'kit',         null),
+  ('compra',   'b7_d21',       7, null,      21,   '10:00', 'eb_d21',             'sessao', false, 'app',         null),
+  ('downsell', 'b3_downsell',  1, '90 min',  null, null,    'eb_downsell',        'sessao', false, 'downsell',    'meianoite'),
+  ('reembolso','r1_ajuda',     1, '10 min',  null, null,    'eb_reembolso',       'sessao', false, 'app',         null)
+on conflict (regua, passo) do nothing;   -- timing ajustado no banco não é sobrescrito pela migração
+
+-- ---------- Jornada: evento do WhatsApp/e-mail no eb.events + PostHog ----------
+create or replace function eb.visitante_de(p_contact bigint) returns text language sql stable as $$
+  select v.visitor_id from eb.contact_visitors cv join eb.visitors v using (visitor_id)
+  where cv.contact_id = p_contact and not v.is_bot order by v.last_seen desc limit 1
+$$;
+
+-- grava o evento (id determinístico: reenvio não duplica) e devolve o item p/ o lote do PostHog (null se já existia)
+create or replace function eb.wa_evento(p_id text, p_contact bigint, p_visitor text, p_nome text, p_props jsonb, p_page text default 'whatsapp')
+returns jsonb language plpgsql as $$
+declare v_vid text := coalesce(nullif(p_visitor, ''), eb.visitante_de(p_contact)); v_ins int;
+begin
+  insert into eb.events (event_id, visitor_id, name, ts, page, props, is_bot, capi)
+  values (left(p_id, 80), v_vid, p_nome, now(), p_page, coalesce(p_props, '{}'::jsonb) || jsonb_build_object('contact_id', p_contact, 'server', true), false, false)
+  on conflict (event_id) do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 or (v_vid is null and p_contact is null) then return null; end if;
+  -- sem visitante conhecido (comprou sem passar pelo site): pessoa própria no PostHog, por contato
+  return jsonb_build_object('event', p_nome, 'distinct_id', coalesce(v_vid, 'contact_' || p_contact), 'timestamp', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'properties', coalesce(p_props, '{}'::jsonb) || jsonb_build_object('page', p_page, '$lib', 'eb-server'));
+end $$;
+
+create or replace function eb.posthog_lote(p_itens jsonb) returns jsonb language sql stable as $$
+  select case when eb.cfg('posthog_key') = '' or coalesce(jsonb_array_length(p_itens), 0) = 0 then null
+    else jsonb_build_object('api_key', eb.cfg('posthog_key'), 'batch', p_itens) end
+$$;
+
+-- ---------- Links (redirecionador /r/<id>) ----------
+create or replace function eb.wa_destino(p_oferta text, p_contact bigint, p_visitor text, p_nome text, p_email text, p_tel text,
+                                         p_regua text, p_passo text, p_ref text)
+returns text language plpgsql stable as $$
+declare v eb.visitors; base text; q text := ''; v_src text := 'wa_' || p_regua || '_' || p_passo;
+        nac text := case when p_tel ~ '^55[0-9]{10,11}$' then substr(p_tel, 3) end;
+begin
+  select * into v from eb.visitors where visitor_id = coalesce(p_visitor, eb.visitante_de(p_contact));
+  base := case p_oferta
+    when 'cheio'      then 'https://pay.cakto.com.br/z3eh8ft'
+    when 'metade'     then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
+    when 'metade_shot'then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
+    when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
+    when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
+    when 'barriga'    then 'https://pay.cakto.com.br/34vuznk'
+    when 'kit'        then 'https://pay.cakto.com.br/e4ht2y3'
+    when 'upsell_chat'then eb.cfg('site_url') || '/upsell/'
+    when 'app'        then eb.cfg('app_url')
+  end;
+  if base is null then return null; end if;
+  if p_oferta = 'app' then
+    q := case when p_ref ~ '^[A-Za-z0-9]{4,40}$' then 't=' || p_ref else 'email=' || eb.urlenc(p_email) end;
+  elsif p_oferta = 'upsell_chat' then
+    q := 'email=' || eb.urlenc(p_email);
+  else
+    -- Cakto: dados pré-preenchidos (central de ajuda, art. 61)
+    q := concat_ws('&',
+      case when p_nome is not null then 'name=' || eb.urlenc(p_nome) end,
+      case when p_email is not null then 'email=' || eb.urlenc(p_email) end,
+      case when nac is not null then 'phone=' || nac end);
+  end if;
+  -- UTMs do anúncio que trouxe a pessoa (Utmify credita o criativo); recuperação marcada em src
+  q := concat_ws('&', nullif(q, ''),
+    'utm_source=' || eb.urlenc(coalesce(v.lt_source, v.ft_source, 'whatsapp')),
+    case when coalesce(v.lt_campaign, v.ft_campaign) is not null then 'utm_campaign=' || eb.urlenc(coalesce(v.lt_campaign, v.ft_campaign)) end,
+    case when coalesce(v.lt_medium, v.ft_medium) is not null then 'utm_medium=' || eb.urlenc(coalesce(v.lt_medium, v.ft_medium)) end,
+    case when coalesce(v.lt_content, v.ft_content) is not null then 'utm_content=' || eb.urlenc(coalesce(v.lt_content, v.ft_content)) end,
+    case when coalesce(v.lt_term, v.ft_term) is not null then 'utm_term=' || eb.urlenc(coalesce(v.lt_term, v.ft_term)) end,
+    'src=' || eb.urlenc(v_src),
+    case when v.visitor_id is not null then 'sck=' || v.visitor_id end);
+  return base || case when base like '%?%' then '&' else '?' end || q;
+end $$;
+
+create or replace function eb.wa_novo_link(p_envio bigint, p_contact bigint, p_oferta text, p_destino text, p_vence timestamptz)
+returns text language plpgsql as $$
+declare v_id text;
+begin
+  if p_destino is null then return null; end if;
+  loop
+    v_id := substr(md5(random()::text || clock_timestamp()::text || coalesce(p_envio, 0)), 1, 10);
+    begin
+      insert into eb.wa_links (id, envio_id, contact_id, oferta, destino, destino_vencido, vence_em)
+      values (v_id, p_envio, p_contact, p_oferta, p_destino,
+              case when p_oferta in ('metade', 'metade_shot') then replace(replace(p_destino, '?coupon=METADE&', '?'), '?coupon=METADE', '') end,
+              p_vence);
+      return v_id;
+    exception when unique_violation then null;
+    end;
+  end loop;
+end $$;
+
+-- clique no /r/<id>: conta, registra na jornada e devolve p/ onde mandar
+create or replace function eb.wa_clique(p_id text, p_ip text default null, p_ua text default null) returns jsonb language plpgsql as $$
+declare l eb.wa_links; e eb.wa_envios; ph jsonb; vencido boolean;
+begin
+  select * into l from eb.wa_links where id = left(coalesce(p_id, ''), 20);
+  if l.id is null then return jsonb_build_object('ok', false, 'destino', eb.cfg('site_url') || '/oferta/'); end if;
+  if eb.is_bot(p_ip, p_ua) then   -- pré-visualização do WhatsApp/robô: não conta
+    return jsonb_build_object('ok', true, 'robo', true, 'destino', l.destino);
+  end if;
+  vencido := l.vence_em is not null and now() > l.vence_em;
+  update eb.wa_links set cliques = cliques + 1, primeiro_clique = coalesce(primeiro_clique, now()), ultimo_clique = now() where id = l.id;
+  update eb.wa_envios set clicou_em = coalesce(clicou_em, now()) where id = l.envio_id returning * into e;
+  ph := eb.wa_evento('wa_clk_' || l.id || '_' || (select cliques from eb.wa_links where id = l.id), l.contact_id, e.visitor_id,
+        'wa_link_click', jsonb_build_object('regua', e.regua, 'passo', e.passo, 'oferta', l.oferta, 'vencido', vencido, 'link', l.id,
+                                            'canal', coalesce(e.tipo, 'template')));
+  return jsonb_build_object('ok', true, 'vencido', vencido,
+    'destino', case when vencido then coalesce(l.destino_vencido, eb.cfg('site_url') || '/oferta/') else l.destino end,
+    'pagina_vencido', vencido and l.destino_vencido is not null,
+    'posthog', eb.posthog_lote(case when ph is null then '[]'::jsonb else jsonb_build_array(ph) end));
+end $$;
+
+-- ---------- Estado da pessoa ----------
+create or replace function eb.wa_compradora(p_contact bigint, p_email text) returns boolean language sql stable as $$
+  select exists (select 1 from eb.orders o where o.produto = 'front' and o.status = 'paid'
+                 and (o.contact_id = p_contact or (p_email is not null and o.email = p_email)))
+$$;
+
+create or replace function eb.wa_tem(p_contact bigint, p_email text, p_produtos text[]) returns boolean language sql stable as $$
+  select exists (select 1 from eb.orders o where o.produto = any (p_produtos) and o.status = 'paid'
+                 and (o.contact_id = p_contact or (p_email is not null and o.email = p_email)))
+$$;
+
+create or replace function eb.wa_janela_aberta(p_tel text, p_agora timestamptz default now()) returns boolean language sql stable as $$
+  select exists (select 1 from eb.wa_entrada where telefone = p_tel and recebido_em <= p_agora and recebido_em > p_agora - interval '23 hours 45 minutes')
+$$;
+
+create or replace function eb.wa_tocou(p_tel text, p_desde timestamptz) returns boolean language sql stable as $$
+  select exists (select 1 from eb.wa_entrada where telefone = p_tel and recebido_em >= p_desde and coalesce(gatilho, '') <> 'sair')
+$$;
+
+-- viu o 50% (popup de saída) ou já entrou no checkout com METADE?
+create or replace function eb.wa_viu_metade(p_contact bigint, p_email text) returns boolean language sql stable as $$
+  select exists (select 1 from eb.events e join eb.contact_visitors cv using (visitor_id)
+                 where cv.contact_id = p_contact and e.name in ('exit_offer_view', 'exit_offer_click'))
+      or exists (select 1 from eb.orders o where upper(coalesce(o.cupom, '')) = 'METADE' and (o.contact_id = p_contact or o.email = p_email))
+$$;
+
+-- preço da oferta "final": metade; quem já viu a metade ganha o Shot de presente
+create or replace function eb.wa_oferta_final(p_contact bigint, p_email text) returns text language sql stable as $$
+  select case when eb.wa_viu_metade(p_contact, p_email) then 'metade_shot' else 'metade' end
+$$;
+
+-- "cheio" = último preço visto (quem viu o 50% continua com 50%)
+create or replace function eb.wa_oferta_cheio(p_contact bigint, p_email text) returns text language sql stable as $$
+  select case when eb.wa_viu_metade(p_contact, p_email) then 'metade' else 'cheio' end
+$$;
+
+-- oferta válida agora numa conversa: link de metade ainda vivo vence; senão o último preço visto
+create or replace function eb.wa_oferta_conversa(p_contact bigint, p_email text) returns text language sql stable as $$
+  select coalesce(
+    (select l.oferta from eb.wa_links l where l.contact_id = p_contact and l.oferta in ('metade', 'metade_shot')
+       and (l.vence_em is null or l.vence_em > now()) order by l.criado_em desc limit 1),
+    eb.wa_oferta_cheio(p_contact, p_email))
+$$;
+
+-- brindes: Shot de presente p/ quem pagou o front com METADE depois de receber a oferta "metade_shot",
+-- ou pagou a Barriga depois da oferta da barriga. O workflow de acesso soma isso aos produtos.
+create or replace function eb.brindes(p_email text) returns text[] language sql stable as $$
+  select coalesce(array_agg(distinct 'cha'::text), '{}') from eb.orders o
+  where o.email = lower(p_email) and o.status = 'paid'
+    and exists (select 1 from eb.wa_envios w join eb.contacts c on c.contact_id = w.contact_id
+                where (w.contact_id = o.contact_id or c.email = o.email)
+                  and w.status in ('enviado', 'entregue', 'lido', 'pendente')
+                  and coalesce(w.enviado_em, w.criado_em) <= coalesce(o.pago_em, o.criado_em)
+                  and ((o.produto = 'front' and upper(coalesce(o.cupom, '')) = 'METADE' and w.oferta = 'metade_shot')
+                    or (o.produto = 'barriga' and w.oferta = 'barriga')))
+$$;
+
+-- ---------- Montagem da mensagem ----------
+create or replace function eb.wa_render(p_corpo text, p_vals text[]) returns text language plpgsql immutable as $$
+declare r text := p_corpo; i int;
+begin
+  for i in 1 .. coalesce(array_length(p_vals, 1), 0) loop
+    r := replace(r, '{{' || i || '}}', coalesce(p_vals[i], ''));
+  end loop;
+  return r;
+end $$;
+
+-- corpo do POST /messages da Graph API (template) — o n8n só acrescenta messaging_product/to
+create or replace function eb.wa_template_json(t eb.wa_textos, p_vals text[], p_link text, p_envio bigint) returns jsonb language plpgsql stable as $$
+declare comps jsonb := '[]'::jsonb; b jsonb; i int := 0; params jsonb;
+begin
+  if t.header = 'video' then
+    comps := comps || jsonb_build_array(jsonb_build_object('type', 'header', 'parameters',
+      jsonb_build_array(jsonb_build_object('type', 'video', 'video', jsonb_build_object('link', eb.cfg(t.header_cfg))))));
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('type', 'text', 'text',
+           left(regexp_replace(coalesce(x, '-'), '\s*\n\s*|\t|\s{4,}', ' ', 'g'), 900)) order by n), '[]')
+    into params from unnest(p_vals) with ordinality u(x, n);
+  if jsonb_array_length(params) > 0 then
+    comps := comps || jsonb_build_array(jsonb_build_object('type', 'body', 'parameters', params));
+  end if;
+  for b in select * from jsonb_array_elements(t.botoes) loop
+    if b->>'tipo' = 'url' and p_link is not null then
+      comps := comps || jsonb_build_array(jsonb_build_object('type', 'button', 'sub_type', 'url', 'index', i::text,
+        'parameters', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_link))));
+    elsif b->>'tipo' = 'quick_reply' then
+      comps := comps || jsonb_build_array(jsonb_build_object('type', 'button', 'sub_type', 'quick_reply', 'index', i::text,
+        'parameters', jsonb_build_array(jsonb_build_object('type', 'payload', 'payload', (b->>'payload') || ':' || p_envio))));
+    end if;
+    i := i + 1;
+  end loop;
+  return jsonb_build_object('type', 'template', 'template', jsonb_build_object('name', t.chave,
+    'language', jsonb_build_object('code', eb.cfg('wa_idioma')), 'components', comps));
+end $$;
+
+-- lista de dúvidas (mensagem interativa, só dentro da conversa aberta)
+create or replace function eb.wa_lista(p_texto text) returns jsonb language sql stable as $$
+  select jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object(
+    'type', 'list', 'body', jsonb_build_object('text', left(p_texto, 1024)),
+    'action', jsonb_build_object('button', 'Escolher', 'sections', jsonb_build_array(jsonb_build_object('title', 'Me conta', 'rows', jsonb_build_array(
+      jsonb_build_object('id', 'preco', 'title', 'Preço'),
+      jsonb_build_object('id', 'funciona', 'title', 'Funciona pra mim?'),
+      jsonb_build_object('id', 'confiavel', 'title', 'É confiável?'),
+      jsonb_build_object('id', 'tempo', 'title', 'Não tenho tempo'),
+      jsonb_build_object('id', 'entrar', 'title', 'Quero entrar agora'),
+      jsonb_build_object('id', 'sair', 'title', 'Não quero receber')))))))
+$$;
+
+-- quando o passo vence (B: barriga no D7 p/ quem escolheu barriga no chat, D14 p/ outra área, D21 sem chat)
+create or replace function eb.wa_passo_due(p eb.wa_passos, p_t0 timestamptz, p_contact bigint) returns timestamptz language plpgsql stable as $$
+declare v_dia int := p.dia; v_area text;
+begin
+  if p.passo = 'b5_barriga' then
+    select f.payload->>'area' into v_area from eb.forms f
+    where f.tipo = 'chat_upsell' and f.contact_id = p_contact and f.payload ? 'area' order by f.recebido_em desc limit 1;
+    v_dia := case when v_area ilike '%barriga%' then 7 when v_area is not null then 14 else 21 end;
+  end if;
+  return eb.wa_na_janela(case when p.apos is not null then p_t0 + p.apos
+           else ((eb.local(p_t0)::date + v_dia) + p.hora) at time zone 'America/Sao_Paulo' end);
+end $$;
+
+-- ============================================================
+-- RÉGUA: escolhe o próximo passo de cada pessoa, reserva (sem duplicar) e devolve o que enviar
+-- ============================================================
+create or replace function eb.regua_tick(p_agora timestamptz default now(), p_limite int default 200)
+returns jsonb language plpgsql as $$
+declare
+  v_modo text := eb.cfg('wa_modo');
+  i record; ps eb.wa_passos; t eb.wa_textos; nx eb.wa_passos;
+  v_due timestamptz; v_due_nx timestamptz; v_motivo text; v_tipo text; v_status text; v_id bigint;
+  v_oferta text; v_vence timestamptz; v_link text; v_vals text[]; v_msgs jsonb; v_ret jsonb := '[]'::jsonb;
+  v_ph jsonb := '[]'::jsonb; ev jsonb; v_custo numeric; v_teto int; v_usados int; v_nome text; v_dor eb.dor_textos;
+  v_tel text; v_email_ok boolean; v_n int := 0; v_feitos bigint[] := '{}'; v_ctx text; v_destino text; v_url text;
+  v_janela boolean; r eb.wa_respostas;
+begin
+  if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
+  if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;
+
+  for i in
+    with a as (   -- A: não comprou o front (últimos 4 dias)
+      select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id,
+             case when o.status = 'refused' then 'cartao' else 'pix' end regua, o.order_id ref, o.criado_em t0, o.is_test,
+             o.order_id pedido, coalesce(o.produto_nome, 'Efeito Biquíni') produto, o.pix_code, o.status
+      from eb.orders o
+      where o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+        and o.criado_em > p_agora - interval '4 days'
+        and ((o.metodo = 'pix' and o.status in ('waiting_payment', 'canceled', 'expired')) or o.status = 'refused')
+      union all
+      select ab.contact_id, ab.telefone, ab.email, ab.nome, ab.visitor_id, 'abandono', ab.id, ab.criado_em, ab.is_test,
+             null, null, null, null
+      from eb.checkout_abandonments ab where ab.produto = 'front' and ab.criado_em > p_agora - interval '4 days'
+      union all
+      select f.contact_id, f.telefone, f.email, f.nome, f.visitor_id,
+             case when f.payload->>'source' = 'compra' then 'abandono' else 'lead' end, 'form_' || f.id, f.recebido_em,
+             eb.is_test_email(f.email), null, null, null, null
+      from eb.forms f where f.tipo = 'lead' and f.recebido_em > p_agora - interval '4 days'
+    ),
+    a1 as (select distinct on (contact_id) * from a where contact_id is not null order by contact_id, t0 desc),
+    b as (   -- B: compradora (front pago, sem reembolso)
+      select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'compra' regua, o.order_id ref, coalesce(o.pago_em, o.criado_em) t0,
+             o.is_test, o.order_id pedido, coalesce(o.produto_nome, 'Efeito Biquíni') produto, null::text pix_code, o.status
+      from eb.orders o
+      where o.produto = 'front' and o.status = 'paid' and coalesce(o.pago_em, o.criado_em) > p_agora - interval '23 days'
+        and o.contact_id is not null
+      union all   -- recusou o downsell no chat (hoje)
+      select distinct on (c.contact_id) c.contact_id, null, null, null, e.visitor_id, 'downsell', e.event_id, e.ts, false, null, null, null, null
+      from eb.events e join eb.contact_visitors c using (visitor_id)
+      where e.name = 'chat_leave' and e.props->>'resultado' = 'downsell_recusou' and e.ts > p_agora - interval '1 day'
+      union all   -- pediu reembolso
+      select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'reembolso', o.order_id, oe.recebido_em, o.is_test, o.order_id, null, null, o.status
+      from eb.orders o join lateral (select min(recebido_em) recebido_em from eb.order_events x
+                                     where x.order_id = o.order_id and x.evento = 'refund_requested') oe on oe.recebido_em is not null
+      where o.produto = 'front' and oe.recebido_em > p_agora - interval '2 days' and o.contact_id is not null
+    ),
+    todos as (
+      select a1.*, false compradora from a1 where not eb.wa_compradora(a1.contact_id, a1.email)
+      union all select b.*, true from b
+    )
+    select x.*, coalesce(eb.fone_wa(x.telefone), c.telefone) tel, coalesce(x.email, c.email) mail,
+           coalesce(x.nome, c.nome, (select q.nome from eb.contact_visitors cv join eb.quiz q using (visitor_id)
+                                     where cv.contact_id = x.contact_id and q.nome is not null order by q.atualizado_em desc limit 1)) quem,
+           coalesce(x.visitor_id, eb.visitante_de(x.contact_id)) vid
+    from todos x join eb.contacts c using (contact_id)
+    order by x.t0
+  loop
+    exit when v_n >= p_limite;
+    continue when i.contact_id = any (v_feitos);   -- 1 mensagem por pessoa por rodada
+    v_tel := i.tel;
+    -- modo / teste
+    if v_modo = 'teste' and not eb.fone_teste(v_tel) then continue; end if;
+    if i.is_test and not eb.fone_teste(v_tel) then continue; end if;
+
+    -- próximo passo: A (não comprou) é sequencial; B (compradora) tem passos independentes → o 1º que já venceu
+    ps := null; v_due := null;
+    for nx in select p.* from eb.wa_passos p
+              where p.regua = i.regua and p.ativo
+                and not exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id and w.regua = i.regua and w.ref = i.ref and w.passo = p.passo)
+              order by p.ordem loop
+      v_due_nx := eb.wa_passo_due(nx, i.t0, i.contact_id);
+      if v_due_nx <= p_agora then ps := nx; v_due := v_due_nx; exit; end if;
+      exit when not i.compradora;
+    end loop;
+    continue when ps.passo is null;
+
+    -- decide: manda (template ou sessão) ou pula, com motivo
+    v_motivo := null; v_tipo := 'template'; v_oferta := ps.oferta; v_vence := null;
+    select * into t from eb.wa_textos where chave = ps.template;
+    v_janela := eb.wa_janela_aberta(v_tel, p_agora);
+
+    -- atrasado (só A): o passo seguinte também já venceu → este perdeu o sentido
+    if not i.compradora then
+      select p.* into nx from eb.wa_passos p where p.regua = i.regua and p.ativo and p.ordem > ps.ordem order by p.ordem limit 1;
+      if nx.passo is not null and eb.wa_passo_due(nx, i.t0, i.contact_id) <= p_agora then v_motivo := 'atrasado'; end if;
+    end if;
+
+    if v_motivo is null then
+      if v_tel is null then v_motivo := 'sem_telefone';
+      elsif not eb.fone_valido(v_tel) then v_motivo := 'telefone_invalido';
+      elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp') then v_motivo := 'suprimido';
+      elsif t.chave is null then v_motivo := 'sem_texto';
+      end if;
+    end if;
+
+    -- condições por régua/passo
+    if v_motivo is null then
+      if i.regua in ('pix', 'cartao', 'abandono', 'lead') and eb.wa_compradora(i.contact_id, i.mail) then v_motivo := 'comprou';
+      elsif i.regua = 'pix' and ps.passo = 'p1_pix' and (i.status <> 'waiting_payment' or i.pix_code is null) then v_motivo := 'pix_nao_pendente';
+      elsif i.regua in ('compra', 'downsell') and exists (select 1 from eb.orders o where o.produto = 'front' and o.status in ('refunded', 'chargedback')
+              and (o.contact_id = i.contact_id or o.email = i.mail)) then v_motivo := 'reembolsou';
+      elsif i.regua in ('compra', 'downsell') and exists (select 1 from eb.order_events x join eb.orders o using (order_id)
+              where x.evento = 'refund_requested' and o.produto = 'front' and (o.contact_id = i.contact_id or o.email = i.mail)) then v_motivo := 'pediu_reembolso';
+      elsif ps.passo = 'b2_plano' and (coalesce((select metodo from eb.orders where order_id = i.ref), '') <> 'pix'
+              or exists (select 1 from eb.events e join eb.contact_visitors cv using (visitor_id)
+                         where cv.contact_id = i.contact_id and e.name = 'upsell_view' and e.ts >= i.t0 - interval '10 min')) then v_motivo := 'viu_o_chat';
+      elsif ps.passo in ('b2_plano', 'b4_d4', 'b3_downsell') and eb.wa_tem(i.contact_id, i.mail, '{acelerador,combo}') then v_motivo := 'ja_tem';
+      elsif ps.passo = 'b3_downsell' and eb.local(v_due)::time > '21:00' or (ps.passo = 'b3_downsell' and eb.local(v_due)::date > eb.local(i.t0)::date) then v_motivo := 'fora_do_dia';
+      elsif ps.passo = 'b5_barriga' and eb.wa_tem(i.contact_id, i.mail, '{barriga,combo}') then v_motivo := 'ja_tem';
+      elsif ps.passo = 'b6_kit' and eb.wa_tem(i.contact_id, i.mail, '{acelerador,barriga,combo}') then v_motivo := 'ja_tem';
+      end if;
+    end if;
+
+    -- conversa aberta?
+    if v_motivo is null and v_janela then
+      if ps.se_janela = 'pula' then v_motivo := 'conversa_aberta'; else v_tipo := 'sessao'; end if;
+    end if;
+    if v_motivo is null and v_tipo = 'template' and ps.so_sem_toque and eb.wa_tocou(v_tel, i.t0) then v_motivo := 'ja_tocou'; end if;
+
+    -- teto de marketing
+    if v_motivo is null and v_tipo = 'template' and t.categoria = 'marketing' then
+      if i.compradora then
+        v_teto := eb.cfg('wa_teto_b')::int;
+        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+          and w.status not in ('pulado', 'falhou') and w.regua in ('compra', 'downsell') and w.criado_em > p_agora - interval '21 days';
+        if exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+                   and w.status not in ('pulado', 'falhou') and w.criado_em > p_agora - interval '20 hours') then v_motivo := 'espacamento'; end if;
+      else
+        v_teto := eb.cfg('wa_teto_a')::int;
+        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+          and w.status not in ('pulado', 'falhou') and w.regua in ('pix', 'cartao', 'abandono', 'lead') and w.criado_em > p_agora - interval '72 hours';
+      end if;
+      if v_motivo is null and v_usados >= v_teto then v_motivo := 'teto'; end if;
+    end if;
+
+    -- 1ª mensagem: eb_quebra_1 (com "turma de hoje") só p/ quem nunca recebeu nada; senão eb_quebra_2
+    if v_motivo is null and t.chave = 'eb_quebra_1' and exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id
+         and w.status not in ('pulado', 'falhou')) then
+      select * into t from eb.wa_textos where chave = 'eb_quebra_2';
+    end if;
+
+    -- oferta e vencimento
+    if v_oferta = 'final' then v_oferta := eb.wa_oferta_final(i.contact_id, i.mail);
+      if v_oferta = 'metade_shot' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_shot'; end if;
+    elsif v_oferta = 'cheio' then v_oferta := eb.wa_oferta_cheio(i.contact_id, i.mail);
+    end if;
+    v_vence := case ps.vence when '24h' then p_agora + interval '24 hours' when '48h' then p_agora + interval '48 hours'
+               when 'meianoite' then ((eb.local(i.t0)::date + 1)::timestamp) at time zone 'America/Sao_Paulo' end;
+
+    v_status := case when v_motivo is not null then 'pulado' when v_modo = 'dry_run' then 'dry_run' else 'pendente' end;
+    v_custo := case when v_status = 'pulado' or v_tipo = 'sessao' then 0
+               when t.categoria = 'marketing' then eb.cfg('wa_custo_marketing')::numeric else eb.cfg('wa_custo_utilidade')::numeric end;
+
+    insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, motivo, modo,
+                              custo, is_test, email_status)
+    values (i.contact_id, i.vid, v_tel, i.mail, i.regua, ps.passo, i.ref, case when v_motivo is null then v_tipo else 'nenhum' end, t.chave,
+            t.categoria, v_oferta, v_status, v_motivo, v_modo, v_custo, i.is_test,
+            case when v_motivo is not null then null when i.mail is null then 'sem_email'
+                 when exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then 'suprimido' else 'pendente' end)
+    on conflict (contact_id, regua, ref, passo) do nothing
+    returning id into v_id;
+    continue when v_id is null;
+    v_feitos := v_feitos || i.contact_id;
+
+    ev := eb.wa_evento('wa_env_' || v_id, i.contact_id, i.vid, case when v_motivo is null then 'wa_scheduled' else 'wa_skipped' end,
+           jsonb_build_object('regua', i.regua, 'passo', ps.passo, 'template', t.chave, 'tipo', v_tipo, 'oferta', v_oferta,
+                              'motivo', v_motivo, 'modo', v_modo, 'envio_id', v_id));
+    if ev is not null then v_ph := v_ph || ev; end if;
+    continue when v_motivo is not null;
+
+    -- link rastreado (/r/<id>) com destino pronto
+    v_link := null;
+    if v_oferta is not null then
+      v_destino := eb.wa_destino(v_oferta, i.contact_id, i.vid, i.quem, i.mail, v_tel, i.regua, ps.passo, i.ref);
+      v_link := eb.wa_novo_link(v_id, i.contact_id, v_oferta, v_destino, v_vence);
+    end if;
+    v_url := case when v_link is not null then eb.cfg('site_url') || '/r/' || v_link end;
+
+    -- variáveis
+    select * into v_dor from eb.dor_textos where dor = coalesce(eb.dor_de(i.vid, i.contact_id), 'praia');
+    v_nome := eb.primeiro_nome(i.quem);
+    v_ctx := case when i.regua = 'lead' then 'Seu resultado do teste ficou salvo aqui.'
+                  when i.regua = 'abandono' then 'Seu ritual ficou separado aqui.'
+                  else 'Seu pedido do Efeito Biquíni ainda está separado aqui.' end;
+    select array_agg(case x
+        when 'nome' then v_nome when 'pedido' then coalesce(i.pedido, i.ref) when 'produto' then coalesce(i.produto, 'Efeito Biquíni')
+        when 'pix' then coalesce(i.pix_code, '') when 'contexto' then v_ctx when 'cena' then v_dor.cena
+        when 'consequencia' then v_dor.consequencia when 'prazo' then eb.quando_txt(v_vence) else '' end order by n)
+      into v_vals from unnest(t.vars) with ordinality u(x, n);
+
+    if v_tipo = 'template' then
+      v_msgs := jsonb_build_array(eb.wa_template_json(t, v_vals, v_link, v_id));
+    else   -- conversa aberta: o mesmo conteúdo como mensagem livre (grátis), link no texto
+      v_msgs := jsonb_build_array(jsonb_build_object('type', 'text', 'text', jsonb_build_object('preview_url', true,
+                  'body', eb.wa_render(t.corpo, v_vals) || coalesce(E'\n\n' || v_url, ''))));
+    end if;
+
+    update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
+    v_n := v_n + 1;
+    v_ret := v_ret || jsonb_build_object(
+      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo,
+      'tipo', v_tipo, 'template', t.chave, 'categoria', t.categoria, 'mensagens', v_msgs,
+      'email', case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
+        jsonb_build_object('para', i.mail, 'assunto', coalesce(t.email_assunto, 'Efeito Biquíni'),
+          'texto', eb.wa_render(t.corpo, v_vals) || coalesce(E'\n\n' || coalesce(t.botoes->0->>'texto', 'Abrir') || ': ' || v_url, '') ||
+                   E'\n\n—\nBia · Efeito Biquíni\nNão quer mais receber e-mails? ' || eb.cfg('site_url') || '/r/sair-' || v_id) end);
+  end loop;
+
+  return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', v_ret, 'posthog', eb.posthog_lote(v_ph));
+end $$;
+
+-- descarta o que o dry_run "gastou" antes de ligar de verdade
+create or replace function eb.wa_limpar_dry_run() returns int language plpgsql as $$
+declare n int;
+begin
+  delete from eb.wa_links where envio_id in (select id from eb.wa_envios where modo = 'dry_run');
+  delete from eb.wa_envios where modo = 'dry_run';
+  get diagnostics n = row_count;
+  delete from eb.events where event_id like 'wa_env_%' and props->>'modo' = 'dry_run';
+  return n;
+end $$;
+
+-- ---------- Resultado do envio (n8n → Graph API / SES) ----------
+-- p = { envio_id, canal: whatsapp|email, ok, wamid?, status_http?, erro?: {code, message} }
+create or replace function eb.wa_resultado(p jsonb) returns jsonb language plpgsql as $$
+declare e eb.wa_envios; v_code int := (eb.num(p->'erro'->'code'))::int; ev jsonb; v_ok boolean := coalesce((p->>'ok')::boolean, false);
+begin
+  select * into e from eb.wa_envios where id = (eb.num(p->'envio_id'))::bigint;
+  if e.id is null then return jsonb_build_object('ok', false, 'motivo', 'envio_desconhecido'); end if;
+  if coalesce(p->>'canal', 'whatsapp') = 'email' then
+    update eb.wa_envios set email_status = case when v_ok then 'enviado' else 'falhou' end where id = e.id;
+    ev := eb.wa_evento('em_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'email_sent' else 'email_failed' end,
+            jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id), 'email');
+  else
+    update eb.wa_envios set status = case when v_ok then 'enviado' else 'falhou' end, wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
+      enviado_em = case when v_ok then now() end, custo = case when v_ok then custo else 0 end,
+      erro = case when not v_ok then left(coalesce(p->'erro'->>'code', '') || ' ' || coalesce(p->'erro'->>'message', p::text), 500) end
+    where id = e.id;
+    ev := eb.wa_evento('wa_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'wa_sent' else 'wa_failed' end,
+            jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'tipo', e.tipo, 'oferta', e.oferta,
+                               'envio_id', e.id, 'erro', v_code));
+    if not v_ok then perform eb.wa_tratar_erro(e.telefone, v_code, p->'erro'->>'message'); end if;
+  end if;
+  return jsonb_build_object('ok', true, 'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
+end $$;
+
+-- erros da Meta que mudam o que fazer com o número
+create or replace function eb.wa_tratar_erro(p_tel text, p_code int, p_msg text) returns void language plpgsql as $$
+begin
+  if p_code in (131026, 131021) then   -- sem WhatsApp / não pode receber; o próprio número
+    insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (p_tel, 'whatsapp', 'sem_whatsapp', p_code || ' ' || coalesce(p_msg, ''))
+    on conflict (chave) do nothing;
+  elsif p_code = 131049 then
+    perform eb.alerta('whatsapp', 'limite_meta', 'a Meta segurou um marketing p/ preservar o engajamento (131049). Normal em volume; se subir muito, reduzir templates.', 'info');
+  elsif p_code in (131048, 131056, 368) then
+    perform eb.alerta('whatsapp', 'limite_envio', 'erro ' || p_code || ': ' || coalesce(p_msg, '') || '. Conferir qualidade do número.', 'critico');
+  elsif p_code in (132000, 132001, 132005, 132007, 132012, 132015, 132016) then
+    perform eb.alerta('whatsapp', 'template', 'erro ' || p_code || ' no template: ' || coalesce(p_msg, ''), 'critico');
+  elsif p_code in (190, 0, 10, 200) then
+    perform eb.alerta('whatsapp', 'token', 'erro ' || p_code || ' (token/permissão): ' || coalesce(p_msg, ''), 'critico');
+  end if;
+end $$;
+
+-- ---------- Status da Meta (webhook statuses) ----------
+-- p = { wamid, status: sent|delivered|read|failed, ts, erro?: {code, title} }
+create or replace function eb.wa_status(p jsonb) returns jsonb language plpgsql as $$
+declare e eb.wa_envios; v_st text := eb.txt(p->'status', 20); v_ts timestamptz := coalesce(eb.ts(p->'ts'), now()); ev jsonb; v_code int;
+begin
+  select * into e from eb.wa_envios where wamid = eb.txt(p->'wamid', 200) order by id desc limit 1;
+  if e.id is null then return jsonb_build_object('ok', true, 'conhecido', false); end if;
+  if v_st = 'delivered' then
+    update eb.wa_envios set entregue_em = coalesce(entregue_em, v_ts), status = case when status in ('pendente', 'enviado') then 'entregue' else status end where id = e.id;
+  elsif v_st = 'read' then
+    update eb.wa_envios set lido_em = coalesce(lido_em, v_ts), entregue_em = coalesce(entregue_em, v_ts),
+      status = case when status in ('pendente', 'enviado', 'entregue') then 'lido' else status end where id = e.id;
+  elsif v_st = 'failed' then
+    v_code := (eb.num(p->'erro'->'code'))::int;
+    update eb.wa_envios set status = 'falhou', custo = 0, erro = left(coalesce(v_code::text, '') || ' ' || coalesce(p->'erro'->>'title', ''), 500) where id = e.id;
+    perform eb.wa_tratar_erro(e.telefone, v_code, p->'erro'->>'title');
+  end if;
+  ev := eb.wa_evento('wa_st_' || e.id || '_' || coalesce(v_st, '?'), e.contact_id, e.visitor_id, 'wa_' || coalesce(v_st, 'status'),
+          jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'erro', v_code));
+  return jsonb_build_object('ok', true, 'conhecido', true, 'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
+end $$;
+
+-- ---------- Mensagem recebida → respostas automáticas ----------
+-- p = { telefone, wamid, tipo, payload? (botão/lista: "gatilho:envio_id" ou id da linha), texto?, origem }
+-- Devolve { acoes: [ {envio_id, mensagens:[…]} ], chatwoot: bool } — compradora fica com o Chatwoot (humano).
+create or replace function eb.wa_entrada(p jsonb) returns jsonb language plpgsql as $$
+declare
+  v_tel text := eb.fone_wa(eb.txt(p->'telefone', 30)); v_payload text := lower(coalesce(eb.txt(p->'payload', 120), ''));
+  v_texto text := eb.txt(p->'texto', 2000); v_gat text; v_envio bigint; v_cid bigint; c eb.contacts; v_ent bigint;
+  r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text;
+  v_body text; v_dor eb.dor_textos; v_id bigint; ev jsonb; v_ph jsonb := '[]'::jsonb; v_preco numeric; v_vence timestamptz;
+  v_norm text;
+begin
+  if v_tel is null then return jsonb_build_object('ok', false, 'motivo', 'sem_telefone'); end if;
+  -- gatilho: payload do botão ("falar:123"), id da linha da lista ou o texto do botão (Chatwoot só repassa o texto)
+  if v_payload <> '' then
+    v_gat := split_part(v_payload, ':', 1);
+    v_envio := nullif(regexp_replace(split_part(v_payload, ':', 2), '\D', '', 'g'), '')::bigint;
+  end if;
+  v_norm := lower(btrim(regexp_replace(coalesce(v_texto, ''), '[^[:alnum:][:space:]?]', '', 'g')));
+  if v_gat is null or v_gat = '' then
+    v_gat := case
+      when v_norm in ('pode falar', 'pode falar?') then 'falar'
+      when v_norm in ('não quero receber', 'nao quero receber', 'sair', 'parar', 'pare', 'stop', 'descadastrar') then 'sair'
+      when v_norm in ('preço', 'preco') then 'preco'
+      when v_norm in ('funciona pra mim?', 'funciona pra mim') then 'funciona'
+      when v_norm in ('é confiável?', 'e confiavel?', 'é confiável', 'e confiavel') then 'confiavel'
+      when v_norm in ('não tenho tempo', 'nao tenho tempo', 'sem tempo') then 'tempo'
+      when v_norm in ('quero entrar agora') then 'entrar'
+      when v_norm in ('já paguei', 'ja paguei') then 'pago'
+      when v_norm in ('me explica') then 'explica_sob'
+      else 'texto' end;
+  end if;
+  if v_gat not in (select gatilho from eb.wa_respostas) then v_gat := 'texto'; end if;
+
+  -- pessoa
+  select * into c from eb.contacts where telefone = v_tel order by contact_id limit 1;
+  if c.contact_id is null and v_envio is not null then select * into c from eb.contacts where contact_id = (select contact_id from eb.wa_envios where id = v_envio); end if;
+  if v_envio is null then
+    select id into v_envio from eb.wa_envios where telefone = v_tel and status not in ('pulado') order by id desc limit 1;
+  end if;
+  v_cid := c.contact_id;
+  v_vid := coalesce((select visitor_id from eb.wa_envios where id = v_envio), eb.visitante_de(v_cid));
+
+  insert into eb.wa_entrada (wamid, telefone, contact_id, tipo, gatilho, texto, envio_id, origem)
+  values (eb.txt(p->'wamid', 200), v_tel, v_cid, eb.txt(p->'tipo', 30), v_gat, v_texto, v_envio, eb.txt(p->'origem', 20))
+  on conflict (wamid) do nothing returning id into v_ent;
+  if v_ent is null then return jsonb_build_object('ok', true, 'repetido', true, 'acoes', '[]'::jsonb); end if;
+
+  update eb.wa_envios set respondeu_em = coalesce(respondeu_em, now()) where id = v_envio;
+  ev := eb.wa_evento('wa_in_' || v_ent, v_cid, v_vid, case when v_gat = 'sair' then 'wa_optout' else 'wa_reply' end,
+          jsonb_build_object('gatilho', v_gat, 'tipo', eb.txt(p->'tipo', 30), 'envio_id', v_envio,
+                             'regua', (select regua from eb.wa_envios where id = v_envio), 'passo', (select passo from eb.wa_envios where id = v_envio)));
+  if ev is not null then v_ph := v_ph || ev; end if;
+
+  if v_gat = 'sair' then
+    insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (v_tel, 'whatsapp', 'optout', 'botão/texto')
+    on conflict (chave) do update set motivo = 'optout', criado_em = now();
+  end if;
+
+  v_comp := v_cid is not null and eb.wa_compradora(v_cid, c.email);
+  -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
+  if v_comp and v_gat not in ('sair', 'explica_sob') then
+    return jsonb_build_object('ok', true, 'chatwoot', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
+  end if;
+  if not v_comp and v_gat = 'explica_sob' then v_gat := 'falar'; end if;
+
+  select * into r from eb.wa_respostas where gatilho = v_gat;
+  select * into v_dor from eb.dor_textos where dor = coalesce(eb.dor_de(v_vid, v_cid), 'praia');
+
+  -- link da oferta
+  if r.oferta is not null and v_cid is not null then
+    if r.oferta = 'downsell_conversa' then
+      v_oferta := 'downsell';
+      v_vence := ((eb.local(now())::date + 1)::timestamp) at time zone 'America/Sao_Paulo';
+    else
+      v_oferta := eb.wa_oferta_conversa(v_cid, c.email);
+      v_vence := (select max(l.vence_em) from eb.wa_links l where l.contact_id = v_cid and l.oferta = v_oferta and l.vence_em > now());
+    end if;
+  end if;
+  v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 end;
+
+  insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, modo, custo, email_status)
+  values (coalesce(v_cid, 0), v_vid, v_tel, c.email, 'conversa', v_gat, coalesce(eb.txt(p->'wamid', 200), 'in_' || v_ent), 'sessao', null, null, v_oferta,
+          case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, null)
+  on conflict (contact_id, regua, ref, passo) do nothing
+  returning id into v_id;
+  if v_id is null then return jsonb_build_object('ok', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph)); end if;
+
+  if v_oferta is not null then
+    v_link := eb.wa_novo_link(v_id, v_cid, v_oferta,
+                eb.wa_destino(v_oferta, v_cid, v_vid, c.nome, c.email, v_tel, 'conversa', v_gat, null), v_vence);
+    v_url := eb.cfg('site_url') || '/r/' || v_link;
+  end if;
+
+  if r.audio_cfg is not null and eb.cfg(r.audio_cfg) <> '' then
+    v_msgs := v_msgs || jsonb_build_object('type', 'audio', 'audio', jsonb_build_object('link', eb.cfg(r.audio_cfg)));
+  end if;
+  v_body := replace(r.texto, '{nome}', eb.primeiro_nome(coalesce(c.nome, (select q.nome from eb.contact_visitors cv join eb.quiz q using (visitor_id)
+                                                           where cv.contact_id = v_cid and q.nome is not null limit 1))));
+  v_body := replace(v_body, '{link}', coalesce(v_url, ''));
+  v_body := replace(v_body, '{preco}', coalesce('R$ ' || replace(to_char(v_preco, 'FM990.00'), '.', ','), ''));
+  v_body := replace(v_body, '{preco_dia}', coalesce('R$ ' || replace(to_char(round(v_preco / 21, 2), 'FM990.00'), '.', ','), 'pouco'));
+  v_body := replace(v_body, '{cena}', coalesce(v_dor.cena, ''));
+  v_body := replace(v_body, '{desejo}', coalesce(v_dor.desejo, ''));
+  if r.lista then v_msgs := v_msgs || eb.wa_lista(v_body);
+  else v_msgs := v_msgs || jsonb_build_object('type', 'text', 'text', jsonb_build_object('preview_url', v_url is not null, 'body', v_body));
+  end if;
+  update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs) where id = v_id;
+
+  return jsonb_build_object('ok', true, 'chatwoot', false, 'posthog', eb.posthog_lote(v_ph),
+    'acoes', jsonb_build_array(jsonb_build_object('envio_id', v_id, 'enviar', eb.cfg('wa_modo') <> 'dry_run' and eb.cfg('wa_modo') <> 'desligado',
+                                                  'telefone', v_tel, 'mensagens', v_msgs)));
+end $$;
+
+-- descadastro do e-mail espelho (/r/sair-<envio_id>)
+create or replace function eb.email_sair(p_envio bigint) returns jsonb language plpgsql as $$
+declare e eb.wa_envios;
+begin
+  select * into e from eb.wa_envios where id = p_envio;
+  if e.email is null then return jsonb_build_object('ok', false); end if;
+  insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (e.email, 'email', 'optout', 'link do e-mail') on conflict (chave) do nothing;
+  perform eb.wa_evento('em_out_' || e.id, e.contact_id, e.visitor_id, 'email_optout', jsonb_build_object('envio_id', e.id), 'email');
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- Progresso do app (eb-progresso) ----------
+create or replace function eb.progresso_salvar(p jsonb) returns jsonb language plpgsql as $$
+declare v_email text := lower(eb.txt(coalesce(p->'e', p->'email'), 120)); v_prog text := eb.txt(p->'programa', 40); v_dia int := (eb.num(p->'dia'))::int;
+        v_cid bigint; ev jsonb;
+begin
+  if v_email is null or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or v_prog is null or v_dia is null or v_dia < 1 or v_dia > 60 then
+    return jsonb_build_object('ok', false);
+  end if;
+  insert into eb.progresso (email, programa, dia, feito_em) values (v_email, v_prog, v_dia, coalesce(eb.ts(p->'at'), now()))
+  on conflict (email, programa, dia) do nothing;
+  if found then
+    select contact_id into v_cid from eb.contacts where email = v_email;
+    ev := eb.wa_evento('prog_' || md5(v_email || v_prog || v_dia), v_cid, eb.txt(p->'visitor_id', 80), 'ritual_day_done',
+            jsonb_build_object('programa', v_prog, 'dia', v_dia), 'app');
+  end if;
+  return jsonb_build_object('ok', true, 'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
+end $$;
+
+create or replace function eb.progresso_ler(p_email text) returns jsonb language sql stable as $$
+  select jsonb_build_object('days', coalesce(jsonb_object_agg(programa || ':' || dia, feito_em), '{}'::jsonb))
+  from eb.progresso where email = lower(btrim(coalesce(p_email, '')))
+$$;
+
+-- parou 2 dias? (D4 da compradora pode sair antes) — usado pelo /dash e pela régua
+create or replace function eb.wa_parou(p_email text) returns boolean language sql stable as $$
+  select max(feito_em) < now() - interval '2 days' from eb.progresso where email = lower(p_email)
+$$;
+
+-- ---------- Qualidade do número ----------
+-- p = resposta de GET /{phone-number-id}?fields=quality_rating,messaging_limit_tier,status,name_status,verified_name
+create or replace function eb.wa_qualidade_salvar(p jsonb) returns jsonb language plpgsql as $$
+declare ant eb.wa_qualidade; v_q text := upper(coalesce(eb.txt(p->'quality_rating', 20), 'UNKNOWN'));
+begin
+  select * into ant from eb.wa_qualidade order by id desc limit 1;
+  insert into eb.wa_qualidade (quality_rating, messaging_limit, status, payload)
+  values (v_q, eb.txt(coalesce(p->'messaging_limit_tier', p->'throughput'->'level'), 40), eb.txt(p->'status', 40), p);
+  if v_q in ('YELLOW', 'RED') then
+    perform eb.alerta('whatsapp', 'qualidade', 'nota do número: ' || v_q || coalesce(' (antes ' || ant.quality_rating || ')', '') ||
+      '. Pausar primeiro a régua lead (wa_passos.ativo = false), depois abandono.', case when v_q = 'RED' then 'critico' else 'aviso' end);
+  end if;
+  if ant.messaging_limit is distinct from eb.txt(p->'messaging_limit_tier', 40) and ant.id is not null then
+    perform eb.alerta('whatsapp', 'limite', 'limite de envio mudou: ' || coalesce(ant.messaging_limit, '?') || ' → ' || coalesce(p->>'messaging_limit_tier', '?'), 'info');
+  end if;
+  return jsonb_build_object('ok', true, 'quality', v_q);
+end $$;
+
+-- ---------- Atribuição: venda recuperada ----------
+-- recuperada = pedido pago com src=wa_* OU pessoa clicou num link da régua até 7 dias antes de pagar
+create or replace view eb.v_wa_vendas as
+select o.order_id, o.produto, o.offer_type, o.valor_venda, o.net, coalesce(o.pago_em, o.criado_em) pago_em, o.contact_id, o.email,
+  case when o.src like 'wa\_%' then 'src' else 'clique' end atribuicao,
+  coalesce(substring(o.src from '^wa_([a-z]+)_'), w.regua) regua,
+  coalesce(substring(o.src from '^wa_[a-z]+_(.+)$'), w.passo) passo,
+  w.id envio_id
+from eb.orders o
+left join lateral (
+  select w.* from eb.wa_envios w
+  where (w.contact_id = o.contact_id or w.email = o.email) and w.clicou_em is not null
+    and w.clicou_em <= coalesce(o.pago_em, o.criado_em) and w.clicou_em > coalesce(o.pago_em, o.criado_em) - interval '7 days'
+  order by w.clicou_em desc limit 1) w on true
+where o.status = 'paid' and not o.is_test and (o.src like 'wa\_%' or w.id is not null);
+
+-- ---------- Segmentos (correções: só o front; Pix vencido entra; abandono não conta quem pagou depois) ----------
+create or replace view eb.seg_pix_pendente as
+select o.order_id, o.nome, o.email, o.telefone, o.produto, o.oferta_nome, o.valor_venda, o.pix_code, o.pix_expira,
+  o.criado_em, eb.dor_de(o.visitor_id, o.contact_id) dor_principal, o.utm_content, o.status <> 'waiting_payment' pix_vencido
+from eb.orders o
+where o.metodo = 'pix' and o.status in ('waiting_payment', 'canceled', 'expired') and not o.is_test
+  and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+  and not exists (select 1 from eb.orders p where (p.email = o.email or p.contact_id = o.contact_id) and p.produto = o.produto and p.status = 'paid');
+
+create or replace view eb.seg_cartao_recusado as
+select o.order_id, o.nome, o.email, o.telefone, o.produto, o.oferta_id, o.valor_venda, o.recusa_motivo, o.recusa_categoria,
+  o.criado_em, eb.dor_de(o.visitor_id, o.contact_id) dor_principal, o.utm_content
+from eb.orders o
+where o.status = 'refused' and not o.is_test and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+  and not exists (select 1 from eb.orders p where (p.email = o.email or p.contact_id = o.contact_id) and p.produto = o.produto and p.status = 'paid');
+
+create or replace view eb.seg_checkout_abandonado as
+select a.id, a.nome, a.email, a.telefone, a.produto, a.oferta_id, a.valor, a.checkout_url, a.criado_em,
+  eb.dor_de(a.visitor_id, a.contact_id) dor_principal
+from eb.checkout_abandonments a
+where not a.is_test and a.produto = 'front'
+  and not exists (select 1 from eb.orders p where (p.email = a.email or p.contact_id = a.contact_id) and p.produto = a.produto and p.status = 'paid');
