@@ -25,12 +25,13 @@ const qs = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map((
    → ''       : não deu pra saber (sem webhook ainda, timeout, erro) → segue o fluxo de sempre (1-clique com fallback) */
 const CARTAO = ['credit_card', 'debit_card', 'threeDs', 'applepay', 'googlepay', 'multi_card'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/* A página de upsell aberta pela Cakto nem sempre traz o e-mail na URL: sem e-mail, o n8n acha a compra pelo visitor_id (sck)
-   e devolve o e-mail. → { metodo, email } (email só se for válido). */
+/* A página de upsell aberta pela Cakto nem sempre traz o e-mail na URL, e o e-mail guardado no aparelho pode ser de uma compra
+   antiga (outra pessoa ou outro e-mail no mesmo celular). Por isso vão os dois, e-mail e visitor_id (sck): o n8n acha o front
+   mais recente por qualquer um deles e devolve o e-mail dessa compra. → { metodo, email } (email só se for válido). */
 export async function metodoDoFront({ email, vid } = {}) {
   const u = CONFIG.n8n.pixInfo;
   if (!u || (!email && !vid)) return { metodo: '', email: '' };
-  const j = await getJSON(`${u}?${qs({ e: email, v: email ? '' : vid })}`, 3500);
+  const j = await getJSON(`${u}?${qs({ e: email, v: vid })}`, 3500);
   if (!j || j.ok !== true || j.ja_tem === true || j.recente !== true) return { metodo: '', email: '' };
   const em = EMAIL_RE.test(String(j.email || '')) ? String(j.email).toLowerCase() : '';
   const m = String(j.metodo || '');

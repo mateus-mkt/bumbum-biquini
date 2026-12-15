@@ -55,7 +55,8 @@ export async function run({ list, actions, bar, nome }) {
   /* A página de upsell aberta pela Cakto nem sempre traz o e-mail: sem ele, o n8n acha a compra do front pelo visitor_id e devolve o e-mail. */
   const metodo = () => (metodoP ||= platform() === 'cakto' && (email || visitorId())
     ? metodoDoFront({ email, vid: visitorId() }).then(r => {
-        if (r.email && !email) { email = r.email; store.set('eb_email', email); track('pix_chat_email_resolvido'); }
+        // e-mail da compra do front (o guardado pode ser de uma compra antiga neste aparelho)
+        if (r.email && r.email !== email) { track('pix_chat_email_resolvido', { trocou: !!email }); email = r.email; store.set('eb_email', email); }
         return r.metodo;
       })
     : Promise.resolve(''));
