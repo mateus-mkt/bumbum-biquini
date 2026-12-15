@@ -5,7 +5,7 @@
 --   eb.wa_resultado(p)       resposta da Graph API / SES de cada envio
 --   eb.wa_status(p)          status da Meta (sent/delivered/read/failed)
 --   eb.wa_entrada(p)         mensagem recebida (toque no botão, texto) → respostas automáticas
---   eb.wa_clique(id, ip, ua) redirecionador /r/<id> → destino (ou "vencido")
+--   eb.wa_clique(id, ip, ua) redirecionador /r/<id> → destino (clique depois do prazo abre a mesma oferta; fica só registrado)
 --   eb.progresso_salvar / eb.progresso_ler, eb.wa_qualidade_salvar
 -- Rastreamento: todo passo vira evento na jornada (eb.events, page = 'whatsapp' | 'email') ligado ao visitor_id
 -- da pessoa, e as funções devolvem `posthog` (lote pronto p/ /batch/, distinct_id = visitor_id, igual ao site).
@@ -137,7 +137,6 @@ create table if not exists eb.wa_links (
   contact_id   bigint,
   oferta       text,
   destino      text not null,
-  destino_vencido text,                     -- vazio = página "essa condição acabou" do site
   vence_em     timestamptz,
   cliques      int not null default 0,
   primeiro_clique timestamptz,
@@ -436,11 +435,8 @@ begin
   loop
     v_id := substr(md5(random()::text || clock_timestamp()::text || coalesce(p_envio, 0)), 1, 10);
     begin
-      insert into eb.wa_links (id, envio_id, contact_id, oferta, destino, destino_vencido, vence_em)
-      values (v_id, p_envio, p_contact, p_oferta, p_destino,
-              case when p_oferta in ('metade', 'metade_shot') then replace(replace(p_destino, '?coupon=METADE&', '?'), '?coupon=METADE', '')
-                   when p_oferta = 'downsell' then replace(p_destino, '/p6iomc3', '/46iuyhf') end,
-              p_vence);
+      insert into eb.wa_links (id, envio_id, contact_id, oferta, destino, vence_em)
+      values (v_id, p_envio, p_contact, p_oferta, p_destino, p_vence);
       return v_id;
     exception when unique_violation then null;
     end;
@@ -462,10 +458,8 @@ begin
   ph := eb.wa_evento('wa_clk_' || l.id || '_' || (select cliques from eb.wa_links where id = l.id), l.contact_id, e.visitor_id,
         'wa_link_click', jsonb_build_object('regua', e.regua, 'passo', e.passo, 'oferta', l.oferta, 'vencido', vencido, 'link', l.id,
                                             'canal', coalesce(e.tipo, 'template')));
-  return jsonb_build_object('ok', true, 'vencido', vencido,
-    'destino', case when vencido then eb.cfg('site_url') || '/encerrada/?o=' || eb.urlenc(coalesce(l.oferta, ''))
-                                      || '&para=' || eb.urlenc(coalesce(l.destino_vencido, eb.cfg('site_url') || '/oferta/'))
-                    else l.destino end,
+  -- decisão do dono (15/12): clicou depois do prazo? abre a mesma oferta mesmo assim (sem bloqueio); o evento guarda 'vencido' p/ análise
+  return jsonb_build_object('ok', true, 'vencido', vencido, 'destino', l.destino,
     'posthog', eb.posthog_lote(case when ph is null then '[]'::jsonb else jsonb_build_array(ph) end));
 end $$;
 

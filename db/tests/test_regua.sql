@@ -128,7 +128,7 @@ select pg_temp.ok((select vence_em from lk) is not null, 'oferta de metade vence
 select pg_temp.ok((eb.wa_clique((select id from lk), '200.1.1.9', 'Mozilla/5.0 (iPhone)'))->>'vencido' = 'false', 'clique dentro do prazo');
 select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).clicou_em is not null, 'clique registrado no envio');
 update eb.wa_links set vence_em = now() - interval '1 min' where id = (select id from lk);
-select pg_temp.ok((eb.wa_clique((select id from lk), '200.1.1.9', 'Mozilla/5.0'))->>'destino' not like '%coupon=METADE%', 'vencido: sem cupom');
+select pg_temp.ok((eb.wa_clique((select id from lk), '200.1.1.9', 'Mozilla/5.0'))->>'destino' like '%coupon=METADE%', 'vencido: continua com o cupom (sem bloqueio)');
 select pg_temp.ok((eb.wa_clique((select id from lk), '173.252.70.1', 'facebookexternalhit/1.1'))->>'robo' = 'true', 'prévia do WhatsApp não conta clique');
 select pg_temp.ok((select cliques from eb.wa_links where id = (select id from lk)) = 2, '2 cliques humanos');
 
@@ -198,11 +198,10 @@ create temp table r16_lk as select eb.wa_novo_link(null, null, 'metade', 'https:
 select pg_temp.ok(eb.r_resolver((select m from r16_lk), '200.1.1.1', 'Mozilla/5.0')->>'destino' like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE%', 'link no prazo → checkout com cupom');
 select pg_temp.ok(eb.r_resolver((select m from r16_lk), '200.1.1.1', 'WhatsApp/2.24.1 A')->>'destino' like 'https://pay.cakto.com.br/%', 'prévia do WhatsApp segue o link');
 select pg_temp.ok((select cliques from eb.wa_links where id = (select m from r16_lk)) = 1, 'prévia do WhatsApp não conta clique');
-select pg_temp.ok(eb.r_resolver((select d from r16_lk))->>'destino'
-  = 'https://escoladobumbum.com.br/encerrada/?o=downsell&para=' || eb.urlenc('https://pay.cakto.com.br/46iuyhf?email=a%40b.c'),
-  'downsell vencido → página encerrada com o Sob Medida cheio');
+select pg_temp.ok(eb.r_resolver((select d from r16_lk))->>'destino' = 'https://pay.cakto.com.br/p6iomc3?email=a%40b.c', 'downsell vencido: abre a mesma oferta');
 update eb.wa_links set vence_em = now() - interval '1 second' where id = (select m from r16_lk);
-select pg_temp.ok(eb.r_resolver((select m from r16_lk))->>'destino' like '%/encerrada/?o=metade&para=' || eb.urlenc('https://pay.cakto.com.br/z3eh8ft?name=Ana'), 'METADE vencida → preço cheio, sem cupom');
+select pg_temp.ok(eb.r_resolver((select m from r16_lk))->>'destino' = 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&name=Ana', 'METADE vencida: continua com o cupom');
+select pg_temp.ok((eb.r_resolver((select m from r16_lk))->>'vencido')::boolean, 'vencido fica registrado p/ análise');
 select pg_temp.ok(eb.r_resolver('naoexiste')->>'destino' = 'https://escoladobumbum.com.br/oferta/', 'link desconhecido → oferta');
 -- descadastro do e-mail: link assinado; abrir não descadastra (robô de e-mail), só o botão da página
 create temp table r16_sx as select w.id, w.email from eb.wa_envios w where w.email is not null order by w.id limit 1;
