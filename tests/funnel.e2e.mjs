@@ -72,7 +72,7 @@ async function newPage(opts = ctxOpts) {
       const j = b => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(b) });
       if (u.pathname.endsWith('/eb-pix-info')) {
         const porVid = { 'vid-pix-teste': 'pix@teste.com', 'vid-cartao-teste': 'cartao@teste.com' }[u.searchParams.get('v') || ''];   // sem e-mail na URL: acha pelo visitor_id
-        const email = em || porVid || '';
+        const email = porVid || em || '';   // como o n8n real: o front mais recente do visitor_id vence um e-mail antigo guardado
         const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[email];
         return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
       }
@@ -432,6 +432,20 @@ async function scenarioPixChat() {
 
   /* A Cakto abre o upsell SEM e-mail na URL: o chat acha a compra pelo visitor_id (n8n devolve o e-mail) — bug do teste real */
   const comVid = async vid => { const q = await newPage(); await q.goto(`${BASE}/`); await q.evaluate(v => { localStorage.removeItem('eb_email'); localStorage.setItem('eb_vid', v); document.cookie = 'eb_vid=' + v + '; path=/'; }, vid); return q; };
+  /* E-mail ANTIGO guardado no aparelho (compra de outro dia, outro e-mail) — bug do teste real de 15/12: o chat mandava só o e-mail
+     velho, o n8n não achava front recente e o upsell caía no checkout da Cakto. Agora vai o visitor_id junto e vale a compra nova. */
+  p = await comVid('vid-pix-teste');
+  await p.evaluate(() => localStorage.setItem('eb_email', JSON.stringify('velho@teste.com')));
+  await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
+  btn = await chatAteOferta(p);
+  ok(await p.$eval('.chat-actions', e => !e.querySelector('cakto-upsell-accept')), 'e-mail antigo no aparelho: acha o Pix pelo visitor_id e NÃO mostra o 1-clique');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('eb_email') || 'null')) === 'pix@teste.com', 'e-mail antigo é trocado pelo da compra nova (eb_email)');
+  await btn('Quero o Bumbum Sob Medida').click({ force: true });
+  await p.waitForSelector('.pix-card .pix-qr svg', { timeout: 10000 });
+  ok((await p.textContent('.pix-card')).includes('67'), 'e-mail antigo no aparelho: QR do upsell (R$ 67) aparece no chat');
+  ok(p.errors.length === 0, 'sem erro de JS (e-mail antigo)' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+
   globalThis.__pixPolls = 0; globalThis.__soDownsellPaga = true;
   p = await comVid('vid-pix-teste');
   await p.goto(`${BASE}/upsell/?ck=cakto&speed=40`);
