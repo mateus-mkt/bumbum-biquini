@@ -52,6 +52,8 @@
 .ref-list { margin: 12px 0; padding-left: 20px; text-align: left; line-height: 1.45; color: var(--muted, #5b6672); }
 .ref-list li { margin-bottom: 8px; }
 .sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(245, 239, 231, .96) 30%); }
+.sticky-cta { transition: transform .35s ease, opacity .35s ease; }
+.sticky-cta.wait { transform: translateY(110%); opacity: 0; pointer-events: none; }
 .sticky-cta .btn { max-width: 460px; margin: 0 auto; min-height: 54px; font-size: 16px; }
 .closed { padding: 30px 0; background: var(--sand); }
 
@@ -69,3 +71,7 @@
 .top .player-wrap .native-player { width: min(100%, 380px, calc(52vh * 9 / 16)); }
 .top .player-wrap .mock-player { max-height: 52vh; }
 .top .play-hl { margin: 8px 0 8px; }
+/* botão do topo: espaço reservado desde o início; aparece com fade, sem empurrar a página */
+#cta-top { transition: opacity .4s ease; }
+#cta-top.wait { visibility: hidden; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #cta-top, .sticky-cta { transition: none; } }

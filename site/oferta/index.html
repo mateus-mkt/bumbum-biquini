@@ -26,8 +26,9 @@
       <div class="player-wrap">
         <div id="pl"></div>
       </div>
-      <!-- botão do topo: aparece no pitch da VSL 2 (ou falha do vídeo / rolou até a oferta / 70 s). Antes de ver o preço, rola até ele. -->
-      <div id="cta-top" class="hidden">
+      <!-- botão do topo: aparece no pitch da VSL 2 (ou falha do vídeo / retângulo verde do R$47 / oferta / 70 s). Antes de ver o preço, rola até ele.
+           .wait = invisível mas ocupando o espaço: quando aparece, nada na página se move (o iPhone não compensa o deslocamento). -->
+      <div id="cta-top" class="wait">
         <a class="btn pulse cta" data-src="topo" href="#">Quero acordar meu bumbum →<small><span data-price="front"></span> · <span class="cta-anc">pagamento único, acesso imediato</span></small></a>
         <p class="secure">🔒 Pix, cartão ou boleto · Garantia de 7 dias</p>
       </div>
@@ -170,7 +171,7 @@
     </section>
   </div>
 
-  <div class="sticky-cta hidden" id="sticky"><a class="btn cta" data-src="sticky" href="#">Quero meu Efeito Biquíni · <span data-price="front"></span></a></div>
+  <div class="sticky-cta wait" id="sticky"><a class="btn cta" data-src="sticky" href="#">Quero meu Efeito Biquíni · <span data-price="front"></span></a></div>
   <div class="closed hidden" id="closed"><div class="wrap center"><h2>Vagas desta turma encerradas</h2><p>A próxima turma abre em breve. Fique de olho no seu WhatsApp.</p></div></div>
 
   <!-- pop-up de saída in-page, só 50% (METADE), com vídeo; gatilhos: voltar ou 60 s parado (não conta com a VSL tocando). Textos preenchidos em oferta.js -->
