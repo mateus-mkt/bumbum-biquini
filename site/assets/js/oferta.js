@@ -82,8 +82,8 @@ let revealed = false;
 function reveal(reason) {
   if (revealed) return;
   revealed = true;
-  $('#cta-top').classList.remove('hidden');
-  $('#sticky').classList.toggle('hidden', v <= 0);
+  $('#cta-top').classList.remove('wait');                  // surge com fade no espaço já reservado (sem mover a página)
+  if (v > 0) $('#sticky').classList.remove('wait');         // sobe suave de baixo; sem vagas continua escondido
   track('offer_reveal', { reason, t: Math.round(performance.now() / 1000) });
 }
 const Q = new URLSearchParams(location.search);

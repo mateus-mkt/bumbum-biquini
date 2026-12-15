@@ -176,12 +176,12 @@ async function scenarioQuiz() {
   ok(ev.find(e => e.name === 'offer_view')?.props.dor === 'praia' || (await events(p)).find(e => e.name === 'offer_view')?.props.dor === 'praia', 'offer_view leva a dor principal (praia)');
   /* página de vendas aberta no load; botões do topo e fixo só no pitch da VSL 2 (?fast: 53 s / 20); vídeo toca sozinho */
   ok(await p.$eval('#sales', e => !e.classList.contains('hidden')), 'página de vendas aberta de cara, sem assistir');
-  ok(!(await events(p)).some(e => e.name === 'vsl_pitch') ? await p.$eval('#cta-top', e => e.classList.contains('hidden')) && await p.$eval('#sticky', e => e.classList.contains('hidden')) : true, 'botões do topo e fixo escondidos antes do pitch');
+  ok(!(await events(p)).some(e => e.name === 'vsl_pitch') ? await p.$eval('#cta-top', e => e.classList.contains('wait')) && await p.$eval('#sticky', e => e.classList.contains('wait')) : true, 'botões do topo e fixo escondidos antes do pitch');
   ok(!(await p.$('#wait')) && !(await p.$('#disc20')), 'sem aviso "botão aparece durante o vídeo" e sem miniatura de 20%');
   await p.waitForTimeout(800);
   ok((await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'vsl2'), 'VSL 2 deu play sozinha (autoplay)');
-  await p.waitForSelector('#cta-top:not(.hidden)', { timeout: 8000 }).catch(() => {});
-  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'pitch'), 'botões aparecem no pitch (offer_reveal reason pitch)');
+  await p.waitForSelector('#cta-top:not(.wait)', { timeout: 8000 }).catch(() => {});
+  ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'pitch'), 'botões aparecem no pitch (offer_reveal reason pitch)');
   await p.click('.mock-player');                               // pausa manual
   await p.waitForTimeout(200);
   ok((await events(p)).some(e => e.name === 'vsl_pause' && e.props.vsl === 'vsl2'), 'clique no player pausa');
@@ -859,20 +859,21 @@ async function scenarioOfertaBotoes() {
   let p = await newPage();
   await p.route(/\/assets\/video\/vsl2\.mp4/, r => r.abort());
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
-  await p.waitForSelector('#cta-top:not(.hidden)', { timeout: 6000 }).catch(() => {});
-  ok(await p.$eval('#cta-top', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
+  await p.waitForSelector('#cta-top:not(.wait)', { timeout: 6000 }).catch(() => {});
+  ok(await p.$eval('#cta-top', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
   await p.context().close();
   // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$47) → botões aparecem; o fixo ainda rola até o bloco de preço
   p = await newPage();
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
   await p.waitForTimeout(1500);
-  ok(await p.$eval('#sticky', e => e.classList.contains('hidden')), 'antes do pitch e sem rolar: botão fixo escondido');
+  ok(await p.$eval('#sticky', e => e.classList.contains('wait')), 'antes do pitch e sem rolar: botão fixo escondido');
   await p.$eval('.trade', e => e.scrollIntoView({ block: 'start' }));          // começo da seção na tela, retângulo verde ainda abaixo
   await p.waitForTimeout(600);
-  ok(!(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top < innerHeight)) ? await p.$eval('#sticky', e => e.classList.contains('hidden')) : true, 'início do "trocando tudo isso" sem o retângulo verde na tela → botão fixo ainda escondido');
-  await p.$eval('.trade-list .win', e => e.scrollIntoView({ block: 'center' }));
-  await p.waitForSelector('#sticky:not(.hidden)', { timeout: 3000 }).catch(() => {});
-  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do R$47 na tela → botão fixo aparece (reason scroll)');
+  ok(!(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top < innerHeight)) ? await p.$eval('#sticky', e => e.classList.contains('wait')) : true, 'início do "trocando tudo isso" sem o retângulo verde na tela → botão fixo ainda escondido');
+  const y0 = await p.$eval('.trade-list .win', e => { e.scrollIntoView({ block: 'center' }); return e.getBoundingClientRect().top; });
+  await p.waitForSelector('#sticky:not(.wait)', { timeout: 3000 }).catch(() => {});
+  ok(Math.abs(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top) - y0) < 1, 'botões aparecem sem mover a página (retângulo verde no mesmo lugar)');
+  ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do R$47 na tela → botão fixo aparece (reason scroll)');
   await p.click('#sticky .cta');
   await p.waitForTimeout(900);
   { const e1 = await events(p); ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'sticky') && !e1.some(e => e.name === 'cta_click'), 'fixo antes de ver o bloco de preço → rola até ele, sem InitiateCheckout'); }
