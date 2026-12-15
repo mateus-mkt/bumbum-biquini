@@ -260,11 +260,55 @@ function rAlertas(a) {
       { t: 'Novos', k: 'inseridos', n: 1, f: int }, { t: 'Atualizados', k: 'atualizados', n: 1, f: int }, { t: 'Erro', k: 'erro' }])}`;
 }
 
+/* ---------- Recuperação por WhatsApp (régua, A × B dos ganchos, A/B de captura) ---------- */
+const MODOS = { dry_run: ['Simulação', 'nada é enviado'], teste: ['Teste', 'só o telefone do dono'], producao: ['No ar', 'envia de verdade'], desligado: ['Desligada', 'nada roda'] };
+const REGUAS = { pix: 'Pix gerado', cartao: 'Cartão recusado', abandono: 'Checkout abandonado', lead: 'Lead do quiz', compra: 'Compradora', reembolso: 'Reembolso' };
+const aviso = n => (n < 100 ? ' <span class="st meio" title="Amostra pequena: não conclui nada ainda">● poucas pessoas</span>' : '');
+function rRecuperacao(r) {
+  const reg = r.regua || [];
+  const tot = k => reg.reduce((s, x) => s + num(x[k]), 0);
+  $('#recKpis').innerHTML = [
+    ['Modo da régua', (MODOS[r.modo] || [r.modo || '—', ''])[0], (MODOS[r.modo] || ['', ''])[1]],
+    ['Agendadas', int(tot('agendadas')), `${int(tot('dry_run'))} em simulação`],
+    ['Lidas', fpct(pct(tot('lidas'), tot('entregues'))), `${int(tot('lidas'))} de ${int(tot('entregues'))} entregues`],
+    ['Toques nos botões', fpct(pct(tot('toques'), tot('entregues'))), `${int(tot('toques'))} pessoas`],
+    ['Cliques no link', fpct(pct(tot('cliques'), tot('entregues'))), `${int(tot('cliques'))}`],
+    ['Vendas recuperadas', int(tot('vendas')), brl(tot('receita'))],
+    ['Custo dos envios', brl(tot('custo')), tot('vendas') ? `${brl(tot('custo') / tot('vendas'))} por venda` : 'sem vendas ainda'],
+  ].map(([t, b, s]) => `<div class="d-kpi"><span class="t">${esc(t)}</span><b>${esc(b)}</b><span class="s">${esc(s)}</span></div>`).join('');
+  $('#recRegua').innerHTML = tabela(reg, [
+    { t: 'Régua', k: 'regua', f: v => esc(REGUAS[v] || v) }, { t: 'Passo', k: 'passo' },
+    { t: 'Agendadas', k: 'agendadas', n: 1, f: int }, { t: 'Enviadas', k: 'enviadas', n: 1, f: int }, { t: 'Entregues', k: 'entregues', n: 1, f: int },
+    { t: 'Lidas', k: 'lidas', n: 1, f: int }, { t: 'Toques', k: 'toques', n: 1, f: int }, { t: 'Cliques', k: 'cliques', n: 1, f: int },
+    { t: 'Vendas', k: 'vendas', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl }, { t: 'Custo', k: 'custo', n: 1, f: brl },
+    { t: 'Puladas', k: 'puladas', n: 1, f: int }, { t: 'Falhas', k: 'falhas', n: 1, f: int }])
+    + ((r.puladas || []).length ? `<p class="muted small">Puladas por: ${(r.puladas || []).map(p => `${esc(p.motivo)} (${int(p.n)})`).join(' · ')}</p>` : '');
+  $('#recGanchos').innerHTML = tabela(r.ganchos || [], [
+    { t: 'Template', k: 'grupo', f: (v, l) => `${esc(v)} <b>${esc(l.variante)}</b>${aviso(num(l.pessoas))}` }, { t: 'Pessoas', k: 'pessoas', n: 1, f: int },
+    { t: 'Lidas', k: 'lidos', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.entregues))}</small>` },
+    { t: 'Toques', k: 'tocaram', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.entregues))}</small>` },
+    { t: 'Cliques', k: 'cliques', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.entregues))}</small>` },
+    { t: 'Vendas', k: 'vendas', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl }, { t: 'Receita por pessoa', k: 'receita_por_pessoa', n: 1, f: brl }])
+    + '<p class="muted small">Sem controle: A e B são dois ganchos diferentes para a mesma mensagem. Só vale decidir com dezenas de vendas por lado.</p>';
+  $('#recCaptura').innerHTML = tabela(r.captura || [], [
+    { t: 'Braço', k: 'braco', f: (v, l) => `${v === 'quiz' ? 'WhatsApp no quiz' : 'Janela ao comprar'}${aviso(num(l.visitantes) / 10)}` },
+    { t: 'Visitantes', k: 'visitantes', n: 1, f: int }, { t: 'Iniciaram o quiz', k: 'iniciaram', n: 1, f: int }, { t: 'Deixaram contato', k: 'deixaram_contato', n: 1, f: int },
+    { t: 'Viram o resultado', k: 'viram_resultado', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.iniciaram))}</small>` },
+    { t: 'Foram ao checkout', k: 'foram_ao_checkout', n: 1, f: int }, { t: 'Compradores', k: 'compradores', n: 1, f: int },
+    { t: 'Receita em 7 dias', k: 'receita_7d', n: 1, f: brl }, { t: 'Receita por visitante', k: 'receita_por_visitante_7d', n: 1, f: brl }])
+    + '<p class="muted small">Regra de corte: se o braço do quiz derrubar mais de ~15% de quem chega no resultado sem compensar em receita por visitante, fica o braço da compra. Precisa de ~21 mil visitantes por braço para provar 20% de diferença.</p>';
+  const n = r.numero || {};
+  $('#recNumero').innerHTML = `<div class="d-kpis"><div class="d-kpi"><span class="t">Nota do número</span><b>${esc(n.quality_rating || 'sem leitura')}</b><span class="s">${n.lido_em ? 'lida em ' + dataBR(n.lido_em) : 'o workflow diário ainda não rodou'}</span></div>
+    <div class="d-kpi"><span class="t">Limite de envio</span><b>${esc(n.messaging_limit || '—')}</b><span class="s">${esc(n.status || '')}</span></div></div>`
+    + `<h4>Supressões (não recebem mais)</h4>${tabela(r.supressoes || [], [{ t: 'Motivo', k: 'motivo' }, { t: 'Pessoas', k: 'n', n: 1, f: int }])}`
+    + `<h4>Falhas de envio por código da Meta</h4>${tabela(r.falhas || [], [{ t: 'Código', k: 'erro' }, { t: 'Envios', k: 'n', n: 1, f: int }])}`;
+}
+
 /* ---------- carga ---------- */
 async function carregar() {
   const err = e => `<div class="d-aviso ruim">⛔ Não consegui ler o banco (${esc(e.message)}). Confira o serviço eb-db e o workflow "Escola · Painel" no n8n.</div>`;
   $('#saude').innerHTML = '<div class="d-aviso">Carregando…</div>';
-  const tarefas = [['resumo', rResumo], ['funil', rFunil], ['respostas', rRespostas], ['receita', rReceita], ['segmentos', rSegmentos], ['alertas', rAlertas]];
+  const tarefas = [['resumo', rResumo], ['funil', rFunil], ['respostas', rRespostas], ['receita', rReceita], ['segmentos', rSegmentos], ['alertas', rAlertas], ['recuperacao', rRecuperacao]];
   const res = await Promise.allSettled(tarefas.map(([q]) => api(q)));
   res.forEach((r, i) => { if (r.status === 'fulfilled') tarefas[i][1](r.value); });
   const falha = res.find(r => r.status === 'rejected');
@@ -327,6 +371,18 @@ function demo(q) {
       cartao_recusado: { total: 9, linhas: [] }, checkout_abandonado: { total: 41, linhas: [] }, comprou_sem_upsell: { total: 74, linhas: [] }, reembolsou: { total: 4, linhas: [] },
       dores: { praia: 280, roupa: 190, luz: 80, foto: 50, academia: 40 } },
     alertas: { alertas: [{ criado_em: new Date().toISOString(), severidade: 'critico', origem: 'conciliacao', tipo: 'pedido_recuperado', detalhe: 'pedido X (front, paid, R$ 47) não tinha chegado pelo webhook' }], capi: [{ evento: 'Purchase', origem: 'cakto', ok: 151, erro: 0 }], conciliacoes: [{ iniciado_em: new Date().toISOString(), lidos: 160, inseridos: 1, atualizados: 2 }] },
+    recuperacao: { modo: 'dry_run', periodo: {},
+      regua: [{ regua: 'pix', passo: 'p1_pix', agendadas: 120, dry_run: 0, enviadas: 118, entregues: 115, lidas: 96, toques: 22, cliques: 31, puladas: 2, falhas: 2, custo: 4.1, vendas: 14, receita: 330 },
+        { regua: 'pix', passo: 'p2_quebra', agendadas: 80, dry_run: 0, enviadas: 78, entregues: 75, lidas: 52, toques: 18, cliques: 20, puladas: 9, falhas: 1, custo: 25, vendas: 7, receita: 165 },
+        { regua: 'lead', passo: 'p1_quebra', agendadas: 300, dry_run: 0, enviadas: 296, entregues: 280, lidas: 190, toques: 60, cliques: 48, puladas: 11, falhas: 4, custo: 94, vendas: 9, receita: 212 }],
+      puladas: [{ motivo: 'teto', n: 6 }, { motivo: 'atrasado', n: 14 }],
+      ganchos: [{ grupo: 'eb_quebra_1', variante: 'A', pessoas: 150, envios: 150, entregues: 142, lidos: 98, tocaram: 31, cliques: 24, vendas: 6, receita: 141, receita_por_pessoa: 0.94, amostra_pequena: false },
+        { grupo: 'eb_quebra_1', variante: 'B', pessoas: 150, envios: 150, entregues: 138, lidos: 92, tocaram: 29, cliques: 25, vendas: 3, receita: 70.5, receita_por_pessoa: 0.47, amostra_pequena: false },
+        { grupo: 'eb_metade', variante: 'A', pessoas: 40, envios: 40, entregues: 39, lidos: 30, tocaram: 6, cliques: 9, vendas: 2, receita: 47, receita_por_pessoa: 1.18, amostra_pequena: true }],
+      captura: [{ braco: 'quiz', visitantes: 920, iniciaram: 610, deixaram_contato: 330, viram_resultado: 360, foram_ao_checkout: 120, compradores: 41, pedidos: 52, receita_7d: 2100, receita_por_visitante_7d: 2.28, amostra_pequena: true },
+        { braco: 'compra', visitantes: 910, iniciaram: 640, deixaram_contato: 70, viram_resultado: 520, foram_ao_checkout: 130, compradores: 44, pedidos: 55, receita_7d: 2230, receita_por_visitante_7d: 2.45, amostra_pequena: true }],
+      numero: { quality_rating: 'GREEN', messaging_limit: 'TIER_250', status: 'CONNECTED', lido_em: new Date().toISOString() },
+      supressoes: [{ motivo: 'optout', n: 7 }, { motivo: 'sem_whatsapp', n: 12 }], falhas: [{ erro: '131026', n: 12 }, { erro: '131042', n: 1 }] },
     cliente: { pessoa: { nome: 'Ana Souza', email: 'ana@exemplo.com', telefone: '5511999990000', dor_principal: 'praia', dores: ['praia', 'roupa'], bruto: 61.9, produtos_pagos: ['front', 'cha'], reembolsos: 0, ft_source: 'FB', ft_content: 'praia-v3|120', angle: 'praia', arm: '47' },
       quiz: [{ respostas: { idade: '35-44', horas: '6-8', biquini: 'canga', desejo: ['canga', 'jeans'] } }], pedidos: [{ order_id: 'abc', produto: 'front', offer_type: 'main', status: 'paid', metodo: 'pix', valor_venda: 47, criado_em: new Date().toISOString(), pago_em: new Date().toISOString() }],
       abandonos: [], formularios: [], jornada: [{ ts: new Date().toISOString(), evento: 'quiz_complete', pagina: 'quiz', props: { dor: 'praia' } }] },

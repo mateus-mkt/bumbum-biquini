@@ -100,3 +100,6 @@ body.dash { background: #F7F3EE; font-size: 14px; }
 .d-resp { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; background: #fff; }
 .d-resp summary { cursor: pointer; padding: 4px 0; }
 .d-resp[open] summary { margin-bottom: 6px; }
+
+#recuperacao-sec h3 { margin-top: 1.4rem; }
+#recuperacao-sec h4 { margin: 1.1rem 0 .3rem; font-size: .95rem; }
