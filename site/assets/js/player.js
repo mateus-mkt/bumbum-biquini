@@ -23,6 +23,11 @@ function register(el, video) {
   return entry;
 }
 
+/* Barra de progresso "inteligente" (Ouro VTurb, João Campos: começa rápida pra parecer curto e desacelera;
+   só os parâmetros dão 4-7% de retenção). Curva moderada: 10% do vídeo → 16% da barra, metade → 67%, fim → 100%.
+   Só mostra o progresso: não dá pra tocar nela e pular trecho. Vale pros 3 vídeos (vsl1, vsl2, popup). */
+const barPct = p => (1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 1.6)) * 100;
+
 export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, label = '' } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
@@ -59,7 +64,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
     timer = setInterval(() => {
       if (!box.isConnected) { clearInterval(timer); state.playing = false; return; }   // saiu da tela
       const t = Math.min(dur, state.t + 0.25 * speed);
-      bar.style.width = (t / dur * 100) + '%';
+      bar.style.width = barPct(t / dur) + '%';
       tick(t, dur);
       if (t >= dur) { clearInterval(timer); state.playing = false; box.classList.remove('playing'); msg.textContent = 'fim'; emit('vsl_end'); onEnd && onEnd(); }
     }, 250);
@@ -76,16 +81,23 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
 }
 
 /* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
-   <video> nativo, 9:16, sem barra de progresso/seek (estilo VSL). Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
+   <video> nativo, 9:16, sem controles nem seek (estilo VSL), com a barra de progresso inteligente embaixo (só exibe).
+   Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
 function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }) {
-  el.innerHTML = `<div class="native-player"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span></div>`;
+  el.innerHTML = `<div class="native-player"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
   const box = el.querySelector('.native-player');
   const video = el.querySelector('video');
+  const bar = el.querySelector('.np-bar i');
   const dur = () => (isFinite(video.duration) && video.duration) || v.mockSeconds;
+  /* barra: anda a cada quadro enquanto toca (o timeupdate só vem ~4x/s e daria trancos) */
+  let raf = 0;
+  const paint = () => { bar.style.width = barPct(video.currentTime / dur()) + '%'; };
+  const loop = () => { paint(); raf = !video.paused && !video.ended && box.isConnected ? requestAnimationFrame(loop) : 0; };
+  video.addEventListener('playing', () => { if (!raf) raf = requestAnimationFrame(loop); });
   video.addEventListener('play', () => { state.playing = true; box.classList.remove('paused'); emit('vsl_play'); onPlay && onPlay(); });
-  video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; box.classList.add('paused'); emit('vsl_pause'); onPause && onPause(); });
-  video.addEventListener('timeupdate', () => tick(video.currentTime, dur()));
-  video.addEventListener('ended', () => { state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
+  video.addEventListener('pause', () => { paint(); if (video.ended) return; state.playing = false; box.classList.add('paused'); emit('vsl_pause'); onPause && onPause(); });
+  video.addEventListener('timeupdate', () => { tick(video.currentTime, dur()); if (!raf) paint(); });
+  video.addEventListener('ended', () => { bar.style.width = '100%'; state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
   video.addEventListener('error', () => { state.playing = false; emit('vsl_error', { code: video.error ? video.error.code : 0 }); onError && onError(); });
   box.addEventListener('click', () => { if (el.querySelector('.snd-badge')) return; video.paused ? video.play().catch(() => {}) : video.pause(); });
   const live = register(el, video);

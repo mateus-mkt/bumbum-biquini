@@ -901,6 +901,8 @@ async function scenarioOfertaBotoes() {
   if (await p.$('#pl .snd-badge')) await p.click('#pl .snd-badge');           // toque = liga o som da VSL 2
   await p.waitForTimeout(300);
   ok(await p.$eval('#pl video', v => !v.paused && !v.muted), 'VSL 2 tocando com som');
+  { const b = await p.$eval('#pl', el => { const v = el.querySelector('video'), i = el.querySelector('.np-bar i'); return { w: parseFloat(i.style.width) || 0, real: v.currentTime / v.duration * 100 }; });
+    ok(b.w > 0 && b.w > b.real, `barra de progresso embaixo do vídeo, adiantada no começo (${b.w.toFixed(1)}% na barra × ${b.real.toFixed(1)}% do vídeo)`); }
   await p.evaluate(async () => { const d = document.createElement('div'); d.id = 't2'; document.body.appendChild(d); const m = await import('/assets/js/player.js'); m.mountPlayer(d, 'popup'); });
   await p.waitForTimeout(1200);
   if (await p.$('#t2 .snd-badge')) await p.click('#t2 .snd-badge');

@@ -28,9 +28,9 @@
       </div>
       <!-- botão do topo: aparece no pitch da VSL 2 (ou falha do vídeo / retângulo verde do R$47 / oferta / 70 s). Antes de ver o preço, rola até ele.
            .wait = invisível mas ocupando o espaço: quando aparece, nada na página se move (o iPhone não compensa o deslocamento). -->
-      <!-- aviso sem número por cima do espaço reservado (decisão do dono 15/12): some quando o botão surge. Não promete tempo. -->
+      <!-- aviso sem número com cara de botão desabilitado (decisão do dono 15/12), no lugar exato do botão: some quando ele surge. Não promete tempo. -->
       <div class="cta-slot">
-        <p class="cta-hint" id="cta-hint">▶ Continue assistindo: o seu acesso aparece aqui</p>
+        <div class="btn cta-hint" id="cta-hint" role="note" aria-disabled="true">🔒 Continue assistindo<small>o seu acesso aparece aqui</small></div>
         <div id="cta-top" class="wait">
           <a class="btn pulse cta" data-src="topo" href="#">Quero acordar meu bumbum →<small><span data-price="front"></span> · <span class="cta-anc">pagamento único, acesso imediato</span></small></a>
           <p class="secure">🔒 Pix, cartão ou boleto · Garantia de 7 dias</p>

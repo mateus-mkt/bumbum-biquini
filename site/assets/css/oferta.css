@@ -76,6 +76,7 @@
 #cta-top.wait { visibility: hidden; opacity: 0; pointer-events: none; }
 /* aviso no espaço do botão (antes de ele surgir): por cima do espaço reservado, sem mudar a altura da página */
 .cta-slot { position: relative; }
-.cta-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 12px; font: 700 14px/1.35 var(--font-h); color: var(--muted); text-align: center; transition: opacity .3s ease; pointer-events: none; }
+/* botão desabilitado: mesma estrutura do botão real (título + linha pequena) = mesma altura e mesmo lugar; cinza, sem pulsar */
+.btn.cta-hint { position: absolute; top: 0; left: 0; right: 0; margin: 0; cursor: default; color: #8A837C; background: #DCD5CC; box-shadow: 0 6px 0 #C7BFB4; transition: opacity .3s ease; pointer-events: none; }
 .cta-hint.off { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #cta-top, .sticky-cta, .cta-hint { transition: none; } }
