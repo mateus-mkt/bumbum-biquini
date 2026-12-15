@@ -30,7 +30,7 @@ Modo `mock` (padrão): nenhum script externo carrega. Tudo vai para o console, p
 | `capi` | só registro local (`eb_outbox`, `via: collector`): quem manda à CAPI é o n8n a partir do coletor, sem robô | — |
 | `posthog` | todos (`capture`); `identify(visitor_id)` + `register` de arm, angle, funnel_id | `tracking.posthog.key/host` |
 | `clarity` | todos como `event`; tags `arm`, `angle` e `step` (quiz) | `tracking.clarity.id` |
-| `utmify` | script de UTMs (com `data-utmify-prevent-xcod-sck`). **Desligado de propósito**: o site já leva as UTMs ao checkout e o `sck` é o nosso `visitor_id`. A venda entra na Utmify pela integração nativa Cakto → Utmify | `tracking.utmify.enabled` |
+| `utmify` | script de UTMs (com `data-utmify-prevent-xcod-sck`). **Desligado de propósito**: o site já leva as UTMs ao checkout e o `sck` é o nosso `visitor_id`. A venda entra no **Utmify interno** (dashboard Escola) por um segundo webhook da Cakto, e o Utmify atribui pelas UTMs `nome|id` do anúncio (padrão `utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}`). O upsell no Pix do chat leva as UTMs no `metadata` da cobrança (API da Cakto). IOF 3,5% sobre o gasto com anúncios cadastrado lá | `tracking.utmify.enabled` |
 
 ### Mapeamento Meta (`config.tracking.metaMap`)
 

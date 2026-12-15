@@ -209,6 +209,36 @@ begin
   raise notice 'TESTES NO PAINEL OK';
 end $$;
 
+-- UTMs no padrão Utmify ("nome|id"): os ids do anúncio vão para as colunas; quem já tem id não muda
+insert into r select 'utmify', eb.ingest_events($j${"events":[
+ {"event_id":"e-utm-1","name":"page_view","ts":1797264000000,"visitor_id":"vis-utm-0001","page":"quiz",
+  "attribution":{"utm_source":"FB","utm_campaign":"ABO | Efeito Biquíni | Teste 01-05|120255695789580523","utm_medium":"01|120255695795970523","utm_content":"01_efeito_biquini|120255696041910523","utm_term":"Instagram_Reels",
+   "first":{"utm_source":"FB","utm_campaign":"ABO | Efeito Biquíni | Teste 01-05|120255695789580523","utm_medium":"01|120255695795970523","utm_content":"01_efeito_biquini|120255696041910523"}},"props":{}},
+ {"event_id":"e-utm-2","name":"page_view","ts":1797264000000,"visitor_id":"vis-utm-0002","page":"quiz",
+  "attribution":{"utm_content":"criativo|120255696042120523","ad_id":"777","first":{"utm_content":"criativo|120255696042120523","ad_id":"777"}},"props":{}}
+]}$j$::jsonb, '200.10.10.12', 'Mozilla/5.0 (iPhone)');
+
+do $$
+declare v record;
+begin
+  select * into v from eb.visitors where visitor_id = 'vis-utm-0001';
+  assert v.ft_campaign_id = '120255695789580523' and v.lt_campaign_id = '120255695789580523', 'campaign_id da UTM';
+  assert v.ft_adset_id = '120255695795970523' and v.lt_adset_id = '120255695795970523', 'adset_id da UTM';
+  assert v.ft_ad_id = '120255696041910523' and v.lt_ad_id = '120255696041910523', 'ad_id da UTM';
+  assert (select ft_ad_id from eb.visitors where visitor_id = 'vis-utm-0002') = '777', 'ad_id explícito vence a UTM';
+  assert (select ft_ad_id from eb.visitors where visitor_id = 'vis-aaaa-1111') is null, 'id curto (999) não é id do Meta';
+  assert eb.utm_nome('01_efeito_biquini|120255696041910523') = '01_efeito_biquini', 'nome sem id';
+  assert eb.utm_nome('ad-praia|999') = 'ad-praia|999' and eb.utm_id(null) is null and eb.utm_nome(null) is null, 'utm sem id do Meta fica igual';
+  -- backfill da migração: visitante antigo sem id ganha o id; quem tem id não muda
+  update eb.visitors set ft_ad_id = null, lt_ad_id = null where visitor_id = 'vis-utm-0001';
+  update eb.visitors set
+    ft_ad_id = coalesce(ft_ad_id, eb.utm_id(ft_content)), lt_ad_id = coalesce(lt_ad_id, eb.utm_id(lt_content))
+  where (ft_ad_id is null and eb.utm_id(ft_content) is not null) or (lt_ad_id is null and eb.utm_id(lt_content) is not null);
+  assert (select lt_ad_id from eb.visitors where visitor_id = 'vis-utm-0001') = '120255696041910523', 'backfill';
+  assert (select ft_ad_id from eb.visitors where visitor_id = 'vis-utm-0002') = '777', 'backfill não mexe em quem tem id';
+  raise notice 'IDS DO ANÚNCIO OK';
+end $$;
+
 -- painel (002_dash.sql): cada consulta devolve JSON sem erro
 select left(eb.dash('resumo', '2026-12-01', '2026-12-31', null)::text, 400) as resumo;
 select left(eb.dash('funil', '2026-12-01', '2026-12-31', null)::text, 300) as funil;

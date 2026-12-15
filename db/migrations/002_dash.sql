@@ -59,7 +59,7 @@ begin
     with ev as (
       select (e.ts at time zone 'America/Sao_Paulo')::date dia, e.visitor_id, e.name, e.page, e.props,
              coalesce(v.angle, e.angle) angle, coalesce(v.arm, e.arm) arm,
-             coalesce(v.ft_content, v.lt_content, e.utm_content, '(sem utm)') criativo
+             coalesce(eb.utm_nome(coalesce(v.ft_content, v.lt_content, e.utm_content)), '(sem utm)') criativo
       from eb.events e left join eb.visitors v using (visitor_id)
       where e.ts >= de and e.ts < ate and not e.is_bot and e.visitor_id is not null and not (e.visitor_id = any(vt))),
     vend as (
@@ -179,9 +179,9 @@ begin
                 from o group by produto, coalesce(nullif(offer_type, ''), 'main')) p),
       'metodo', (select coalesce(jsonb_agg(x), '[]') from (select jsonb_build_object('metodo', coalesce(metodo, '-'), 'total', count(*),
                 'pagos', count(*) filter (where status in ('paid', 'refunded', 'chargedback')), 'bruto', coalesce(sum(valor_venda) filter (where status = 'paid'), 0)) x from o group by metodo) m),
-      'criativo', (select coalesce(jsonb_agg(x order by (x->>'bruto')::numeric desc), '[]') from (select jsonb_build_object('criativo', coalesce(utm_content, '(sem utm)'),
-                'campanha', max(utm_campaign), 'pagos', count(*) filter (where status = 'paid'), 'bruto', coalesce(sum(valor_venda) filter (where status = 'paid'), 0),
-                'liquido', coalesce(sum(net) filter (where status = 'paid'), 0)) x from o group by coalesce(utm_content, '(sem utm)')) c),
+      'criativo', (select coalesce(jsonb_agg(x order by (x->>'bruto')::numeric desc), '[]') from (select jsonb_build_object('criativo', coalesce(eb.utm_nome(utm_content), '(sem utm)'),
+                'ad_id', eb.utm_id(utm_content), 'campanha', eb.utm_nome(max(utm_campaign)), 'pagos', count(*) filter (where status = 'paid'), 'bruto', coalesce(sum(valor_venda) filter (where status = 'paid'), 0),
+                'liquido', coalesce(sum(net) filter (where status = 'paid'), 0)) x from o group by utm_content) c),
       'braco', (select coalesce(jsonb_agg(x), '[]') from (select jsonb_build_object('braco', coalesce(arm, '-'), 'angulo', coalesce(angle, '-'),
                 'pagos', count(*) filter (where status = 'paid'), 'bruto', coalesce(sum(valor_venda) filter (where status = 'paid'), 0)) x from o group by arm, angle) b),
       'cupom', (select coalesce(jsonb_agg(x), '[]') from (select jsonb_build_object('cupom', coalesce(cupom, '(sem)'), 'pagos', count(*) filter (where status = 'paid'),
