@@ -68,7 +68,7 @@ create temp table r5 as select eb.regua_tick(pg_temp.at('5 min')) r;
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).status = 'dry_run', 'Pix: passo 1 reservado em dry_run');
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).payload::text like '%000201PIXDAPAULA%', 'Pix: copia-e-cola na mensagem');
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p1_pix')).categoria = 'utility', 'Pix: template de utilidade');
-select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).template = 'eb_acesso', 'compradora: acesso');
+select pg_temp.ok(coalesce((pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).grupo, (pg_temp.env('beatriz@exemplo.com', 'b1_acesso')).template) = 'eb_acesso', 'compradora: acesso');
 select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'tati@teste.invalid') = 0, 'pedido de teste fora');
 select pg_temp.ok((select (x->>'enviar')::boolean from r5, jsonb_array_elements(r->'envios') x limit 1) = false, 'dry_run não manda enviar');
 select pg_temp.ok((select r->'posthog'->>'api_key' from r5) like 'phc_%', 'lote do PostHog com a chave');
@@ -76,7 +76,7 @@ select pg_temp.ok(exists (select 1 from eb.events where name = 'wa_scheduled' an
 
 -- ---------- 3) +25 min: lead do quiz (1ª mensagem com a cena da dor dela) ; inválido pula ----------
 select eb.regua_tick(pg_temp.at('25 min'));
-select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).template = 'eb_quebra_1', 'lead: 1ª mensagem = eb_quebra_1');
+select pg_temp.ok(coalesce((pg_temp.env('luana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('luana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'lead: 1ª mensagem = eb_quebra_1');
 select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).payload::text like '%apagar a luz%', 'lead: cena da dor luz');
 select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p1_quebra')).payload::text like '%Luana%', 'lead: nome');
 select pg_temp.ok((pg_temp.env('ines@exemplo.com', 'p1_quebra')).motivo = 'telefone_invalido', 'telefone inválido pula');
@@ -85,8 +85,8 @@ select pg_temp.ok(eb.fone_wa('553187650003') = '5531987650003', 'wa_id sem o 9 v
 
 -- ---------- 4) +45 min: quebra do Pix (sem toque) ; +35 min a compradora que pagou no Pix e não viu o chat ----------
 select eb.regua_tick(pg_temp.at('45 min'));
-select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p2_quebra')).template = 'eb_quebra_2', 'Pix: quebra-padrão no +40');
-select pg_temp.ok((pg_temp.env('beatriz@exemplo.com', 'b2_plano')).template = 'eb_falta_plano', 'compradora Pix sem chat: falta o plano');
+select pg_temp.ok(coalesce((pg_temp.env('paula@exemplo.com', 'p2_quebra')).grupo, (pg_temp.env('paula@exemplo.com', 'p2_quebra')).template) = 'eb_quebra_2', 'Pix: quebra-padrão no +40');
+select pg_temp.ok(coalesce((pg_temp.env('beatriz@exemplo.com', 'b2_plano')).grupo, (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).template) = 'eb_falta_plano', 'compradora Pix sem chat: falta o plano');
 select pg_temp.ok((select destino from eb.wa_links where id = (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).link_id) like '%/upsell/?email=beatriz%40exemplo.com%', 'link do /upsell/ com e-mail');
 
 -- ---------- 4b) abandono às 22:30 → nada à noite; primeira mensagem às 9:00 ----------
@@ -94,7 +94,7 @@ select eb.regua_tick(pg_temp.at('12 hours 45 min'));
 select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).id is null, 'abandono 22:30: nada fora da janela');
 select pg_temp.ok(eb.local(eb.wa_na_janela(pg_temp.at('12 hours 45 min')))::time = '09:00', 'janela: 22:45 → 9:00');
 select eb.regua_tick(pg_temp.at('23 hours 5 min'));
-select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).template = 'eb_quebra_1', 'abandono: 1ª mensagem às 9:00');
+select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('ana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'abandono: 1ª mensagem às 9:00');
 select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).payload::text like '%Seu ritual ficou separado%', 'abandono: contexto certo');
 
 -- ---------- 5) Paula toca "Pode falar": respostas automáticas e conversa aberta ----------
@@ -117,7 +117,7 @@ select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).custo = 0, 
 
 -- ---------- 7) último preço visto e link que vence ----------
 select eb.regua_tick(pg_temp.at('2 days 9 hours 5 min'));   -- D2 19:05
-select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).template = 'eb_metade_shot', 'viu o 50%: oferta final = metade + Shot');
+select pg_temp.ok(coalesce((pg_temp.env('luana@exemplo.com', 'p2_final')).grupo, (pg_temp.env('luana@exemplo.com', 'p2_final')).template) = 'eb_metade_shot', 'viu o 50%: oferta final = metade + Shot');
 select pg_temp.ok((pg_temp.env('luana@exemplo.com', 'p2_final')).oferta = 'metade_shot', 'oferta registrada');
 create temp table lk as select * from eb.wa_links where id = (pg_temp.env('luana@exemplo.com', 'p2_final')).link_id;
 select pg_temp.ok((select destino from lk) like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&name=Luana%', 'Cakto com cupom e nome');
@@ -229,6 +229,35 @@ select pg_temp.ok((select (compradora->>'repassar')::boolean from r17), 'comprad
 select pg_temp.ok((select wa_bsuid from eb.contacts where email = 'carla@exemplo.com') = 'BR.111', 'BSUID do lead guardado no contato');
 select pg_temp.ok((select (desconhecido->>'repassar')::boolean from r17), 'número desconhecido: repassa ao Chatwoot (humano)');
 select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') = 'BR.222', 'BSUID guardado na entrada');
+
+-- ---------- 18) teste A/B dos ganchos: sorteio sticky + rastreio da variante ----------
+-- 50/50 pela fórmula do sorteio (sem grupo de controle): 2000 contatos sintéticos ficam perto de 1000/1000
+select pg_temp.ok((select count(*) filter (where get_byte(decode(md5(n::text || '|ganchos'), 'hex'), 0) % 2 = 0) from generate_series(1, 2000) n) between 900 and 1100, 'sorteio ~50/50');
+-- todo template de marketing (A) tem B com as mesmas variáveis e botões, e respeita as regras da Meta (corpo não começa/termina com variável, ≤ 1024)
+select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
+  where b.vars <> a.vars or b.botoes <> a.botoes or b.categoria <> a.categoria or b.header is distinct from a.header or b.chave <> a.chave || 'b'), 'B igual ao A em variáveis, botões, categoria, mídia');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.corpo ~ '^\{\{' or t.corpo ~ '\{\{[0-9]+\}\}\s*$' or length(t.corpo) > 1024), 'corpo: não começa/termina com variável, ≤ 1024');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where (select count(distinct m[1]) from regexp_matches(t.corpo, '\{\{([0-9]+)\}\}', 'g') m) <> cardinality(t.vars)), 'nº de {{n}} = nº de variáveis');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria = 'marketing' and split_part(t.corpo, E'\n', 1) <> upper(split_part(t.corpo, E'\n', 1)) and t.chave not in ('eb_metade_shot')
+  and regexp_replace(split_part(t.corpo, E'\n', 1), '\{\{[0-9]+\}\}|R\$ ?[0-9,]+', '', 'g') ~ '[a-zà-ú]'), '1ª linha de todo template de marketing em CAIXA ALTA');
+-- envios: variante coerente, sticky por pessoa e gravada no contato
+select pg_temp.ok(not exists (select 1 from eb.wa_envios w where w.grupo is not null and (w.variante not in ('A', 'B') or w.template <> w.grupo || case w.variante when 'B' then 'b' else '' end)), 'envio: variante e template coerentes');
+select pg_temp.ok(not exists (select 1 from eb.wa_envios w where w.grupo is null and w.variante is not null and w.regua <> 'conversa'), 'sem teste → sem variante');
+select pg_temp.ok(not exists (select contact_id from eb.wa_envios where variante is not null group by 1 having count(distinct variante) > 1), 'pessoa não troca de variante');
+select pg_temp.ok(not exists (select 1 from eb.wa_envios w join eb.contacts c using (contact_id) where w.variante is not null and w.regua <> 'conversa' and c.wa_variante is distinct from w.variante), 'variante gravada no contato');
+select pg_temp.ok(not exists (select 1 from eb.wa_envios w where w.categoria = 'utility' and w.variante is not null), 'utilidade (Pix, cartão, acesso…) não entra no teste');
+select pg_temp.ok(exists (select 1 from eb.events where name = 'wa_scheduled' and props->>'variante' in ('A', 'B') and props->>'grupo' is not null and props->'$set'->>'wa_variante' is not null), 'evento da jornada leva variante + grupo + $set');
+-- link: variante no src (filtro na Utmify) e clique leva a variante
+select pg_temp.ok(eb.wa_destino('metade', null, null, 'Ana', 'ana@exemplo.com', '5511999999999', 'pix', 'p4_final', null, 'B') like '%src=wa_pix_p4_final.B%', 'src com variante');
+select pg_temp.ok(eb.wa_destino('metade', null, null, 'Ana', 'ana@exemplo.com', '5511999999999', 'pix', 'p4_final', null) like '%src=wa_pix_p4_final' || '&%' or eb.wa_destino('metade', null, null, 'Ana', 'ana@exemplo.com', '5511999999999', 'pix', 'p4_final', null) like '%src=wa_pix_p4_final', 'sem teste → src sem sufixo');
+-- venda: src com variante → view de vendas separa passo e variante; comparação A × B soma lido/clique/venda
+update eb.orders set src = 'wa_pix_p3_link_novo.B' where order_id = 'rt-pix-1';
+select pg_temp.ok((select passo from eb.v_wa_vendas where order_id = 'rt-pix-1') = 'p3_link_novo' and (select variante from eb.v_wa_vendas where order_id = 'rt-pix-1') = 'B', 'venda: passo e variante lidos do src');
+create temp table r18 as select id, grupo, variante from eb.wa_envios where grupo = 'eb_quebra_2' and variante is not null and status = 'dry_run' order by id limit 1;
+update eb.wa_envios set status = 'lido', entregue_em = now(), lido_em = now(), clicou_em = now() where id = (select id from r18);
+select pg_temp.ok((select lidos from eb.v_wa_ab where grupo = 'eb_quebra_2' and variante = (select variante from r18)) = 1
+  and (select cliques from eb.v_wa_ab where grupo = 'eb_quebra_2' and variante = (select variante from r18)) = 1, 'v_wa_ab: lido e clique por variante');
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

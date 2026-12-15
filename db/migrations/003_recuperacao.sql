@@ -10,7 +10,8 @@
 -- Rastreamento: todo passo vira evento na jornada (eb.events, page = 'whatsapp' | 'email') ligado ao visitor_id
 -- da pessoa, e as funções devolvem `posthog` (lote pronto p/ /batch/, distinct_id = visitor_id, igual ao site).
 -- Atribuição: o link mantém as UTMs do anúncio que trouxe a pessoa (Utmify credita o criativo) e marca a
--- recuperação em src=wa_<régua>_<passo> (Utmify → UTMs → agrupar por src). sck = visitor_id (chave do banco).
+-- recuperação em src=wa_<régua>_<passo>[.A|.B] (Utmify → UTMs → agrupar por src; o sufixo é a variante do gancho
+-- quando o template tem teste A/B). sck = visitor_id (chave do banco).
 -- Ver docs/recuperacao-whatsapp.md.
 -- ============================================================
 
@@ -198,6 +199,22 @@ create table if not exists eb.wa_entrada (
 );
 alter table eb.wa_entrada add column if not exists bsuid text;
 alter table eb.contacts add column if not exists wa_bsuid text;
+-- teste A/B dos ganchos (1ª linha dos templates de marketing): 50/50 fixo por pessoa, gravado na 1ª vez que é sorteada
+alter table eb.contacts add column if not exists wa_variante text;
+alter table eb.wa_textos add column if not exists variante_de text;      -- null = A (principal); 'eb_x' = B do template eb_x
+alter table eb.wa_envios add column if not exists variante text;         -- A | B | null (template sem teste)
+alter table eb.wa_envios add column if not exists grupo text;            -- template principal (A) do par, p/ comparar A × B
+
+-- sorteio sticky: mesma pessoa = mesma variante em todos os passos (comparação limpa). Sem grupo de controle (decisão do dono).
+create or replace function eb.wa_bucket(p_contact bigint) returns text language plpgsql as $$
+declare v text;
+begin
+  select wa_variante into v from eb.contacts where contact_id = p_contact;
+  if v is not null then return v; end if;
+  v := case when get_byte(decode(md5(p_contact::text || '|ganchos'), 'hex'), 0) % 2 = 0 then 'A' else 'B' end;
+  update eb.contacts set wa_variante = v where contact_id = p_contact and wa_variante is null;
+  return v;
+end $$;
 create index if not exists wa_entrada_tel on eb.wa_entrada (telefone, recebido_em);
 
 create table if not exists eb.progresso (
@@ -265,27 +282,27 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    '{nome,pedido,produto}', '[{"tipo":"url","texto":"Pagar no Pix"}]',
    'O banco recusou o seu pagamento'),
   ('eb_quebra_1', 'marketing', null, null,
-   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nSua vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa sobre isso. Está aí?',
+   E'O PROBLEMA NÃO É O SEU BUMBUM, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nA vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa. Está aí?',
    '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Seu ritual ficou salvo'),
   ('eb_quebra_2', 'marketing', null, null,
-   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni.\n\n{{2}}\n\nPreciso te falar uma coisa rapidinho. Está aí?',
+   E'NÃO DEIXA ISSO PRA DEPOIS, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni.\n\n{{2}}\n\nPreciso te falar uma coisa rapidinho. Está aí?',
    '{nome,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Seu pedido ainda está separado'),
   ('eb_prova', 'marketing', 'video', 'wa_video_prova',
-   E'Oi, {{1}}. Gravei esse vídeo pensando no que você me contou no teste.\n\n{{2}}\n\nNão é genética e não é falta de treino. O seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.\n\nSeu acesso continua separado no botão.',
+   E'ASSISTE ISSO ANTES DE DESISTIR DO SEU BUMBUM, {{1}}.\n\nGravei esse vídeo pra quem fez o teste, como você. {{2}}\n\nNão é genética e não é falta de treino: o seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.\n\nSeu acesso continua separado no botão.',
    '{nome,cena}', '[{"tipo":"url","texto":"Quero meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Gravei isso pensando em você'),
   ('eb_link_novo', 'marketing', null, null,
-   E'Oi, {{1}}. O Pix do seu pedido venceu, mas o seu ritual continua separado.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão.',
+   E'O SEU PIX VENCEU, {{1}}. O RITUAL NÃO.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.',
    '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Seu Pix venceu: aqui está um link novo'),
   ('eb_metade', 'marketing', null, null,
-   E'Oi, {{1}}. Última mensagem sobre o seu ritual.\n\n{{2}}\n\nConsegui liberar o Efeito Biquíni pela metade: de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.',
+   E'ÚLTIMA MENSAGEM: METADE DO PREÇO, {{1}}.\n\n{{2}}\n\nLiberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Última mensagem: pela metade até amanhã'),
   ('eb_metade_shot', 'marketing', null, null,
-   E'Oi, {{1}}. Última mensagem sobre o seu ritual.\n\n{{2}}\n\nO Efeito Biquíni continua pela metade, R$ 23,50. E entrando até {{3}}, eu coloco o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.',
+   E'METADE DO PREÇO + UM PRESENTE, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Última mensagem: metade do preço + presente'),
   ('eb_acesso', 'utility', null, null,
@@ -293,23 +310,23 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    '{nome,pedido}', '[{"tipo":"url","texto":"Abrir o app"}]',
    'Seu acesso ao Efeito Biquíni está liberado'),
   ('eb_falta_plano', 'marketing', null, null,
-   E'Oi, {{1}}. Seu ritual está liberado.\n\nFalta uma coisa antes do dia 1: montar o seu plano. São poucas perguntinhas e leva 1 minuto.',
+   E'SEU ACESSO ESTÁ LIBERADO, {{1}}. FALTA UMA ESCOLHA ANTES DO DIA 1.\n\nResponder umas perguntinhas e montar o seu plano leva 1 minuto.',
    '{nome}', '[{"tipo":"url","texto":"Montar meu plano"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Falta montar o seu plano'),
   ('eb_downsell', 'marketing', null, null,
-   E'Oi, {{1}}. Sobre o Bumbum Sob Medida que você viu hoje no chat.\n\nVocê disse não pros R$ 33,50. Eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.',
+   E'R$ 33,50 SÓ ATÉ MEIA-NOITE, {{1}}.\n\nSobre o Bumbum Sob Medida que você viu hoje no chat. Você disse não pros R$ 33,50 e eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.',
    '{nome}', '[{"tipo":"url","texto":"Quero por R$ 33,50"},{"tipo":"quick_reply","texto":"Me explica","payload":"explica_sob"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Segurei os R$ 33,50 até meia-noite'),
   ('eb_d4', 'marketing', null, null,
-   E'Oi, {{1}}. Hoje é o dia em que a maioria larga o ritual.\n\nNão é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.\n\nO Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.',
+   E'DIA 4: É AQUI QUE MUITA GENTE LARGA, {{1}}.\n\nNão é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.\n\nO Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.',
    '{nome}', '[{"tipo":"url","texto":"Quero o Sob Medida"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Hoje é o dia em que a maioria larga'),
   ('eb_barriga', 'marketing', null, null,
-   E'Oi, {{1}}. O bumbum acordou. Agora o olho vai pra barriga.\n\nO Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.\n\nEntrando até {{2}}, o Shot Ativa Bumbum vai de presente.',
+   E'O BUMBUM ACORDOU. AGORA É A BARRIGA, {{1}}.\n\nO Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.\n\nEntrando até {{2}}, o Shot Ativa Bumbum vai de presente.',
    '{nome,prazo}', '[{"tipo":"url","texto":"Quero a barriga"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Agora o olho vai pra barriga'),
   ('eb_kit', 'marketing', null, null,
-   E'Oi, {{1}}. Dia 10 do seu ritual.\n\nQuem chega aqui quer o resto do corpo junto. Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.',
+   E'DIA 10: R$ 31,90 DE ECONOMIA NO KIT, {{1}}.\n\nMontei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.',
    '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Dia 10: o kit completo'),
   ('eb_d21', 'utility', null, null,
@@ -322,6 +339,56 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    'Recebemos o seu pedido de reembolso')
 on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
   corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto;
+
+-- versão B dos ganchos (teste A/B 50/50 por pessoa, sem controle). Mesmo corpo e botões; só a 1ª linha (e o mínimo de contexto) muda.
+-- variante_de = template A. Nome na Meta: <A>b.
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de) values
+  ('eb_quebra_1b', 'marketing', null, null,
+   E'ISSO NÃO ERA PRA FICAR PELA METADE, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nA vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa. Está aí?',
+   '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu ritual ficou salvo', 'eb_quebra_1'),
+  ('eb_quebra_2b', 'marketing', null, null,
+   E'SEU PEDIDO TRAVOU NO CAMINHO, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni.\n\n{{2}}\n\nPreciso te falar uma coisa rapidinho. Está aí?',
+   '{nome,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu pedido ainda está separado', 'eb_quebra_2'),
+  ('eb_provab', 'marketing', 'video', 'wa_video_prova',
+   E'VOCÊ PRECISA VER ISSO ANTES DE DESISTIR, {{1}}.\n\nGravei esse vídeo pra quem fez o teste, como você. {{2}}\n\nNão é genética e não é falta de treino: o seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.\n\nSeu acesso continua separado no botão.',
+   '{nome,cena}', '[{"tipo":"url","texto":"Quero meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Gravei isso pensando em você', 'eb_prova'),
+  ('eb_link_novob', 'marketing', null, null,
+   E'NÃO JOGA FORA O QUE VOCÊ JÁ COMEÇOU, {{1}}.\n\nO seu Pix venceu, mas o ritual continua separado. Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo', 'eb_link_novo'),
+  ('eb_metadeb', 'marketing', null, null,
+   E'VAI DEIXAR O ESPELHO DECIDIR POR VOCÊ DE NOVO, {{1}}?\n\n{{2}}\n\nLiberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã', 'eb_metade'),
+  ('eb_metade_shotb', 'marketing', null, null,
+   E'SEU PRESENTE ESTÁ GUARDADO, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_metade_shot'),
+  ('eb_falta_planob', 'marketing', null, null,
+   E'O SEU RITUAL AINDA NÃO TEM O SEU PLANO, {{1}}.\n\nSeu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Montar meu plano"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Falta montar o seu plano', 'eb_falta_plano'),
+  ('eb_downsellb', 'marketing', null, null,
+   E'VOCÊ DISSE NÃO. EU SEGUREI O PREÇO, {{1}}.\n\nSobre o Bumbum Sob Medida que você viu hoje no chat. Você disse não pros R$ 33,50 e eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.',
+   '{nome}', '[{"tipo":"url","texto":"Quero por R$ 33,50"},{"tipo":"quick_reply","texto":"Me explica","payload":"explica_sob"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Segurei os R$ 33,50 até meia-noite', 'eb_downsell'),
+  ('eb_d4b', 'marketing', null, null,
+   E'NÃO DESISTE NO DIA 4, {{1}}.\n\nNão é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.\n\nO Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o Sob Medida"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Hoje é o dia em que a maioria larga', 'eb_d4'),
+  ('eb_barrigab', 'marketing', null, null,
+   E'O PRÓXIMO PASSO É A BARRIGA, {{1}}.\n\nO Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.\n\nEntrando até {{2}}, o Shot Ativa Bumbum vai de presente.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Quero a barriga"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Agora o olho vai pra barriga', 'eb_barriga'),
+  ('eb_kitb', 'marketing', null, null,
+   E'O RESTO DO CORPO ENTRA JUNTO, {{1}}.\n\nMontei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', 'eb_kit')
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto, variante_de = excluded.variante_de;
 
 insert into eb.wa_respostas (gatilho, audio_cfg, texto, oferta, lista) values
   ('falar', 'wa_audio_falar', E'{nome}, o que te travou?\n\nEscolhe aqui embaixo que eu te respondo agora.', null, true),
@@ -387,10 +454,11 @@ create or replace function eb.posthog_lote(p_itens jsonb) returns jsonb language
 $$;
 
 -- ---------- Links (redirecionador /r/<id>) ----------
+drop function if exists eb.wa_destino(text, bigint, text, text, text, text, text, text, text);   -- assinatura antiga (sem variante)
 create or replace function eb.wa_destino(p_oferta text, p_contact bigint, p_visitor text, p_nome text, p_email text, p_tel text,
-                                         p_regua text, p_passo text, p_ref text)
+                                         p_regua text, p_passo text, p_ref text, p_variante text default null)
 returns text language plpgsql stable as $$
-declare v eb.visitors; base text; q text := ''; v_src text := 'wa_' || p_regua || '_' || p_passo;
+declare v eb.visitors; base text; q text := ''; v_src text := 'wa_' || p_regua || '_' || p_passo || coalesce('.' || p_variante, '');
         nac text := case when p_tel ~ '^55[0-9]{10,11}$' then substr(p_tel, 3) end;
 begin
   select * into v from eb.visitors where visitor_id = coalesce(p_visitor, eb.visitante_de(p_contact));
@@ -464,7 +532,7 @@ begin
   update eb.wa_envios set clicou_em = coalesce(clicou_em, now()) where id = l.envio_id returning * into e;
   ph := eb.wa_evento('wa_clk_' || l.id || '_' || (select cliques from eb.wa_links where id = l.id), l.contact_id, e.visitor_id,
         'wa_link_click', jsonb_build_object('regua', e.regua, 'passo', e.passo, 'oferta', l.oferta, 'vencido', vencido, 'link', l.id,
-                                            'canal', coalesce(e.tipo, 'template')));
+                                            'canal', coalesce(e.tipo, 'template'), 'variante', e.variante, 'grupo', e.grupo));
   -- decisão do dono (15/12): clicou depois do prazo? abre a mesma oferta mesmo assim (sem bloqueio); o evento guarda 'vencido' p/ análise
   return jsonb_build_object('ok', true, 'vencido', vencido, 'destino', l.destino,
     'posthog', eb.posthog_lote(case when ph is null then '[]'::jsonb else jsonb_build_array(ph) end));
@@ -599,7 +667,7 @@ returns jsonb language plpgsql as $$
 declare
   v_modo text := eb.cfg('wa_modo');
   i record; ps eb.wa_passos; t eb.wa_textos; nx eb.wa_passos;
-  v_due timestamptz; v_due_nx timestamptz; v_motivo text; v_tipo text; v_status text; v_id bigint;
+  v_due timestamptz; v_due_nx timestamptz; v_var text; v_grupo text; v_motivo text; v_tipo text; v_status text; v_id bigint;
   v_oferta text; v_vence timestamptz; v_link text; v_vals text[]; v_msgs jsonb; v_ret jsonb := '[]'::jsonb;
   v_ph jsonb := '[]'::jsonb; ev jsonb; v_custo numeric; v_teto int; v_usados int; v_nome text; v_dor eb.dor_textos;
   v_tel text; v_email_ok boolean; v_n int := 0; v_feitos bigint[] := '{}'; v_ctx text; v_destino text; v_url text;
@@ -749,6 +817,13 @@ begin
       if v_oferta = 'metade_shot' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_shot'; end if;
     elsif v_oferta = 'cheio' then v_oferta := eb.wa_oferta_cheio(i.contact_id, i.mail);
     end if;
+    -- teste A/B do gancho: existe versão B do template? sorteio sticky por pessoa (A = principal, B = `variante_de`)
+    v_var := null; v_grupo := null;
+    if v_motivo is null and t.categoria = 'marketing' and exists (select 1 from eb.wa_textos b where b.variante_de = t.chave) then
+      v_grupo := t.chave;
+      v_var := eb.wa_bucket(i.contact_id);
+      if v_var = 'B' then select * into t from eb.wa_textos where variante_de = v_grupo; end if;
+    end if;
     v_vence := case ps.vence when '24h' then p_agora + interval '24 hours' when '48h' then p_agora + interval '48 hours'
                when 'meianoite' then ((eb.local(i.t0)::date + 1)::timestamp) at time zone 'America/Sao_Paulo' end;
 
@@ -757,9 +832,9 @@ begin
                when t.categoria = 'marketing' then eb.cfg('wa_custo_marketing')::numeric else eb.cfg('wa_custo_utilidade')::numeric end;
 
     insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, motivo, modo,
-                              custo, is_test, email_status)
+                              custo, is_test, variante, grupo, email_status)
     values (i.contact_id, i.vid, v_tel, i.mail, i.regua, ps.passo, i.ref, case when v_motivo is null then v_tipo else 'nenhum' end, t.chave,
-            t.categoria, v_oferta, v_status, v_motivo, v_modo, v_custo, i.is_test,
+            t.categoria, v_oferta, v_status, v_motivo, v_modo, v_custo, i.is_test, v_var, v_grupo,
             case when v_motivo is not null then null when i.mail is null then 'sem_email'
                  when exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then 'suprimido' else 'pendente' end)
     on conflict (contact_id, regua, ref, passo) do nothing
@@ -769,14 +844,15 @@ begin
 
     ev := eb.wa_evento('wa_env_' || v_id, i.contact_id, i.vid, case when v_motivo is null then 'wa_scheduled' else 'wa_skipped' end,
            jsonb_build_object('regua', i.regua, 'passo', ps.passo, 'template', t.chave, 'tipo', v_tipo, 'oferta', v_oferta,
-                              'motivo', v_motivo, 'modo', v_modo, 'envio_id', v_id));
+                              'motivo', v_motivo, 'modo', v_modo, 'envio_id', v_id, 'variante', v_var, 'grupo', v_grupo)
+           || case when v_var is not null then jsonb_build_object('$set', jsonb_build_object('wa_variante', v_var)) else '{}'::jsonb end);
     if ev is not null then v_ph := v_ph || ev; end if;
     continue when v_motivo is not null;
 
     -- link rastreado (/r/<id>) com destino pronto
     v_link := null;
     if v_oferta is not null then
-      v_destino := eb.wa_destino(v_oferta, i.contact_id, i.vid, i.quem, i.mail, v_tel, i.regua, ps.passo, i.ref);
+      v_destino := eb.wa_destino(v_oferta, i.contact_id, i.vid, i.quem, i.mail, v_tel, i.regua, ps.passo, i.ref, v_var);
       v_link := eb.wa_novo_link(v_id, i.contact_id, v_oferta, v_destino, v_vence);
     end if;
     v_url := case when v_link is not null then eb.cfg('site_url') || '/r/' || v_link end;
@@ -803,7 +879,7 @@ begin
     update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
     v_n := v_n + 1;
     v_ret := v_ret || jsonb_build_object(
-      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'espelho', eb.wa_espelho(i.contact_id, i.mail), 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo,
+      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'espelho', eb.wa_espelho(i.contact_id, i.mail), 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo, 'variante', v_var,
       'tipo', v_tipo, 'template', t.chave, 'categoria', t.categoria, 'mensagens', v_msgs,
       'email', case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
         jsonb_build_object('para', i.mail, 'assunto', coalesce(t.email_assunto, 'Efeito Biquíni'),
@@ -835,7 +911,7 @@ begin
   if coalesce(p->>'canal', 'whatsapp') = 'email' then
     update eb.wa_envios set email_status = case when v_ok then 'enviado' else 'falhou' end where id = e.id;
     ev := eb.wa_evento('em_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'email_sent' else 'email_failed' end,
-            jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id), 'email');
+            jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'variante', e.variante, 'grupo', e.grupo), 'email');
   else
     update eb.wa_envios set status = case when v_ok then 'enviado' else 'falhou' end, wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
       enviado_em = case when v_ok then now() end, custo = case when v_ok then custo else 0 end,
@@ -843,7 +919,7 @@ begin
     where id = e.id;
     ev := eb.wa_evento('wa_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'wa_sent' else 'wa_failed' end,
             jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'tipo', e.tipo, 'oferta', e.oferta,
-                               'envio_id', e.id, 'erro', v_code));
+                               'envio_id', e.id, 'erro', v_code, 'variante', e.variante, 'grupo', e.grupo));
     if not v_ok then perform eb.wa_tratar_erro(e.telefone, v_code, p->'erro'->>'message'); end if;
   end if;
   return jsonb_build_object('ok', true, 'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
@@ -892,7 +968,7 @@ begin
     perform eb.wa_tratar_erro(e.telefone, v_code, p->'erro'->>'title');
   end if;
   ev := eb.wa_evento('wa_st_' || e.id || '_' || coalesce(v_st, '?'), e.contact_id, e.visitor_id, 'wa_' || coalesce(v_st, 'status'),
-          jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'erro', v_code));
+          jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'erro', v_code, 'variante', e.variante, 'grupo', e.grupo));
   return jsonb_build_object('ok', true, 'conhecido', true, 'espelho', eb.wa_espelho(e.contact_id, e.email),
     'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
 end $$;
@@ -906,7 +982,7 @@ create or replace function eb.wa_entrada(p jsonb) returns jsonb language plpgsql
 declare
   v_tel text := eb.fone_wa(eb.txt(p->'telefone', 30)); v_payload text := lower(coalesce(eb.txt(p->'payload', 120), ''));
   v_texto text := eb.txt(p->'texto', 2000); v_gat text; v_envio bigint; v_cid bigint; c eb.contacts; v_ent bigint;
-  r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text;
+  r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text; v_var text;
   v_body text; v_dor eb.dor_textos; v_id bigint; ev jsonb; v_ph jsonb := '[]'::jsonb; v_preco numeric; v_vence timestamptz;
   v_norm text; v_rep boolean;
 begin
@@ -950,7 +1026,8 @@ begin
   if v_cid is not null and eb.txt(p->'bsuid', 80) is not null then update eb.contacts set wa_bsuid = eb.txt(p->'bsuid', 80) where contact_id = v_cid and wa_bsuid is distinct from eb.txt(p->'bsuid', 80); end if;
   ev := eb.wa_evento('wa_in_' || v_ent, v_cid, v_vid, case when v_gat = 'sair' then 'wa_optout' else 'wa_reply' end,
           jsonb_build_object('gatilho', v_gat, 'tipo', eb.txt(p->'tipo', 30), 'envio_id', v_envio,
-                             'regua', (select regua from eb.wa_envios where id = v_envio), 'passo', (select passo from eb.wa_envios where id = v_envio)));
+                             'regua', (select regua from eb.wa_envios where id = v_envio), 'passo', (select passo from eb.wa_envios where id = v_envio),
+                             'variante', (select variante from eb.wa_envios where id = v_envio), 'grupo', (select grupo from eb.wa_envios where id = v_envio)));
   if ev is not null then v_ph := v_ph || ev; end if;
 
   if v_gat = 'sair' then
@@ -981,16 +1058,17 @@ begin
   end if;
   v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 end;
 
-  insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, modo, custo, email_status)
+  v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
+  insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, modo, custo, variante, email_status)
   values (coalesce(v_cid, 0), v_vid, v_tel, c.email, 'conversa', v_gat, coalesce(eb.txt(p->'wamid', 200), 'in_' || v_ent), 'sessao', null, null, v_oferta,
-          case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, null)
+          case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, v_var, null)
   on conflict (contact_id, regua, ref, passo) do nothing
   returning id into v_id;
   if v_id is null then return jsonb_build_object('ok', true, 'repassar', v_rep, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph)); end if;
 
   if v_oferta is not null then
     v_link := eb.wa_novo_link(v_id, v_cid, v_oferta,
-                eb.wa_destino(v_oferta, v_cid, v_vid, c.nome, c.email, v_tel, 'conversa', v_gat, null), v_vence);
+                eb.wa_destino(v_oferta, v_cid, v_vid, c.nome, c.email, v_tel, 'conversa', v_gat, null, v_var), v_vence);
     v_url := eb.cfg('site_url') || '/r/' || v_link;
   end if;
 
@@ -1021,7 +1099,7 @@ begin
   select * into e from eb.wa_envios where id = p_envio;
   if e.email is null then return jsonb_build_object('ok', false); end if;
   insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (e.email, 'email', 'optout', 'link do e-mail') on conflict (chave) do nothing;
-  perform eb.wa_evento('em_out_' || e.id, e.contact_id, e.visitor_id, 'email_optout', jsonb_build_object('envio_id', e.id), 'email');
+  perform eb.wa_evento('em_out_' || e.id, e.contact_id, e.visitor_id, 'email_optout', jsonb_build_object('envio_id', e.id, 'variante', e.variante, 'grupo', e.grupo), 'email');
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -1096,11 +1174,16 @@ end $$;
 
 -- ---------- Atribuição: venda recuperada ----------
 -- recuperada = pedido pago com src=wa_* OU pessoa clicou num link da régua até 7 dias antes de pagar
-create or replace view eb.v_wa_vendas as
+drop view if exists eb.v_wa_ab;
+drop view if exists eb.v_wa_vendas;
+create view eb.v_wa_vendas as
 select o.order_id, o.produto, o.offer_type, o.valor_venda, o.net, coalesce(o.pago_em, o.criado_em) pago_em, o.contact_id, o.email,
   case when o.src like 'wa\_%' then 'src' else 'clique' end atribuicao,
   coalesce(substring(o.src from '^wa_([a-z]+)_'), w.regua) regua,
-  coalesce(substring(o.src from '^wa_[a-z]+_(.+)$'), w.passo) passo,
+  coalesce(substring(o.src from '^wa_[a-z]+_([^.]+)'), w.passo) passo,
+  coalesce(substring(o.src from '\.([AB])$'), w.variante) variante,
+  coalesce(w.grupo, (select e2.grupo from eb.wa_envios e2 where e2.contact_id = o.contact_id and e2.regua = substring(o.src from '^wa_([a-z]+)_')
+                      and e2.passo = substring(o.src from '^wa_[a-z]+_([^.]+)') and e2.grupo is not null order by e2.id desc limit 1)) grupo,
   w.id envio_id
 from eb.orders o
 left join lateral (
@@ -1109,6 +1192,25 @@ left join lateral (
     and w.clicou_em <= coalesce(o.pago_em, o.criado_em) and w.clicou_em > coalesce(o.pago_em, o.criado_em) - interval '7 days'
   order by w.clicou_em desc limit 1) w on true
 where o.status = 'paid' and not o.is_test and (o.src like 'wa\_%' or w.id is not null);
+
+-- comparação A × B dos ganchos: por template (grupo) e variante. "tocou" = respondeu (botão/texto); vendas por clique/src.
+-- Pessoas distintas (pessoa recebe 1 variante só), receita por pessoa abordada = métrica de decisão; guardas: lido, tocou, clique.
+create view eb.v_wa_ab as
+with e as (
+  select grupo, variante, count(distinct contact_id) pessoas, count(*) envios,
+    count(*) filter (where entregue_em is not null) entregues, count(*) filter (where lido_em is not null) lidos,
+    count(*) filter (where respondeu_em is not null) tocaram, count(*) filter (where clicou_em is not null) cliques,
+    sum(custo) custo
+  from eb.wa_envios where grupo is not null and variante is not null and status not in ('pulado', 'dry_run') and not is_test
+  group by 1, 2),
+v as (
+  select grupo, variante, count(distinct order_id) vendas, coalesce(sum(valor_venda), 0) receita
+  from eb.v_wa_vendas where grupo is not null and variante is not null group by 1, 2)
+select e.grupo, e.variante, e.pessoas, e.envios, e.entregues, e.lidos, e.tocaram, e.cliques, coalesce(v.vendas, 0) vendas,
+  coalesce(v.receita, 0) receita, e.custo,
+  round(100.0 * e.lidos / nullif(e.entregues, 0), 1) pct_lido, round(100.0 * e.tocaram / nullif(e.entregues, 0), 1) pct_tocou,
+  round(100.0 * e.cliques / nullif(e.entregues, 0), 1) pct_clique, round(coalesce(v.receita, 0) / nullif(e.pessoas, 0), 2) receita_por_pessoa
+from e left join v using (grupo, variante);
 
 -- ---------- Segmentos (correções: só o front; Pix vencido entra; abandono não conta quem pagou depois) ----------
 create or replace view eb.seg_pix_pendente as
