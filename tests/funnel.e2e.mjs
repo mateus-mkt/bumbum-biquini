@@ -867,9 +867,12 @@ async function scenarioOfertaBotoes() {
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
   await p.waitForTimeout(1500);
   ok(await p.$eval('#sticky', e => e.classList.contains('hidden')), 'antes do pitch e sem rolar: botão fixo escondido');
-  await p.$eval('.trade', e => e.scrollIntoView({ block: 'center' }));
+  await p.$eval('.trade', e => e.scrollIntoView({ block: 'start' }));          // começo da seção na tela, retângulo verde ainda abaixo
+  await p.waitForTimeout(600);
+  ok(!(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top < innerHeight)) ? await p.$eval('#sticky', e => e.classList.contains('hidden')) : true, 'início do "trocando tudo isso" sem o retângulo verde na tela → botão fixo ainda escondido');
+  await p.$eval('.trade-list .win', e => e.scrollIntoView({ block: 'center' }));
   await p.waitForSelector('#sticky:not(.hidden)', { timeout: 3000 }).catch(() => {});
-  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'chegou no "trocando tudo isso" (1º preço) → botão fixo aparece (reason scroll)');
+  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do R$47 na tela → botão fixo aparece (reason scroll)');
   await p.click('#sticky .cta');
   await p.waitForTimeout(900);
   { const e1 = await events(p); ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'sticky') && !e1.some(e => e.name === 'cta_click'), 'fixo antes de ver o bloco de preço → rola até ele, sem InitiateCheckout'); }
