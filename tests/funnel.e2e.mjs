@@ -870,12 +870,14 @@ async function scenarioOfertaBotoes() {
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
   await p.waitForTimeout(1500);
   ok(await p.$eval('#sticky', e => e.classList.contains('wait')), 'antes do pitch e sem rolar: botão fixo escondido');
+  ok(await p.$eval('#cta-hint', e => !e.classList.contains('off') && getComputedStyle(e).visibility === 'visible' && /acesso aparece aqui/.test(e.textContent)), 'antes do botão: aviso "o seu acesso aparece aqui" no espaço dele');
   await p.$eval('.trade', e => e.scrollIntoView({ block: 'start' }));          // começo da seção na tela, retângulo verde ainda abaixo
   await p.waitForTimeout(600);
   ok(!(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top < innerHeight)) ? await p.$eval('#sticky', e => e.classList.contains('wait')) : true, 'início do "trocando tudo isso" sem o retângulo verde na tela → botão fixo ainda escondido');
   const y0 = await p.$eval('.trade-list .win', e => { e.scrollIntoView({ block: 'center' }); return e.getBoundingClientRect().top; });
   await p.waitForSelector('#sticky:not(.wait)', { timeout: 3000 }).catch(() => {});
   ok(Math.abs(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top) - y0) < 1, 'botões aparecem sem mover a página (retângulo verde no mesmo lugar)');
+  ok(await p.$eval('#cta-hint', e => e.classList.contains('off')), 'botão surgiu → aviso sai');
   ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do R$47 na tela → botão fixo aparece (reason scroll)');
   await p.click('#sticky .cta');
   await p.waitForTimeout(900);

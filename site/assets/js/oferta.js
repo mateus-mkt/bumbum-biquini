@@ -53,6 +53,7 @@ if (CONFIG.turma.vagasDia) setInterval(() => paintVagas(vagas()), 30000);   // c
 countdown($('#cd'), turmaFim().getTime());
 if (v <= 0) {
   $$('.cta').forEach(e => e.classList.add('hidden'));
+  $('#cta-hint').classList.add('off');                     // sem vagas nenhum botão vai aparecer: o aviso não pode prometer
   $('#closed').classList.remove('hidden');
   $('#urg').textContent = 'Vagas desta turma encerradas';
 }
@@ -82,7 +83,8 @@ let revealed = false;
 function reveal(reason) {
   if (revealed) return;
   revealed = true;
-  $('#cta-top').classList.remove('wait');                  // surge com fade no espaço já reservado (sem mover a página)
+  $('#cta-hint').classList.add('off');                     // o aviso "o seu acesso aparece aqui" sai...
+  $('#cta-top').classList.remove('wait');                  // ...e o botão surge com fade no espaço já reservado (sem mover a página)
   if (v > 0) $('#sticky').classList.remove('wait');         // sobe suave de baixo; sem vagas continua escondido
   track('offer_reveal', { reason, t: Math.round(performance.now() / 1000) });
 }

@@ -74,4 +74,8 @@
 /* botão do topo: espaço reservado desde o início; aparece com fade, sem empurrar a página */
 #cta-top { transition: opacity .4s ease; }
 #cta-top.wait { visibility: hidden; opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #cta-top, .sticky-cta { transition: none; } }
+/* aviso no espaço do botão (antes de ele surgir): por cima do espaço reservado, sem mudar a altura da página */
+.cta-slot { position: relative; }
+.cta-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 12px; font: 700 14px/1.35 var(--font-h); color: var(--muted); text-align: center; transition: opacity .3s ease; pointer-events: none; }
+.cta-hint.off { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #cta-top, .sticky-cta, .cta-hint { transition: none; } }
