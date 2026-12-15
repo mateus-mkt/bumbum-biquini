@@ -211,6 +211,7 @@ async function scenarioQuiz() {
   await p.waitForTimeout(300);
   const popOn = () => p.$eval('#exit-pop', e => !e.classList.contains('hidden'));
   ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%') && !(await p.textContent('#exit-pop')).includes('20%'), '1º voltar → popup de 50% (sem 20%), sem precisar assistir o vídeo');
+  ok(await p.$eval('#pl .mock-player', e => !e.classList.contains('playing')), 'popup aberto → VSL 2 parada');
   ok((await p.textContent('#pop-half')).length > 2, 'popup 50% mostra o preço com desconto');
   await p.waitForTimeout(700);
   ok(await p.$('#pop-pl .mock-player') !== null && (await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'popup'), 'popup tem vídeo e ele toca sozinho (vsl popup)');
@@ -311,6 +312,8 @@ async function scenarioVoltaCheckout() {
   await p.goBack();
   await p.waitForSelector('#exit-pop:not(.hidden)', { timeout: 4000 }).catch(() => {});
   ok(await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), 'voltar do checkout abre o pop-up de 50% sem precisar de outro voltar');
+  await p.waitForTimeout(2500);   // tempo de o autoplay da VSL 2 (recarregada) tentar de novo
+  ok(await p.$eval('#pl video', v => v.paused) && await p.$eval('#pop-pl video', v => !v.paused), 'com o pop-up aberto, a VSL 2 fica pausada e só o vídeo do pop-up toca');
   ok((await events(p)).some(e => e.name === 'checkout_return'), 'evento checkout_return registrado');
   await p.context().close();
   // entrou no checkout com o cupom 50% e voltou: não repete a oferta
@@ -888,6 +891,26 @@ async function scenarioOfertaBotoes() {
   const iEnd = ev.findIndex(e => e.name === 'vsl_end' && e.props.vsl === 'vsl2'), iPop = ev.findIndex(e => e.name === 'exit_offer_view');
   ok(iEnd >= 0 && iPop > iEnd, 'pop-up de "parado" só depois do fim da VSL');
   ok(p.errors.length === 0, 'sem erro de JS no cenário 11' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+  await p.context().close();
+  // um som por vez: quando um vídeo ganha som, o outro que toca fica mudo (com o selo); vídeo removido da tela para
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
+  await p.waitForTimeout(1500);
+  if (await p.$('#pl .snd-badge')) await p.click('#pl .snd-badge');           // toque = liga o som da VSL 2
+  await p.waitForTimeout(300);
+  ok(await p.$eval('#pl video', v => !v.paused && !v.muted), 'VSL 2 tocando com som');
+  await p.evaluate(async () => { const d = document.createElement('div'); d.id = 't2'; document.body.appendChild(d); const m = await import('/assets/js/player.js'); m.mountPlayer(d, 'popup'); });
+  await p.waitForTimeout(1200);
+  if (await p.$('#t2 .snd-badge')) await p.click('#t2 .snd-badge');
+  await p.waitForTimeout(400);
+  ok(await p.$eval('#t2 video', v => !v.paused && !v.muted) && await p.$eval('#pl video', v => !v.paused && v.muted) && !!(await p.$('#pl .snd-badge')), 'outro vídeo ganhou o som → VSL 2 continua tocando, mas muda e com o selo');
+  await p.click('#pl .snd-badge');                                             // religou o som da VSL 2
+  await p.waitForTimeout(400);
+  ok(await p.$eval('#t2 video', v => v.muted) && await p.$eval('#pl video', v => !v.muted), 'religou o som da VSL 2 → o outro fica mudo');
+  await p.evaluate(() => { window.__v2 = document.querySelector('#t2 video'); document.getElementById('t2').remove(); });
+  await p.waitForTimeout(800);
+  ok(await p.evaluate(() => window.__v2.paused), 'vídeo removido da tela para de tocar (sem som escondido)');
+  ok(p.errors.length === 0, 'sem erro de JS (um som por vez)' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
   await p.context().close();
 }
 

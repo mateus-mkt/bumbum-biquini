@@ -5,6 +5,24 @@ import { track } from './track.js';
 
 const PEND = { vsl1: 1, vsl2: 2, popup: 41 };
 
+/* Um som por vez (decisão do dono 15/12): quando um vídeo começa a tocar com som, ou alguém liga o som dele,
+   os outros que estão tocando com som ficam MUDOS (sem pausar) e ganham o selo "Toque para ativar o som".
+   Vídeo que sai da tela (ex.: troca de tela no quiz) para de tocar: nada de som escondido. */
+const LIVE = new Map();   // <video> → { badge }
+function soloSound(video) {
+  if (video.muted || video.paused) return;
+  LIVE.forEach((x, v) => { if (v !== video && !v.paused && !v.muted) { v.muted = true; x.badge && x.badge(); } });
+}
+const othersPlaying = video => [...LIVE.keys()].some(v => v !== video && !v.paused && v.isConnected);
+function register(el, video) {
+  const entry = { badge: null, blocked: false };   // blocked = segurado (ex.: pop-up aberto por cima): nenhum play passa
+  LIVE.set(video, entry);
+  video.addEventListener('play', () => { if (entry.blocked) { video.pause(); return; } soloSound(video); });
+  video.addEventListener('volumechange', () => soloSound(video));
+  video.addEventListener('timeupdate', () => { if (!el.isConnected) { video.pause(); LIVE.delete(video); } });
+  return entry;
+}
+
 export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, label = '' } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
@@ -33,7 +51,9 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   const msg = el.querySelector('.mp-msg');
   let timer = null;
   const speed = fast ? 20 : 1;
+  let held = false;
   const play = () => {
+    if (held) return;
     state.playing = true; box.classList.add('playing'); msg.textContent = 'reproduzindo (simulação)…';
     emit('vsl_play'); onPlay && onPlay();
     timer = setInterval(() => {
@@ -51,7 +71,8 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   box.addEventListener('click', () => (state.playing ? pause() : (state.t < dur && play())));
   const destroy = () => { clearInterval(timer); state.playing = false; el.innerHTML = ''; };
   if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === 0) play(); }, 0);   // autoplay
-  return { play, pause, destroy, state };
+  const hold = on => { held = on; if (on && state.playing) pause(); };
+  return { play, pause, destroy, state, hold };
 }
 
 /* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
@@ -67,10 +88,13 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
   video.addEventListener('ended', () => { state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
   video.addEventListener('error', () => { state.playing = false; emit('vsl_error', { code: video.error ? video.error.code : 0 }); onError && onError(); });
   box.addEventListener('click', () => { if (el.querySelector('.snd-badge')) return; video.paused ? video.play().catch(() => {}) : video.pause(); });
-  if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit);
+  const live = register(el, video);
+  if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit, live);
   else box.classList.add('paused');
-  const destroy = () => { try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {} state.playing = false; el.innerHTML = ''; };
-  return { state, destroy, play: () => video.play().catch(() => {}), pause: () => video.pause() };
+  const destroy = () => { LIVE.delete(video); try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {} state.playing = false; el.innerHTML = ''; };
+  /* hold(true): pausa e segura (nem autoplay, nem nova tentativa, nem toque passam); hold(false): solta, sem dar play sozinho */
+  const hold = on => { live.blocked = on; if (on) video.pause(); };
+  return { state, destroy, hold, play: () => video.play().catch(() => {}), pause: () => video.pause() };
 }
 
 /* ---------- VTURB (smartplayer v4) ----------
@@ -92,17 +116,22 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onE
     video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; emit('vsl_pause'); onPause && onPause(); });
     video.addEventListener('timeupdate', () => tick(video.currentTime, video.duration || v.mockSeconds));
     video.addEventListener('ended', () => { state.playing = false; emit('vsl_end'); onEnd && onEnd(); });
-    if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit);
+    const live = register(el, video);
+    live.blocked = heldV; vidRef = video; liveRef = live;
+    if (heldV) video.pause();
+    if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit, live);
   }, 500);
-  const destroy = () => { clearInterval(iv); try { const inst = (window.smartplayer && window.smartplayer.instances || []).find(i => i.instance && i.instance.id === `vid-${v.vturbId}`); const vd = inst && (inst.video || inst.instance.querySelector('video')); vd && vd.pause(); } catch (e) {} el.innerHTML = ''; };
-  return { state, destroy };
+  let heldV = false, vidRef = null, liveRef = null;
+  const hold = on => { heldV = on; if (liveRef) liveRef.blocked = on; if (on && vidRef) vidRef.pause(); };
+  const destroy = () => { clearInterval(iv); LIVE.forEach((x, vd) => { if (!vd.isConnected || el.contains(vd)) LIVE.delete(vd); }); try { const inst = (window.smartplayer && window.smartplayer.instances || []).find(i => i.instance && i.instance.id === `vid-${v.vturbId}`); const vd = inst && (inst.video || inst.instance.querySelector('video')); vd && vd.pause(); } catch (e) {} el.innerHTML = ''; };
+  return { state, destroy, hold, pause: () => vidRef && vidRef.pause() };
 }
 
 /* Autoplay de TODO vídeo do funil (decisão do dono 14/12: sempre toca sozinho, com ou sem som):
    1) tenta com som; 2) se o navegador recusar (iPhone/Chrome sem toque prévio), toca mudo e mostra o selo pra ligar o som;
    3) se recusar até o mudo (iPhone em Modo de Pouca Energia, economia de dados), começa no 1º toque/rolagem/tecla
       em qualquer lugar da página: com som se o toque permitir, senão mudo. Não reinicia vídeo que a pessoa pausou. */
-function autoplay(el, video, emit) {
+function autoplay(el, video, emit, live) {
   const badge = () => {
     if (!video.muted || el.querySelector('.snd-badge')) return;
     el.style.position = 'relative';
@@ -111,12 +140,14 @@ function autoplay(el, video, emit) {
     b.onclick = e => { e.stopPropagation(); video.muted = false; video.volume = 1; b.remove(); emit('vsl_unmute'); };
     el.appendChild(b);
   };
+  if (live) live.badge = badge;   // se outro vídeo ganhar o som, este fica mudo e mostra o selo
   const muted = () => { video.muted = true; return video.play(); };
   const retryOnInteraction = () => {
     const EVS = ['click', 'keydown', 'scroll'];   // bolha (não captura): o clique no próprio player é tratado por ele primeiro
     const off = () => EVS.forEach(ev => removeEventListener(ev, go));
     function go(e) {
       if (!el.isConnected || !video.paused || video.ended || video.currentTime > 0) return off();   // saiu, já toca ou foi pausado
+      if (othersPlaying(video) || (live && live.blocked)) return;                               // outro vídeo tocando ou segurado (ex.: pop-up): espera
       const gesture = e.type !== 'scroll';                                                        // rolagem não libera som
       if (gesture) video.muted = false;
       const p = gesture ? video.play() : muted();
@@ -127,8 +158,9 @@ function autoplay(el, video, emit) {
   };
   const p = video.play();
   if (p && p.catch) p.catch(() => {
+    if (live && live.blocked) return;   // foi segurado (pop-up abriu) antes de começar: não insiste
     emit('vsl_autoplay_muted');
     const q = muted();
-    (q && q.then ? q : Promise.resolve()).then(badge).catch(() => { emit('vsl_autoplay_blocked'); retryOnInteraction(); });
+    (q && q.then ? q : Promise.resolve()).then(badge).catch(() => { if (live && live.blocked) return; emit('vsl_autoplay_blocked'); retryOnInteraction(); });
   });
 }
