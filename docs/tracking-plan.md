@@ -62,7 +62,7 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `lead` | WhatsApp no quiz (flag `quiz.captureWhatsapp`) | `user_data.ph` (sha256), `source` | quiz |
 | `quiz_complete` | fim do loading | `answers`, `has_name`, `dor` (dor principal), `dores` (ordem de força). O nome digitado vai só ao banco | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
-| `offer_reveal` | botões do topo e fixo liberados (a página de vendas já abre no carregamento) | `reason`: `pitch` (tempo do vídeo), `video_fail` (erro ou sem tocar em 5 s), `scroll` (rolou até a oferta), `timeout` (70 s), `param` (`?reveal=1`); `t` (s desde o carregamento) | oferta |
+| `offer_reveal` | botões do topo e fixo liberados (a página de vendas já abre no carregamento) | `reason`: `pitch` (tempo do vídeo), `video_fail` (erro ou sem tocar em 5 s), `scroll` (rolou até o 1º preço, "trocando tudo isso", ou até a oferta), `timeout` (70 s), `param` (`?reveal=1`); `t` (s desde o carregamento) | oferta |
 | `cta_scroll` | botão do topo ou fixo clicado **antes** de a pessoa ver o preço: rola até o bloco de preço, sem checkout. Não vai pro Pixel/CAPI | `src` (`topo`/`sticky`) | oferta |
 | `cta_click` | botão que abre o checkout (na oferta: preço, FAQ, e topo/fixo depois de ver o preço) | `product`, `value`, `coupon`, `source`, `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
