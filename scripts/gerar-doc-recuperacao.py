@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Gera docs/recuperacao-whatsapp.md a partir das sementes do banco (eb.wa_textos, wa_passos, wa_respostas, dor_textos).
+Uso: PGHOST=... PGPORT=... PGUSER=... PGDATABASE=eb python3 scripts/gerar-doc-recuperacao.py > docs/recuperacao-whatsapp.md
+O banco local é preparado com db/migrations/001..003. Texto fixo (mecânica, operação) fica aqui; copy vem do banco."""
+import json, subprocess, os
+
+def q(sql):
+    out = subprocess.check_output(['psql', '-At', '-c', f"select coalesce(jsonb_agg(t), '[]') from ({sql}) t"], text=True)
+    return json.loads(out)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo from eb.wa_passos order by regua, ordem")
+textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de from eb.wa_textos order by chave")}
+respostas = q("select gatilho, audio_cfg, texto, oferta, lista from eb.wa_respostas order by gatilho")
+dores = q("select dor, cena, consequencia, desejo from eb.dor_textos order by dor")
+audios = json.load(open(os.path.join(ROOT, 'scripts/wa-audio-textos.json'), encoding='utf-8'))
+
+NOMES = {'pix': 'Pix gerado e não pago', 'cartao': 'Cartão recusado', 'abandono': 'Checkout abandonado', 'lead': 'Lead do quiz sem checkout (braço A da captura)',
+         'compra': 'Comprou o front', 'downsell': 'Recusou o Sob Medida no chat', 'reembolso': 'Pediu reembolso'}
+def quando(p):
+    if p['apos']:
+        h, m, _ = p['apos'].split(':')[0:3] if p['apos'].count(':') >= 2 else (0, 0, 0)
+        if ' day' in p['apos']: return p['apos']
+        mins = int(h) * 60 + int(m)
+        return f"+{mins} min" if mins < 120 else f"+{mins // 60} h"
+    return f"D{p['dia']} {p['hora']}" if p['dia'] is not None else '—'
+def cell(v): return str(v).replace('|', '\\|')
+
+o = []
+w = o.append
+w("""# Recuperação por WhatsApp (e e-mail espelho)
+
+Régua **automática**, sem atendimento humano para quem não comprou.
+**Este arquivo é gerado** (`scripts/gerar-doc-recuperacao.py`) a partir das sementes de `db/migrations/003_recuperacao.sql`
+(`eb.wa_textos`, `eb.wa_passos`, `eb.wa_respostas`, `eb.dor_textos`). Mudou a copy: mude a semente, rode o gerador e recrie o template na Meta
+(texto aprovado não pode mudar sem nova revisão).
+
+## Como funciona
+
+- **Número:** +55 31 95348-4636 · nome exibido "Efeito Biquíni" (troca pedida; até lá a Meta mostra o nome antigo) · quem fala é a **Bia, do Efeito Biquíni**.
+- **Quem decide é o banco.** O n8n chama `eb.regua_tick()` a cada 5 min e entrega o que ele devolve (workflow `Escola · Régua WhatsApp`). Funções em SQL, testadas em `db/tests/test_regua.sql`.
+- **Envio: Graph API direta** (decisão do dono, 15/12: opção "Graph + espelho"; a Graph devolve o id do botão tocado e o status por mensagem).
+- **Modos** (`eb.config.wa_modo`): `desligado` · `dry_run` (calcula e grava, não envia: padrão) · `teste` (envia só para `telefones_teste`) · `producao`.
+- **Chatwoot** (`crm.automato.pro`) só para **compradoras, números desconhecidos, telefones de teste e números que um atendente chamou à mão**.
+  O workflow `Escola · WhatsApp entrada` repassa o webhook da Meta ao Chatwoot, com os mesmos bytes e a mesma assinatura, quando `eb.wa_entrada`/`eb.wa_status` devolvem `repassar`.
+  O que a régua envia a uma compradora é espelhado lá (`source_id` = id da Meta: o Chatwoot **não** reenvia). **Lead que não comprou não entra na inbox.**
+  Mensagem enviada à mão pelo Chatwoot chega normalmente (o Chatwoot usa a própria credencial); o status volta ao Chatwoot pelo repasse e a resposta da pessoa também, por 7 dias (`eb.wa_humano`).
+- **Janela de 24 h:** o toque no botão abre a janela; dentro dela as respostas saem como mensagem livre (grátis). Fora, só template.
+- **Horário:** 09h às 21h (São Paulo). **Tetos:** régua A (não comprou) até 3 templates de marketing em 72 h; régua B (comprou) até 4 em 21 dias.
+- **Sai da régua:** comprou, "Não quero receber", número sem WhatsApp, reembolso.
+- **Texto livre:** resposta automática com a lista de dúvidas. Não há pessoa lendo (decisão do dono).
+- **Custo (config `wa_custo_marketing` / `wa_custo_utilidade`, usado só para estimar no /dash):** R$ 0,32 e R$ 0,035 por mensagem. Valor de referência: conferir a tabela oficial da Meta antes de confiar. Limite atual do número: TIER_250.
+
+### Teste A × B dos ganchos (decisão do dono)
+- A **primeira linha** de cada template de marketing, em CAIXA ALTA, tem duas versões. **A** = template principal; **B** = `<chave>b`. Resto do texto, botões e mídia iguais.
+- Sorteio **50/50 por pessoa**, fixo (`eb.wa_bucket`, gravado em `eb.contacts.wa_variante`): a pessoa recebe a mesma versão em todos os passos. **Sem grupo de controle.** Utilidade (Pix, cartão, acesso, D21, reembolso) fica fora.
+- **Rastreio:** `wa_envios.variante`/`grupo`; todo evento (`wa_scheduled`, `wa_sent`, `wa_delivered`, `wa_read`, `wa_reply`, `wa_link_click`) leva `variante` e `grupo`; o PostHog recebe `$set wa_variante`; o link leva `src=wa_<régua>_<passo>.A|.B` (Utmify → UTMs → agrupar por **src**).
+- **Onde ver:** `/dash` → Recuperação por WhatsApp → "Teste A × B dos ganchos" (view `eb.v_wa_ab`). Decide a **receita por pessoa**; lido, toque e clique são guardas. Abaixo de 100 pessoas por lado o painel avisa "poucas pessoas".
+
+### Links
+Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; prévia do WhatsApp e robôs não contam) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio e marca `src` + `sck=<visitor_id>`.
+O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
+
+### Áudio e vídeo
+- Áudio: `ogg/opus` mono 16 kHz, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música.
+- Gerados com `scripts/wa-audio.py` (OpenRouter `openai/gpt-audio`, conferência por transcrição); roteiros em `scripts/wa-audio-textos.json`. Arquivos em `site/assets/audio/wa/` (URLs em `eb.config` `wa_audio_*`, só valem depois do deploy do site).
+- Vídeo do `eb_prova`: corte de 23 s do `vsl1` (`site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`).
+
+## Réguas e passos
+""")
+por = {}
+for p in passos: por.setdefault(p['regua'], []).append(p)
+for r, ps in por.items():
+    w(f"\n### {NOMES.get(r, r)} (`{r}`)\n")
+    w("| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |\n|---|---|---|---|---|---|---|")
+    for p in ps:
+        t = textos.get(p['template'], {})
+        of = (p['oferta'] or '—') + (f" · prazo {p['vence']}" if p['vence'] else '')
+        w(f"| `{p['passo']}` | {quando(p)} | `{p['template']}` | {t.get('categoria', '?')} | {'mensagem livre' if p['se_janela'] == 'sessao' else 'pula'} | {'sim' if p['so_sem_toque'] else 'não'} | {cell(of)} |")
+w("""
+Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa `eb_quebra_1` ("turma de hoje" só aí); depois, `eb_quebra_2`. A oferta `final` vira METADE, ou METADE + Shot de presente para quem já viu o popup de 50%.
+
+## Templates da Meta
+
+Todos criados em 15/12 (idioma `pt_BR`), **em revisão**. Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
+""")
+A = [t for t in textos.values() if not t['variante_de']]
+for t in A:
+    w(f"\n### `{t['chave']}` · {t['categoria']}" + (" · vídeo no topo" if t['header'] == 'video' else ''))
+    w(f"\n**Variáveis:** " + ', '.join(f"{{{{{i+1}}}}} = `{v}`" for i, v in enumerate(t['vars'])))
+    w("\n" + ("**Versão A**\n\n" if any(x['variante_de'] == t['chave'] for x in textos.values()) else "") + "```\n" + t['corpo'] + "\n```")
+    for b in [x for x in textos.values() if x['variante_de'] == t['chave']]:
+        w(f"\n**Versão B** (`{b['chave']}`)\n\n```\n" + b['corpo'] + "\n```")
+    bt = ' '.join(f"[{b['texto']}]" + (f" (resposta: `{b['payload']}`)" if b.get('payload') else ' (link)') for b in t['botoes'])
+    w(f"\n**Botões:** {bt}\n\n**Assunto do e-mail espelho:** {t['email_assunto']}")
+w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta |\n|---|---|---|---|")
+for r in respostas:
+    w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} |")
+w("\nA lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só \"sair\" e \"Me explica\" são automáticos; o resto vai ao Chatwoot.\n")
+w("## Cena da dor (quem respondeu o quiz)\n\nUsada em `{{cena}}`, `{{consequencia}}`, `{{desejo}}`. \"Tábua/reta\" só para quem marcou `piada`.\n\n| Dor | Cena | Consequência | Desejo |\n|---|---|---|---|")
+for d in dores: w(f"| `{d['dor']}` | {cell(d['cena'])} | {cell(d['consequencia'])} | {cell(d['desejo'])} |")
+w("\n## Roteiros de áudio\n\nFrases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). A voz `coral` da Bia **não é** a voz do vídeo (que vem do gerador de vídeo): conferir de ouvido.\n")
+for i, (k, a) in enumerate(audios.items(), 1):
+    w(f"{i}. **`wa_audio_{k}`** (voz `{a['voz']}`): \"{a['texto']}\"")
+w("""
+## E-mail espelho
+
+Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), com o mesmo texto do template, o botão em forma de link e:
+
+```
+Não quer mais receber e-mails? https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
+```
+O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e-mail não descadastra ninguém). Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
+
+## Operação
+
+**Workflows no n8n** (`docs/n8n-contratos.md`): `Escola · Régua WhatsApp (recuperação)`, `Escola · WhatsApp entrada (webhook da Meta)`, `Escola · Redirecionador /r/id`, `Escola · Progresso (ritual no servidor)`, `Escola · Qualidade do número (diário)`, `Escola · Espelho no Chatwoot (sub-workflow)`. Banco: `Escola · Migração do banco` aplica 001, 002 e 003.
+
+**Checklist de go-live** (nada disso foi feito em 15/12):
+1. Merge na `main` (deploy do Easypanel: `/r/`, áudios, vídeo) e migração 003 aplicada no banco real.
+2. Nome exibido "Efeito Biquíni" aprovado na Meta; templates **APPROVED** (conferir `whatsapp_biz_list_templates`; tratar REJECTED/reclassificado).
+3. Cakto: recuperação nativa **desligada** nos 6 produtos (senão a pessoa recebe duas mensagens).
+4. Preencher `eb.config.wa_app_secret` (App Secret do app da Meta). Vazio = o workflow de entrada ignora o webhook e alerta.
+5. Rotacionar o token do WhatsApp e apagar as execuções vazadas do n8n (291968, 292011, 292012).
+6. `wa_modo = 'teste'`: enviar só para o 31 99481-1420 e rodar a matriz de testes (matriz de testes: `docs/teste-recuperacao.md`).
+7. Apontar o webhook do número para `https://n8n.automato.pro/webhook/eb-whatsapp` (token em `eb.config.wa_verify_token`) e confirmar que mensagem enviada à mão pelo Chatwoot ainda chega e que o status volta.
+8. Só então `wa_modo = 'producao'`. Monitorar a nota do número todo dia (`/dash`); se cair para amarelo, pausar primeiro a régua `lead` (`eb.wa_passos.ativo = false`), depois `abandono`.
+""")
+print('\n'.join(o))

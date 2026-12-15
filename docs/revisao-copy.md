@@ -72,6 +72,6 @@ Reescritas na voz da pessoa, 1 benefício emocional + 1 funcional por produto.
 1. **Banners dos checkouts** de Mercado, Shot e Kit têm o nome antigo desenhado (Gemini). Prompt novo no final do chat; até lá os banners antigos ficam.
 2. **VSL e páginas** citam os bônus pelo nome (mantidos). Se um dia mudar, regravar a narração.
 3. **Front (quiz + oferta):** a copy já é agressiva e boa (dor "o bumbum dormiu", garantia, turma). Fica para uma 2ª rodada: testar *leads* alternativas da VSL 2 (3 a 8 por VSL, padrão 5) e a microlead.
-4. E-mails/WhatsApp de pós-venda (docs/pos-venda.md): nomes atualizados; o texto segue o mesmo mecanismo.
+4. E-mails/WhatsApp de recuperação e pós-venda (docs/recuperacao-whatsapp.md): nomes atualizados; copy reescrita em 15/12 (CAIXA ALTA, A/B).
 
 > **Atualização (14/12, Bumbum Sob Medida):** o Prato Que Empina e a Mercado do Bumbum foram aposentados; as menções a eles neste documento são históricas. Ver `PENDENCIAS.md` #34, #38, #46 e #47.

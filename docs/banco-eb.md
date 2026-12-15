@@ -10,16 +10,16 @@ a base continua sua. É daqui que sai a recuperação por dor (próxima etapa).
 
 ## Migrações
 
-`db/migrations/001_eb.sql` (schema, funções, views, segmentos) e `002_dash.sql` (consultas do `/dash`).
-Ambas são **idempotentes**: rodar de novo só atualiza funções e views.
+`db/migrations/001_eb.sql` (schema, funções, views, segmentos), `002_dash.sql` (consultas do `/dash`) e `003_recuperacao.sql` (recuperação por WhatsApp, 15/12).
+Todas são **idempotentes** e se aplicam **em sequência 001 → 002 → 003** (a 001 refaz as views `seg_*`, por isso as apaga antes; testado 3 rodadas seguidas em banco limpo): rodar de novo só atualiza funções e views.
 
-Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os dois
-arquivos do GitHub (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
+Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os três
+arquivos do GitHub (hoje da `main`: a 003 só entra em produção depois do merge) (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
 pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso a migração passa por
 `public.eb_exec(sql)` com o texto como parâmetro.
 
 Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payloads no formato real da Cakto e do site).
-`psql -d eb -f db/tests/test_ingest.sql` → `TODAS AS ASSERÇÕES OK`.
+`psql -d eb -f db/tests/test_ingest.sql` → `TODAS AS ASSERÇÕES OK`. `db/tests/test_regua.sql` (19 grupos: réguas, tetos, janela 24 h, A/B, `wa_humano`, dash) idem, com relógio simulado.
 
 ## Tabelas
 
@@ -41,6 +41,8 @@ Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payl
 
 Sem CPF e sem endereço (minimização, LGPD).
 
+**Recuperação por WhatsApp (003):** `wa_passos` (régua × passo × quando × template × oferta), `wa_textos` (copy e botões de cada template; `variante_de` marca o gancho B), `wa_respostas` (resposta automática por gatilho), `dor_textos` (cena/consequência/desejo por dor), `wa_envios` (cada mensagem: variante, grupo, status, custo, wamid), `wa_supressoes` (opt-out, número sem WhatsApp, reembolso), `wa_humano` (número atendido à mão no Chatwoot, 7 dias), `wa_qualidade` (nota/limite do número, 1x/dia), `wa_cliques` (`/r/<id>`). `contacts.wa_variante` guarda o braço do teste A × B. Views: `v_wa_vendas` (vendas atribuídas por `src=wa_*` ou clique em 7 dias, com variante/grupo), `v_wa_ab`. Config: `wa_modo` (`desligado|dry_run|teste|producao`), `wa_janela`, `wa_teto_a/b`, `wa_audio_*`, `wa_video_prova`, `wa_verify_token`, `wa_app_secret`, `wa_custo_*`. O evento de captura A/B (`captura`) é copiado pelo `ingest_events` para `props.captura`.
+
 ## Funções (o n8n só chama)
 
 | função | chamada por | faz |
@@ -53,6 +55,11 @@ Sem CPF e sem endereço (minimização, LGPD).
 | `eb.ingest_form(dados)` | `Escola · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
 | `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `Escola · Ações de venda`, coletor | resultado da Meta e do SES |
 | `eb.dash_api({token,q,de,ate,email})` | `Escola · Painel` | confere o token e roda só consultas fixas (`resumo`, `funil` com telas do quiz por id, onde param e tempo por tela, `respostas` com cada opção × oferta/checkout/compra, `receita`, `segmentos`, `cliente`, `alertas`) |
+| `eb.regua_tick()` | `Escola · Régua WhatsApp` (5 min) | decide quem recebe o quê (janela, teto, supressão, variante) e devolve a lista de envios + eventos do PostHog |
+| `eb.wa_resultado`, `eb.wa_status`, `eb.wa_entrada` | régua e `Escola · WhatsApp entrada` | resultado do envio, status da Meta, mensagem recebida → ações (respostas automáticas, `repassar` ao Chatwoot) |
+| `eb.r_resolver(json)` | `Escola · Redirecionador /r/id` | conta o clique (ignora prévia e robô) e devolve o destino do checkout |
+| `eb.wa_qualidade_salvar`, `eb.wa_humano`, `eb.wa_bucket(contato)` | qualidade diária, Chatwoot, sorteio A/B | nota do número; número atendido à mão; braço A/B fixo por pessoa |
+| `eb.dash_recuperacao(de, ate, testes)` | `eb.dash_api` (`q=recuperacao`) | régua × passo, ganchos A × B, número, supressões, falhas, captura A/B |
 | `eb.alerta(origem, tipo, detalhe, severidade)` | todos, inclusive `Escola · Alertas de erro` | linha em `alerts` |
 
 **Valor do Purchase = valor pago sem a taxa do comprador** (decisão do dono): `amount − charged_fees` no webhook;

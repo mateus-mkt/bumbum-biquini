@@ -100,7 +100,7 @@ No real, cada plataforma manda o próprio formato: o n8n **normaliza para este c
 ele precisa ir no link do checkout (ex.: `sck`/campo extra da plataforma) e voltar no postback. Ver `docs/plugar.md`.
 
 ### Pós-venda
-Copy completa, gatilhos e teto de mensagens: **`docs/pos-venda.md`**.
+Copy completa, gatilhos, tetos e A/B: **`docs/recuperacao-whatsapp.md`** (régua `compra`).
 
 ## 4. `n8n.whatsapp` — opt-in na página de obrigado
 
@@ -199,8 +199,14 @@ Todos com `errorWorkflow = Escola · Alertas de erro`. Banco: credencial **`Post
 | `Escola · Acesso ao app (validar token)` (`LIr5jgtA6Ob6JMK7`) | GET `/webhook/eb-acesso` | `?e=` ou `?t=` → `{ok, products, startedAt, nome}` (lê `Escola · Vendas`) |
 | `Escola · Recuperar acesso (link por e-mail)` (`6D1fzFnqLaoKozme`) | GET `/webhook/eb-recuperar?e=` | link do app por SES, 1 a cada 10 min |
 | `Escola · Pix na tela (upsell)` (`lT79XWTxtYStQWgZ`) | `eb-pix-info` / `eb-pix-criar` / `eb-pix-status` | item 5c |
+| `Escola · Régua WhatsApp (recuperação)` (`ZxtATU04mYVhboSw`) | a cada 5 min | `eb.regua_tick()` → Graph `POST /{phone_id}/messages` (template/áudio `voice:true`/texto) → `eb.wa_resultado`; e-mail espelho por SES; PostHog; espelho no Chatwoot só para compradoras. **Criado 15/12, despublicado** |
+| `Escola · WhatsApp entrada (webhook da Meta)` (`30izlfSknScshno5`) | GET/POST `/webhook/eb-whatsapp` | GET verify (`eb.cfg('wa_verify_token')`); POST confere `X-Hub-Signature-256` com `eb.cfg('wa_app_secret')` (vazio = ignora e alerta `webhook_ignorado`) → `eb.wa_status`/`eb.wa_entrada` → respostas automáticas via Graph; repassa bytes + assinatura ao Chatwoot quando `repassar`. **Criado 15/12, despublicado** |
+| `Escola · Espelho no Chatwoot (sub-workflow)` (`g7QuFoq7whrUIp2Y`) | chamado pelos dois acima | acha/cria contato e conversa e posta a mensagem `outgoing` com `source_id` = wamid (o Chatwoot não reenvia) |
+| `Escola · Redirecionador /r/id` (`blvvF9zTh9YZHUm2`) | GET `/webhook/eb-r?id=` | `eb.r_resolver` → 302 para o checkout; erro/vazio → o nginx cai em `/oferta/` |
+| `Escola · Progresso (ritual no servidor)` (`ht9gqV6ctwrh1Oaf`) | GET/POST `/webhook/eb-progresso` | `eb.progresso_ler/_salvar` |
+| `Escola · Qualidade do número (diário)` (`NmPL9h1zPMsNIfHy`) | 8h (São Paulo) | Graph (nota, limite) → `eb.wa_qualidade_salvar` + alerta se cair |
 | `Escola · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `Escola · Alertas` |
-| `Escola · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/*.sql` (ver `docs/banco-eb.md`) |
+| `Escola · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/001`, `002` e `003` (ver `docs/banco-eb.md`) |
 | `Escola · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado, despublicado em 14/12** |
 
 **Eventos assinados no webhook 94725 (14/12):** `purchase_approved`, `purchase_refused`, `pix_gerado`, `pix_expirado`,
@@ -215,5 +221,5 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - O token da CAPI está dentro dos nós HTTP (decisão do dono; o MCP do n8n não cria credenciais) e o `CAKTO_SECRET` no Code `Normalizar Cakto` e em `eb.config`: visíveis a quem abre/exporta o workflow ou lê o banco. Não vão para o repo.
 - A checagem de `Origin` não é autenticação: `curl` forja o header. Não há validação por assinatura (`X-Cakto-Signature`).
 - Graph API `v27.0` (a mais nova em 14/12; a v24.0 avisava depreciação). Fica em `eb.config.graph_version`.
-- Sem WhatsApp, recuperação de Pix/cartão/abandono e pós-venda de `docs/pos-venda.md`: não montados (próxima etapa, usa os `seg_*`).
+- Recuperação de Pix/cartão/abandono e pós-venda (`docs/recuperacao-whatsapp.md`): workflows **criados em 15/12, ainda não publicados nem testados com execução real** (ver tabela abaixo). Nada envia: `wa_modo = dry_run`.
 - Nenhuma compra real passou pelo fluxo novo ainda: roteiro em `docs/teste-compra.md`.

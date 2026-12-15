@@ -1,74 +1,63 @@
 # Recuperação por WhatsApp (e e-mail espelho)
 
-Régua **automática**, sem atendimento humano para quem não comprou. Substitui `docs/pos-venda.md`.
-Tudo o que está aqui espelha as sementes de `db/migrations/003_recuperacao.sql` (tabelas `eb.wa_textos`, `eb.wa_passos`, `eb.wa_respostas`, `eb.dor_textos`).
-**Mudou o texto aqui, muda no banco (e no template da Meta).** Os textos dos templates da Meta não podem mudar depois de aprovados sem nova revisão.
+Régua **automática**, sem atendimento humano para quem não comprou.
+**Este arquivo é gerado** (`scripts/gerar-doc-recuperacao.py`) a partir das sementes de `db/migrations/003_recuperacao.sql`
+(`eb.wa_textos`, `eb.wa_passos`, `eb.wa_respostas`, `eb.dor_textos`). Mudou a copy: mude a semente, rode o gerador e recrie o template na Meta
+(texto aprovado não pode mudar sem nova revisão).
 
 ## Como funciona
 
-- **Número:** +55 31 95348-4636 · nome exibido "Efeito Biquíni" · quem fala é a **Bia, do Efeito Biquíni**.
-- **Envio: Graph API direta** (decidido em 15/12 depois do teste de canal: o Chatwoot perde o id do botão e não mostra o custo por mensagem; a Graph entrega os dois). O n8n chama `eb.regua_tick()` a cada 5 min e envia o que o banco devolve.
-- **Chatwoot** (`crm.automato.pro`) fica só para **compradoras e números desconhecidos**:
-  - o n8n repassa o webhook da Meta ao Chatwoot, com os mesmos bytes e cabeçalhos, quando `eb.wa_entrada` devolve `repassar: true`;
-  - tudo que a régua envia a uma compradora é espelhado lá (`POST /conversations/{id}/messages` com `message_type: outgoing` e `source_id` = id da Meta, para o Chatwoot não reenviar). Controlado por `eb.config.chatwoot_espelho` (`compradoras` | `todos` | `nenhum`).
-  - **Lead que não comprou não entra na inbox** (vira ruído sem ninguém para atender).
-- **Janela de 24 h:** o toque no botão abre a janela. Dentro dela, as respostas saem como mensagem livre (grátis); fora dela, só template. Passo marcado `sessao` vira mensagem livre se a janela estiver aberta; `pula` é pulado.
-- **Horário:** 09h às 21h (São Paulo). Passo fora do horário espera o próximo.
-- **Tetos:** régua A (não comprou) até 3 templates de marketing em 72 h; régua B (comprou) até 4 em 21 dias, com 20 h de intervalo.
+- **Número:** +55 31 95348-4636 · nome exibido "Efeito Biquíni" (troca pedida; até lá a Meta mostra o nome antigo) · quem fala é a **Bia, do Efeito Biquíni**.
+- **Quem decide é o banco.** O n8n chama `eb.regua_tick()` a cada 5 min e entrega o que ele devolve (workflow `Escola · Régua WhatsApp`). Funções em SQL, testadas em `db/tests/test_regua.sql`.
+- **Envio: Graph API direta** (decisão do dono, 15/12: opção "Graph + espelho"; a Graph devolve o id do botão tocado e o status por mensagem).
+- **Modos** (`eb.config.wa_modo`): `desligado` · `dry_run` (calcula e grava, não envia: padrão) · `teste` (envia só para `telefones_teste`) · `producao`.
+- **Chatwoot** (`crm.automato.pro`) só para **compradoras, números desconhecidos, telefones de teste e números que um atendente chamou à mão**.
+  O workflow `Escola · WhatsApp entrada` repassa o webhook da Meta ao Chatwoot, com os mesmos bytes e a mesma assinatura, quando `eb.wa_entrada`/`eb.wa_status` devolvem `repassar`.
+  O que a régua envia a uma compradora é espelhado lá (`source_id` = id da Meta: o Chatwoot **não** reenvia). **Lead que não comprou não entra na inbox.**
+  Mensagem enviada à mão pelo Chatwoot chega normalmente (o Chatwoot usa a própria credencial); o status volta ao Chatwoot pelo repasse e a resposta da pessoa também, por 7 dias (`eb.wa_humano`).
+- **Janela de 24 h:** o toque no botão abre a janela; dentro dela as respostas saem como mensagem livre (grátis). Fora, só template.
+- **Horário:** 09h às 21h (São Paulo). **Tetos:** régua A (não comprou) até 3 templates de marketing em 72 h; régua B (comprou) até 4 em 21 dias.
 - **Sai da régua:** comprou, "Não quero receber", número sem WhatsApp, reembolso.
-- **Texto livre:** resposta automática com os botões ("aqui é um canal automático…"). Não há pessoa lendo (decisão do dono: low ticket, sem time).
+- **Texto livre:** resposta automática com a lista de dúvidas. Não há pessoa lendo (decisão do dono).
+- **Custo (config `wa_custo_marketing` / `wa_custo_utilidade`, usado só para estimar no /dash):** R$ 0,32 e R$ 0,035 por mensagem. Valor de referência: conferir a tabela oficial da Meta antes de confiar. Limite atual do número: TIER_250.
 
-### Limites da Meta que a copy respeita
-- Corpo do template não começa nem termina com variável. Máximo de 1024 caracteres. Botão de resposta rápida: até 20 caracteres no texto.
-- Primeira linha neutra (aparece na tela bloqueada): "Oi, {nome}." Nada de dor na primeira linha.
-- Templates de **utilidade** só para o que é transacional (pedido, Pix, cartão, acesso, D21, reembolso). O resto é **marketing** (custo estimado: marketing R$ 0,32 · utilidade R$ 0,035; confira a tabela oficial da Meta).
+### Teste A × B dos ganchos (decisão do dono)
+- A **primeira linha** de cada template de marketing, em CAIXA ALTA, tem duas versões. **A** = template principal; **B** = `<chave>b`. Resto do texto, botões e mídia iguais.
+- Sorteio **50/50 por pessoa**, fixo (`eb.wa_bucket`, gravado em `eb.contacts.wa_variante`): a pessoa recebe a mesma versão em todos os passos. **Sem grupo de controle.** Utilidade (Pix, cartão, acesso, D21, reembolso) fica fora.
+- **Rastreio:** `wa_envios.variante`/`grupo`; todo evento (`wa_scheduled`, `wa_sent`, `wa_delivered`, `wa_read`, `wa_reply`, `wa_link_click`) leva `variante` e `grupo`; o PostHog recebe `$set wa_variante`; o link leva `src=wa_<régua>_<passo>.A|.B` (Utmify → UTMs → agrupar por **src**).
+- **Onde ver:** `/dash` → Recuperação por WhatsApp → "Teste A × B dos ganchos" (view `eb.v_wa_ab`). Decide a **receita por pessoa**; lido, toque e clique são guardas. Abaixo de 100 pessoas por lado o painel avisa "poucas pessoas".
 
 ### Links
-Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio de origem e marca a recuperação em `src=wa_<régua>_<passo>` + `sck=<visitor_id>` (Utmify → UTMs → agrupar por **src**).
-O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12).
+Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; prévia do WhatsApp e robôs não contam) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio e marca `src` + `sck=<visitor_id>`.
+O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
 
-### Áudios
-- **Formato:** `ogg/opus`, mono, 16 kHz, enviado com `"voice": true` (aparece como nota de voz com a foto, igual a uma pessoa). mp3 aparece como arquivo de música.
-  `ffmpeg -i entrada.mp3 -c:a libopus -b:a 24k -ar 16000 -ac 1 saida.ogg`
-- **Voz da Bia** (quem não comprou) e **voz do ritual** (compradoras). Roteiros abaixo. Os URLs ficam em `eb.config` (`wa_audio_*`).
+### Áudio e vídeo
+- Áudio: `ogg/opus` mono 16 kHz, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música.
+- Gerados com `scripts/wa-audio.py` (OpenRouter `openai/gpt-audio`, conferência por transcrição); roteiros em `scripts/wa-audio-textos.json`. Arquivos em `site/assets/audio/wa/` (URLs em `eb.config` `wa_audio_*`, só valem depois do deploy do site).
+- Vídeo do `eb_prova`: corte de 23 s do `vsl1` (`site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`).
 
 ## Réguas e passos
 
-### Pix gerado e não pago (`pix`)
-
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
-|---|---|---|---|---|---|---|
-| `p1_pix` | +3 min | `eb_pix_pendente` | utility | mensagem livre | não | cheio |
-| `p2_quebra` | +40 min | `eb_quebra_2` | marketing | pula | sim | — |
-| `p3_link_novo` | D1 19:00 | `eb_link_novo` | marketing | mensagem livre | não | cheio |
-| `p4_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | sim | final · prazo 24h |
-
-### Cartão recusado (`cartao`)
-
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
-|---|---|---|---|---|---|---|
-| `p1_recusado` | +5 min | `eb_cartao_recusado` | utility | mensagem livre | não | cheio |
-| `p2_quebra` | +2 h | `eb_quebra_2` | marketing | pula | sim | — |
-| `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
 ### Checkout abandonado (`abandono`)
 
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `p1_quebra` | +15 min | `eb_quebra_1` | marketing | pula | não | — |
 | `p2_prova` | D1 10:00 | `eb_prova` | marketing | mensagem livre | sim | cheio |
 | `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
-### Lead do quiz sem checkout (braço A) (`lead`)
+### Cartão recusado (`cartao`)
 
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
-| `p1_quebra` | +20 min | `eb_quebra_1` | marketing | pula | não | — |
-| `p2_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
+| `p1_recusado` | +5 min | `eb_cartao_recusado` | utility | mensagem livre | não | cheio |
+| `p2_quebra` | +2 h | `eb_quebra_2` | marketing | pula | sim | — |
+| `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
 ### Comprou o front (`compra`)
 
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `b1_acesso` | +0 min | `eb_acesso` | utility | mensagem livre | não | app |
 | `b2_plano` | +30 min | `eb_falta_plano` | marketing | mensagem livre | não | upsell_chat |
@@ -79,71 +68,80 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 
 ### Recusou o Sob Medida no chat (`downsell`)
 
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `b3_downsell` | +90 min | `eb_downsell` | marketing | mensagem livre | não | downsell · prazo meianoite |
 
+### Lead do quiz sem checkout (braço A da captura) (`lead`)
+
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+|---|---|---|---|---|---|---|
+| `p1_quebra` | +20 min | `eb_quebra_1` | marketing | pula | não | — |
+| `p2_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
+
+### Pix gerado e não pago (`pix`)
+
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+|---|---|---|---|---|---|---|
+| `p1_pix` | +3 min | `eb_pix_pendente` | utility | mensagem livre | não | cheio |
+| `p2_quebra` | +40 min | `eb_quebra_2` | marketing | pula | sim | — |
+| `p3_link_novo` | D1 19:00 | `eb_link_novo` | marketing | mensagem livre | não | cheio |
+| `p4_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | sim | final · prazo 24h |
+
 ### Pediu reembolso (`reembolso`)
 
-| Passo | Quando | Template | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `r1_ajuda` | +10 min | `eb_reembolso` | utility | mensagem livre | não | app |
 
+Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa `eb_quebra_1` ("turma de hoje" só aí); depois, `eb_quebra_2`. A oferta `final` vira METADE, ou METADE + Shot de presente para quem já viu o popup de 50%.
+
 ## Templates da Meta
 
-Variáveis: `{{1}}`, `{{2}}`… na ordem. Nome do template = nome da chave. Idioma `pt_BR`.
+Todos criados em 15/12 (idioma `pt_BR`), **em revisão**. Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 
-### `eb_quebra_1` · marketing
 
-**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`, {{3}} = `cena`
+### `eb_acesso` · utility
 
-```
-Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. {{2}}
-
-{{3}}
-
-Sua vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa sobre isso. Está aí?
-```
-
-**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Seu ritual ficou salvo
-
-### `eb_prova` · marketing
-
-**Topo:** video (vídeo da Bia, 15–30 s, `eb.config.wa_video_prova`)
-
-**Variáveis:** {{1}} = `nome`, {{2}} = `cena`
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
 
 ```
-Oi, {{1}}. Gravei esse vídeo pensando no que você me contou no teste.
+Oi, {{1}}. Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).
 
-{{2}}
-
-Não é genética e não é falta de treino. O seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.
-
-Seu acesso continua separado no botão.
+Toque no botão pra abrir o app. Salve este número: é por aqui que você fala com a gente.
 ```
 
-**Botões:** [Quero meu ritual] → link [Não quero receber] (resposta: `sair`)
+**Botões:** [Abrir o app] (link)
 
-**Assunto do e-mail espelho:** Gravei isso pensando em você
+**Assunto do e-mail espelho:** Seu acesso ao Efeito Biquíni está liberado
 
-### `eb_metade` · marketing
+### `eb_barriga` · marketing
 
-**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+**Variáveis:** {{1}} = `nome`, {{2}} = `prazo`
+
+**Versão A**
 
 ```
-Oi, {{1}}. Última mensagem sobre o seu ritual.
+O BUMBUM ACORDOU. AGORA É A BARRIGA, {{1}}.
 
-{{2}}
+O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.
 
-Consegui liberar o Efeito Biquíni pela metade: de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
 ```
 
-**Botões:** [Quero pela metade] → link [Não quero receber] (resposta: `sair`)
+**Versão B** (`eb_barrigab`)
 
-**Assunto do e-mail espelho:** Última mensagem: pela metade até amanhã
+```
+O PRÓXIMO PASSO É A BARRIGA, {{1}}.
+
+O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.
+
+Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
+```
+
+**Botões:** [Quero a barriga] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Agora o olho vai pra barriga
 
 ### `eb_cartao_recusado` · utility
 
@@ -157,99 +155,9 @@ Isso acontece muito em compra online e não tem nada a ver com você. Pagamento 
 Dá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão preenchidos.
 ```
 
-**Botões:** [Pagar no Pix] → link
+**Botões:** [Pagar no Pix] (link)
 
 **Assunto do e-mail espelho:** O banco recusou o seu pagamento
-
-### `eb_quebra_2` · marketing
-
-**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`
-
-```
-Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni.
-
-{{2}}
-
-Preciso te falar uma coisa rapidinho. Está aí?
-```
-
-**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Seu pedido ainda está separado
-
-### `eb_acesso` · utility
-
-**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
-
-```
-Oi, {{1}}. Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).
-
-Toque no botão pra abrir o app. Salve este número: é por aqui que você fala com a gente.
-```
-
-**Botões:** [Abrir o app] → link
-
-**Assunto do e-mail espelho:** Seu acesso ao Efeito Biquíni está liberado
-
-### `eb_falta_plano` · marketing
-
-**Variáveis:** {{1}} = `nome`
-
-```
-Oi, {{1}}. Seu ritual está liberado.
-
-Falta uma coisa antes do dia 1: montar o seu plano. São poucas perguntinhas e leva 1 minuto.
-```
-
-**Botões:** [Montar meu plano] → link [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Falta montar o seu plano
-
-### `eb_d4` · marketing
-
-**Variáveis:** {{1}} = `nome`
-
-```
-Oi, {{1}}. Hoje é o dia em que a maioria larga o ritual.
-
-Não é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
-
-O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.
-```
-
-**Botões:** [Quero o Sob Medida] → link [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Hoje é o dia em que a maioria larga
-
-### `eb_barriga` · marketing
-
-**Variáveis:** {{1}} = `nome`, {{2}} = `prazo`
-
-```
-Oi, {{1}}. O bumbum acordou. Agora o olho vai pra barriga.
-
-O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.
-
-Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
-```
-
-**Botões:** [Quero a barriga] → link [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Agora o olho vai pra barriga
-
-### `eb_kit` · marketing
-
-**Variáveis:** {{1}} = `nome`
-
-```
-Oi, {{1}}. Dia 10 do seu ritual.
-
-Quem chega aqui quer o resto do corpo junto. Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.
-```
-
-**Botões:** [Quero o kit] → link [Não quero receber] (resposta: `sair`)
-
-**Assunto do e-mail espelho:** Dia 10: o kit completo
 
 ### `eb_d21` · utility
 
@@ -261,23 +169,189 @@ Oi, {{1}}. Hoje é o dia 21 do seu ritual.
 Tira a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compara no app. Depois me conta como ficou.
 ```
 
-**Botões:** [Abrir o app] → link
+**Botões:** [Abrir o app] (link)
 
 **Assunto do e-mail espelho:** Dia 21: hora da foto de comparação
+
+### `eb_d4` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+DIA 4: É AQUI QUE MUITA GENTE LARGA, {{1}}.
+
+Não é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
+
+O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.
+```
+
+**Versão B** (`eb_d4b`)
+
+```
+NÃO DESISTE NO DIA 4, {{1}}.
+
+Não é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
+
+O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.
+```
+
+**Botões:** [Quero o Sob Medida] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Hoje é o dia em que a maioria larga
 
 ### `eb_downsell` · marketing
 
 **Variáveis:** {{1}} = `nome`
 
-```
-Oi, {{1}}. Sobre o Bumbum Sob Medida que você viu hoje no chat.
+**Versão A**
 
-Você disse não pros R$ 33,50. Eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.
+```
+R$ 33,50 SÓ ATÉ MEIA-NOITE, {{1}}.
+
+Sobre o Bumbum Sob Medida que você viu hoje no chat. Você disse não pros R$ 33,50 e eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.
 ```
 
-**Botões:** [Quero por R$ 33,50] → link [Me explica] (resposta: `explica_sob`) [Não quero receber] (resposta: `sair`)
+**Versão B** (`eb_downsellb`)
+
+```
+VOCÊ DISSE NÃO. EU SEGUREI O PREÇO, {{1}}.
+
+Sobre o Bumbum Sob Medida que você viu hoje no chat. Você disse não pros R$ 33,50 e eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.
+```
+
+**Botões:** [Quero por R$ 33,50] (link) [Me explica] (resposta: `explica_sob`) [Não quero receber] (resposta: `sair`)
 
 **Assunto do e-mail espelho:** Segurei os R$ 33,50 até meia-noite
+
+### `eb_falta_plano` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+SEU ACESSO ESTÁ LIBERADO, {{1}}. FALTA UMA ESCOLHA ANTES DO DIA 1.
+
+Responder umas perguntinhas e montar o seu plano leva 1 minuto.
+```
+
+**Versão B** (`eb_falta_planob`)
+
+```
+O SEU RITUAL AINDA NÃO TEM O SEU PLANO, {{1}}.
+
+Seu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva 1 minuto.
+```
+
+**Botões:** [Montar meu plano] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Falta montar o seu plano
+
+### `eb_kit` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+DIA 10: R$ 31,90 DE ECONOMIA NO KIT, {{1}}.
+
+Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.
+```
+
+**Versão B** (`eb_kitb`)
+
+```
+O RESTO DO CORPO ENTRA JUNTO, {{1}}.
+
+Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.
+```
+
+**Botões:** [Quero o kit] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Dia 10: o kit completo
+
+### `eb_link_novo` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+O SEU PIX VENCEU, {{1}}. O RITUAL NÃO.
+
+Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
+```
+
+**Versão B** (`eb_link_novob`)
+
+```
+NÃO JOGA FORA O QUE VOCÊ JÁ COMEÇOU, {{1}}.
+
+O seu Pix venceu, mas o ritual continua separado. Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
+```
+
+**Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Seu Pix venceu: aqui está um link novo
+
+### `eb_metade` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+ÚLTIMA MENSAGEM: METADE DO PREÇO, {{1}}.
+
+{{2}}
+
+Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+```
+
+**Versão B** (`eb_metadeb`)
+
+```
+VAI DEIXAR O ESPELHO DECIDIR POR VOCÊ DE NOVO, {{1}}?
+
+{{2}}
+
+Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+```
+
+**Botões:** [Quero pela metade] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Última mensagem: pela metade até amanhã
+
+### `eb_metade_shot` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+METADE DO PREÇO + UM PRESENTE, {{1}}.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
+```
+
+**Versão B** (`eb_metade_shotb`)
+
+```
+SEU PRESENTE ESTÁ GUARDADO, {{1}}.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
+```
+
+**Botões:** [Quero com o presente] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Última mensagem: metade do preço + presente
 
 ### `eb_pix_pendente` · utility
 
@@ -293,23 +367,105 @@ Pagamento pela Cakto. É só copiar o código abaixo e colar no app do seu banco
 Se preferir cartão, toque no botão.
 ```
 
-**Botões:** [Pagar agora] → link [Já paguei] (resposta: `pago`)
+**Botões:** [Pagar agora] (link) [Já paguei] (resposta: `pago`)
 
 **Assunto do e-mail espelho:** Seu Pix ainda não foi pago
 
-### `eb_link_novo` · marketing
+### `eb_prova` · marketing · vídeo no topo
 
-**Variáveis:** {{1}} = `nome`
+**Variáveis:** {{1}} = `nome`, {{2}} = `cena`
+
+**Versão A**
 
 ```
-Oi, {{1}}. O Pix do seu pedido venceu, mas o seu ritual continua separado.
+ASSISTE ISSO ANTES DE DESISTIR DO SEU BUMBUM, {{1}}.
 
-Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão.
+Gravei esse vídeo pra quem fez o teste, como você. {{2}}
+
+Não é genética e não é falta de treino: o seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.
+
+Seu acesso continua separado no botão.
 ```
 
-**Botões:** [Abrir meu link] → link [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+**Versão B** (`eb_provab`)
 
-**Assunto do e-mail espelho:** Seu Pix venceu: aqui está um link novo
+```
+VOCÊ PRECISA VER ISSO ANTES DE DESISTIR, {{1}}.
+
+Gravei esse vídeo pra quem fez o teste, como você. {{2}}
+
+Não é genética e não é falta de treino: o seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.
+
+Seu acesso continua separado no botão.
+```
+
+**Botões:** [Quero meu ritual] (link) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Gravei isso pensando em você
+
+### `eb_quebra_1` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`, {{3}} = `cena`
+
+**Versão A**
+
+```
+O PROBLEMA NÃO É O SEU BUMBUM, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+{{3}}
+
+A vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa. Está aí?
+```
+
+**Versão B** (`eb_quebra_1b`)
+
+```
+ISSO NÃO ERA PRA FICAR PELA METADE, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+{{3}}
+
+A vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma coisa. Está aí?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Seu ritual ficou salvo
+
+### `eb_quebra_2` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`
+
+**Versão A**
+
+```
+NÃO DEIXA ISSO PRA DEPOIS, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni.
+
+{{2}}
+
+Preciso te falar uma coisa rapidinho. Está aí?
+```
+
+**Versão B** (`eb_quebra_2b`)
+
+```
+SEU PEDIDO TRAVOU NO CAMINHO, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni.
+
+{{2}}
+
+Preciso te falar uma coisa rapidinho. Está aí?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Seu pedido ainda está separado
 
 ### `eb_reembolso` · utility
 
@@ -321,34 +477,32 @@ Oi, {{1}}. Recebemos o pedido de reembolso do pedido #{{2}}. Ele segue normalmen
 Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está no app. Se quiser, me conta o motivo respondendo aqui.
 ```
 
-**Botões:** [Abrir o app] → link
+**Botões:** [Abrir o app] (link)
 
 **Assunto do e-mail espelho:** Recebemos o seu pedido de reembolso
 
 ## Respostas automáticas (dentro da janela de 24 h)
 
-Disparadas pelo toque no botão ou na lista. `{link}` = link da oferta (passa por `/r/<id>`), `{preco}`, `{preco_dia}`, `{cena}`, `{desejo}`, `{nome}` vêm do banco.
+| Gatilho | Áudio (`eb.config`) | Texto | Oferta |
+|---|---|---|---|
+| `confiavel` | `wa_audio_confiavel` | O pagamento é pela Cakto, a plataforma de pagamento. O acesso chega na hora, no seu e-mail.<br><br>E tem garantia de 7 dias: não gostou, pede o dinheiro de volta, sem perguntas.<br><br>Seu link:<br>{link} | final_conversa |
+| `entrar` | — | Aqui está. Os seus dados já vão preenchidos, é só escolher Pix ou cartão:<br>{link} | final_conversa |
+| `explica_sob` | `wa_audio_sob` | O Sob Medida ajusta o ritual ao seu corpo e te dá 3 escudos extras pra um dia perdido não zerar a sua sequência.<br><br>R$ 33,50 até meia-noite:<br>{link} | downsell_conversa |
+| `falar` | `wa_audio_falar` | {nome}, o que te travou?<br><br>Escolhe aqui embaixo que eu te respondo agora. | — |
+| `funciona` | `wa_audio_funciona` | Funciona porque não é exercício de academia. É acordar o músculo que dormiu de tanto você ficar sentada: 7 minutos na cama, antes de levantar.<br><br>Por isso funciona mesmo pra quem já agachou muito e só viu a coxa crescer.<br><br>Seu link:<br>{link} | final_conversa |
+| `pago` | — | Se você acabou de pagar, o acesso chega no seu e-mail em alguns minutos. Se não chegar, responde aqui com o seu e-mail. | — |
+| `preco` | `wa_audio_preco` | Dá {preco_dia} por dia nos 21 dias. Menos que um café.<br><br>E tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.<br><br>Seu link, com os seus dados já preenchidos:<br>{link} | final_conversa |
+| `sair` | — | Pronto. Não te mando mais mensagens por aqui. | — |
+| `tempo` | `wa_audio_tempo` | São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.<br><br>Se dá tempo de escovar os dentes, dá tempo do ritual.<br><br>Seu link:<br>{link} | final_conversa |
+| `texto` | — | {nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora: | — |
 
-| Gatilho | Áudio antes (voz da Bia) | Texto |
-|---|---|---|
-| `confiavel` | `wa_audio_confiavel` | O pagamento é pela Cakto, a plataforma de pagamento. O acesso chega na hora, no seu e-mail.<br><br>E tem garantia de 7 dias: não gostou, pede o dinheiro de volta, sem perguntas.<br><br>Seu link:<br>{link} |
-| `entrar` | — | Aqui está. Os seus dados já vão preenchidos, é só escolher Pix ou cartão:<br>{link} |
-| `explica_sob` | `wa_audio_sob` | O Sob Medida ajusta o ritual ao seu corpo e te dá 3 escudos extras pra um dia perdido não zerar a sua sequência.<br><br>R$ 33,50 até meia-noite:<br>{link} |
-| `falar` | `wa_audio_falar` | {nome}, o que te travou?<br><br>Escolhe aqui embaixo que eu te respondo agora. (+ lista de objeções) |
-| `funciona` | `wa_audio_funciona` | Funciona porque não é exercício de academia. É acordar o músculo que dormiu de tanto você ficar sentada: 7 minutos na cama, antes de levantar.<br><br>Por isso funciona mesmo pra quem já agachou muito e só viu a coxa crescer.<br><br>Seu link:<br>{link} |
-| `pago` | — | Se você acabou de pagar, o acesso chega no seu e-mail em alguns minutos. Se não chegar, responde aqui com o seu e-mail. |
-| `preco` | `wa_audio_preco` | Dá {preco_dia} por dia nos 21 dias. Menos que um café.<br><br>E tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.<br><br>Seu link, com os seus dados já preenchidos:<br>{link} |
-| `sair` | — | Pronto. Não te mando mais mensagens por aqui. |
-| `tempo` | `wa_audio_tempo` | São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.<br><br>Se dá tempo de escovar os dentes, dá tempo do ritual.<br><br>Seu link:<br>{link} |
-| `texto` | — | {nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora: (+ lista de objeções) |
+A lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só "sair" e "Me explica" são automáticos; o resto vai ao Chatwoot.
 
-A **lista** de objeções (botão "Escolha um item"): Preço · Funciona pra mim? · É confiável? · Sem tempo. O id de cada linha é `gatilho:envio_id`, então a resposta já sabe de qual envio veio.
+## Cena da dor (quem respondeu o quiz)
 
-## Cena da dor por quem respondeu o quiz
+Usada em `{{cena}}`, `{{consequencia}}`, `{{desejo}}`. "Tábua/reta" só para quem marcou `piada`.
 
-Usada em `{{cena}}` / `{{consequencia}}` / `{{desejo}}`. Pergunta e consequência passam melhor na revisão da Meta do que a afirmação seca. "Tábua/reta" só para quem marcou `piada`.
-
-| Dor | Cena (pergunta) | Consequência | Desejo |
+| Dor | Cena | Consequência | Desejo |
 |---|---|---|---|
 | `academia` | Você ainda treina escondida no canto da academia, de blusa comprida? | Se nada mudar, você continua pagando academia e vendo só a coxa crescer. | treinar sem vergonha de quem está atrás |
 | `bonita` | Você ainda desvia o olho quando passa pelo espelho? | Se nada mudar, o espelho continua sendo o lugar que você evita. | se olhar no espelho e gostar do que vê |
@@ -361,29 +515,36 @@ Usada em `{{cena}}` / `{{consequencia}}` / `{{desejo}}`. Pergunta e consequênci
 
 ## Roteiros de áudio
 
-**Regras:** frases curtas, fala natural, sem conector de texto ("portanto", "além disso"). A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). Até 25 s cada. Teto de gasto de geração de voz: US$ 5 (mostrar o custo antes de gerar).
+Frases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). A voz `coral` da Bia **não é** a voz do vídeo (que vem do gerador de vídeo): conferir de ouvido.
 
-### Voz da Bia (quem não comprou)
-1. **`wa_audio_falar`** (toque em "Pode falar"): "Oi, aqui é a Bia, do Efeito Biquíni. Eu vi que você fez o teste e deixou o seu ritual separado. Eu só queria entender o que te travou. Escolhe aqui embaixo que eu te respondo agora."
-2. **`wa_audio_preco`**: "É a dúvida mais comum, e eu entendo. Divide o valor por 21 dias e dá menos que um café por dia. E se você não sentir o bumbum acordar, devolvemos tudo em 7 dias. Seu link já está aqui embaixo."
-3. **`wa_audio_funciona`**: "Funciona porque não é exercício de academia. O seu bumbum dormiu de tanto você ficar sentada. O ritual acorda esse músculo, na cama, antes de levantar. Por isso funciona até pra quem já agachou muito e só viu a coxa crescer."
-4. **`wa_audio_confiavel`**: "O pagamento é pela Cakto, que é uma plataforma de pagamento grande. O acesso chega na hora no seu e-mail. E você tem 7 dias de garantia. Não gostou, pede o dinheiro de volta, sem pergunta nenhuma."
-5. **`wa_audio_tempo`**: "São sete minutos. Na cama, antes de levantar. Sem roupa de academia, sem sair de casa. Se dá tempo de escovar os dentes, dá tempo do ritual."
-6. **`wa_audio_pagamento`** (Pix/cartão): "Se o Pix ou o cartão deu problema, não se preocupa, acontece muito. O link que eu mandei já leva seus dados preenchidos. Pix leva um minuto."
-
-### Voz do ritual (compradoras, `nova`; `scripts/ritual-audio.py`)
-7. **`wa_audio_sob`** (downsell): "Eu sei que você disse não pro Sob Medida hoje. Eu consegui segurar o valor de trinta e cinco reais e cinquenta centavos até a meia-noite. Se fizer sentido pra você, o link está aqui embaixo."
+1. **`wa_audio_falar`** (voz `coral`): "Oi, aqui é a Bia, do Efeito Biquíni. Eu vi que você fez o teste e deixou o seu ritual separado. Eu só queria entender o que te travou. Escolhe aqui embaixo que eu te respondo agora."
+2. **`wa_audio_preco`** (voz `coral`): "É a dúvida mais comum, e eu entendo. Divide o valor por vinte e um dias e dá menos que um café por dia. E se você não sentir o bumbum acordar, devolvemos tudo em sete dias. Seu link já está aqui embaixo."
+3. **`wa_audio_funciona`** (voz `coral`): "Funciona porque não é exercício de academia. O seu bumbum dormiu de tanto você ficar sentada. O ritual acorda esse músculo, na cama, antes de levantar. Por isso funciona até pra quem já agachou muito e só viu a coxa crescer."
+4. **`wa_audio_confiavel`** (voz `coral`): "O pagamento é pela Cakto, que é uma plataforma de pagamento grande. O acesso chega na hora no seu e-mail. E você tem sete dias de garantia. Não gostou, pede o dinheiro de volta, sem pergunta nenhuma."
+5. **`wa_audio_tempo`** (voz `coral`): "São sete minutos. Na cama, antes de levantar. Sem roupa de academia, sem sair de casa. Se dá tempo de escovar os dentes, dá tempo do ritual."
+6. **`wa_audio_pagamento`** (voz `coral`): "Se o Pix ou o cartão deu problema, não se preocupa, acontece muito. O link que eu mandei já leva seus dados preenchidos. O Pix leva um minuto."
+7. **`wa_audio_sob`** (voz `nova`): "Eu sei que você disse não pro Sob Medida hoje. Ele ajusta o ritual ao seu corpo e te dá três escudos extras, pra um dia perdido não zerar a sua sequência. Eu segurei o valor de trinta e três reais e cinquenta centavos até a meia-noite. O link está aqui embaixo."
 
 ## E-mail espelho
 
-Cada passo sai também por e-mail (AWS SES), com o mesmo texto do template, o botão em forma de link, o rodapé "Bia · Efeito Biquíni" e o link de descadastro:
+Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), com o mesmo texto do template, o botão em forma de link e:
 
 ```
 Não quer mais receber e-mails? https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
 ```
-O link abre uma página com um botão (`/saiu/`); o descadastro só acontece no clique, para robô de e-mail não descadastrar ninguém. Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
+O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e-mail não descadastra ninguém). Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
 
-## Criar os templates na Meta
+## Operação
 
-Pela ferramenta do WhatsApp (`whatsapp_biz_create_template`) ou pelo WhatsApp Manager, um por vez, com os textos acima. O botão de link usa `https://escoladobumbum.com.br/r/{{N}}` (N = número da próxima variável do corpo) com exemplo `a1b2c3d4e5`. Botões de resposta rápida levam o `payload` `gatilho:envio_id` **no envio** (não na criação do template).
-Teste feito em 15/12 com `eb_teste_canal` (vídeo + 2 respostas + 1 link): ver `PENDENCIAS.md`.
+**Workflows no n8n** (`docs/n8n-contratos.md`): `Escola · Régua WhatsApp (recuperação)`, `Escola · WhatsApp entrada (webhook da Meta)`, `Escola · Redirecionador /r/id`, `Escola · Progresso (ritual no servidor)`, `Escola · Qualidade do número (diário)`, `Escola · Espelho no Chatwoot (sub-workflow)`. Banco: `Escola · Migração do banco` aplica 001, 002 e 003.
+
+**Checklist de go-live** (nada disso foi feito em 15/12):
+1. Merge na `main` (deploy do Easypanel: `/r/`, áudios, vídeo) e migração 003 aplicada no banco real.
+2. Nome exibido "Efeito Biquíni" aprovado na Meta; templates **APPROVED** (conferir `whatsapp_biz_list_templates`; tratar REJECTED/reclassificado).
+3. Cakto: recuperação nativa **desligada** nos 6 produtos (senão a pessoa recebe duas mensagens).
+4. Preencher `eb.config.wa_app_secret` (App Secret do app da Meta). Vazio = o workflow de entrada ignora o webhook e alerta.
+5. Rotacionar o token do WhatsApp e apagar as execuções vazadas do n8n (291968, 292011, 292012).
+6. `wa_modo = 'teste'`: enviar só para o 31 99481-1420 e rodar a matriz de testes (matriz de testes: `docs/teste-recuperacao.md`).
+7. Apontar o webhook do número para `https://n8n.automato.pro/webhook/eb-whatsapp` (token em `eb.config.wa_verify_token`) e confirmar que mensagem enviada à mão pelo Chatwoot ainda chega e que o status volta.
+8. Só então `wa_modo = 'producao'`. Monitorar a nota do número todo dia (`/dash`); se cair para amarelo, pausar primeiro a régua `lead` (`eb.wa_passos.ativo = false`), depois `abandono`.
+

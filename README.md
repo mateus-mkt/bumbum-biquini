@@ -18,7 +18,7 @@ cd site && python3 -m http.server 8765
 ```
 
 Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,barriga,cha` (app) · `?speed=N` (player do ritual).
-Pós-venda (WhatsApp + e-mail por evento): `docs/pos-venda.md`.
+Recuperação e pós-venda (WhatsApp + e-mail espelho): `docs/recuperacao-whatsapp.md`.
 
 ## Testar
 ```bash
