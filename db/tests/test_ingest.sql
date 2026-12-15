@@ -247,4 +247,28 @@ select left(eb.dash('receita', '2026-12-01', '2026-12-31', null)::text, 300) as 
 select left(eb.dash('segmentos', '2026-12-01', '2026-12-31', null)::text, 300) as segmentos;
 select left(eb.dash('cliente', null, null, 'joana@exemplo.com')::text, 600) as cliente;
 select left(eb.dash('alertas', null, null, null)::text, 300) as alertas;
+-- A/B de captura: o braço (campo `captura` no topo do evento) vai pro banco e alimenta o bloco Recuperação do /dash
+select eb.ingest_events($j${"events":[
+ {"event_id":"cap-q1","name":"quiz_start","ts":1797266000000,"visitor_id":"vis-cap-quiz","captura":"quiz","page":"quiz","attribution":{},"props":{}},
+ {"event_id":"cap-q2","name":"lead","ts":1797266010000,"visitor_id":"vis-cap-quiz","captura":"quiz","page":"quiz","attribution":{},"props":{"source":"quiz"}},
+ {"event_id":"cap-q3","name":"quiz_complete","ts":1797266020000,"visitor_id":"vis-cap-quiz","captura":"quiz","page":"quiz","attribution":{},"props":{}},
+ {"event_id":"cap-c1","name":"quiz_start","ts":1797266100000,"visitor_id":"vis-cap-compra","captura":"compra","page":"quiz","attribution":{},"props":{}},
+ {"event_id":"cap-c2","name":"quiz_complete","ts":1797266120000,"visitor_id":"vis-cap-compra","captura":"compra","page":"quiz","attribution":{},"props":{}},
+ {"event_id":"cap-c3","name":"cta_click","ts":1797266140000,"visitor_id":"vis-cap-compra","captura":"compra","page":"oferta","attribution":{},"props":{"product":"front"}},
+ {"event_id":"cap-x","name":"page_view","ts":1797266200000,"visitor_id":"vis-cap-lixo","captura":"hacker","page":"quiz","attribution":{},"props":{}}
+]}$j$::jsonb, '200.30.30.30', 'Mozilla/5.0 (iPhone)');
+do $$
+declare x jsonb;
+begin
+  assert (select props->>'captura' from eb.events where event_id = 'cap-q1') = 'quiz', 'captura quiz gravada';
+  assert (select props->>'captura' from eb.events where event_id = 'cap-c3') = 'compra', 'captura compra gravada';
+  assert (select props ? 'captura' from eb.events where event_id = 'cap-x') = false, 'captura inválida ignorada';
+  x := eb.dash_api('{"token":"tok-dash","q":"recuperacao","de":"2026-12-01","ate":"2026-12-31"}');
+  assert (x->>'status')::int = 200, 'dash recuperacao 200';
+  assert (select count(*) from jsonb_array_elements(x->'body'->'captura')) = 2, 'dash: 2 braços de captura ' || x->'body'->>'captura';
+  assert (select (e->>'viram_resultado')::int from jsonb_array_elements(x->'body'->'captura') e where e->>'braco' = 'quiz') = 1, 'dash: quiz viu resultado';
+  assert (select (e->>'foram_ao_checkout')::int from jsonb_array_elements(x->'body'->'captura') e where e->>'braco' = 'compra') = 1, 'dash: compra foi ao checkout';
+  assert (eb.dash_api('{"token":"errado","q":"recuperacao"}')->>'status')::int = 401, 'dash recuperacao exige token';
+  raise notice 'CAPTURA A/B + DASH RECUPERAÇÃO OK';
+end $$;
 rollback;

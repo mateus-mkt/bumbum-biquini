@@ -389,6 +389,8 @@ begin
     a := coalesce(e->'attribution', '{}'::jsonb);
     f := coalesce(a->'first', '{}'::jsonb);
     p := coalesce(e->'props', '{}'::jsonb) - 'user_data';
+    -- braço do A/B de captura (quiz | compra) vem no topo do evento: guarda em props p/ medir receita por visitante (/dash)
+    if eb.txt(e->'captura', 10) in ('quiz', 'compra') then p := p || jsonb_build_object('captura', eb.txt(e->'captura', 10)); end if;
 
     insert into eb.events (event_id, visitor_id, session_id, name, ts, page, url, referrer, arm, angle, funnel_version,
                            utm_source, utm_campaign, utm_content, props, ip, ua, is_bot, capi)
@@ -894,21 +896,24 @@ create or replace function eb.dor_de(p_visitor text, p_contact bigint) returns t
       where cv.contact_id = p_contact and q.dor_principal is not null order by q.atualizado_em desc limit 1))
 $$;
 
-create or replace view eb.seg_pix_pendente as
+drop view if exists eb.seg_pix_pendente;   -- a 003 muda as colunas: reaplicar 001→003 não pode falhar
+create view eb.seg_pix_pendente as
 select o.order_id, o.nome, o.email, o.telefone, o.produto, o.oferta_nome, o.valor_venda, o.pix_code, o.pix_expira,
   o.criado_em, eb.dor_de(o.visitor_id, o.contact_id) dor_principal, o.utm_content
 from eb.orders o
 where o.status = 'waiting_payment' and o.metodo = 'pix' and not o.is_test
   and not exists (select 1 from eb.orders p where p.email = o.email and p.produto = o.produto and p.status = 'paid' and p.pago_em >= o.criado_em);
 
-create or replace view eb.seg_cartao_recusado as
+drop view if exists eb.seg_cartao_recusado;   -- a 003 muda as colunas: reaplicar 001→003 não pode falhar
+create view eb.seg_cartao_recusado as
 select o.order_id, o.nome, o.email, o.telefone, o.produto, o.oferta_id, o.valor_venda, o.recusa_motivo, o.recusa_categoria,
   o.criado_em, eb.dor_de(o.visitor_id, o.contact_id) dor_principal, o.utm_content
 from eb.orders o
 where o.status = 'refused' and not o.is_test
   and not exists (select 1 from eb.orders p where p.email = o.email and p.produto = o.produto and p.status = 'paid' and p.pago_em >= o.criado_em);
 
-create or replace view eb.seg_checkout_abandonado as
+drop view if exists eb.seg_checkout_abandonado;   -- a 003 muda as colunas: reaplicar 001→003 não pode falhar
+create view eb.seg_checkout_abandonado as
 select a.id, a.nome, a.email, a.telefone, a.produto, a.oferta_id, a.valor, a.checkout_url, a.criado_em,
   eb.dor_de(a.visitor_id, a.contact_id) dor_principal
 from eb.checkout_abandonments a

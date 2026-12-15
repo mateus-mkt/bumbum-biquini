@@ -259,5 +259,23 @@ update eb.wa_envios set status = 'lido', entregue_em = now(), lido_em = now(), c
 select pg_temp.ok((select lidos from eb.v_wa_ab where grupo = 'eb_quebra_2' and variante = (select variante from r18)) = 1
   and (select cliques from eb.v_wa_ab where grupo = 'eb_quebra_2' and variante = (select variante from r18)) = 1, 'v_wa_ab: lido e clique por variante');
 
+-- ---------- 19) mensagens à mão pelo Chatwoot + painel Recuperação ----------
+-- status de wamid que não é da régua = atendente chamou o número: repassa o status e a resposta dele volta p/ a inbox por 7 dias
+create temp table r19 as select eb.wa_status(jsonb_build_object('status', 'delivered', 'wamid', 'wamid.MANUAL.1', 'telefone', '5511987650006')) humano;
+select pg_temp.ok((select (humano->>'repassar')::boolean and not (humano->>'conhecido')::boolean from r19), 'status de wamid desconhecido: repassa ao Chatwoot');
+select pg_temp.ok(exists (select 1 from eb.wa_humano where telefone = '5511987650006' and ate > now() + interval '6 days'), 'número atendido à mão fica 7 dias em wa_humano');
+select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19a', 'tipo', 'text', 'texto', 'obrigada!')))->>'repassar' = 'true', 'resposta de quem o atendente chamou volta ao Chatwoot (lead conhecido)');
+update eb.wa_humano set ate = now() - interval '1 minute' where telefone = '5511987650006';
+select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b', 'tipo', 'text', 'texto', 'oi de novo')))->>'repassar' = 'false', 'depois dos 7 dias volta ao normal (lead não vai pro Chatwoot)');
+-- telefone de teste: sempre repassa (e as respostas automáticas continuam)
+update eb.config set valor = '5511987650006' where chave = 'telefones_teste';
+select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19c', 'tipo', 'interactive', 'payload', 'preco:0', 'texto', 'Preço')))->>'repassar' = 'true', 'telefone de teste: repassa');
+select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19d', 'tipo', 'interactive', 'payload', 'tempo:0', 'texto', 'Sem tempo')))->'acoes') = 1, 'telefone de teste: resposta automática continua');
+-- painel: a régua aparece com os números do teste (testes = true inclui is_test)
+select pg_temp.ok(jsonb_array_length(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') > 0, 'dash: régua × passo com dados');
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') e where e->>'regua' = 'pix' and (e->>'agendadas')::int > 0), 'dash: Pix com envios agendados');
+select pg_temp.ok(jsonb_typeof(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'ganchos') = 'array', 'dash: ganchos A × B (array)');
+select pg_temp.ok(eb.dash_recuperacao()->>'modo' = 'dry_run', 'dash: mostra o modo da régua');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

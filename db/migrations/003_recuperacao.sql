@@ -107,6 +107,13 @@ create table if not exists eb.wa_supressao (
   criado_em  timestamptz not null default now()
 );
 
+-- números que um atendente chamou à mão pelo Chatwoot (status de wamid que não é da régua): a resposta deles volta p/ a inbox por 7 dias
+create table if not exists eb.wa_humano (
+  telefone   text primary key,
+  ate        timestamptz not null,
+  atualizado_em timestamptz not null default now()
+);
+
 -- passos de cada régua (o conteúdo fica em wa_textos; trocar timing/ligar/desligar aqui, sem mexer no código)
 create table if not exists eb.wa_passos (
   regua        text not null,               -- pix | cartao | abandono | lead | compra | downsell | reembolso
@@ -956,7 +963,14 @@ create or replace function eb.wa_status(p jsonb) returns jsonb language plpgsql 
 declare e eb.wa_envios; v_st text := eb.txt(p->'status', 20); v_ts timestamptz := coalesce(eb.ts(p->'ts'), now()); ev jsonb; v_code int;
 begin
   select * into e from eb.wa_envios where wamid = eb.txt(p->'wamid', 200) order by id desc limit 1;
-  if e.id is null then return jsonb_build_object('ok', true, 'conhecido', false); end if;
+  if e.id is null then
+    -- wamid que não é da régua = mensagem enviada à mão (Chatwoot): o n8n repassa o status ao Chatwoot e a resposta da pessoa também voltará p/ lá
+    if eb.fone_wa(eb.txt(p->'telefone', 30)) is not null and eb.fone_wa(eb.txt(p->'telefone', 30)) <> '' then
+      insert into eb.wa_humano (telefone, ate) values (eb.fone_wa(eb.txt(p->'telefone', 30)), now() + interval '7 days')
+      on conflict (telefone) do update set ate = excluded.ate, atualizado_em = now();
+    end if;
+    return jsonb_build_object('ok', true, 'conhecido', false, 'repassar', true);
+  end if;
   if v_st = 'delivered' then
     update eb.wa_envios set entregue_em = coalesce(entregue_em, v_ts), status = case when status in ('pendente', 'enviado') then 'entregue' else status end where id = e.id;
   elsif v_st = 'read' then
@@ -1036,7 +1050,9 @@ begin
   end if;
 
   v_comp := v_cid is not null and eb.wa_compradora(v_cid, c.email);
-  v_rep := v_cid is null or v_comp;   -- p/ o n8n repassar o webhook da Meta ao Chatwoot
+  -- p/ o n8n repassar o webhook da Meta ao Chatwoot: desconhecido, compradora, telefone de teste ou número atendido à mão nos últimos 7 dias
+  v_rep := v_cid is null or v_comp or eb.fone_teste(v_tel)
+           or exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now());
   -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
   if v_comp and v_gat not in ('sair', 'explica_sob') then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
@@ -1234,3 +1250,113 @@ select a.id, a.nome, a.email, a.telefone, a.produto, a.oferta_id, a.valor, a.che
 from eb.checkout_abandonments a
 where not a.is_test and a.produto = 'front'
   and not exists (select 1 from eb.orders p where (p.email = a.email or p.contact_id = a.contact_id) and p.produto = a.produto and p.status = 'paid');
+
+-- ============================================================
+-- /dash · bloco Recuperação (q = 'recuperacao')
+-- ============================================================
+-- Régua × passo, A × B dos ganchos, qualidade do número e A/B de captura (quiz × compra) com receita por visitante em 7 dias.
+-- Período em dia de Brasília; p_testes = true inclui pedidos/envios de teste.
+create or replace function eb.dash_recuperacao(p_de date default null, p_ate date default null, p_testes boolean default false)
+returns jsonb language plpgsql stable as $$
+declare
+  v_de  timestamptz := (coalesce(p_de, current_date - 30))::timestamp at time zone 'America/Sao_Paulo';
+  v_ate timestamptz := (coalesce(p_ate, current_date) + 1)::timestamp at time zone 'America/Sao_Paulo';
+  r jsonb; q jsonb; l jsonb; a jsonb; c jsonb; s jsonb; f jsonb; res jsonb;
+begin
+  -- régua × passo
+  select coalesce(jsonb_agg(x order by x->>'regua', x->>'passo'), '[]') into r from (
+    select jsonb_build_object('regua', e.regua, 'passo', e.passo,
+      'agendadas', count(*) filter (where e.status <> 'pulado'),
+      'dry_run', count(*) filter (where e.status = 'dry_run'),
+      'enviadas', count(*) filter (where e.status in ('enviado', 'entregue', 'lido')),
+      'entregues', count(*) filter (where e.entregue_em is not null),
+      'lidas', count(*) filter (where e.lido_em is not null),
+      'toques', count(*) filter (where e.respondeu_em is not null),
+      'cliques', count(*) filter (where e.clicou_em is not null),
+      'puladas', count(*) filter (where e.status = 'pulado'),
+      'falhas', count(*) filter (where e.status = 'falhou'),
+      'custo', coalesce(sum(e.custo) filter (where e.status in ('enviado', 'entregue', 'lido')), 0),
+      'vendas', coalesce(max(v.vendas), 0), 'receita', coalesce(max(v.receita), 0)) x
+    from eb.wa_envios e
+    left join (select regua, passo, count(distinct order_id) vendas, sum(valor_venda) receita from eb.v_wa_vendas
+               where pago_em >= v_de and pago_em < v_ate group by 1, 2) v using (regua, passo)
+    where e.criado_em >= v_de and e.criado_em < v_ate and e.regua <> 'conversa' and (p_testes or not e.is_test)
+    group by e.regua, e.passo) t;
+
+  -- por que pulou
+  select coalesce(jsonb_agg(jsonb_build_object('motivo', motivo, 'n', n) order by n desc), '[]') into q from (
+    select coalesce(motivo, '-') motivo, count(*) n from eb.wa_envios
+    where status = 'pulado' and criado_em >= v_de and criado_em < v_ate and (p_testes or not is_test) group by 1) t;
+
+  -- A × B dos ganchos (pessoas distintas; sem controle). Decisão por receita por pessoa; guardas: lido, toque, clique.
+  select coalesce(jsonb_agg(x order by x->>'grupo', x->>'variante'), '[]') into l from (
+    select jsonb_build_object('grupo', e.grupo, 'variante', e.variante, 'pessoas', count(distinct e.contact_id), 'envios', count(*),
+      'entregues', count(*) filter (where e.entregue_em is not null), 'lidos', count(*) filter (where e.lido_em is not null),
+      'tocaram', count(*) filter (where e.respondeu_em is not null), 'cliques', count(*) filter (where e.clicou_em is not null),
+      'vendas', coalesce(max(v.vendas), 0), 'receita', coalesce(max(v.receita), 0),
+      'receita_por_pessoa', round(coalesce(max(v.receita), 0) / nullif(count(distinct e.contact_id), 0), 2),
+      'amostra_pequena', count(distinct e.contact_id) < 100) x
+    from eb.wa_envios e
+    left join (select grupo, variante, count(distinct order_id) vendas, sum(valor_venda) receita from eb.v_wa_vendas
+               where pago_em >= v_de and pago_em < v_ate and grupo is not null and variante is not null group by 1, 2) v
+           on v.grupo = e.grupo and v.variante = e.variante
+    where e.grupo is not null and e.variante is not null and e.status not in ('pulado', 'dry_run')
+      and e.criado_em >= v_de and e.criado_em < v_ate and (p_testes or not e.is_test)
+    group by e.grupo, e.variante) t;
+
+  -- qualidade do número, supressões, falhas por código
+  select to_jsonb(w) into a from (select quality_rating, messaging_limit, status, lido_em from eb.wa_qualidade order by id desc limit 1) w;
+  select coalesce(jsonb_agg(jsonb_build_object('motivo', motivo, 'n', n)), '[]') into s from (
+    select motivo, count(*) n from eb.wa_supressao group by 1) t;
+  select coalesce(jsonb_agg(jsonb_build_object('erro', erro, 'n', n) order by n desc), '[]') into f from (
+    select split_part(coalesce(erro, '-'), ' ', 1) erro, count(*) n from eb.wa_envios
+    where status = 'falhou' and criado_em >= v_de and criado_em < v_ate and (p_testes or not is_test) group by 1) t;
+
+  -- A/B de captura: braço do 1º evento com `captura`; receita por visitante em 7 dias (front + upsell + recuperado)
+  with vis as (
+    select e.visitor_id, (array_agg(e.props->>'captura' order by e.ts))[1] braco, min(e.ts) primeiro
+    from eb.events e
+    where e.props ? 'captura' and e.ts >= v_de and e.ts < v_ate and not e.is_bot and e.visitor_id is not null
+    group by e.visitor_id),
+  ev as (
+    select v.braco, count(*) visitantes,
+      count(*) filter (where exists (select 1 from eb.events x where x.visitor_id = v.visitor_id and x.name = 'quiz_start')) iniciaram,
+      count(*) filter (where exists (select 1 from eb.events x where x.visitor_id = v.visitor_id and x.name = 'lead')) deixaram_contato,
+      count(*) filter (where exists (select 1 from eb.events x where x.visitor_id = v.visitor_id and x.name = 'quiz_complete')) viram_resultado,
+      count(*) filter (where exists (select 1 from eb.events x where x.visitor_id = v.visitor_id and x.name = 'cta_click')) foram_ao_checkout
+    from vis v group by v.braco),
+  rv as (
+    select v.braco, count(distinct o.order_id) pedidos, coalesce(sum(o.valor_venda), 0) receita, count(distinct o.visitor_id) compradores
+    from vis v join eb.orders o on o.visitor_id = v.visitor_id
+    where o.status = 'paid' and (p_testes or not o.is_test) and coalesce(o.pago_em, o.criado_em) <= v.primeiro + interval '7 days'
+    group by v.braco)
+  select coalesce(jsonb_agg(jsonb_build_object('braco', ev.braco, 'visitantes', ev.visitantes, 'iniciaram', ev.iniciaram,
+      'deixaram_contato', ev.deixaram_contato, 'viram_resultado', ev.viram_resultado, 'foram_ao_checkout', ev.foram_ao_checkout,
+      'compradores', coalesce(rv.compradores, 0), 'pedidos', coalesce(rv.pedidos, 0), 'receita_7d', coalesce(rv.receita, 0),
+      'receita_por_visitante_7d', round(coalesce(rv.receita, 0) / nullif(ev.visitantes, 0), 2), 'amostra_pequena', ev.visitantes < 1000)
+    order by ev.braco), '[]') into c
+  from ev left join rv using (braco);
+
+  res := jsonb_build_object('regua', r, 'puladas', q, 'ganchos', l, 'numero', coalesce(a, '{}'::jsonb), 'supressoes', s, 'falhas', f, 'captura', c,
+    'modo', eb.cfg('wa_modo'), 'periodo', jsonb_build_object('de', v_de, 'ate', v_ate));
+  return res;
+end $$;
+
+-- dash_api com a consulta nova (resto igual ao da 001: token, datas, limites)
+create or replace function eb.dash_api(p jsonb) returns jsonb language plpgsql stable as $$
+declare v_q text := coalesce(p->>'q', 'resumo'); v_de date; v_ate date;
+begin
+  if eb.cfg('dash_token') = '' or coalesce(p->>'token', '') <> eb.cfg('dash_token') then
+    return jsonb_build_object('status', 401, 'body', jsonb_build_object('erro', 'não autorizado'));
+  end if;
+  if v_q not in ('resumo', 'funil', 'respostas', 'receita', 'segmentos', 'cliente', 'alertas', 'recuperacao') then
+    return jsonb_build_object('status', 400, 'body', jsonb_build_object('erro', 'consulta desconhecida'));
+  end if;
+  begin v_de := nullif(p->>'de', '')::date; exception when others then v_de := null; end;
+  begin v_ate := nullif(p->>'ate', '')::date; exception when others then v_ate := null; end;
+  if v_de is not null and v_ate is not null and v_ate - v_de > 400 then v_de := v_ate - 400; end if;
+  if v_q = 'recuperacao' then
+    return jsonb_build_object('status', 200, 'body', eb.dash_recuperacao(v_de, v_ate, coalesce(p->>'testes', '') = '1'));
+  end if;
+  return jsonb_build_object('status', 200, 'body', eb.dash(v_q, v_de, v_ate, left(p->>'email', 120), coalesce(p->>'testes', '') = '1'));
+end $$;
