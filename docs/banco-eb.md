@@ -48,6 +48,7 @@ Sem CPF e sem endereço (minimização, LGPD).
 | `eb.ingest_events(lote, ip, ua)` | `Escola · Coletor de eventos` | grava eventos, visitante, quiz; marca robô (faixas de IP da Meta, UA de robô/headless); devolve os eventos prontos para a CAPI (sem robô) |
 | `eb.ingest_cakto(corpo)` | `Escola · Cakto → vendas + banco` | confere o secret; grava cru e normalizado; abandono com `sck`; devolve o que fazer (Purchase, e-mail de acesso) |
 | `eb.ingest_order(pedido, evento, origem)` | as duas acima | upsert do pedido; Purchase e e-mail de acesso **1x por pedido** |
+| `eb.utm_id(texto)` / `eb.utm_nome(texto)` | `ingest_events`, painel | UTM no padrão Utmify (`nome|id`): o id do Meta depois do último `|` (só dígitos, 5+) e o nome sem ele. Preenche `ft_/lt_campaign_id` (de `utm_campaign`), `adset_id` (de `utm_medium`) e `ad_id` (de `utm_content`) quando o site não manda o id separado; a migração completa os visitantes antigos |
 | `eb.conciliar({results})` | `Escola · Conciliação Cakto` (30 em 30 min) | importa o que o webhook perdeu e corrige status; alerta |
 | `eb.ingest_form(dados)` | `Escola · Lead, WhatsApp e relatos` | formulário ligado à pessoa |
 | `eb.log_capi`, `eb.log_capi_lote`, `eb.acesso_falhou` | `Escola · Ações de venda`, coletor | resultado da Meta e do SES |

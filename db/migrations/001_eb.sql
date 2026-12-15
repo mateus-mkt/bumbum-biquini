@@ -60,6 +60,13 @@ begin
 exception when others then return null;
 end $$;
 
+-- UTM no padrão Utmify ("nome|id"): id numérico depois do último "|" e o nome sem ele
+create or replace function eb.utm_id(p text) returns text language sql immutable as
+$$ select left(substring(coalesce(p, '') from '\|\s*([0-9]{5,30})\s*$'), 40) $$;
+
+create or replace function eb.utm_nome(p text) returns text language sql immutable as
+$$ select nullif(btrim(regexp_replace(coalesce(p, ''), '\|\s*[0-9]{5,30}\s*$', '')), '') $$;
+
 create or replace function eb.ts(p jsonb) returns timestamptz language plpgsql immutable as $$
 begin
   if p is null or jsonb_typeof(p) = 'null' or (p #>> '{}') = '' then return null; end if;
@@ -403,12 +410,12 @@ begin
       fbp, fbc, ip, ua, arm, angle, is_bot, ultimo_evento, ultima_pagina, eventos)
     values (v_id, v_ts, v_ts,
       eb.txt(f->'utm_source',150), eb.txt(f->'utm_medium',150), eb.txt(f->'utm_campaign',250), eb.txt(f->'utm_content',250),
-      eb.txt(f->'utm_term',250), eb.txt(f->'utm_id',100), eb.txt(f->'fbclid',300), eb.txt(f->'campaign_id',40),
-      eb.txt(f->'adset_id',40), eb.txt(f->'ad_id',40), eb.txt(f->'placement',80), eb.txt(f->'src',150),
+      eb.txt(f->'utm_term',250), eb.txt(f->'utm_id',100), eb.txt(f->'fbclid',300), coalesce(eb.txt(f->'campaign_id',40), eb.utm_id(f->>'utm_campaign')),
+      coalesce(eb.txt(f->'adset_id',40), eb.utm_id(f->>'utm_medium')), coalesce(eb.txt(f->'ad_id',40), eb.utm_id(f->>'utm_content')), eb.txt(f->'placement',80), eb.txt(f->'src',150),
       eb.txt(f->'landing',300), eb.txt(f->'referrer',500), eb.ts(f->'ts'),
       eb.txt(a->'utm_source',150), eb.txt(a->'utm_medium',150), eb.txt(a->'utm_campaign',250), eb.txt(a->'utm_content',250),
-      eb.txt(a->'utm_term',250), eb.txt(a->'fbclid',300), eb.txt(a->'campaign_id',40), eb.txt(a->'adset_id',40),
-      eb.txt(a->'ad_id',40), eb.txt(a->'src',150),
+      eb.txt(a->'utm_term',250), eb.txt(a->'fbclid',300), coalesce(eb.txt(a->'campaign_id',40), eb.utm_id(a->>'utm_campaign')),
+      coalesce(eb.txt(a->'adset_id',40), eb.utm_id(a->>'utm_medium')), coalesce(eb.txt(a->'ad_id',40), eb.utm_id(a->>'utm_content')), eb.txt(a->'src',150),
       eb.txt(a->'fbp',200), eb.txt(a->'fbc',400), v_ip, left(p_ua, 400), eb.txt(e->'arm',10), eb.txt(e->'angle',40),
       v_bot, v_name, eb.txt(e->'page',40), 1)
     on conflict (visitor_id) do update set
@@ -925,3 +932,13 @@ update eb.checkout_abandonments set is_test = true where not is_test and eb.is_t
 update eb.alerts a set resolvido_em = now()
 where a.resolvido_em is null and a.origem = 'conciliacao'
   and exists (select 1 from eb.orders o where o.is_test and a.detalhe like '%' || o.order_id || '%');
+
+-- ---------- Ids do anúncio vindos das UTMs "nome|id" (Utmify): preenche só o que está vazio ----------
+update eb.visitors set
+  ft_campaign_id = coalesce(ft_campaign_id, eb.utm_id(ft_campaign)), ft_adset_id = coalesce(ft_adset_id, eb.utm_id(ft_medium)),
+  ft_ad_id = coalesce(ft_ad_id, eb.utm_id(ft_content)),
+  lt_campaign_id = coalesce(lt_campaign_id, eb.utm_id(lt_campaign)), lt_adset_id = coalesce(lt_adset_id, eb.utm_id(lt_medium)),
+  lt_ad_id = coalesce(lt_ad_id, eb.utm_id(lt_content))
+where (ft_campaign_id is null and eb.utm_id(ft_campaign) is not null) or (ft_adset_id is null and eb.utm_id(ft_medium) is not null)
+   or (ft_ad_id is null and eb.utm_id(ft_content) is not null) or (lt_campaign_id is null and eb.utm_id(lt_campaign) is not null)
+   or (lt_adset_id is null and eb.utm_id(lt_medium) is not null) or (lt_ad_id is null and eb.utm_id(lt_content) is not null);
