@@ -138,13 +138,14 @@ function openExitPop(kind) {
   $('#exit-yes').textContent = 'QUERO 50% DE DESCONTO AGORA';
   popOpen = true;
   pop.classList.remove('hidden');
-  try { vsl.pause(); } catch (e) {}                                              // só um vídeo tocando
+  try { vsl.hold ? vsl.hold(true) : vsl.pause(); } catch (e) {}                 // só um vídeo: VSL 2 pausada e segurada enquanto o pop-up estiver aberto
   popPl = mountPlayer($('#pop-pl'), 'popup', { label: 'Vídeo do popup · 50%' });   // autoplay
   track('exit_offer_view', { where: 'popup', kind, coupon: C.code, value });
 }
 const closePop = () => {
   popOpen = false; pop.classList.add('hidden');
   if (popPl) { popPl.destroy(); popPl = null; }
+  try { vsl.hold && vsl.hold(false); } catch (e) {}                              // solta a VSL 2 (fica pausada; toca se ela tocar)
   track('exit_offer_decline', { where: 'popup' });
 };
 $('#exit-x').onclick = closePop;
