@@ -77,7 +77,7 @@ $$('.cta').forEach(a => a.addEventListener('click', e => {
 
 /* Página de vendas aberta desde o carregamento (escrita como se o vídeo não existisse).
    Os botões do topo e fixo aparecem no PITCH da VSL 2 (VTurb, Métricas P14: delay sincronizado ao tempo do vídeo).
-   Reservas para ninguém ficar sem botão: vídeo com erro ou sem tocar em 5 s → na hora; rolou até a oferta; teto de 70 s. */
+   Reservas para ninguém ficar sem botão: vídeo com erro ou sem tocar em 5 s → na hora; rolou até o 1º preço ("trocando tudo isso") ou a oferta; teto de 70 s. */
 let revealed = false;
 function reveal(reason) {
   if (revealed) return;
@@ -114,7 +114,10 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPlayer)
 setTimeout(() => { if (!played) reveal('video_fail'); }, 5000);   // autoplay bloqueado, sem rede, vídeo não carregou
 setTimeout(() => reveal('timeout'), TETO);                         // buffer lento ou pausou antes do pitch
 if ('IntersectionObserver' in window) {
-  new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { reveal('scroll'); o.disconnect(); } }).observe($('#oferta'));
+  /* rolou até o 1º preço da página ("trocando tudo isso" → R$ 47) ou até a oferta: botão já aparece.
+     O clique ainda rola até o bloco de preço enquanto ela não o viu (priceSeen). */
+  const revealObs = new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { reveal('scroll'); o.disconnect(); } });
+  ['.trade', '#oferta'].forEach(s => { const el = $(s); if (el) revealObs.observe(el); });
   new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { priceSeen = true; o.disconnect(); } }, { threshold: 0.5 }).observe(priceBox);
 } else { reveal('scroll'); priceSeen = true; }
 

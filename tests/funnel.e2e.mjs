@@ -862,6 +862,18 @@ async function scenarioOfertaBotoes() {
   await p.waitForSelector('#cta-top:not(.hidden)', { timeout: 6000 }).catch(() => {});
   ok(await p.$eval('#cta-top', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
   await p.context().close();
+  // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$47) → botões aparecem; o fixo ainda rola até o bloco de preço
+  p = await newPage();
+  await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
+  await p.waitForTimeout(1500);
+  ok(await p.$eval('#sticky', e => e.classList.contains('hidden')), 'antes do pitch e sem rolar: botão fixo escondido');
+  await p.$eval('.trade', e => e.scrollIntoView({ block: 'center' }));
+  await p.waitForSelector('#sticky:not(.hidden)', { timeout: 3000 }).catch(() => {});
+  ok(await p.$eval('#sticky', e => !e.classList.contains('hidden')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'chegou no "trocando tudo isso" (1º preço) → botão fixo aparece (reason scroll)');
+  await p.click('#sticky .cta');
+  await p.waitForTimeout(900);
+  { const e1 = await events(p); ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'sticky') && !e1.some(e => e.name === 'cta_click'), 'fixo antes de ver o bloco de preço → rola até ele, sem InitiateCheckout'); }
+  await p.context().close();
   // ?fast: VSL simulada de ~4,5 s, "parado" de 1,5 s → o pop-up só pode abrir depois do fim do vídeo
   p = await newPage();
   await p.goto(`${BASE}/oferta/?ck=none&fast=1`);
