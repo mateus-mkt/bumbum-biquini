@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>E-mails — Efeito Biquíni</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#D7263D">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="icon" type="image/png" href="/assets/img/icon-192.png">
+</head>
+<body class="page-saiu">
+  <!-- Descadastro do e-mail espelho em 2 passos: o link do e-mail abre esta página; só o botão descadastra
+       (robôs de e-mail abrem links sozinhos e não podem descadastrar ninguém). -->
+  <main class="wrap sec center">
+    <p class="shout" id="titulo">E-mails do Efeito Biquíni</p>
+    <p class="lead" id="texto"></p>
+    <button class="btn hidden" id="confirmar">Não quero mais receber e-mails</button>
+  </main>
+  <div id="foot"></div>
+  <script type="module">
+    import { initTracking, track } from '/assets/js/track.js';
+    import { $, applyFlags, footer } from '/assets/js/ui.js';
+
+    applyFlags();
+    initTracking('saiu');
+    $('#foot').innerHTML = footer();
+
+    const q = new URLSearchParams(location.search);
+    const k = q.get('k') || '';
+    const ok = q.get('ok');
+    if (/^sair-[0-9]{1,18}-[0-9a-f]{10}$/.test(k)) {
+      $('#texto').textContent = 'Toque no botão abaixo e você para de receber os nossos e-mails.';
+      $('#confirmar').classList.remove('hidden');
+      $('#confirmar').onclick = () => { track('email_optout_click'); location.href = '/r/sairok-' + k.slice(5); };
+    } else if (ok === '1') {
+      $('#titulo').textContent = 'Pronto.';
+      $('#texto').textContent = 'Você não vai mais receber os nossos e-mails.';
+      track('email_optout_done');
+    } else {
+      $('#texto').textContent = 'Esse link não é válido. Se quiser parar de receber, use o link do e-mail mais recente.';
+    }
+  </script>
+</body>
+</html>

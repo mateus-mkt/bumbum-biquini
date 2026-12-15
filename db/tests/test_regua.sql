@@ -192,5 +192,25 @@ select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using 
 select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'carla@exemplo.com' and w.status = 'dry_run') = 1,
   'braço compra: o 1º contato saiu');
 
+-- ---------- 16) redirecionador /r/<id> ----------
+create temp table r16_lk as select eb.wa_novo_link(null, null, 'metade', 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&name=Ana', now() + interval '1 hour') m,
+                               eb.wa_novo_link(null, null, 'downsell', 'https://pay.cakto.com.br/p6iomc3?email=a%40b.c', now() - interval '1 minute') d;
+select pg_temp.ok(eb.r_resolver((select m from r16_lk), '200.1.1.1', 'Mozilla/5.0')->>'destino' like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE%', 'link no prazo → checkout com cupom');
+select pg_temp.ok(eb.r_resolver((select m from r16_lk), '200.1.1.1', 'WhatsApp/2.24.1 A')->>'destino' like 'https://pay.cakto.com.br/%', 'prévia do WhatsApp segue o link');
+select pg_temp.ok((select cliques from eb.wa_links where id = (select m from r16_lk)) = 1, 'prévia do WhatsApp não conta clique');
+select pg_temp.ok(eb.r_resolver((select d from r16_lk))->>'destino'
+  = 'https://escoladobumbum.com.br/encerrada/?o=downsell&para=' || eb.urlenc('https://pay.cakto.com.br/46iuyhf?email=a%40b.c'),
+  'downsell vencido → página encerrada com o Sob Medida cheio');
+update eb.wa_links set vence_em = now() - interval '1 second' where id = (select m from r16_lk);
+select pg_temp.ok(eb.r_resolver((select m from r16_lk))->>'destino' like '%/encerrada/?o=metade&para=' || eb.urlenc('https://pay.cakto.com.br/z3eh8ft?name=Ana'), 'METADE vencida → preço cheio, sem cupom');
+select pg_temp.ok(eb.r_resolver('naoexiste')->>'destino' = 'https://escoladobumbum.com.br/oferta/', 'link desconhecido → oferta');
+-- descadastro do e-mail: link assinado; abrir não descadastra (robô de e-mail), só o botão da página
+create temp table r16_sx as select w.id, w.email from eb.wa_envios w where w.email is not null order by w.id limit 1;
+select pg_temp.ok(eb.r_resolver(eb.sair_id((select id from r16_sx)))->>'destino' like '%/saiu/?k=sair-%', 'link do e-mail abre a página');
+select pg_temp.ok(not exists (select 1 from eb.wa_supressao where chave = (select email from r16_sx)), 'abrir o link não descadastra');
+select pg_temp.ok(eb.r_resolver('sairok-' || (select id from r16_sx) || '-0000000000')->>'destino' like '%/saiu/?ok=0', 'assinatura errada não descadastra');
+select pg_temp.ok(eb.r_resolver('sairok-' || substr(eb.sair_id((select id from r16_sx)), 6), '200.1.1.1', 'Mozilla/5.0')->>'destino' like '%/saiu/?ok=1', 'botão descadastra');
+select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = (select email from r16_sx) and canal = 'email'), 'e-mail suprimido');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

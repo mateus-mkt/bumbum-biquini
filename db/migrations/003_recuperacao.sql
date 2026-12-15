@@ -33,7 +33,11 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_audio_pagamento', '', 'áudio da Bia: Pix/cartão'),
   ('wa_audio_sob', '', 'áudio (voz do ritual): Sob Medida p/ compradora'),
   ('posthog_key', 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', 'chave pública do PostHog (a mesma do site) p/ eventos do servidor'),
-  ('chatwoot_url', '', 'URL do webhook da inbox WhatsApp Cloud do Chatwoot (o n8n repassa o webhook da Meta p/ lá)')
+  ('segredo_links', md5(random()::text || clock_timestamp()::text), 'assina o link de descadastro do e-mail (/r/sair-<envio>-<assinatura>); gerado uma vez'),
+  ('chatwoot_url', 'https://crm.automato.pro', 'URL base do Chatwoot (interno)'),
+  ('chatwoot_conta', '1', 'account_id do Chatwoot'),
+  ('chatwoot_inbox', '1', 'inbox_id da caixa WhatsApp Cloud do número +55 31 95348-4636'),
+  ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531953484636', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
 on conflict (chave) do nothing;
 
 -- ---------- Telefone ----------
@@ -419,6 +423,11 @@ begin
   return base || case when base like '%?%' then '&' else '?' end || q;
 end $$;
 
+-- id do link de descadastro do e-mail: sair-<envio>-<assinatura> (sem assinatura não dá pra descadastrar os outros)
+create or replace function eb.sair_id(p_envio bigint) returns text language sql stable as $$
+  select 'sair-' || p_envio || '-' || substr(md5(p_envio::text || '|' || eb.cfg('segredo_links')), 1, 10)
+$$;
+
 create or replace function eb.wa_novo_link(p_envio bigint, p_contact bigint, p_oferta text, p_destino text, p_vence timestamptz)
 returns text language plpgsql as $$
 declare v_id text;
@@ -429,7 +438,8 @@ begin
     begin
       insert into eb.wa_links (id, envio_id, contact_id, oferta, destino, destino_vencido, vence_em)
       values (v_id, p_envio, p_contact, p_oferta, p_destino,
-              case when p_oferta in ('metade', 'metade_shot') then replace(replace(p_destino, '?coupon=METADE&', '?'), '?coupon=METADE', '') end,
+              case when p_oferta in ('metade', 'metade_shot') then replace(replace(p_destino, '?coupon=METADE&', '?'), '?coupon=METADE', '')
+                   when p_oferta = 'downsell' then replace(p_destino, '/p6iomc3', '/46iuyhf') end,
               p_vence);
       return v_id;
     exception when unique_violation then null;
@@ -443,7 +453,7 @@ declare l eb.wa_links; e eb.wa_envios; ph jsonb; vencido boolean;
 begin
   select * into l from eb.wa_links where id = left(coalesce(p_id, ''), 20);
   if l.id is null then return jsonb_build_object('ok', false, 'destino', eb.cfg('site_url') || '/oferta/'); end if;
-  if eb.is_bot(p_ip, p_ua) then   -- pré-visualização do WhatsApp/robô: não conta
+  if eb.is_bot(p_ip, p_ua) or coalesce(p_ua, '') ~* '^whatsapp/' then   -- pré-visualização do WhatsApp/robô: não conta
     return jsonb_build_object('ok', true, 'robo', true, 'destino', l.destino);
   end if;
   vencido := l.vence_em is not null and now() > l.vence_em;
@@ -453,8 +463,9 @@ begin
         'wa_link_click', jsonb_build_object('regua', e.regua, 'passo', e.passo, 'oferta', l.oferta, 'vencido', vencido, 'link', l.id,
                                             'canal', coalesce(e.tipo, 'template')));
   return jsonb_build_object('ok', true, 'vencido', vencido,
-    'destino', case when vencido then coalesce(l.destino_vencido, eb.cfg('site_url') || '/oferta/') else l.destino end,
-    'pagina_vencido', vencido and l.destino_vencido is not null,
+    'destino', case when vencido then eb.cfg('site_url') || '/encerrada/?o=' || eb.urlenc(coalesce(l.oferta, ''))
+                                      || '&para=' || eb.urlenc(coalesce(l.destino_vencido, eb.cfg('site_url') || '/oferta/'))
+                    else l.destino end,
     'posthog', eb.posthog_lote(case when ph is null then '[]'::jsonb else jsonb_build_array(ph) end));
 end $$;
 
@@ -796,7 +807,7 @@ begin
       'email', case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
         jsonb_build_object('para', i.mail, 'assunto', coalesce(t.email_assunto, 'Efeito Biquíni'),
           'texto', eb.wa_render(t.corpo, v_vals) || coalesce(E'\n\n' || coalesce(t.botoes->0->>'texto', 'Abrir') || ': ' || v_url, '') ||
-                   E'\n\n—\nBia · Efeito Biquíni\nNão quer mais receber e-mails? ' || eb.cfg('site_url') || '/r/sair-' || v_id) end);
+                   E'\n\n—\nBia · Efeito Biquíni\nNão quer mais receber e-mails? ' || eb.cfg('site_url') || '/r/' || eb.sair_id(v_id)) end);
   end loop;
 
   return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', v_ret, 'posthog', eb.posthog_lote(v_ph));
@@ -998,6 +1009,29 @@ begin
   insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (e.email, 'email', 'optout', 'link do e-mail') on conflict (chave) do nothing;
   perform eb.wa_evento('em_out_' || e.id, e.contact_id, e.visitor_id, 'email_optout', jsonb_build_object('envio_id', e.id), 'email');
   return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- /r/<id>: um só ponto de entrada p/ o nginx/n8n ----------
+-- Devolve { destino, posthog }. O n8n responde 302 p/ destino e manda o lote ao PostHog.
+create or replace function eb.r_resolver(p_id text, p_ip text default null, p_ua text default null) returns jsonb language plpgsql as $$
+declare v_id text := left(coalesce(p_id, ''), 60); v_envio bigint; v_chave text; r jsonb;
+begin
+  -- descadastro do e-mail em 2 passos: o link (sair-…) só abre a página; o botão dela (sairok-…) descadastra.
+  -- Robô de e-mail (Outlook/Gmail abrem links sozinhos) não descadastra ninguém.
+  if v_id ~ '^sair(ok)?-[0-9]{1,18}-[0-9a-f]{10}$' then
+    v_envio := split_part(v_id, '-', 2)::bigint;
+    v_chave := 'sair-' || v_envio || '-' || split_part(v_id, '-', 3);
+    if eb.sair_id(v_envio) <> v_chave then
+      return jsonb_build_object('ok', false, 'destino', eb.cfg('site_url') || '/saiu/?ok=0');
+    end if;
+    if v_id like 'sair-%' or eb.is_bot(p_ip, p_ua) then
+      return jsonb_build_object('ok', true, 'destino', eb.cfg('site_url') || '/saiu/?k=' || v_chave);
+    end if;
+    r := eb.email_sair(v_envio);
+    return jsonb_build_object('ok', coalesce((r->>'ok')::boolean, false),
+      'destino', eb.cfg('site_url') || '/saiu/?ok=' || case when (r->>'ok')::boolean then '1' else '0' end);
+  end if;
+  return eb.wa_clique(v_id, p_ip, p_ua);
 end $$;
 
 -- ---------- Progresso do app (eb-progresso) ----------
