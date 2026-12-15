@@ -34,6 +34,10 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_audio_sob', '', 'áudio (voz do ritual): Sob Medida p/ compradora'),
   ('posthog_key', 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', 'chave pública do PostHog (a mesma do site) p/ eventos do servidor'),
   ('segredo_links', md5(random()::text || clock_timestamp()::text), 'assina o link de descadastro do e-mail (/r/sair-<envio>-<assinatura>); gerado uma vez'),
+  ('wa_envio_via', 'graph', 'envio pela Graph API direta (decidido em 15/12 após teste: o Chatwoot perde o id do botão e não mostra o custo)'),
+  ('wa_phone_id', '1539985175859820', 'phone_number_id do +55 31 95348-4636 (Graph API)'),
+  ('wa_waba_id', '1145561491513075', 'conta do WhatsApp (templates)'),
+  ('chatwoot_espelho', 'compradoras', 'espelha no Chatwoot o que a régua envia pela Graph: compradoras | todos | nenhum (lead não vai p/ a inbox: vira ruído sem ninguém p/ atender)'),
   ('chatwoot_url', 'https://crm.automato.pro', 'URL base do Chatwoot (interno)'),
   ('chatwoot_conta', '1', 'account_id do Chatwoot'),
   ('chatwoot_inbox', '1', 'inbox_id da caixa WhatsApp Cloud do número +55 31 95348-4636'),
@@ -189,8 +193,11 @@ create table if not exists eb.wa_entrada (
   texto        text,
   envio_id     bigint,                      -- envio cujo botão foi tocado (payload "gatilho:envio_id")
   origem       text,                        -- meta | chatwoot
+  bsuid        text,                        -- user_id da Meta (identificador do contato, além do telefone)
   recebido_em  timestamptz not null default now()
 );
+alter table eb.wa_entrada add column if not exists bsuid text;
+alter table eb.contacts add column if not exists wa_bsuid text;
 create index if not exists wa_entrada_tel on eb.wa_entrada (telefone, recebido_em);
 
 create table if not exists eb.progresso (
@@ -796,7 +803,7 @@ begin
     update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
     v_n := v_n + 1;
     v_ret := v_ret || jsonb_build_object(
-      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo,
+      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'espelho', eb.wa_espelho(i.contact_id, i.mail), 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo,
       'tipo', v_tipo, 'template', t.chave, 'categoria', t.categoria, 'mensagens', v_msgs,
       'email', case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
         jsonb_build_object('para', i.mail, 'assunto', coalesce(t.email_assunto, 'Efeito Biquíni'),
@@ -861,6 +868,14 @@ end $$;
 
 -- ---------- Status da Meta (webhook statuses) ----------
 -- p = { wamid, status: sent|delivered|read|failed, ts, erro?: {code, title} }
+-- espelha no Chatwoot o que a régua manda pela Graph (config chatwoot_espelho)
+create or replace function eb.wa_espelho(p_contact bigint, p_email text) returns boolean language sql stable as $$
+  select case eb.cfg('chatwoot_espelho')
+    when 'todos' then true
+    when 'compradoras' then coalesce(p_contact is not null and p_contact > 0 and eb.wa_compradora(p_contact, p_email), false)
+    else false end
+$$;
+
 create or replace function eb.wa_status(p jsonb) returns jsonb language plpgsql as $$
 declare e eb.wa_envios; v_st text := eb.txt(p->'status', 20); v_ts timestamptz := coalesce(eb.ts(p->'ts'), now()); ev jsonb; v_code int;
 begin
@@ -878,19 +893,22 @@ begin
   end if;
   ev := eb.wa_evento('wa_st_' || e.id || '_' || coalesce(v_st, '?'), e.contact_id, e.visitor_id, 'wa_' || coalesce(v_st, 'status'),
           jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'erro', v_code));
-  return jsonb_build_object('ok', true, 'conhecido', true, 'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
+  return jsonb_build_object('ok', true, 'conhecido', true, 'espelho', eb.wa_espelho(e.contact_id, e.email),
+    'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
 end $$;
 
 -- ---------- Mensagem recebida → respostas automáticas ----------
 -- p = { telefone, wamid, tipo, payload? (botão/lista: "gatilho:envio_id" ou id da linha), texto?, origem }
--- Devolve { acoes: [ {envio_id, mensagens:[…]} ], chatwoot: bool } — compradora fica com o Chatwoot (humano).
+-- Devolve { acoes: [ {envio_id, espelho, mensagens:[…]} ], chatwoot: bool, repassar: bool }.
+-- repassar = o n8n manda o webhook da Meta (mesmos bytes e cabeçalhos) ao Chatwoot: compradora e número desconhecido (humano);
+-- lead conhecido fica só com a régua automática (não vira conversa na inbox).
 create or replace function eb.wa_entrada(p jsonb) returns jsonb language plpgsql as $$
 declare
   v_tel text := eb.fone_wa(eb.txt(p->'telefone', 30)); v_payload text := lower(coalesce(eb.txt(p->'payload', 120), ''));
   v_texto text := eb.txt(p->'texto', 2000); v_gat text; v_envio bigint; v_cid bigint; c eb.contacts; v_ent bigint;
   r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text;
   v_body text; v_dor eb.dor_textos; v_id bigint; ev jsonb; v_ph jsonb := '[]'::jsonb; v_preco numeric; v_vence timestamptz;
-  v_norm text;
+  v_norm text; v_rep boolean;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'motivo', 'sem_telefone'); end if;
   -- gatilho: payload do botão ("falar:123"), id da linha da lista ou o texto do botão (Chatwoot só repassa o texto)
@@ -923,12 +941,13 @@ begin
   v_cid := c.contact_id;
   v_vid := coalesce((select visitor_id from eb.wa_envios where id = v_envio), eb.visitante_de(v_cid));
 
-  insert into eb.wa_entrada (wamid, telefone, contact_id, tipo, gatilho, texto, envio_id, origem)
-  values (eb.txt(p->'wamid', 200), v_tel, v_cid, eb.txt(p->'tipo', 30), v_gat, v_texto, v_envio, eb.txt(p->'origem', 20))
+  insert into eb.wa_entrada (wamid, telefone, contact_id, tipo, gatilho, texto, envio_id, origem, bsuid)
+  values (eb.txt(p->'wamid', 200), v_tel, v_cid, eb.txt(p->'tipo', 30), v_gat, v_texto, v_envio, eb.txt(p->'origem', 20), eb.txt(p->'bsuid', 80))
   on conflict (wamid) do nothing returning id into v_ent;
-  if v_ent is null then return jsonb_build_object('ok', true, 'repetido', true, 'acoes', '[]'::jsonb); end if;
+  if v_ent is null then return jsonb_build_object('ok', true, 'repetido', true, 'repassar', false, 'acoes', '[]'::jsonb); end if;
 
   update eb.wa_envios set respondeu_em = coalesce(respondeu_em, now()) where id = v_envio;
+  if v_cid is not null and eb.txt(p->'bsuid', 80) is not null then update eb.contacts set wa_bsuid = eb.txt(p->'bsuid', 80) where contact_id = v_cid and wa_bsuid is distinct from eb.txt(p->'bsuid', 80); end if;
   ev := eb.wa_evento('wa_in_' || v_ent, v_cid, v_vid, case when v_gat = 'sair' then 'wa_optout' else 'wa_reply' end,
           jsonb_build_object('gatilho', v_gat, 'tipo', eb.txt(p->'tipo', 30), 'envio_id', v_envio,
                              'regua', (select regua from eb.wa_envios where id = v_envio), 'passo', (select passo from eb.wa_envios where id = v_envio)));
@@ -940,9 +959,10 @@ begin
   end if;
 
   v_comp := v_cid is not null and eb.wa_compradora(v_cid, c.email);
+  v_rep := v_cid is null or v_comp;   -- p/ o n8n repassar o webhook da Meta ao Chatwoot
   -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
   if v_comp and v_gat not in ('sair', 'explica_sob') then
-    return jsonb_build_object('ok', true, 'chatwoot', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
+    return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
   end if;
   if not v_comp and v_gat = 'explica_sob' then v_gat := 'falar'; end if;
 
@@ -966,7 +986,7 @@ begin
           case when eb.cfg('wa_modo') = 'dry_run' then 'dry_run' else 'pendente' end, eb.cfg('wa_modo'), 0, null)
   on conflict (contact_id, regua, ref, passo) do nothing
   returning id into v_id;
-  if v_id is null then return jsonb_build_object('ok', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph)); end if;
+  if v_id is null then return jsonb_build_object('ok', true, 'repassar', v_rep, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph)); end if;
 
   if v_oferta is not null then
     v_link := eb.wa_novo_link(v_id, v_cid, v_oferta,
@@ -989,8 +1009,8 @@ begin
   end if;
   update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs) where id = v_id;
 
-  return jsonb_build_object('ok', true, 'chatwoot', false, 'posthog', eb.posthog_lote(v_ph),
-    'acoes', jsonb_build_array(jsonb_build_object('envio_id', v_id, 'enviar', eb.cfg('wa_modo') <> 'dry_run' and eb.cfg('wa_modo') <> 'desligado',
+  return jsonb_build_object('ok', true, 'chatwoot', false, 'repassar', v_rep, 'posthog', eb.posthog_lote(v_ph),
+    'acoes', jsonb_build_array(jsonb_build_object('envio_id', v_id, 'espelho', eb.wa_espelho(v_cid, c.email), 'enviar', eb.cfg('wa_modo') <> 'dry_run' and eb.cfg('wa_modo') <> 'desligado',
                                                   'telefone', v_tel, 'mensagens', v_msgs)));
 end $$;
 

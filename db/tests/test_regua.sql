@@ -211,5 +211,24 @@ select pg_temp.ok(eb.r_resolver('sairok-' || (select id from r16_sx) || '-000000
 select pg_temp.ok(eb.r_resolver('sairok-' || substr(eb.sair_id((select id from r16_sx)), 6), '200.1.1.1', 'Mozilla/5.0')->>'destino' like '%/saiu/?ok=1', 'botão descadastra');
 select pg_temp.ok(exists (select 1 from eb.wa_supressao where chave = (select email from r16_sx) and canal = 'email'), 'e-mail suprimido');
 
+-- ---------- 17) canal: Graph direta + espelho no Chatwoot só p/ compradoras ----------
+select pg_temp.ok(eb.cfg('wa_envio_via') = 'graph' and eb.cfg('chatwoot_espelho') = 'compradoras', 'padrão: Graph direta, espelho só p/ compradoras');
+select pg_temp.ok(eb.wa_espelho((select contact_id from eb.contacts where email = 'beatriz@exemplo.com'), 'beatriz@exemplo.com'), 'compradora: espelha');
+select pg_temp.ok(not eb.wa_espelho((select contact_id from eb.contacts where email = 'carla@exemplo.com'), 'carla@exemplo.com'), 'lead (não comprou): não espelha');
+select pg_temp.ok(not eb.wa_espelho(0, null), 'número desconhecido (contact 0): não espelha por padrão');
+update eb.config set valor = 'nenhum' where chave = 'chatwoot_espelho';
+select pg_temp.ok(not eb.wa_espelho((select contact_id from eb.contacts where email = 'beatriz@exemplo.com'), 'beatriz@exemplo.com'), 'espelho desligado');
+update eb.config set valor = 'compradoras' where chave = 'chatwoot_espelho';
+-- entrada: lead conhecido não é repassado ao Chatwoot; compradora e desconhecido, sim; BSUID guardado
+create temp table r17 as select
+  eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in17a', 'tipo', 'interactive', 'payload', 'preco:0', 'texto', 'Preço', 'bsuid', 'BR.111')) lead,
+  eb.wa_entrada(jsonb_build_object('telefone', (select telefone from eb.contacts where email = 'beatriz@exemplo.com'), 'wamid', 'wamid.in17c', 'tipo', 'text', 'texto', 'oi, tenho uma dúvida')) compradora,
+  eb.wa_entrada(jsonb_build_object('telefone', '5511900000099', 'wamid', 'wamid.in17b', 'tipo', 'text', 'texto', 'oi, quem é?', 'bsuid', 'BR.222')) desconhecido;
+select pg_temp.ok(not (select (lead->>'repassar')::boolean from r17), 'lead conhecido (não comprou): NÃO repassa ao Chatwoot');
+select pg_temp.ok((select (compradora->>'repassar')::boolean from r17), 'compradora: repassa ao Chatwoot');
+select pg_temp.ok((select wa_bsuid from eb.contacts where email = 'carla@exemplo.com') = 'BR.111', 'BSUID do lead guardado no contato');
+select pg_temp.ok((select (desconhecido->>'repassar')::boolean from r17), 'número desconhecido: repassa ao Chatwoot (humano)');
+select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') = 'BR.222', 'BSUID guardado na entrada');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;
