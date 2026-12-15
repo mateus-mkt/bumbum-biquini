@@ -42,6 +42,8 @@ insert into eb.config (chave, valor, descricao) values
   ('chatwoot_url', 'https://crm.automato.pro', 'URL base do Chatwoot (interno)'),
   ('chatwoot_conta', '1', 'account_id do Chatwoot'),
   ('chatwoot_inbox', '1', 'inbox_id da caixa WhatsApp Cloud do número +55 31 95348-4636'),
+  ('wa_verify_token', md5(clock_timestamp()::text || random()::text), 'token da verificação do webhook da Meta (GET hub.verify_token) no n8n; gerado uma vez'),
+  ('wa_app_secret', '', 'App Secret do app da Meta: o n8n confere X-Hub-Signature-256 com ele; VAZIO = o n8n ignora o webhook (preencher antes de apontar o número p/ o n8n)'),
   ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531953484636', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
 on conflict (chave) do nothing;
 
@@ -886,7 +888,8 @@ begin
     update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
     v_n := v_n + 1;
     v_ret := v_ret || jsonb_build_object(
-      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'espelho', eb.wa_espelho(i.contact_id, i.mail), 'telefone', v_tel, 'regua', i.regua, 'passo', ps.passo, 'variante', v_var,
+      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'espelho', eb.wa_espelho(i.contact_id, i.mail), 'telefone', v_tel,
+      'nome', v_nome, 'texto', eb.wa_render(t.corpo, v_vals), 'regua', i.regua, 'passo', ps.passo, 'variante', v_var,
       'tipo', v_tipo, 'template', t.chave, 'categoria', t.categoria, 'mensagens', v_msgs,
       'email', case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
         jsonb_build_object('para', i.mail, 'assunto', coalesce(t.email_assunto, 'Efeito Biquíni'),
@@ -1089,7 +1092,7 @@ begin
   end if;
 
   if r.audio_cfg is not null and eb.cfg(r.audio_cfg) <> '' then
-    v_msgs := v_msgs || jsonb_build_object('type', 'audio', 'audio', jsonb_build_object('link', eb.cfg(r.audio_cfg)));
+    v_msgs := v_msgs || jsonb_build_object('type', 'audio', 'audio', jsonb_build_object('link', eb.cfg(r.audio_cfg), 'voice', true));
   end if;
   v_body := replace(r.texto, '{nome}', eb.primeiro_nome(coalesce(c.nome, (select q.nome from eb.contact_visitors cv join eb.quiz q using (visitor_id)
                                                            where cv.contact_id = v_cid and q.nome is not null limit 1))));

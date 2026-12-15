@@ -279,6 +279,8 @@ select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone
 update eb.config set valor = 'https://escoladobumbum.com.br/assets/audio/wa/' || substr(chave, 10) || '.ogg' where chave like 'wa\_audio\_%';
 select pg_temp.ok(eb.cfg('wa_audio_falar') like 'https://%.ogg', 'áudio da Bia configurado (ogg)');
 select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' from (select eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19e', 'tipo', 'interactive', 'payload', 'falar:1', 'texto', 'Pode falar')) r) x) = 'audio', 'com áudio: a resposta abre com a nota de voz');
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->'audio'->>'voice' from (select eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19f', 'tipo', 'interactive', 'payload', 'funciona:1', 'texto', 'Funciona?')) r) x) = 'true', 'áudio sai como nota de voz (voice:true)');
+select pg_temp.ok(eb.cfg('wa_verify_token') <> '' and eb.cfg('wa_app_secret') = '', 'webhook: token de verificação gerado; segredo do app vazio até o dono preencher');
 -- painel: a régua aparece com os números do teste (testes = true inclui is_test)
 select pg_temp.ok(jsonb_array_length(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') > 0, 'dash: régua × passo com dados');
 select pg_temp.ok(exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'regua') e where e->>'regua' = 'pix' and (e->>'agendadas')::int > 0), 'dash: Pix com envios agendados');
