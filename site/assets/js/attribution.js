@@ -15,11 +15,13 @@ export function setCookie(name, value, days = 90) {
   const exp = new Date(Date.now() + days * DAY).toUTCString();
   document.cookie = `${name}=${encodeURIComponent(value)}; expires=${exp}; path=/; SameSite=Lax`;
 }
+const mem = {};   // se o localStorage falhar (webview, modo restrito) o funil segue funcionando durante a visita
 function ls(key, val) {
+  if (val !== undefined) mem[key] = val;
   try {
-    if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    if (val === undefined) { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? (mem[key] ?? null) : v; }
     localStorage.setItem(key, JSON.stringify(val));
-  } catch (e) { return null; }
+  } catch (e) { return val === undefined ? (mem[key] ?? null) : null; }
 }
 export function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -59,7 +61,8 @@ export function captureAttribution() {
   const now = new Date().toISOString();
   if (Object.keys(hit).length) {
     if (!ls('eb_attr_first')) ls('eb_attr_first', { ...hit, landing: location.pathname, ts: now, referrer: document.referrer || '' });
-    ls('eb_attr', { ...(ls('eb_attr') || {}), ...hit, ts: now });
+    // origem nova (utm_source ou src) substitui a anterior inteira: um src=wa_… antigo não gruda numa visita de anúncio
+    ls('eb_attr', (hit.utm_source || hit.src) ? { ...hit, ts: now } : { ...(ls('eb_attr') || {}), ...hit, ts: now });
   } else if (!ls('eb_attr_first')) {
     ls('eb_attr_first', { landing: location.pathname, ts: now, referrer: document.referrer || '' });
   }

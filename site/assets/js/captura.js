@@ -2,7 +2,7 @@
    - braço 'quiz':   nome + WhatsApp obrigatórios no fim do quiz, antes do resultado (tela `whatsapp` de quiz-data.js)
    - braço 'compra': nome + WhatsApp + e-mail numa janela ao clicar em comprar (antes de abrir a Cakto)
    Nos dois braços a Cakto abre pré-preenchida (checkout.js) e ninguém preenche duas vezes: o contato fica no aparelho.
-   Validação só básica (decisão do dono, 15/12): só dígitos e 10–11 com DDD (55 na frente é aceito). O resto é no servidor. */
+   Validação do celular: DDD brasileiro existente + 11 dígitos com 9 na frente (ou 10 dígitos), 55/0 na frente aceitos; repetição "11111111" barrada. O resto é no servidor. */
 import { CONFIG } from './config.js';
 import { store, visitorId } from './attribution.js';
 import { getCaptura } from './ab.js';
@@ -23,11 +23,17 @@ export function salvarContato(c) {
 export function digitos(v) {
   let d = String(v || '').replace(/\D/g, '');
   if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
-  return d;
+  return d.replace(/^0+/, '');   // 0 de "interurbano" na frente ("011 91234-5678")
 }
-export const foneOk = v => { const d = digitos(v); return d.length === 10 || d.length === 11; };
+const DDDS = new Set('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99'.split(' '));
+export const foneOk = v => {
+  const d = digitos(v);
+  if (!(d.length === 10 || d.length === 11) || !DDDS.has(d.slice(0, 2))) return false;
+  if (d.length === 11 && d[2] !== '9') return false;   // celular tem 9 na frente; faltando 1 dígito num celular cai aqui
+  return !/^(\d)\1+$/.test(d.slice(2));              // 11111111…
+};
 export const fone55 = v => '55' + digitos(v);
-export const emailOk = v => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(v || '').trim());
+export const emailOk = v => /^[^@\s]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/.test(String(v || '').trim());
 
 /* máscara (11) 91234-5678 enquanto digita */
 export function mascara(input) {

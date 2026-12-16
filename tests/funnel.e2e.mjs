@@ -132,6 +132,8 @@ async function scenarioCaptura() {
   ok(evA.some(e => e.name === 'capture_invalid') && evA.some(e => e.name === 'capture_submit'), 'eventos capture_invalid e capture_submit');
   ok(evA.every(e => e.captura === 'quiz'), 'todo evento leva o braço da captura');
   ok(a.ext.some(x => x.path.endsWith('/eb-form') && /"source":"quiz"/.test(x.body) && /5511912345678/.test(x.body)), 'lead (source quiz) enviado ao n8n');
+  const lotes = a.ext.filter(x => x.path.endsWith('/eb-collect')).flatMap(x => { try { const j = JSON.parse(x.body); return j.events || j; } catch (e) { return []; } });
+  ok(lotes.length > 3 && lotes.every(e => e.captura === 'quiz'), 'coletor (eb-collect) recebe o braço da captura em todo evento (' + lotes.length + ' eventos)');
   // checkout do braço quiz: sem janela, com nome e telefone pré-preenchidos
   await a.goto(`${BASE}/oferta/?reveal=1&ck=cakto&idle=600000`);
   await a.waitForSelector('.price .cta');
@@ -171,6 +173,8 @@ async function scenarioCaptura() {
     'Cakto abre com nome, e-mail e telefone');
   ok(ub && ub.searchParams.get('sck') && ub.searchParams.get('utm_campaign') === 'testeA', 'sck e UTMs mantidos');
   ok(b.ext.some(x => x.path.endsWith('/eb-form') && /"source":"compra"/.test(x.body) && /ana@exemplo.com/.test(x.body)), 'lead (source compra) enviado ao n8n');
+  const lotesB = b.ext.filter(x => x.path.endsWith('/eb-collect')).flatMap(x => { try { const j = JSON.parse(x.body); return j.events || j; } catch (e) { return []; } });
+  ok(lotesB.length > 1 && lotesB.every(e => e.captura === 'compra'), 'braço compra: coletor recebe captura=compra em todo evento (' + lotesB.length + ' eventos)');
   // 2ª vez: não pede de novo
   await b.goto(`${BASE}/oferta/?reveal=1&ck=cakto&idle=600000`);
   await b.waitForSelector('.price .cta');

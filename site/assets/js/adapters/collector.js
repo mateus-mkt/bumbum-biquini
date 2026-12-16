@@ -50,6 +50,7 @@ export default {
       event_id: evt.event_id, name: evt.name, ts: evt.ts, url: evt.url, referrer: evt.referrer,
       visitor_id: evt.visitor_id, session_id: evt.session_id, arm: evt.arm, angle: evt.angle, page: evt.page,
       funnel_id: evt.funnel_id, funnel_version: evt.funnel_version, attribution: evt.attribution, props: evt.props,
+      ...(evt.captura ? { captura: evt.captura } : {}),   // braço do A/B de captura: sem isso o banco não separa quem abandonou
       ...(evt.private ? { private: evt.private } : {}),
       capi, ...(capi ? { meta: { event_name: std, custom_data: customData(evt) } } : {}),
     });
