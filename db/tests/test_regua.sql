@@ -296,18 +296,24 @@ select pg_temp.ok(eb.dash_recuperacao()->>'modo' = 'dry_run', 'dash: mostra o mo
 
 -- ---------- 20) correções da revisão independente (15/12) ----------
 update eb.config set valor = '' where chave = 'telefones_teste' and false;
--- 20a) janela 08–22h só vale p/ passo AGENDADO (dia + hora); reação a ação recente (apos) sai a qualquer hora
+-- 20a) janela 08–22h: só a 1ª reação (ignora_janela) e o downsell saem fora dela; 2ª quebra e passos agendados esperam
 select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-late', 'customer', jsonb_build_object('name', 'Lia Tarde', 'email', 'lia@exemplo.com', 'phone', '5511987650010'),
   'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
-  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('11 hours 30 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDALIA')));
-select eb.regua_tick(pg_temp.at('11 hours 35 min'));   -- 21:35 (fora da janela): o Pix gerado há 5 min sai mesmo assim
-select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'dry_run', '20a) Pix 21:30 → p1_pix sai às 21:35 (reação a ação recente ignora a janela)');
-select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p1_pix'), pg_temp.at('17 hours'), null))::time = '03:03', '20a) passo relativo às 03:00 vence às 03:03 (sem empurrar para a manhã)');
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('12 hours 30 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDALIA')));   -- 22:30
+select eb.regua_tick(pg_temp.at('12 hours 35 min'));   -- 22:35, fora da janela
+select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'dry_run', '20a) Pix 22:30 → p1_pix (1ª reação) sai às 22:35, fora da janela');
+select eb.regua_tick(pg_temp.at('13 hours 20 min'));   -- 23:20: a 2ª quebra venceria 23:10, mas é fora da janela
+select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p2_quebra')).id is null, '20a) 2ª quebra (23:10) NÃO sai de noite');
+select eb.regua_tick(pg_temp.at('22 hours 5 min'));    -- 08:05 do dia seguinte
+select pg_temp.ok(coalesce((pg_temp.env('lia@exemplo.com', 'p2_quebra')).grupo, (pg_temp.env('lia@exemplo.com', 'p2_quebra')).template) = 'eb_quebra_2', '20a) 2ª quebra vai para as 08:05 do dia seguinte');
+select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p1_pix'), pg_temp.at('17 hours'), null))::time = '03:03', '20a) 1ª reação às 03:00 vence às 03:03');
+select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p2_quebra'), pg_temp.at('17 hours'), null))::time = '08:00', '20a) 2ª quebra às 03:40 é empurrada para as 08:00');
 update eb.wa_passos set hora = '07:00' where regua = 'pix' and passo = 'p3_link_novo';
 select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p3_link_novo'), pg_temp.at('0'), null))::time = '08:00', '20a) passo agendado para 07:00 é empurrado para 08:00');
 update eb.wa_passos set hora = '23:00' where regua = 'pix' and passo = 'p3_link_novo';
 select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p3_link_novo'), pg_temp.at('0'), null))::date = eb.local(pg_temp.at('0'))::date + 2, '20a) passo agendado para 23:00 vai para as 08:00 do dia seguinte');
 update eb.wa_passos set hora = '19:00' where regua = 'pix' and passo = 'p3_link_novo';
+select pg_temp.ok((select ignora_janela from eb.wa_passos where regua = 'downsell' and passo = 'b3_downsell'), '20a) downsell sai fora do horário (o preço vence no dia)');
 
 -- 20b) "Não quero receber" (marketing) não barra o acesso (utilidade)
 select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-opt', 'customer', jsonb_build_object('name', 'Olga Opt', 'email', 'olga@exemplo.com', 'phone', '5511987650011'),

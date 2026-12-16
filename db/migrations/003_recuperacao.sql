@@ -19,7 +19,7 @@
 insert into eb.config (chave, valor, descricao) values
   ('wa_modo', 'dry_run', 'desligado | dry_run (calcula e grava, não envia) | teste (envia só p/ telefones_teste) | producao'),
   ('telefones_teste', '5531994811420', 'telefones (com 55) que recebem de verdade no modo teste, mesmo com pedido de teste'),
-  ('wa_janela', '08:00-22:00', 'horário de envio (São Paulo) dos passos AGENDADOS (dia + hora). Passos que reagem a uma ação recente (apos = minutos/horas depois: Pix, cartão, abandono, acesso…) ignoram a janela'),
+  ('wa_janela', '08:00-22:00', 'horário de envio (São Paulo). Só a 1ª reação a uma ação recente (wa_passos.ignora_janela: Pix, cartão, abandono, lead, acesso, reembolso, downsell) sai fora dele; o resto espera o início da janela'),
   ('wa_teto_a', '3', 'máx. templates de marketing por pessoa na régua de quem não comprou (72 h)'),
   ('wa_teto_b', '4', 'máx. templates de marketing por compradora em 21 dias'),
   ('wa_custo_marketing', '0.32', 'R$ por template de marketing (estimativa; conferir tabela oficial da Meta)'),
@@ -133,6 +133,8 @@ create table if not exists eb.wa_passos (
   ativo        boolean not null default true,
   primary key (regua, passo)
 );
+-- 1ª reação a uma ação que acabou de acontecer (Pix gerado, cartão recusado, abandono, acesso, reembolso) e o downsell (vence no dia) saem a qualquer hora; o resto respeita a janela
+alter table eb.wa_passos add column if not exists ignora_janela boolean not null default false;
 
 -- textos: corpo do template (igual ao aprovado na Meta), variáveis, botões, versão de sessão e e-mail espelho
 create table if not exists eb.wa_textos (
@@ -442,6 +444,9 @@ create or replace function eb.visitante_de(p_contact bigint) returns text langua
   select v.visitor_id from eb.contact_visitors cv join eb.visitors v using (visitor_id)
   where cv.contact_id = p_contact and not v.is_bot order by v.last_seen desc limit 1
 $$;
+update eb.wa_passos set ignora_janela = true
+ where (regua, passo) in (('pix', 'p1_pix'), ('cartao', 'p1_recusado'), ('abandono', 'p1_quebra'), ('lead', 'p1_quebra'), ('compra', 'b1_acesso'), ('downsell', 'b3_downsell'), ('reembolso', 'r1_ajuda'))
+   and not ignora_janela;
 
 -- grava o evento (id determinístico: reenvio não duplica) e devolve o item p/ o lote do PostHog (null se já existia)
 create or replace function eb.wa_evento(p_id text, p_contact bigint, p_visitor text, p_nome text, p_props jsonb, p_page text default 'whatsapp')
@@ -665,9 +670,10 @@ begin
     where f.tipo = 'chat_upsell' and f.contact_id = p_contact and f.payload ? 'area' order by f.recebido_em desc limit 1;
     v_dia := case when v_area ilike '%barriga%' then 7 when v_area is not null then 14 else 21 end;
   end if;
-  -- reação a uma ação recente (apos): sai na hora, a qualquer horário. Passo agendado (dia + hora): respeita a janela de envio.
-  if p.apos is not null then return p_t0 + p.apos; end if;
-  return eb.wa_na_janela(((eb.local(p_t0)::date + v_dia) + p.hora) at time zone 'America/Sao_Paulo');
+  -- 1ª reação a uma ação recente (ignora_janela): sai na hora, a qualquer horário. Os demais passos (2ª quebra, agendados dia + hora) respeitam a janela de envio.
+  if p.ignora_janela and p.apos is not null then return p_t0 + p.apos; end if;
+  return eb.wa_na_janela(case when p.apos is not null then p_t0 + p.apos
+           else ((eb.local(p_t0)::date + v_dia) + p.hora) at time zone 'America/Sao_Paulo' end);
 end $$;
 
 -- ============================================================
@@ -764,7 +770,7 @@ begin
       exit when not i.compradora;
     end loop;
     continue when ps.passo is null;
-    continue when ps.apos is null and eb.wa_na_janela(p_agora) > p_agora;   -- passo agendado fora da janela (08–22h): espera. Reação a ação recente (apos) sai a qualquer hora
+    continue when not ps.ignora_janela and eb.wa_na_janela(p_agora) > p_agora;   -- fora da janela (08–22h): espera; só a 1ª reação a uma ação recente e o downsell saem a qualquer hora
 
     -- decide: manda (template ou sessão) ou pula, com motivo
     v_motivo := null; v_tipo := 'template'; v_oferta := ps.oferta; v_vence := null;
@@ -801,7 +807,7 @@ begin
               or exists (select 1 from eb.events e join eb.contact_visitors cv using (visitor_id)
                          where cv.contact_id = i.contact_id and e.name = 'upsell_view' and e.ts >= i.t0 - interval '10 min')) then v_motivo := 'viu_o_chat';
       elsif ps.passo in ('b2_plano', 'b4_d4', 'b3_downsell') and eb.wa_tem(i.contact_id, i.mail, '{acelerador,combo}') then v_motivo := 'ja_tem';
-      elsif ps.passo = 'b3_downsell' and eb.local(v_due)::time > '21:00' or (ps.passo = 'b3_downsell' and eb.local(v_due)::date > eb.local(i.t0)::date) then v_motivo := 'fora_do_dia';
+      elsif ps.passo = 'b3_downsell' and eb.local(v_due)::date > eb.local(i.t0)::date then v_motivo := 'fora_do_dia';   -- o preço vence no dia: sai mesmo à noite, mas não no dia seguinte
       elsif ps.passo = 'b5_barriga' and eb.wa_tem(i.contact_id, i.mail, '{barriga,combo}') then v_motivo := 'ja_tem';
       elsif ps.passo = 'b6_kit' and eb.wa_tem(i.contact_id, i.mail, '{acelerador,barriga,combo}') then v_motivo := 'ja_tem';
       end if;
