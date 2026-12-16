@@ -18,7 +18,7 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 - **Janela de 24 h:** o toque no botão abre a janela; dentro dela as respostas saem como mensagem livre (grátis). Fora, só template.
 - **Horário:** passos **agendados** (dia + hora, ex.: D1 19h) só saem das 8h às 22h (São Paulo; `eb.config.wa_janela`). Só a **1ª reação a uma ação recente** (Pix gerado, cartão recusado, abandono, lead sem checkout, acesso liberado, reembolso) e o **downsell** (o preço vence no dia) saem a qualquer horário (`wa_passos.ignora_janela`). A 2ª quebra e os demais esperam as 8h. **Tetos:** régua A (não comprou) até 3 templates de marketing em 72 h; régua B (comprou) até 4 em 21 dias.
 - **Sai da régua:** comprou, "Não quero receber", número sem WhatsApp, reembolso.
-- **Texto livre:** resposta automática com a lista de dúvidas. Não há pessoa lendo (decisão do dono).
+- **Texto livre:** sem resposta do robô, de qualquer pessoa (lead, desconhecido, compradora): vai ao Chatwoot, atendimento humano padrão (decisão do dono, 16/12). Só botão/lista da régua é automático.
 - **Custo (config `wa_custo_marketing` / `wa_custo_utilidade`, usado só para estimar no /dash):** R$ 0,32 e R$ 0,035 por mensagem. Valor de referência: conferir a tabela oficial da Meta antes de confiar. Limite atual do número: TIER_250.
 
 ### Teste A × B dos ganchos (decisão do dono)
@@ -496,7 +496,7 @@ Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está n
 | `tempo` | `wa_audio_tempo` | São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.<br><br>Se dá tempo de escovar os dentes, dá tempo do ritual.<br><br>Seu link:<br>{link} | final_conversa |
 | `texto` | — | {nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora: | — |
 
-A lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só "sair" e "Me explica" são automáticos; o resto vai ao Chatwoot.
+A lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só "sair" e "Me explica" são automáticos; o resto vai ao Chatwoot. **Texto livre de qualquer pessoa** (lead, desconhecido, compradora) não recebe resposta do robô: vai ao Chatwoot (atendimento humano padrão); a linha `texto` acima fica sem uso.
 
 ## Cena da dor (quem respondeu o quiz)
 

@@ -96,7 +96,7 @@ for t in A:
 w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta |\n|---|---|---|---|")
 for r in respostas:
     w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} |")
-w("\nA lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só \"sair\" e \"Me explica\" são automáticos; o resto vai ao Chatwoot.\n")
+w("\nA lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só \"sair\" e \"Me explica\" são automáticos; o resto vai ao Chatwoot. **Texto livre de qualquer pessoa** (lead, desconhecido, compradora) não recebe resposta do robô: vai ao Chatwoot (atendimento humano padrão); a linha `texto` acima fica sem uso.\n")
 w("## Cena da dor (quem respondeu o quiz)\n\nUsada em `{{cena}}`, `{{consequencia}}`, `{{desejo}}`. \"Tábua/reta\" só para quem marcou `piada`.\n\n| Dor | Cena | Consequência | Desejo |\n|---|---|---|---|")
 for d in dores: w(f"| `{d['dor']}` | {cell(d['cena'])} | {cell(d['consequencia'])} | {cell(d['desejo'])} |")
 w("\n## Roteiros de áudio\n\nFrases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). A voz `coral` da Bia **não é** a voz do vídeo (que vem do gerador de vídeo): conferir de ouvido.\n")

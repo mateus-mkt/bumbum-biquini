@@ -277,7 +277,9 @@ select pg_temp.ok(exists (select 1 from eb.wa_humano where telefone = '551198765
 select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19a', 'tipo', 'text', 'texto', 'obrigada!')))->>'repassar' = 'true', 'resposta de quem o atendente chamou volta ao Chatwoot (lead conhecido)');
 select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19x', 'tipo', 'text', 'texto', 'pode me ajudar com meu acesso?')))->'acoes') = 0, 'número atendido à mão: robô não responde por cima do atendente');
 update eb.wa_humano set ate = now() - interval '1 minute' where telefone = '5511987650006';
-select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b', 'tipo', 'text', 'texto', 'oi de novo')))->>'repassar' = 'false', 'depois dos 7 dias volta ao normal (lead não vai pro Chatwoot)');
+select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b', 'tipo', 'text', 'texto', 'oi de novo')))->>'repassar' = 'true', 'texto livre de lead: vai pro Chatwoot (mesmo fluxo da compradora)');
+select pg_temp.ok(jsonb_array_length((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b2', 'tipo', 'text', 'texto', 'quanto custa?')))->'acoes') = 0, 'texto livre de lead: robô não responde');
+select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19b3', 'tipo', 'interactive', 'payload', 'preco:0', 'texto', 'Preço')))->>'repassar' = 'false', 'depois dos 7 dias, botão de lead volta ao automático (sem Chatwoot)');
 -- telefone de teste: sempre repassa (e as respostas automáticas continuam)
 update eb.config set valor = '5511987650006' where chave = 'telefones_teste';
 select pg_temp.ok((eb.wa_entrada(jsonb_build_object('telefone', '5511987650006', 'wamid', 'wamid.in19c', 'tipo', 'interactive', 'payload', 'preco:0', 'texto', 'Preço')))->>'repassar' = 'true', 'telefone de teste: repassa');

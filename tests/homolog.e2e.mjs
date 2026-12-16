@@ -295,6 +295,11 @@ console.log('\n— 7) entrada do WhatsApp (assinatura, botões, objeções, opt-
   const linkResp = (await graph()).filter(x => x.body.to === JOANA).map(x => JSON.stringify(x.body)).join(' ');
   ok(/escoladobumbum|127\.0\.0\.1:8766\/r\//.test(linkResp), 'resposta de objeção leva o link rastreado /r/<id>');
   ok(!(await (await fetch(STUB + '/_repasse')).json()).some(r => r.corpo.includes(JOANA)), 'lead que não comprou NÃO vai para o Chatwoot');
+  // texto livre de lead: mesmo fluxo da compradora (robô calado, vai ao Chatwoot)
+  const nT = (await graph()).filter(x => x.body.to === JOANA).length;
+  await meta(msgEntrada(JOANA, { type: 'text', text: { body: 'quanto custa?' } })); await esperar(900);
+  ok((await graph()).filter(x => x.body.to === JOANA).length === nT, 'lead com texto livre: robô NÃO responde');
+  ok((await (await fetch(STUB + '/_repasse')).json()).some(r => r.corpo.includes(JOANA)), 'lead com texto livre: repassado ao Chatwoot');
   // compradora (Paula, telefone de teste): robô fica calado, vai tudo ao Chatwoot
   const n1 = (await graph()).filter(x => x.body.to === TESTE).length;
   await meta(msgEntrada(TESTE, { type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: `preco:${eid}`, title: 'Preço' } } })); await esperar(700);

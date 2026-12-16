@@ -1111,6 +1111,11 @@ begin
   if v_comp and v_gat not in ('sair', 'explica_sob') then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
   end if;
+  -- texto livre de QUALQUER pessoa (lead, desconhecido, compradora): mesmo fluxo da compradora, sem resposta do robô; o atendimento é no Chatwoot.
+  -- Só botão/lista da régua (resposta a um template nosso) continua automático.
+  if v_gat = 'texto' then
+    return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
+  end if;
   if not v_comp and v_gat = 'explica_sob' then v_gat := 'falar'; end if;
 
   select * into r from eb.wa_respostas where gatilho = v_gat;
