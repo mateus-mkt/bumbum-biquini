@@ -456,7 +456,7 @@ on conflict (chave) do update set categoria = excluded.categoria, header = exclu
 
 -- Fase 2 (16/12): templates novos. Os 27 acima ficam como estão (PENDING no Meta). Estes só entram na régua depois de APPROVED (passos novos nascem desligados).
 --  · eb_pix_lembrete: 2º toque do Pix (~20 min). "Me ajuda" abre a conversa e o áudio `pix2` (Pix gerado, só falta colar) chega na hora.
---  · eb_cartao_recusado2: igual ao eb_cartao_recusado + "Me ajuda" → áudio `cartao` ("falha técnica", tenta pelo Pix). Trocar wa_passos.template de cartao/p1_recusado quando aprovado.
+--  · eb_cartao_recusado2: igual ao eb_cartao_recusado + "Me ajuda" → áudio `cartao` ("falha técnica", tenta pelo Pix). Em uso em cartao/p1_recusado desde 16/12.
 --  · eb_clique: clicou no link de checkout e não comprou. Já bate as 3 objeções no texto; "Me ajuda" → áudio `clique`.
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto) values
   ('eb_pix_lembrete', 'utility', null, null,
@@ -482,8 +482,7 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
 on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
   corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto, variante_de = excluded.variante_de;
 
--- Fase 2b: foto real no CABEÇALHO do template (imagem JPG de eb.config.wa_img_prova). Substitui eb_link_novo no Pix D+1 SÓ depois de APPROVED:
---   update eb.wa_passos set template = 'eb_link_novo_foto' where regua = 'pix' and passo = 'p3_link_novo';
+-- Fase 2b: foto real no CABEÇALHO do template (imagem JPG de eb.config.wa_img_prova). Substitui eb_link_novo no Pix D+1 desde 16/12 (ver trocas nos passos).
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de) values
   ('eb_link_novo_foto', 'marketing', 'image', 'wa_img_prova',
    E'O SEU PIX VENCEU, {{1}}. O RITUAL NÃO.\n\nEssa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.',
@@ -580,7 +579,12 @@ insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_jan
 on conflict (regua, passo) do nothing;   -- timing ajustado no banco não é sobrescrito pela migração
 
 -- Fase 2: passos novos, DESLIGADOS até o template estar APPROVED no Meta (ligar: update eb.wa_passos set ativo = true where (regua, passo) in (('pix','p1b_lembrete'), ('clique','c1_clique'));).
--- Cartão: quando eb_cartao_recusado2 for aprovado → update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado';
+-- Trocas de template (16/12): na conta nova (número 93621-0426) os 33 templates foram criados juntos e ficam em análise juntos,
+-- então não há mais motivo p/ esperar a aprovação dos novos. Só troca se o passo ainda estiver no template antigo (ajuste manual é respeitado).
+update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado' and template = 'eb_cartao_recusado';   -- "Me ajuda" → áudio do cartão
+update eb.wa_passos set template = 'eb_link_novo_foto' where regua = 'pix' and passo = 'p3_link_novo' and template = 'eb_link_novo';   -- Pix D+1 com a foto de aluna no cabeçalho
+-- acesso liberado sem e-mail espelho: repetido aqui porque o update lá em cima roda antes do passo existir num banco novo
+update eb.wa_passos set email = false where regua = 'compra' and passo = 'b1_acesso' and email;
 update eb.wa_passos set ordem = 5 where regua = 'pix' and passo = 'p4_final' and ordem = 4;
 update eb.wa_passos set ordem = 4 where regua = 'pix' and passo = 'p3_link_novo' and ordem = 3;
 update eb.wa_passos set ordem = 3 where regua = 'pix' and passo = 'p2_quebra' and ordem = 2;

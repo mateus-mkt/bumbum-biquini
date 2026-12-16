@@ -518,14 +518,15 @@ select pg_temp.ok((select count(*) from eb.wa_respostas where imagem_cfg is not 
 update eb.config set valor = '' where chave = 'wa_img_prova';
 select pg_temp.ok((select jsonb_array_length(eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.f2', 'tipo', 'interactive', 'payload', 'funciona:1', 'texto', 'Funciona pra mim?'))->'acoes'->0->'mensagens')) = 2, '21h) sem URL configurada: só áudio + texto');
 -- 3 templates novos (+ B do clique): regras da Meta
--- 21i) foto no CABEÇALHO do template (eb_link_novo_foto + B): corpo da Graph API leva header image com o JPG; passo ainda NÃO usa (troca só após APPROVED)
+-- 21i) foto no CABEÇALHO do template (eb_link_novo_foto + B): corpo da Graph API leva header image com o JPG; o Pix D+1 usa desde 16/12
 update eb.config set valor = 'https://escoladobumbum.com.br/assets/img/wa/prova.jpg' where chave = 'wa_img_prova';
 select pg_temp.ok((select c->'parameters'->0->>'type' = 'image' and c->'parameters'->0->'image'->>'link' like 'https://%/prova.jpg'
                    from jsonb_array_elements(eb.wa_template_json((select t from eb.wa_textos t where chave = 'eb_link_novo_foto'), array['Ana'], 'https://x/r/abc', 1)->'template'->'components') c
                    where c->>'type' = 'header'), '21i) template com foto: header image + link JPG no corpo da Graph API');
 select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_link_novo_foto', 'eb_link_novo_fotob') and header = 'image' and categoria = 'marketing') = 2
                   and (select variante_de from eb.wa_textos where chave = 'eb_link_novo_fotob') = 'eb_link_novo_foto'
-                  and not exists (select 1 from eb.wa_passos where template in ('eb_link_novo_foto', 'eb_link_novo_fotob')), '21i) foto no cabeçalho: A + B existem e nenhum passo usa antes de APPROVED');
+                  and (select template from eb.wa_passos where regua = 'pix' and passo = 'p3_link_novo') = 'eb_link_novo_foto', '21i) foto no cabeçalho: A + B existem e o Pix D+1 usa (troca de 16/12)');
+select pg_temp.ok((select template from eb.wa_passos where regua = 'cartao' and passo = 'p1_recusado') = 'eb_cartao_recusado2', '21i) cartão recusado usa o template com "Me ajuda" (troca de 16/12)');
 -- 22) CONVERSÃO POR TEMPLATE (independe de clique): pagou o pedido do Pix/cartão depois? comprou qualquer coisa depois (7 dias)? último toque?
 select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650030', 'nome', 'Vera Conv', 'email', 'vera@exemplo.com'));
 select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650031', 'nome', 'Wes Conv', 'email', 'wes@exemplo.com'));

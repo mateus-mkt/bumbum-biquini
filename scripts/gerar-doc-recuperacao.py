@@ -85,11 +85,7 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 - **Atribuição da resposta:** o toque em botão leva o id do envio (`gatilho:envio_id`); texto digitado vai ao último envio daquele número.
 
 ### Passos novos (Fase 2) e como ligar
-Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo teste; só enviam de verdade depois que o template for APPROVED). Trocas que dependem de **APPROVED**:
-```sql
-update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado';   -- troca o cartão pelo template com "Me ajuda"
-update eb.wa_passos set template = 'eb_link_novo_foto' where regua = 'pix' and passo = 'p3_link_novo';   -- Pix D+1 com a foto de aluna no cabeçalho
-```
+Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo teste; só enviam de verdade depois que o template for APPROVED). As duas trocas de template também foram feitas em 16/12, porque na conta do número novo os 33 templates estão em análise juntos (a migração 003 aplica; ajuste manual não é desfeito):
 - `pix`/`p1b_lembrete` (~20 min): `eb_pix_lembrete` (utilidade) com o código do Pix e o botão "Me ajuda" → áudio `pix2` + código. Sem Pix válido (venceu), a resposta manda link novo, sem o áudio "Pix gerado".
 - `clique`/`c1_clique` (20 min depois do 1º clique no link de checkout da régua, **1x a cada 48 h**): `eb_clique` (marketing, A/B no gancho) com "Me ajuda" → áudio `clique` + link preenchido. Não rouba a régua do Pix/abandono (passo extra). Pula se comprou, se gerou Pix/cartão recusado depois do clique ou se já recebeu há menos de 48 h.
 - `pix`/`p3_link_novo` (D+1): `eb_link_novo_foto` (+ B `eb_link_novo_fotob`): mesmo texto/botões do `eb_link_novo`, com a **foto de aluna (JPG, nº 1 da LP) no cabeçalho** (`eb.config.wa_img_prova`).
@@ -111,7 +107,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 
 ## Templates da Meta
 
-Os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
+Na conta do número novo (93621-0426, conta de mensagens `1814913213566340`) os 33 foram recriados idênticos em 16/12. Na conta antiga, os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 """)
 A = [t for t in textos.values() if not t['variante_de']]
 for t in A:
