@@ -89,12 +89,12 @@ select pg_temp.ok(coalesce((pg_temp.env('paula@exemplo.com', 'p2_quebra')).grupo
 select pg_temp.ok(coalesce((pg_temp.env('beatriz@exemplo.com', 'b2_plano')).grupo, (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).template) = 'eb_falta_plano', 'compradora Pix sem chat: falta o plano');
 select pg_temp.ok((select destino from eb.wa_links where id = (pg_temp.env('beatriz@exemplo.com', 'b2_plano')).link_id) like '%/upsell/?email=beatriz%40exemplo.com%', 'link do /upsell/ com e-mail');
 
--- ---------- 4b) abandono às 22:30 → nada à noite; primeira mensagem às 9:00 ----------
+-- ---------- 4b) abandono às 22:30 → reação a ação recente: a 1ª mensagem sai às 22:45, mesmo fora da janela 08–22h ----------
 select eb.regua_tick(pg_temp.at('12 hours 45 min'));
-select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).id is null, 'abandono 22:30: nada fora da janela');
-select pg_temp.ok(eb.local(eb.wa_na_janela(pg_temp.at('12 hours 45 min')))::time = '09:00', 'janela: 22:45 → 9:00');
+select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('ana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'abandono 22:30: 1ª mensagem sai às 22:45 (reação a ação recente ignora a janela)');
+select pg_temp.ok(eb.local(eb.wa_na_janela(pg_temp.at('12 hours 45 min')))::time = '08:00', 'janela: 22:45 → 8:00');
 select eb.regua_tick(pg_temp.at('23 hours 5 min'));
-select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('ana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'abandono: 1ª mensagem às 9:00');
+select pg_temp.ok(coalesce((pg_temp.env('ana@exemplo.com', 'p1_quebra')).grupo, (pg_temp.env('ana@exemplo.com', 'p1_quebra')).template) = 'eb_quebra_1', 'abandono: continua com a mesma 1ª mensagem (sem duplicar)');
 select pg_temp.ok((pg_temp.env('ana@exemplo.com', 'p1_quebra')).payload::text like '%Seu ritual ficou separado%', 'abandono: contexto certo');
 
 -- os testes 5-8 conferem o texto das respostas: sem áudio (o grupo 19 testa com áudio)
@@ -296,14 +296,18 @@ select pg_temp.ok(eb.dash_recuperacao()->>'modo' = 'dry_run', 'dash: mostra o mo
 
 -- ---------- 20) correções da revisão independente (15/12) ----------
 update eb.config set valor = '' where chave = 'telefones_teste' and false;
--- 20a) Pix criado 21:30: nada sai às 21:35 (fora de 09–21h); no dia seguinte p1_pix (copia-e-cola) sai, não vira "atrasado"
+-- 20a) janela 08–22h só vale p/ passo AGENDADO (dia + hora); reação a ação recente (apos) sai a qualquer hora
 select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-late', 'customer', jsonb_build_object('name', 'Lia Tarde', 'email', 'lia@exemplo.com', 'phone', '5511987650010'),
   'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
   'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('11 hours 30 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDALIA')));
-select eb.regua_tick(pg_temp.at('11 hours 35 min'));
-select pg_temp.ok(pg_temp.env('lia@exemplo.com', 'p1_pix') is null or (pg_temp.env('lia@exemplo.com', 'p1_pix')).id is null, '20a) fora de 09–21h não envia nem registra');
-select eb.regua_tick(pg_temp.at('23 hours 5 min'));
-select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'dry_run', '20a) 09h seguinte: p1_pix (Pix) sai, não é pulado como atrasado');
+select eb.regua_tick(pg_temp.at('11 hours 35 min'));   -- 21:35 (fora da janela): o Pix gerado há 5 min sai mesmo assim
+select pg_temp.ok((pg_temp.env('lia@exemplo.com', 'p1_pix')).status = 'dry_run', '20a) Pix 21:30 → p1_pix sai às 21:35 (reação a ação recente ignora a janela)');
+select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p1_pix'), pg_temp.at('17 hours'), null))::time = '03:03', '20a) passo relativo às 03:00 vence às 03:03 (sem empurrar para a manhã)');
+update eb.wa_passos set hora = '07:00' where regua = 'pix' and passo = 'p3_link_novo';
+select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p3_link_novo'), pg_temp.at('0'), null))::time = '08:00', '20a) passo agendado para 07:00 é empurrado para 08:00');
+update eb.wa_passos set hora = '23:00' where regua = 'pix' and passo = 'p3_link_novo';
+select pg_temp.ok(eb.local(eb.wa_passo_due((select p from eb.wa_passos p where regua = 'pix' and passo = 'p3_link_novo'), pg_temp.at('0'), null))::date = eb.local(pg_temp.at('0'))::date + 2, '20a) passo agendado para 23:00 vai para as 08:00 do dia seguinte');
+update eb.wa_passos set hora = '19:00' where regua = 'pix' and passo = 'p3_link_novo';
 
 -- 20b) "Não quero receber" (marketing) não barra o acesso (utilidade)
 select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-opt', 'customer', jsonb_build_object('name', 'Olga Opt', 'email', 'olga@exemplo.com', 'phone', '5511987650011'),

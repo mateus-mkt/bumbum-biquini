@@ -19,7 +19,7 @@
 insert into eb.config (chave, valor, descricao) values
   ('wa_modo', 'dry_run', 'desligado | dry_run (calcula e grava, não envia) | teste (envia só p/ telefones_teste) | producao'),
   ('telefones_teste', '5531994811420', 'telefones (com 55) que recebem de verdade no modo teste, mesmo com pedido de teste'),
-  ('wa_janela', '09:00-21:00', 'horário de envio (São Paulo). Fora dele o passo espera o próximo início'),
+  ('wa_janela', '08:00-22:00', 'horário de envio (São Paulo) dos passos AGENDADOS (dia + hora). Passos que reagem a uma ação recente (apos = minutos/horas depois: Pix, cartão, abandono, acesso…) ignoram a janela'),
   ('wa_teto_a', '3', 'máx. templates de marketing por pessoa na régua de quem não comprou (72 h)'),
   ('wa_teto_b', '4', 'máx. templates de marketing por compradora em 21 dias'),
   ('wa_custo_marketing', '0.32', 'R$ por template de marketing (estimativa; conferir tabela oficial da Meta)'),
@@ -90,9 +90,10 @@ create or replace function eb.quando_txt(p timestamptz) returns text language sq
 $$;
 
 -- empurra p/ dentro da janela de envio
+update eb.config set valor = '08:00-22:00', atualizado_em = now() where chave = 'wa_janela' and valor in ('09:00-21:00', '08:00-21:00');
 create or replace function eb.wa_na_janela(p timestamptz) returns timestamptz language plpgsql stable as $$
-declare ini time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 1), '')::time, '09:00');
-        fim time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 2), '')::time, '21:00');
+declare ini time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 1), '')::time, '08:00');
+        fim time := coalesce(nullif(split_part(eb.cfg('wa_janela'), '-', 2), '')::time, '22:00');
         l timestamp := eb.local(p);
 begin
   if l::time < ini then return (l::date + ini) at time zone 'America/Sao_Paulo'; end if;
@@ -664,8 +665,9 @@ begin
     where f.tipo = 'chat_upsell' and f.contact_id = p_contact and f.payload ? 'area' order by f.recebido_em desc limit 1;
     v_dia := case when v_area ilike '%barriga%' then 7 when v_area is not null then 14 else 21 end;
   end if;
-  return eb.wa_na_janela(case when p.apos is not null then p_t0 + p.apos
-           else ((eb.local(p_t0)::date + v_dia) + p.hora) at time zone 'America/Sao_Paulo' end);
+  -- reação a uma ação recente (apos): sai na hora, a qualquer horário. Passo agendado (dia + hora): respeita a janela de envio.
+  if p.apos is not null then return p_t0 + p.apos; end if;
+  return eb.wa_na_janela(((eb.local(p_t0)::date + v_dia) + p.hora) at time zone 'America/Sao_Paulo');
 end $$;
 
 -- ============================================================
@@ -762,7 +764,7 @@ begin
       exit when not i.compradora;
     end loop;
     continue when ps.passo is null;
-    continue when eb.wa_na_janela(p_agora) > p_agora;   -- fora de 09–21h: espera, mesmo que o passo tenha vencido de madrugada
+    continue when ps.apos is null and eb.wa_na_janela(p_agora) > p_agora;   -- passo agendado fora da janela (08–22h): espera. Reação a ação recente (apos) sai a qualquer hora
 
     -- decide: manda (template ou sessão) ou pula, com motivo
     v_motivo := null; v_tipo := 'template'; v_oferta := ps.oferta; v_vence := null;
@@ -772,7 +774,7 @@ begin
     -- atrasado (só A): o passo seguinte também já venceu → este perdeu o sentido
     if not i.compradora then
       select p.* into nx from eb.wa_passos p where p.regua = i.regua and p.ativo and p.ordem > ps.ordem order by p.ordem limit 1;
-      -- (se os dois só vencem juntos porque a janela empurrou ambos para 09h, este ainda vale: não é atraso de verdade)
+      -- (se os dois só vencem juntos porque a janela empurrou ambos para o início do horário, este ainda vale: não é atraso de verdade)
       if nx.passo is not null and eb.wa_passo_due(nx, i.t0, i.contact_id) <= p_agora and eb.wa_passo_due(nx, i.t0, i.contact_id) > v_due then v_motivo := 'atrasado'; end if;
     elsif ps.passo in ('b1_acesso', 'b2_plano') and p_agora - i.t0 > interval '1 day' then
       v_motivo := 'atrasado';   -- compra antiga (ex.: 1ª ativação da régua): não manda "acesso liberado" nem "falta seu plano" dias depois

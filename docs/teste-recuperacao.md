@@ -8,7 +8,7 @@ psql -d eb_teste -v ON_ERROR_STOP=1 -f db/migrations/001_eb.sql -f db/migrations
 psql -d eb_teste -f db/tests/test_ingest.sql   # → "CAPTURA A/B + DASH RECUPERAÇÃO OK"
 psql -d eb_teste -f db/tests/test_regua.sql    # → "RÉGUA: TODAS AS ASSERÇÕES OK" (20 grupos)
 ```
-Cobre: cada régua e passo com `eb.regua_tick(p_agora)`, janela 09–21h, teto, A/B sticky, opt-out, 131026, status da Meta, respostas automáticas, `wa_humano`, assinatura do webhook, atribuição, painel.
+Cobre: cada régua e passo com `eb.regua_tick(p_agora)`, janela 08–22h (só passos agendados), teto, A/B sticky, opt-out, 131026, status da Meta, respostas automáticas, `wa_humano`, assinatura do webhook, atribuição, painel.
 As migrações são idempotentes: aplicar 2× em banco limpo e rodar de novo.
 
 ## 2. Homologação local (navegador + stub do n8n + Graph falsa)
