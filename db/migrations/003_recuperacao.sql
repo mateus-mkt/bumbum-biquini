@@ -36,6 +36,7 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_audio_clique', 'https://escoladobumbum.com.br/assets/audio/wa/clique.ogg', 'áudio da Bia: clicou no link e não comprou (bate as 3 objeções)'),
   ('wa_audio_cartao', 'https://escoladobumbum.com.br/assets/audio/wa/cartao.ogg', 'áudio da Bia: cartão recusado ("o banco barra compra online"; tenta pelo Pix)'),
   ('wa_audio_pix2', 'https://escoladobumbum.com.br/assets/audio/wa/pix2.ogg', 'áudio da Bia: Pix gerado e ainda não pago (o código vai na mensagem)'),
+  ('wa_img_prova', 'https://escoladobumbum.com.br/assets/img/wa/prova.jpg', 'foto real (antes e depois, autorizada, sem rosto) que vai na resposta "Funciona pra mim?" (JPG: o WhatsApp não aceita WebP em imagem). Vazio = sem foto. É a foto nº 1 da LP (config.provas)'),
   ('wa_espera_resposta', '30', 'segundos que o n8n espera antes de mandar o áudio de resposta às objeções e ao "clique" (conversa mais humana); 0 = sem pausa'),
   ('posthog_key', 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', 'chave pública do PostHog (a mesma do site) p/ eventos do servidor'),
   ('segredo_links', md5(random()::text || clock_timestamp()::text), 'assina o link de descadastro do e-mail (/r/sair-<envio>-<assinatura>); gerado uma vez'),
@@ -276,6 +277,7 @@ create table if not exists eb.wa_respostas (
 );
 alter table eb.wa_respostas add column if not exists objecao text;                      -- preco | funciona | confiavel | tempo | multipla | pagamento (null = não é objeção)
 alter table eb.wa_respostas add column if not exists espera boolean not null default false;   -- espera wa_espera_resposta s antes de mandar (n8n)
+alter table eb.wa_respostas add column if not exists imagem_cfg text;                         -- chave em eb.config com a URL de uma foto que vai entre o áudio e o texto (vazio = sem foto)
 
 -- ---------- Conteúdo (fonte: docs/recuperacao-whatsapp.md) ----------
 insert into eb.dor_textos values
@@ -459,6 +461,7 @@ insert into eb.wa_respostas (gatilho, audio_cfg, texto, oferta, lista, objecao, 
   ('pix2', 'wa_audio_pix2', E'{nome}, aqui está o código do seu Pix. É só copiar e colar no app do banco:\n\n{pix}', null, false, 'pagamento', false),
   ('pix2_novo', null, E'{nome}, o seu Pix venceu. Gerei um link novo, com os seus dados já preenchidos:\n{link}', 'final_conversa', false, 'pagamento', false)
 on conflict (gatilho) do update set audio_cfg = excluded.audio_cfg, texto = excluded.texto, oferta = excluded.oferta, lista = excluded.lista, objecao = excluded.objecao, espera = excluded.espera;
+update eb.wa_respostas set imagem_cfg = 'wa_img_prova' where gatilho = 'funciona' and imagem_cfg is distinct from 'wa_img_prova';
 
 -- Réguas. A: não comprou o front (1 pessoa = 1 régua: a última ação vence). B: compradora.
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence) values
@@ -1266,6 +1269,10 @@ begin
 
   if r.audio_cfg is not null and eb.cfg(r.audio_cfg) <> '' then
     v_msgs := v_msgs || jsonb_build_object('type', 'audio', 'audio', jsonb_build_object('link', eb.cfg(r.audio_cfg), 'voice', true));
+  end if;
+  if r.imagem_cfg is not null and eb.cfg(r.imagem_cfg) <> '' then   -- foto real de aluna (a nº 1 da LP) entre o áudio e o texto
+    v_msgs := v_msgs || jsonb_build_object('type', 'image', 'image', jsonb_build_object('link', eb.cfg(r.imagem_cfg),
+                'caption', 'Resultado de aluna do ritual. Cada corpo responde no seu tempo.'));
   end if;
   v_body := replace(r.texto, '{nome}', eb.primeiro_nome(coalesce(c.nome, (select q.nome from eb.contact_visitors cv join eb.quiz q using (visitor_id)
                                                            where cv.contact_id = v_cid and q.nome is not null limit 1))));

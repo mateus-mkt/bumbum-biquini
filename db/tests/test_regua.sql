@@ -503,6 +503,14 @@ select pg_temp.ok(not exists (select 1 from jsonb_array_elements(eb.dash_recuper
   and exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'objecoes') x where x->>'origem_regua' = 'abandono'), '21f) dash: telefone de teste fora quando testes = false');
 update eb.config set valor = '5511987650006' where chave = 'telefones_teste';
 select pg_temp.ok((select count(*) from eb.v_wa_objecoes) >= 5 and not exists (select 1 from eb.v_wa_objecoes where objecao is null), '21f) v_wa_objecoes só tem respostas com objeção');
+-- 21h) foto real de aluna (nº 1 da LP) na resposta "Funciona pra mim?": entre o áudio e o texto; só nessa resposta; vazio = sem foto
+create temp table r21h as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.f1', 'tipo', 'interactive', 'payload', 'funciona:' || (select id from t21e), 'texto', 'Funciona pra mim?')) r;
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' = 'audio' and r->'acoes'->0->'mensagens'->1->>'type' = 'image' and r->'acoes'->0->'mensagens'->2->>'type' = 'text'
+                   and r->'acoes'->0->'mensagens'->1->'image'->>'link' like 'https://%/assets/img/wa/prova.jpg' from r21h), '21h) funciona: áudio + foto (JPG) + texto');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements((select r->'acoes'->0->'mensagens' from r21h)) m where m->>'type' = 'image' and (m->'image'->>'link') !~ '\.(jpg|jpeg|png)$'), '21h) imagem em formato aceito pelo WhatsApp (JPG/PNG)');
+select pg_temp.ok((select count(*) from eb.wa_respostas where imagem_cfg is not null) = 1, '21h) só a resposta "funciona" leva foto');
+update eb.config set valor = '' where chave = 'wa_img_prova';
+select pg_temp.ok((select jsonb_array_length(eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.f2', 'tipo', 'interactive', 'payload', 'funciona:1', 'texto', 'Funciona pra mim?'))->'acoes'->0->'mensagens')) = 2, '21h) sem URL configurada: só áudio + texto');
 -- 3 templates novos (+ B do clique): regras da Meta
 select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb')) = 4
   and not exists (select 1 from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb') and jsonb_array_length(botoes) > 3), '21g) templates novos existem (≤ 3 botões)');

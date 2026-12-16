@@ -233,4 +233,4 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - No workflow `Escola · WhatsApp entrada`: o node "Decidir repasse, envios e PostHog" repassa `espera_seg` (limitado a 120 s) e o node **Wait** "Pausa antes da resposta (espera_seg)" fica entre "Resposta automática liberada?" e "Uma mensagem por vez". O webhook da Meta já responde na hora (`onReceived`), então a pausa não segura a Meta.
 - `eb.wa_entrada` também devolve, no evento `wa_reply`, `objecao` e `origem_regua` (+ `$set wa_objecao`); nada muda no contrato do PostHog além dessas propriedades.
 - A régua (`Escola · Régua WhatsApp`) não muda: os passos novos (`pix/p1b_lembrete`, `clique/c1_clique`) são 1 mensagem de template (`mensagens[0]`); nascem `ativo = false` em `eb.wa_passos`.
-
+- `eb.wa_entrada` pode devolver, em `mensagens[]`, um item `{type:'image', image:{link, caption}}` (resposta `funciona`: áudio → foto → texto; URL em `eb.config.wa_img_prova`, JPG/PNG; vazio = sem foto). O workflow de entrada já envia cada item pelo `type`.
