@@ -179,6 +179,7 @@ create table if not exists eb.wa_envios (
   motivo       text,                        -- por que pulou / falhou
   modo         text,
   wamid        text,
+  wamids       text[],                      -- todos os wamids do envio (resposta com áudio + texto = 2 mensagens)
   erro         text,
   custo        numeric(8,4) not null default 0,
   email_status text,                        -- null | pendente | enviado | falhou | sem_email | suprimido
@@ -192,6 +193,7 @@ create table if not exists eb.wa_envios (
   clicou_em    timestamptz,
   unique (contact_id, regua, ref, passo)
 );
+alter table eb.wa_envios add column if not exists wamids text[];
 create index if not exists wa_envios_wamid on eb.wa_envios (wamid);
 create index if not exists wa_envios_contact on eb.wa_envios (contact_id, criado_em);
 create index if not exists wa_envios_criado on eb.wa_envios (criado_em);
@@ -648,6 +650,30 @@ begin
     'language', jsonb_build_object('code', eb.cfg('wa_idioma')), 'components', comps));
 end $$;
 
+-- mesmo conteúdo do template, como mensagem livre da conversa aberta (24 h; grátis). UMA mensagem só (a régua do n8n manda mensagens[0]):
+-- link → botão cta_url; as respostas rápidas viram instrução no rodapé ("Responda X ou Y": wa_entrada entende o texto);
+-- só respostas rápidas (sem link) → botões de resposta (até 3)
+create or replace function eb.wa_sessao_json(t eb.wa_textos, p_vals text[], p_link text, p_envio bigint) returns jsonb language plpgsql stable as $$
+declare v_body text := left(eb.wa_render(t.corpo, p_vals), 1024); v_url jsonb; v_qr jsonb; v_rod text;
+begin
+  select b into v_url from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url' limit 1;
+  select coalesce(jsonb_agg(jsonb_build_object('type', 'reply', 'reply', jsonb_build_object(
+           'id', (b->>'payload') || ':' || p_envio, 'title', left(b->>'texto', 20)))), '[]'::jsonb)
+    into v_qr from (select b from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply' limit 3) q;
+  if v_url is not null and p_link is not null then
+    select 'Responda ' || string_agg(upper(b->>'texto'), ' ou ') into v_rod from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply';
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_strip_nulls(jsonb_build_object('type', 'cta_url',
+      'body', jsonb_build_object('text', v_body),
+      'footer', case when v_rod is not null then jsonb_build_object('text', left(v_rod, 60)) end,
+      'action', jsonb_build_object('name', 'cta_url', 'parameters', jsonb_build_object('display_text', left(v_url->>'texto', 20), 'url', p_link))))));
+  elsif jsonb_array_length(v_qr) > 0 then
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'button',
+      'body', jsonb_build_object('text', v_body), 'action', jsonb_build_object('buttons', v_qr))));
+  end if;
+  return jsonb_build_array(jsonb_build_object('type', 'text', 'text', jsonb_build_object('preview_url', p_link is not null,
+    'body', v_body || coalesce(E'\n\n' || p_link, ''))));
+end $$;
+
 -- lista de dúvidas (mensagem interativa, só dentro da conversa aberta)
 create or replace function eb.wa_lista(p_texto text) returns jsonb language sql stable as $$
   select jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object(
@@ -901,8 +927,7 @@ begin
     if v_tipo = 'template' then
       v_msgs := jsonb_build_array(eb.wa_template_json(t, v_vals, v_link, v_id));
     else   -- conversa aberta: o mesmo conteúdo como mensagem livre (grátis), link no texto
-      v_msgs := jsonb_build_array(jsonb_build_object('type', 'text', 'text', jsonb_build_object('preview_url', true,
-                  'body', eb.wa_render(t.corpo, v_vals) || coalesce(E'\n\n' || v_url, ''))));
+      v_msgs := eb.wa_sessao_json(t, v_vals, v_url, v_id);
     end if;
 
     update eb.wa_envios set link_id = v_link, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
@@ -945,6 +970,7 @@ begin
   else
     update eb.wa_envios set status = case when v_ok then (case when status in ('entregue', 'lido') then status else 'enviado' end) else 'falhou' end,
       wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
+      wamids = (select array_agg(distinct x) from unnest(coalesce(wamids, '{}') || coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(p->'wamids') = 'array' then p->'wamids' else '[]'::jsonb end)), '{}') || coalesce(array[eb.txt(p->'wamid', 200)], '{}')) x where x is not null),
       enviado_em = case when v_ok then coalesce(enviado_em, now()) else enviado_em end, custo = case when v_ok then custo else 0 end,
       erro = case when not v_ok then left(coalesce(p->'erro'->>'code', '') || ' ' || coalesce(p->'erro'->>'message', p::text), 500) end
     where id = e.id;
@@ -991,7 +1017,7 @@ $$;
 create or replace function eb.wa_status(p jsonb) returns jsonb language plpgsql as $$
 declare e eb.wa_envios; v_st text := eb.txt(p->'status', 20); v_ts timestamptz := coalesce(eb.ts(p->'ts'), now()); ev jsonb; v_code int;
 begin
-  select * into e from eb.wa_envios where wamid = eb.txt(p->'wamid', 200) order by id desc limit 1;
+  select * into e from eb.wa_envios where wamid = eb.txt(p->'wamid', 200) or eb.txt(p->'wamid', 200) = any(wamids) order by id desc limit 1;
   if e.id is null and exists (select 1 from eb.wa_envios w where w.telefone = eb.fone_wa(eb.txt(p->'telefone', 30)) and w.criado_em > now() - interval '10 minutes' and w.status <> 'pulado') then
     -- status chegou antes do wa_resultado gravar o wamid (ou é a 2ª mensagem de uma resposta com áudio + texto): não é atendimento humano
     return jsonb_build_object('ok', true, 'conhecido', false, 'repassar', false, 'adiado', true);

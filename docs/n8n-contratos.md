@@ -223,3 +223,7 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - Graph API `v27.0` (a mais nova em 14/12; a v24.0 avisava depreciação). Fica em `eb.config.graph_version`.
 - Recuperação de Pix/cartão/abandono e pós-venda (`docs/recuperacao-whatsapp.md`): workflows **criados em 15/12, ainda não publicados nem testados com execução real** (ver tabela abaixo). Nada envia: `wa_modo = dry_run`.
 - Nenhuma compra real passou pelo fluxo novo ainda: roteiro em `docs/teste-compra.md`.
+
+### Mensagem livre (conversa aberta) e `wamids`
+- Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`): link vira botão `cta_url`; respostas rápidas do template viram rodapé ("Responda PODE FALAR ou NÃO QUERO RECEBER", que `wa_entrada` entende como texto) ou, se não há link, botões de resposta (`gatilho:envio_id`). A régua do n8n manda só `mensagens[0]`, por isso é uma mensagem só.
+- `eb.wa_resultado` aceita `wamids` (lista de todos os wamids do envio, ex.: áudio + texto da entrada); `eb.wa_status` reconhece status de qualquer um deles. Sem isso, o "lido" da 2ª mensagem chegava como wamid desconhecido e marcava o número como atendido à mão (7 dias sem robô).

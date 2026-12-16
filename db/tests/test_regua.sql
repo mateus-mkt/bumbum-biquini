@@ -118,6 +118,18 @@ update eb.wa_entrada set recebido_em = pg_temp.at('1 day 8 hours') where wamid =
 select eb.regua_tick(pg_temp.at('1 day 9 hours 5 min'));
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).tipo = 'sessao', 'conversa aberta: passo vira mensagem livre');
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).custo = 0, 'mensagem livre não custa');
+-- mensagem livre mantém o botão do template: link vira cta_url (1 mensagem só) e as respostas rápidas viram instrução no rodapé
+select pg_temp.ok((select jsonb_array_length(payload->'mensagens') from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) = 1, 'mensagem livre: 1 mensagem só (a régua manda mensagens[0])');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->>'type' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) = 'cta_url', 'mensagem livre: botão de link (cta_url)');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'action'->'parameters'->>'url' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) like '%/r/%', 'mensagem livre: link rastreado no botão');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'footer'->>'text' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) like '%NÃO QUERO RECEBER%', 'mensagem livre: rodapé ensina a sair');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria is not null and length('Responda ' || (select string_agg(upper(b->>'texto'), ' ou ') from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply')) > 60), 'rodapé cabe em 60 caracteres em todos os templates');
+select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->>'type' = 'button', 'só respostas rápidas: botões de resposta');
+select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->'action'->'buttons'->0->'reply'->>'id' = 'falar:7', 'botão de resposta leva gatilho:envio');
+-- wamids: status da 2ª mensagem de uma resposta (áudio + texto) não vira "atendimento humano"
+select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id, 'ok', true, 'wamid', 'wamid.A1', 'wamids', jsonb_build_array('wamid.A1', 'wamid.A2')));
+update eb.wa_envios set criado_em = now() - interval '2 hours' where telefone = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).telefone;
+select pg_temp.ok((eb.wa_status(jsonb_build_object('status', 'read', 'wamid', 'wamid.A2', 'telefone', (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).telefone)))->>'conhecido' = 'true', 'status da 2ª mensagem do envio é reconhecido (não vira atendimento humano)');
 
 -- ---------- 7) último preço visto e link que vence ----------
 select eb.regua_tick(pg_temp.at('2 days 9 hours 5 min'));   -- D2 19:05
