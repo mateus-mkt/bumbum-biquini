@@ -91,7 +91,7 @@ $$;
 create or replace function eb.is_bot(p_ip text, p_ua text) returns boolean language plpgsql immutable as $$
 declare v inet;
 begin
-  if coalesce(p_ua, '') ~* '(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|bot\b|crawler|spider|headlesschrome|lighthouse|preview)' then
+  if coalesce(p_ua, '') ~* '(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|bot\y|crawler|spider|headlesschrome|lighthouse|preview)' then
     return true;
   end if;
   begin v := split_part(coalesce(p_ip, ''), ',', 1)::inet; exception when others then return false; end;
@@ -378,6 +378,9 @@ declare
   v_ip text := nullif(split_part(coalesce(p_ip, ''), ',', 1), '');
 begin
   v_bot := eb.is_bot(v_ip, p_ua);
+  -- evento e formulário do MESMO visitante chegam juntos (clique em comprar + lead): sem isto os dois travam um ao outro (deadlock) e o lead se perde
+  perform pg_advisory_xact_lock(hashtext('eb:v:' || x.v)) from (select distinct eb.txt(ev->'visitor_id', 80) v from jsonb_array_elements(coalesce(p_batch->'events', '[]'::jsonb)) ev) x
+    where x.v ~ '^[A-Za-z0-9_-]{8,80}$' order by x.v;
   for e in select * from jsonb_array_elements(coalesce(p_batch->'events', '[]'::jsonb)) loop
     v_total := v_total + 1;
     v_id := eb.txt(e->'visitor_id', 80);
@@ -513,6 +516,7 @@ begin
     case when p ? 'day' then 'relato' when p ? 'phone' then 'lead' when p ? 'orders' then 'whatsapp' end, 'desconhecido');
   v_vid := eb.txt(p->'visitor_id', 80);
   if v_vid is not null and v_vid !~ '^[A-Za-z0-9_-]{8,80}$' then v_vid := null; end if;
+  if v_vid is not null then perform pg_advisory_xact_lock(hashtext('eb:v:' || v_vid)); end if;   -- mesma trava do ingest_events (evita deadlock)
   v_email := lower(eb.txt(coalesce(p->'email', p->'e'), 120));
   v_tel := eb.fone(eb.txt(coalesce(p->'phone', p->'telefone'), 30));
   v_nome := eb.txt(p->'nome', 120);
