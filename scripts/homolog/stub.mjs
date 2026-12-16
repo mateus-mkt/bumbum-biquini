@@ -11,6 +11,7 @@ import fs from 'node:fs';
 const PORT = +(process.argv[2] || 8787);
 const LOG = process.env.GRAPH_LOG || '/tmp/graph.log';
 let falha = { codigo: 0, vezes: 0 };
+const repasses = [];   // o que o workflow repassaria ao Chatwoot (corpo + assinatura)
 let seq = 0;
 
 function sql(query, vars) {
@@ -28,6 +29,59 @@ const json = (r, code, o, h) => { r.writeHead(code, { 'content-type': 'applicati
 const body = req => new Promise(ok => { const c = []; req.on('data', d => c.push(d)); req.on('end', () => ok(Buffer.concat(c).toString('utf8'))); });
 const ip = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString();
 
+// Mesma lógica do workflow `Escola · WhatsApp entrada`: verify, assinatura (no banco), status/mensagem → SQL, respostas pela Graph, repasse.
+async function enviarGraph(telefone, msg) {
+  const j = Object.assign({ messaging_product: 'whatsapp', recipient_type: 'individual', to: telefone }, msg);
+  fs.appendFileSync(LOG, JSON.stringify({ t: new Date().toISOString(), phone_id: 'resposta', body: j }) + '\n');
+  if (falha.vezes > 0) { falha.vezes--; return { ok: false, erro: { code: falha.codigo, message: 'falha simulada' } }; }
+  return { ok: true, wamid: 'wamid.HOMOLOGR' + (++seq) + Date.now() };
+}
+async function whatsapp(req, res, u) {
+  if (req.method === 'GET') {
+    const ok = (await sql(`select (:'t' <> '' and eb.cfg('wa_verify_token') = :'t')::text`, { t: u.searchParams.get('hub.verify_token') || '' })) === 'true';
+    if (ok) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(u.searchParams.get('hub.challenge') || ''); }
+    res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('token invalido');
+  }
+  const raw = await body(req); const sig = String(req.headers['x-hub-signature-256'] || '');
+  res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}');   // onReceived: a Meta sempre recebe 200 na hora
+  const a = JSON.parse(await sql(`select eb.wa_assinatura(jsonb_build_object('corpo', :'c', 'assinatura', :'s'))`, { c: raw, s: sig }));
+  let payload = null; try { payload = JSON.parse(raw); } catch { /* ok */ }
+  if (!a.configurado || !a.ok || !payload) {
+    await sql(`select case when not exists (select 1 from eb.alerts where tipo = 'webhook_ignorado' and criado_em > now() - interval '1 hour') then eb.alerta('whatsapp', 'webhook_ignorado', 'webhook da Meta ignorado (segredo vazio ou assinatura inválida)', 'critico') end`);
+    return;
+  }
+  let repassar = false; const acoes = [];
+  for (const en of payload.entry || []) for (const ch of en.changes || []) {
+    const v = ch.value || {};
+    for (const m of v.messages || []) {
+      let pl = '', tx = '';
+      if (m.type === 'interactive' && m.interactive) { const r = m.interactive.button_reply || m.interactive.list_reply || {}; pl = r.id || ''; tx = r.title || ''; }
+      else if (m.type === 'button' && m.button) { pl = m.button.payload || ''; tx = m.button.text || ''; }
+      else if (m.type === 'text' && m.text) tx = m.text.body || ''; else tx = '[' + m.type + ']';
+      const b = JSON.stringify({ telefone: m.from, wamid: m.id, tipo: m.type, payload: pl, texto: tx, origem: 'meta' });
+      const r = JSON.parse(await sql(`select eb.wa_entrada(:'b'::jsonb)`, { b }));
+      if (r.repassar) repassar = true;
+      for (const x of r.acoes || []) acoes.push(x);
+    }
+    for (const s of v.statuses || []) {
+      const e = (s.errors || [])[0] || null;
+      const b = JSON.stringify({ status: s.status, wamid: s.id, telefone: s.recipient_id, ts: new Date(Number(s.timestamp) * 1000).toISOString(), erro: e ? { code: e.code, title: e.title } : null });
+      const r = JSON.parse(await sql(`select eb.wa_status(:'b'::jsonb)`, { b }));
+      if (r.repassar || r.espelho) repassar = true;
+    }
+  }
+  if (repassar) repasses.push({ corpo: raw, assinatura: sig });
+  for (const x of acoes) {
+    if (x.enviar === false) continue;
+    let wamid = null, ok = true, erro = null;
+    for (const m of x.mensagens || []) {
+      const r = await enviarGraph(x.telefone, m);
+      if (!r.ok) { ok = false; erro = r.erro; } else if (!wamid) wamid = r.wamid;
+    }
+    await sql(`select eb.wa_resultado(:'b'::jsonb)`, { b: JSON.stringify({ envio_id: x.envio_id, canal: 'whatsapp', ok, wamid, erro }) });
+  }
+}
+
 const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname;
   try {
@@ -41,7 +95,8 @@ const srv = http.createServer(async (req, res) => {
       return json(res, 200, { messaging_product: 'whatsapp', contacts: [{ input: j.to, wa_id: j.to }], messages: [{ id: 'wamid.HOMOLOG' + (++seq) + Date.now() }] });
     }
     if (p === '/_graph') return json(res, 200, fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
-    if (p === '/_graph/limpar') { fs.rmSync(LOG, { force: true }); return json(res, 200, { ok: true }); }
+    if (p === '/_graph/limpar') { fs.rmSync(LOG, { force: true }); repasses.length = 0; return json(res, 200, { ok: true }); }
+    if (p === '/_repasse') return json(res, 200, repasses);
     if (p === '/_graph/falhar') { const j = JSON.parse(await body(req) || '{}'); falha = { codigo: +j.codigo || 500, vezes: +j.vezes || 1 }; return json(res, 200, falha); }
     // ---- webhooks
     const w = p.match(/^\/webhook\/(eb-[a-z]+)$/);
@@ -75,6 +130,7 @@ const srv = http.createServer(async (req, res) => {
       const b = await body(req); JSON.parse(b);
       return json(res, 200, JSON.parse(await sql(`select eb.progresso_salvar(:'b'::jsonb)`, { b })));
     }
+    if (rota === 'eb-whatsapp') return await whatsapp(req, res, u);
     return json(res, 404, { erro: 'rota' });
   } catch (e) { return json(res, 500, { erro: String(e.message).slice(0, 300) }); }
 });
