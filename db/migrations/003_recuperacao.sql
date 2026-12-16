@@ -145,7 +145,7 @@ alter table eb.wa_passos add column if not exists ignora_janela boolean not null
 create table if not exists eb.wa_textos (
   chave        text primary key,
   categoria    text not null,               -- marketing | utility
-  header       text,                        -- video | null
+  header       text,                        -- video | image | null
   header_cfg   text,                        -- chave em eb.config com a URL da mídia
   corpo        text not null,               -- {{1}}…{{n}}, na ordem de `vars`
   vars         text[] not null default '{}',-- nome, pedido, produto, pix, contexto, cena, consequencia, prazo
@@ -445,6 +445,20 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
 on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
   corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto, variante_de = excluded.variante_de;
 
+-- Fase 2b: foto real no CABEÇALHO do template (imagem JPG de eb.config.wa_img_prova). Substitui eb_link_novo no Pix D+1 SÓ depois de APPROVED:
+--   update eb.wa_passos set template = 'eb_link_novo_foto' where regua = 'pix' and passo = 'p3_link_novo';
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de) values
+  ('eb_link_novo_foto', 'marketing', 'image', 'wa_img_prova',
+   E'O SEU PIX VENCEU, {{1}}. O RITUAL NÃO.\n\nEssa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo', null),
+  ('eb_link_novo_fotob', 'marketing', 'image', 'wa_img_prova',
+   E'NÃO DEIXA UM PIX VENCIDO TE PARAR, {{1}}.\n\nEssa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo.\n\nGerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo', 'eb_link_novo_foto')
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto, variante_de = excluded.variante_de;
+
 insert into eb.wa_respostas (gatilho, audio_cfg, texto, oferta, lista, objecao, espera) values
   ('falar', 'wa_audio_falar', E'{nome}, o que te travou?\n\nEscolhe aqui embaixo que eu te respondo agora.', null, true, null, false),
   ('preco', 'wa_audio_preco', E'Dá {preco_dia} por dia nos 21 dias. Menos que um café.\n\nE tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.\n\nSeu link, com os seus dados já preenchidos:\n{link}', 'final_conversa', false, 'preco', true),
@@ -682,9 +696,9 @@ end $$;
 create or replace function eb.wa_template_json(t eb.wa_textos, p_vals text[], p_link text, p_envio bigint) returns jsonb language plpgsql stable as $$
 declare comps jsonb := '[]'::jsonb; b jsonb; i int := 0; params jsonb;
 begin
-  if t.header = 'video' then
+  if t.header in ('video', 'image') then
     comps := comps || jsonb_build_array(jsonb_build_object('type', 'header', 'parameters',
-      jsonb_build_array(jsonb_build_object('type', 'video', 'video', jsonb_build_object('link', eb.cfg(t.header_cfg))))));
+      jsonb_build_array(jsonb_build_object('type', t.header, t.header, jsonb_build_object('link', eb.cfg(t.header_cfg))))));
   end if;
   select coalesce(jsonb_agg(jsonb_build_object('type', 'text', 'text',
            left(regexp_replace(coalesce(x, '-'), '\s*\n\s*|\t|\s{4,}', ' ', 'g'), 900)) order by n), '[]')
