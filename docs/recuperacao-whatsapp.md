@@ -34,7 +34,7 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 ### Áudio e vídeo
 - Áudio: `ogg/opus` mono 16 kHz, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música.
 - Gerados com `scripts/wa-audio.py` (OpenRouter `openai/gpt-audio`, conferência por transcrição); roteiros em `scripts/wa-audio-textos.json`. Arquivos em `site/assets/audio/wa/` (URLs em `eb.config` `wa_audio_*`, só valem depois do deploy do site).
-- Vídeo do `eb_prova`: corte de 23 s do `vsl1` (`site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`).
+- Vídeo do `eb_prova` (D1 do abandono): clipe novo da Bia, 16 s, conteúdo que a VSL não tem (aprovado 16/12; `site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`). Áudio `preco`: voz da Bia do gerador de vídeo IA, 16 s (aprovado 16/12). Os demais áudios ainda são o TTS antigo.
 
 ## Réguas e passos
 
