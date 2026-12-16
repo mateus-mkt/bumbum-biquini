@@ -46,7 +46,7 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_envio_via', 'graph', 'envio pela Graph API direta (decidido em 15/12 após teste: o Chatwoot perde o id do botão e não mostra o custo)'),
   ('wa_phone_id', '1437669646105585', 'phone_number_id do +55 31 93621-0426 (BM Automato) na Graph API; a régua, o robô e a qualidade leem daqui'),
   ('wa_waba_id', '1814913213566340', 'conta do WhatsApp onde ficam os templates (BM Automato)'),
-  ('chatwoot_espelho', 'compradoras', 'espelha no Chatwoot o que a régua envia pela Graph: compradoras | todos | nenhum (lead não vai p/ a inbox: vira ruído sem ninguém p/ atender)'),
+  ('chatwoot_espelho', 'todos', 'espelha no Chatwoot o que a régua e o robô enviam pela Graph: todos | compradoras | nenhum. Todos (16/12): texto livre de qualquer pessoa cai na caixa, e o atendente precisa ver o que ela recebeu'),
   ('chatwoot_url', 'https://crm.automato.pro', 'URL base do Chatwoot (interno)'),
   ('chatwoot_conta', '1', 'account_id do Chatwoot'),
   ('chatwoot_inbox', '2', 'inbox_id da caixa WhatsApp Cloud do número +55 31 93621-0426 (a caixa 1 é do número antigo, que recebe direto da Meta)'),
@@ -66,6 +66,10 @@ update eb.config set valor = '2', descricao = 'inbox_id da caixa WhatsApp Cloud 
   where chave = 'chatwoot_inbox' and valor = '1';
 update eb.config set valor = 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426', atualizado_em = now()
   where chave = 'chatwoot_webhook' and valor = 'https://crm.automato.pro/webhooks/whatsapp/+5531953484636';
+-- Espelho p/ todos (16/12, pedido do dono): qualquer pessoa que escreve cai na caixa; o atendente vê os disparos e as respostas do robô.
+-- A descrição nova marca que a troca já rodou: se o dono voltar o valor à mão, a migração não desfaz.
+update eb.config set valor = 'todos', descricao = 'espelha no Chatwoot o que a régua e o robô enviam pela Graph: todos | compradoras | nenhum. Todos (16/12): texto livre de qualquer pessoa cai na caixa, e o atendente precisa ver o que ela recebeu', atualizado_em = now()
+  where chave = 'chatwoot_espelho' and valor = 'compradoras' and descricao not like '%(16/12)%';
 
 -- ---------- Telefone ----------
 -- formato único: 55 + DDD + 9 + 8 dígitos. O wa_id da Meta às vezes vem sem o 9 (12 dígitos): devolve o 9.
@@ -1339,7 +1343,7 @@ end $$;
 -- p = { telefone, wamid, tipo, payload? (botão/lista: "gatilho:envio_id" ou id da linha), texto?, origem }
 -- Devolve { acoes: [ {envio_id, espelho, mensagens:[…]} ], chatwoot: bool, repassar: bool }.
 -- repassar = o n8n manda o webhook da Meta (mesmos bytes e cabeçalhos) ao Chatwoot: compradora e número desconhecido (humano);
--- lead conhecido fica só com a régua automática (não vira conversa na inbox).
+-- botão/lista de lead conhecido fica só com o robô; texto livre de qualquer pessoa vai à caixa (16/12).
 create or replace function eb.wa_entrada(p jsonb) returns jsonb language plpgsql as $$
 declare
   v_tel text := eb.fone_wa(eb.txt(p->'telefone', 30)); v_payload text := lower(coalesce(eb.txt(p->'payload', 120), ''));
