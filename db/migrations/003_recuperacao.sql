@@ -38,22 +38,34 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_audio_pix2', 'https://escoladobumbum.com.br/assets/audio/wa/pix2.ogg', 'áudio da Bia: Pix gerado e ainda não pago (o código vai na mensagem)'),
   ('wa_img_prova', 'https://escoladobumbum.com.br/assets/img/wa/prova.jpg', 'foto real (antes e depois, autorizada, sem rosto) que vai na resposta "Funciona pra mim?" (JPG: o WhatsApp não aceita WebP em imagem). Vazio = sem foto. É a foto nº 1 da LP (config.provas)'),
   ('wa_img_prova_video', 'https://escoladobumbum.com.br/assets/img/wa/prova-video.jpg', 'quadro do vídeo da Bia (wa_video_prova) que vai no e-mail do eb_prova, com link para o vídeo (e-mail não toca vídeo)'),
-  ('wa_numero_ajuda', '5531953484636', 'número da Bia (WhatsApp) usado no link "Falar com a Bia" dos e-mails: wa.me/<número>?text=<wa_ajuda_texto>'),
+  ('wa_numero_ajuda', '5531936210426', 'número da Bia (WhatsApp) usado no link "Falar com a Bia" dos e-mails: wa.me/<número>?text=<wa_ajuda_texto>'),
   ('wa_ajuda_texto', 'Me ajuda', 'frase que o link do e-mail já deixa digitada no WhatsApp; o robô entende ("me ajuda") e responde conforme a régua do último envio'),
   ('wa_espera_resposta', '30','segundos que o n8n espera antes de mandar o áudio de resposta às objeções e ao "clique" (conversa mais humana); 0 = sem pausa'),
   ('posthog_key', 'phc_nxxVkBV3MkaC88sL5c5NipHyrAx35wAdftYgs7fidXuV', 'chave pública do PostHog (a mesma do site) p/ eventos do servidor'),
   ('segredo_links', md5(random()::text || clock_timestamp()::text), 'assina o link de descadastro do e-mail (/r/sair-<envio>-<assinatura>); gerado uma vez'),
   ('wa_envio_via', 'graph', 'envio pela Graph API direta (decidido em 15/12 após teste: o Chatwoot perde o id do botão e não mostra o custo)'),
-  ('wa_phone_id', '1539985175859820', 'phone_number_id do +55 31 95348-4636 (Graph API)'),
-  ('wa_waba_id', '1145561491513075', 'conta do WhatsApp (templates)'),
+  ('wa_phone_id', '1437669646105585', 'phone_number_id do +55 31 93621-0426 (BM Automato) na Graph API; a régua, o robô e a qualidade leem daqui'),
+  ('wa_waba_id', '1814913213566340', 'conta do WhatsApp onde ficam os templates (BM Automato)'),
   ('chatwoot_espelho', 'compradoras', 'espelha no Chatwoot o que a régua envia pela Graph: compradoras | todos | nenhum (lead não vai p/ a inbox: vira ruído sem ninguém p/ atender)'),
   ('chatwoot_url', 'https://crm.automato.pro', 'URL base do Chatwoot (interno)'),
   ('chatwoot_conta', '1', 'account_id do Chatwoot'),
-  ('chatwoot_inbox', '1', 'inbox_id da caixa WhatsApp Cloud do número +55 31 95348-4636'),
+  ('chatwoot_inbox', '2', 'inbox_id da caixa WhatsApp Cloud do número +55 31 93621-0426 (a caixa 1 é do número antigo, que recebe direto da Meta)'),
   ('wa_verify_token', md5(clock_timestamp()::text || random()::text), 'token da verificação do webhook da Meta (GET hub.verify_token) no n8n; gerado uma vez'),
   ('wa_app_secret', '', 'App Secret do app da Meta: o n8n confere X-Hub-Signature-256 com ele; VAZIO = o n8n ignora o webhook (preencher antes de apontar o número p/ o n8n)'),
-  ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531953484636', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
+  ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
 on conflict (chave) do nothing;
+
+-- Troca de número (16/12): +55 31 95348-4636 (BM 3) → +55 31 93621-0426 (BM Automato). O número antigo voltou para a
+-- caixa 1 do Chatwoot (direto da Meta); o novo recebe no n8n, que repassa à caixa 2. Só troca se ainda estiver no valor antigo.
+update eb.config set valor = '1437669646105585', descricao = 'phone_number_id do +55 31 93621-0426 (BM Automato) na Graph API; a régua, o robô e a qualidade leem daqui', atualizado_em = now()
+  where chave = 'wa_phone_id' and valor = '1539985175859820';
+update eb.config set valor = '1814913213566340', descricao = 'conta do WhatsApp onde ficam os templates (BM Automato)', atualizado_em = now()
+  where chave = 'wa_waba_id' and valor = '1145561491513075';
+update eb.config set valor = '5531936210426', atualizado_em = now() where chave = 'wa_numero_ajuda' and valor = '5531953484636';
+update eb.config set valor = '2', descricao = 'inbox_id da caixa WhatsApp Cloud do número +55 31 93621-0426 (a caixa 1 é do número antigo, que recebe direto da Meta)', atualizado_em = now()
+  where chave = 'chatwoot_inbox' and valor = '1';
+update eb.config set valor = 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426', atualizado_em = now()
+  where chave = 'chatwoot_webhook' and valor = 'https://crm.automato.pro/webhooks/whatsapp/+5531953484636';
 
 -- ---------- Telefone ----------
 -- formato único: 55 + DDD + 9 + 8 dígitos. O wa_id da Meta às vezes vem sem o 9 (12 dígitos): devolve o 9.
@@ -322,7 +334,8 @@ on conflict (dor) do update set cena = excluded.cena, consequencia = excluded.co
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto) values
   ('eb_pix_pendente', 'utility', null, null,
    E'Oi, {{1}}. O Pix do seu pedido #{{2}} ({{3}}) foi gerado e ainda não foi pago.\n\nPagamento pela Cakto. É só copiar o código abaixo e colar no app do seu banco:\n\n{{4}}\n\nSe preferir cartão, toque no botão.',
-   '{nome,pedido,produto,pix}', '[{"tipo":"url","texto":"Pagar agora"},{"tipo":"quick_reply","texto":"Já paguei","payload":"pago"}]',
+   -- botões na ordem do template da conta nova (a Meta pediu resposta rápida antes do link): o índice do botão vai na mensagem
+   '{nome,pedido,produto,pix}', '[{"tipo":"quick_reply","texto":"Já paguei","payload":"pago"},{"tipo":"url","texto":"Pagar agora"}]',
    'Seu Pix ainda não foi pago'),
   ('eb_cartao_recusado', 'utility', null, null,
    E'Oi, {{1}}. O banco recusou o pagamento do seu pedido #{{2}} ({{3}}).\n\nIsso acontece muito em compra online e não tem nada a ver com você. Pagamento pela Cakto.\n\nDá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão preenchidos.',

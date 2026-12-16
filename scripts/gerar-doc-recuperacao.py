@@ -47,11 +47,11 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 
 ## Como funciona
 
-- **Número:** +55 31 95348-4636 · nome exibido "Efeito Biquíni" (troca pedida; até lá a Meta mostra o nome antigo) · quem fala é a **Bia, do Efeito Biquíni**.
+- **Número:** +55 31 93621-0426 (BM Automato; `eb.config.wa_phone_id`/`wa_waba_id`) · nome exibido "Efeito Biquíni" · quem fala é a **Bia, do Efeito Biquíni**. O número antigo (+55 31 95348-4636) saiu da recuperação em 16/12 e voltou a falar direto com a caixa 1 do Chatwoot.
 - **Quem decide é o banco.** O n8n chama `eb.regua_tick()` a cada 5 min e entrega o que ele devolve (workflow `Escola · Régua WhatsApp`). Funções em SQL, testadas em `db/tests/test_regua.sql`.
 - **Envio: Graph API direta** (decisão do dono, 15/12: opção "Graph + espelho"; a Graph devolve o id do botão tocado e o status por mensagem).
 - **Modos** (`eb.config.wa_modo`): `desligado` · `dry_run` (calcula e grava, não envia: padrão) · `teste` (envia só para `telefones_teste`) · `producao`.
-- **Chatwoot** (`crm.automato.pro`) só para **compradoras, números desconhecidos, telefones de teste e números que um atendente chamou à mão**.
+- **Chatwoot** (`crm.automato.pro`, caixa **2** = número novo; `eb.config.chatwoot_inbox`) só para **compradoras, números desconhecidos, telefones de teste e números que um atendente chamou à mão**.
   O workflow `Escola · WhatsApp entrada` repassa o webhook da Meta ao Chatwoot, com os mesmos bytes e a mesma assinatura, quando `eb.wa_entrada`/`eb.wa_status` devolvem `repassar`.
   O que a régua envia a uma compradora é espelhado lá (`source_id` = id da Meta: o Chatwoot **não** reenvia). **Lead que não comprou não entra na inbox.**
   Mensagem enviada à mão pelo Chatwoot chega normalmente (o Chatwoot usa a própria credencial); o status volta ao Chatwoot pelo repasse e a resposta da pessoa também, por 7 dias (`eb.wa_humano`).
@@ -167,7 +167,7 @@ O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e
 4. Preencher `eb.config.wa_app_secret` (App Secret do app da Meta). Vazio = o workflow de entrada ignora o webhook e alerta.
 5. Rotacionar o token do WhatsApp e apagar as execuções vazadas do n8n (291968, 292011, 292012).
 6. `wa_modo = 'teste'`: enviar só para o 31 99481-1420 e rodar a matriz de testes (matriz de testes: `docs/teste-recuperacao.md`).
-7. Apontar o webhook do número para `https://n8n.automato.pro/webhook/eb-whatsapp` (token em `eb.config.wa_verify_token`) e confirmar que mensagem enviada à mão pelo Chatwoot ainda chega e que o status volta.
+7. Apontar o webhook do número (override no próprio número, `POST /{phone_id}`) para `https://n8n.automato.pro/webhook/eb-whatsapp` (token em `eb.config.wa_verify_token`) e confirmar que mensagem enviada à mão pelo Chatwoot ainda chega e que o status volta.
 8. Só então `wa_modo = 'producao'`. Monitorar a nota do número todo dia (`/dash`); se cair para amarelo, pausar primeiro a régua `lead` (`eb.wa_passos.ativo = false`), depois `abandono`.
 """)
 print('\n'.join(o))

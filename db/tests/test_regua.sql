@@ -599,7 +599,7 @@ select pg_temp.ok(not exists (select 1 from t24v where j->>'html' like '%{{%' or
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
                               where b.email_titulo is null or b.email_titulo = a.email_titulo or b.email_corpo is not null), '24a) versão B: título próprio e corpo herdado do A');
 -- ajuda = link wa.me com "Me ajuda" já digitado; só nos templates que têm esse link
-select pg_temp.ok((select j->>'html' like '%href="https://wa.me/5531953484636?text=Me%20ajuda"%' from t24v where chave = 'eb_clique'), '24a) link de ajuda: wa.me do número da Bia com "Me ajuda" digitado');
+select pg_temp.ok((select j->>'html' like '%href="https://wa.me/5531936210426?text=Me%20ajuda"%' from t24v where chave = 'eb_clique'), '24a) link de ajuda: wa.me do número da Bia com "Me ajuda" digitado');
 select pg_temp.ok((select j->>'html' not like '%wa.me%' from t24v where chave = 'eb_metade'), '24a) e-mail sem link de ajuda não tem wa.me');
 -- Pix em caixa própria; vídeo = quadro com link; foto no topo
 select pg_temp.ok((select j->'paragrafos' @> '[{"pix": "Valor"}]'::jsonb and j->>'html' like '%word-break:break-all%' from t24v where chave = 'eb_pix_pendente'), '24a) código do Pix em caixa de copiar e colar');
@@ -632,7 +632,7 @@ create temp table t24u as select eb.regua_tick(pg_temp.at('27 min')) r;
 select eb.regua_tick(pg_temp.at('28 min'));   -- 1 mensagem por pessoa por rodada: o passo do clique (se valesse) sairia na rodada seguinte
 select pg_temp.ok((pg_temp.env('eva@exemplo.com', 'c1_clique')).id is null, '24b) clique no e-mail não dispara a régua "clique" do WhatsApp');
 -- Pix lembrete (ligado): e-mail com o link de ajuda do WhatsApp
-select pg_temp.ok((select e->'email'->>'html' like '%wa.me/5531953484636%' and e->'email'->>'html' like '%000201PIXEVA%'
+select pg_temp.ok((select e->'email'->>'html' like '%wa.me/5531936210426%' and e->'email'->>'html' like '%000201PIXEVA%'
                    from (select jsonb_array_elements(r->'envios') e from t24u) z where e->>'passo' = 'p1b_lembrete' and e->>'telefone' = '5511987650030'), '24b) lembrete do Pix: código + link de ajuda no WhatsApp');
 -- a venda recuperada pelo e-mail é atribuída ao canal e-mail (src=em_…)
 select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-eva2', 'customer', jsonb_build_object('name', 'Ze', 'email', 'eva@exemplo.com', 'phone', '5511987650030'),
@@ -648,6 +648,18 @@ select pg_temp.ok(not (select email from eb.wa_passos where regua = 'compra' and
                   and not exists (select 1 from eb.wa_envios where passo = 'b1_acesso' and email_link_id is not null)
                   and (select count(*) from eb.wa_envios where passo = 'b1_acesso') > 0
                   and not exists (select 1 from eb.wa_envios where passo = 'b1_acesso' and email_status is not null), '24d) b1_acesso: sem e-mail espelho');
+
+-- ---------- 25) número novo (+55 31 93621-0426, BM Automato) ----------
+select pg_temp.ok(eb.cfg('wa_phone_id') = '1437669646105585' and eb.cfg('wa_waba_id') = '1814913213566340'
+                  and eb.cfg('wa_numero_ajuda') = '5531936210426', '25) config aponta para o número novo');
+select pg_temp.ok(eb.cfg('chatwoot_inbox') = '2' and eb.cfg('chatwoot_webhook') = 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426',
+                  '25) repasse e espelho vão para a caixa 2 do Chatwoot (número novo)');
+-- eb_pix_pendente na conta nova: "Já paguei" (índice 0) antes do link (índice 1)
+with t as (select eb.wa_template_json(x, array['Ana','P1','Efeito Biquíni','000201PIX'], 'abc123', 99) as j from eb.wa_textos x where x.chave = 'eb_pix_pendente')
+select pg_temp.ok((select count(*) from t, jsonb_array_elements(j->'template'->'components') c
+                    where (c->>'sub_type' = 'quick_reply' and c->>'index' = '0' and c->'parameters'->0->>'payload' = 'pago:99')
+                       or (c->>'sub_type' = 'url' and c->>'index' = '1' and c->'parameters'->0->>'text' = 'abc123')) = 2,
+                  '25) eb_pix_pendente: botões na ordem do template novo (resposta rápida 0, link 1)');
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

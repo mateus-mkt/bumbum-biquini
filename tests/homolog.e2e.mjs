@@ -50,7 +50,7 @@ async function regua(minuto) {
   const saida = [];
   for (const e of r.envios || []) {
     if (!e.enviar) { saida.push({ ...e, resultado: 'nao_enviar' }); continue; }
-    const resp = await fetch(`${STUB}/graph/v27.0/1539985175859820/messages`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    const resp = await fetch(`${STUB}/graph/v27.0/1437669646105585/messages`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp', recipient_type: 'individual', to: e.telefone }, (e.mensagens || [])[0] || {})) });
     const j = await resp.json().catch(() => ({}));
     const good = resp.status < 300 && j.messages && j.messages[0];
@@ -68,9 +68,9 @@ const meta = (payload, { segredo = SEGREDO_META } = {}) => {
   const sig = 'sha256=' + createHmac('sha256', segredo).update(corpo).digest('hex');
   return post('/webhook/eb-whatsapp', corpo, { 'x-hub-signature-256': sig });
 };
-const msgEntrada = (from, m) => ({ object: 'whatsapp_business_account', entry: [{ id: '1145561491513075', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp',
+const msgEntrada = (from, m) => ({ object: 'whatsapp_business_account', entry: [{ id: '4682700888643993', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp',
   contacts: [{ wa_id: from, profile: { name: 'Teste' } }], messages: [Object.assign({ from, id: 'wamid.IN' + Math.random().toString(36).slice(2) + Date.now() }, m)] } }] }] });
-const msgStatus = (wamid, status, rec, erros) => ({ object: 'whatsapp_business_account', entry: [{ id: '1145561491513075', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp',
+const msgStatus = (wamid, status, rec, erros) => ({ object: 'whatsapp_business_account', entry: [{ id: '4682700888643993', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp',
   statuses: [Object.assign({ id: wamid, status, timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: rec }, erros ? { errors: erros } : {})] } }] }] });
 
 /* ---------- navegador com rede mapeada para o stub ---------- */
