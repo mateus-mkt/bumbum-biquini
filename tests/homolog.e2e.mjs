@@ -175,6 +175,22 @@ console.log('\n— 2) captura A/B no navegador: braço COMPRA');
   await fechar(b);
 }
 
+{
+  // quem passou pelo quiz já deu o nome: a janela da compra NÃO pergunta de novo (só WhatsApp e e-mail)
+  const m = await pagina(mob, { captura: 'compra' });
+  await m.context().addInitScript(() => { try { localStorage.setItem('eb_contato', JSON.stringify({ nome: 'Maria' })); } catch (e) { /* ok */ } });
+  await m.goto(`${SITE}/oferta/?reveal=1&ck=cakto&idle=600000`);
+  await m.waitForSelector('.price .cta'); await m.evaluate(() => document.querySelector('.price').scrollIntoView()); await m.waitForTimeout(400);
+  await m.click('.price .cta'); await m.waitForSelector('.cap-modal', { timeout: 5000 }).catch(() => {});
+  ok(!!(await m.$('.cap-modal')) && !(await m.$('#cap-nome')), 'nome já dado no quiz: a janela da compra não pede o nome');
+  await shot(m, '2-captura-compra-sem-nome-390');
+  await m.fill('#cap-tel', '(31) 98877-6655'); await m.fill('#cap-email', 'maria@exemplo.com');
+  await Promise.all([m.waitForRequest(/pay\.cakto\.com\.br/, { timeout: 8000 }).catch(() => null), m.click('#cap-ok')]);
+  await aguardar(() => Number(sql(`select count(*) from eb.contacts where telefone = '5531988776655' and nome = 'Maria'`)) === 1);
+  ok(Number(sql(`select count(*) from eb.contacts where telefone = '5531988776655' and nome = 'Maria' and email = 'maria@exemplo.com'`)) === 1, 'contato gravado com o nome do quiz + WhatsApp + e-mail');
+  await fechar(m);
+}
+
 console.log('\n— 3) n8n fora do ar: o site não quebra e guarda os eventos');
 {
   const f = await pagina(mob, { captura: 'quiz', n8nFora: true });

@@ -1,6 +1,6 @@
 /* Captura de contato p/ a recuperação por WhatsApp — teste A/B sticky (CONFIG.captura):
    - braço 'quiz':   nome + WhatsApp obrigatórios no fim do quiz, antes do resultado (tela `whatsapp` de quiz-data.js)
-   - braço 'compra': nome + WhatsApp + e-mail numa janela ao clicar em comprar (antes de abrir a Cakto)
+   - braço 'compra': WhatsApp + e-mail (e o nome, só se o quiz ainda não deu) numa janela ao clicar em comprar (antes de abrir a Cakto)
    Nos dois braços a Cakto abre pré-preenchida (checkout.js) e ninguém preenche duas vezes: o contato fica no aparelho.
    Validação do celular: DDD brasileiro existente + 11 dígitos com 9 na frente (ou 10 dígitos), 55/0 na frente aceitos; repetição "11111111" barrada. O resto é no servidor. */
 import { CONFIG } from './config.js';
@@ -75,13 +75,14 @@ export function abrirCaptura({ source = '' } = {}) {
     const c = contato();
     let nomeQuiz = '';
     try { nomeQuiz = (JSON.parse(localStorage.getItem('eb_quiz') || 'null') || {}).nome || ''; } catch (e) { /* ok */ }
+    const nomeConhecido = String(c.nome || nomeQuiz || '').trim();   // quem passou pelo quiz já deu o nome: não pede de novo
     const m = document.createElement('div');
     m.className = 'modal cap-modal';
     m.innerHTML = `<div class="card cap-card" role="dialog" aria-modal="true" aria-labelledby="cap-h">
       <button class="cap-x" type="button" aria-label="Fechar">×</button>
       <h2 id="cap-h">Falta só isso pra liberar o seu acesso</h2>
       <p class="cap-sub">Seus dados já vão preenchidos no pagamento. Se precisar, te aviso pelo WhatsApp.</p>
-      <label class="cap-l">Seu nome<input id="cap-nome" class="inp" autocomplete="name" maxlength="60" value="${esc(c.nome || nomeQuiz)}"></label>
+      ${nomeConhecido ? '' : '<label class="cap-l">Seu nome<input id="cap-nome" class="inp" autocomplete="name" maxlength="60"></label>'}
       <label class="cap-l">Seu WhatsApp com DDD<input id="cap-tel" class="inp" inputmode="tel" autocomplete="tel-national" placeholder="(11) 91234-5678" maxlength="22" value="${esc(c.phone ? digitos(c.phone) : '')}"></label>
       <label class="cap-l">Seu melhor e-mail (o acesso chega nele)<input id="cap-email" class="inp" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(c.email || '')}"></label>
       <p class="cap-err" id="cap-err" aria-live="polite"></p>
@@ -97,16 +98,16 @@ export function abrirCaptura({ source = '' } = {}) {
     const fechar = motivo => { m.remove(); track('capture_close', { where: 'compra', source, motivo }); reject(new Error('fechou')); };
     $('.cap-x').onclick = () => fechar('x');
     m.addEventListener('click', e => { if (e.target === m) fechar('fora'); });
-    setTimeout(() => ($('#cap-nome').value ? tel : $('#cap-nome')).focus(), 50);
+    setTimeout(() => ($('#cap-nome') || tel).focus(), 50);
     $('#cap-ok').onclick = () => {
-      const nome = $('#cap-nome').value.trim(), email = $('#cap-email').value.trim();
+      const nome = $('#cap-nome') ? $('#cap-nome').value.trim() : nomeConhecido, email = $('#cap-email').value.trim();
       const erros = [];
       if (!nome) erros.push('nome');
       if (!foneOk(tel.value)) erros.push('whatsapp');
       if (!emailOk(email)) erros.push('email');
       if (erros.length) {
         err.textContent = erros.includes('whatsapp') ? 'Confere o número: DDD + número, só os dígitos.' : erros.includes('email') ? 'Confere o e-mail.' : 'Coloca o seu nome.';
-        [['nome', '#cap-nome'], ['whatsapp', '#cap-tel'], ['email', '#cap-email']].forEach(([k, s]) => $(s).classList.toggle('bad', erros.includes(k)));
+        [['nome', '#cap-nome'], ['whatsapp', '#cap-tel'], ['email', '#cap-email']].forEach(([k, s]) => { const el = $(s); if (el) el.classList.toggle('bad', erros.includes(k)); });
         track('capture_invalid', { where: 'compra', campos: erros, digitos: digitos(tel.value).length });
         return;
       }
