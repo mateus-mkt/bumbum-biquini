@@ -10,7 +10,7 @@ def q(sql):
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo from eb.wa_passos order by regua, ordem")
-textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de from eb.wa_textos order by chave")}
+textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta from eb.wa_textos order by chave")}
 respostas = q("select gatilho, audio_cfg, texto, oferta, lista, objecao, espera from eb.wa_respostas order by gatilho")
 dores = q("select dor, cena, consequencia, desejo from eb.dor_textos order by dor")
 # roteiros dos áudios no ar (voz da Bia, clipes do gerador de vídeo IA; sem preço em reais, sem prazo, sem promessa de resultado)
@@ -38,7 +38,7 @@ def cell(v): return str(v).replace('|', '\\|')
 
 o = []
 w = o.append
-w("""# Recuperação por WhatsApp (e e-mail espelho)
+w("""# Recuperação por WhatsApp e e-mail
 
 Régua **automática**, sem atendimento humano para quem não comprou.
 **Este arquivo é gerado** (`scripts/gerar-doc-recuperacao.py`) a partir das sementes de `db/migrations/003_recuperacao.sql`
@@ -121,7 +121,14 @@ for t in A:
     for b in [x for x in textos.values() if x['variante_de'] == t['chave']]:
         w(f"\n**Versão B** (`{b['chave']}`)\n\n```\n" + b['corpo'] + "\n```")
     bt = ' '.join(f"[{b['texto']}]" + (f" (resposta: `{b['payload']}`)" if b.get('payload') else ' (link)') for b in t['botoes'])
-    w(f"\n**Botões:** {bt}\n\n**Assunto do e-mail espelho:** {t['email_assunto']}")
+    w(f"\n**Botões:** {bt}")
+    if t['email_corpo']:
+        w(f"\n**E-mail** (assunto: {t['email_assunto']}) · botão **{t['email_cta']}**" + (f" · link de ajuda: \"{t['email_ajuda']}\"" if t['email_ajuda'] else '') + (f" · sem link no WhatsApp, o e-mail leva a oferta `{t['email_oferta']}`" if t['email_oferta'] else ''))
+        for x in [t] + [b for b in textos.values() if b['variante_de'] == t['chave']]:
+            w(f"\n- {'Versão B' if x['variante_de'] else ('Versão A' if any(b['variante_de'] == t['chave'] for b in textos.values()) else 'Título')}: **{x['email_titulo']}**")
+        w("\n```\n" + t['email_corpo'] + "\n```")
+    else:
+        w("\n**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).")
 w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta | Objeção rastreada | Pausa |\n|---|---|---|---|---|---|")
 for r in respostas:
     w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} | {r['objecao'] or '—'} | {'30 s' if r['espera'] else '—'} |")
@@ -132,14 +139,22 @@ w("\n## Roteiros de áudio\n\nFrases curtas, fala natural. A Bia **nunca** diz q
 for i, (k, (dur, txt)) in enumerate(audios.items(), 1):
     w(f"{i}. **`wa_audio_{k}`** ({dur}): \"{txt}\"")
 w("""
-## E-mail espelho
+## E-mail
 
-Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), com o mesmo texto do template, o botão em forma de link e:
+Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), mas **com copy própria**: o e-mail não é o texto do WhatsApp. Sem "toca em", sem "Me ajuda" como botão, sem "Está aí?".
+- **Formato:** HTML (`eb.email_html`): título, parágrafos, botão colorido (o link da oferta), código do Pix em caixa de copiar e colar, foto/quadro do vídeo quando o template tem mídia, assinatura e rodapé de saída. Tudo com escape.
+- **Ajuda:** onde há, é um link `wa.me/<número da Bia>?text=Me ajuda` (abre o WhatsApp com a frase pronta; o robô responde conforme a régua do último envio).
+- **Link próprio:** o botão do e-mail tem link `/r/<id>` de canal `email` (`src=em_<régua>_<passo>[.A|.B]`, `utm_source=email` quando não há UTM de anúncio). Clique e venda do e-mail aparecem separados do WhatsApp no `/dash` (`wa_envios.email_clicou_em`); clique no e-mail **não** dispara a régua `clique` por WhatsApp.
+- **"Quebra" (abre conversa no WhatsApp, sem link):** o e-mail leva o botão da oferta (`email_oferta`).
+- **Versão B:** mesmo corpo do A, título próprio (gancho do teste A/B).
+- **Acesso liberado** (`compra/b1_acesso`): sem e-mail espelho (`wa_passos.email = false`); a pessoa já recebe o e-mail de acesso da compra.
+- **Rodapé:**
 
 ```
-Não quer mais receber e-mails? https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
+Não quer mais receber e-mails? Sair da lista → https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
 ```
 O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e-mail não descadastra ninguém). Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
+- **Prévia:** `docs/emails-recuperacao.png` (galeria de todos os e-mails, versões A e B).
 
 ## Operação
 

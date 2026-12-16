@@ -581,5 +581,73 @@ select pg_temp.ok((select u like '%utm_source=FB%' and u not like '%utm_medium=r
 select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb')) = 4
   and not exists (select 1 from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb') and jsonb_array_length(botoes) > 3), '21g) templates novos existem (≤ 3 botões)');
 
+-- 24) E-MAIL: copy própria (não é o texto do WhatsApp), botão HTML, link próprio (canal email), sem "Me ajuda"/botão de chat
+-- 24a) todo template (menos o de acesso, que não sai por e-mail) vira e-mail sem nenhuma referência a botão/chat do WhatsApp e com CTA
+create temp table t24v as
+select t.chave, t.variante_de, j
+from eb.wa_textos t, lateral eb.wa_email_json(t, array_fill('Valor'::text, array[greatest(coalesce(array_length(t.vars, 1), 0), 1)]), 'https://escoladobumbum.com.br/r/abc123', 1) j
+where t.chave <> 'eb_acesso';
+select pg_temp.ok((select count(*) from t24v) >= 30, '24a) todos os templates geram e-mail (' || (select count(*) from t24v) || ')');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select a.email_corpo from eb.wa_textos a where a.chave = t.variante_de)) is null),
+  '24a) todo template tem copy de e-mail própria (B herda do A)');
+select pg_temp.ok(not exists (select 1 from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'),
+  '24a) nenhum e-mail fala em botão/chat do WhatsApp: ' || coalesce((select string_agg(chave, ',') from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'), ''));
+select pg_temp.ok(not exists (select 1 from t24v where j->'cta'->>'url' is distinct from 'https://escoladobumbum.com.br/r/abc123' or coalesce(j->'cta'->>'texto', '') = '' or coalesce(j->>'titulo', '') = ''
+                              or jsonb_array_length(j->'paragrafos') < 1 or j->>'html' not like '%/r/sair-1-%'), '24a) todo e-mail tem título, parágrafo, botão com o link e link de saída');
+select pg_temp.ok(not exists (select 1 from t24v where j->>'html' like '%{{%' or j->>'html' like '%}}%'), '24a) nenhuma variável {{n}} sobra no e-mail');
+-- B: mesmo corpo/botão (herdados), título próprio (é o gancho do teste A/B)
+select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
+                              where b.email_titulo is null or b.email_titulo = a.email_titulo or b.email_corpo is not null), '24a) versão B: título próprio e corpo herdado do A');
+-- ajuda = link wa.me com "Me ajuda" já digitado; só nos templates que têm esse link
+select pg_temp.ok((select j->>'html' like '%href="https://wa.me/5531953484636?text=Me%20ajuda"%' from t24v where chave = 'eb_clique'), '24a) link de ajuda: wa.me do número da Bia com "Me ajuda" digitado');
+select pg_temp.ok((select j->>'html' not like '%wa.me%' from t24v where chave = 'eb_metade'), '24a) e-mail sem link de ajuda não tem wa.me');
+-- Pix em caixa própria; vídeo = quadro com link; foto no topo
+select pg_temp.ok((select j->'paragrafos' @> '[{"pix": "Valor"}]'::jsonb and j->>'html' like '%word-break:break-all%' from t24v where chave = 'eb_pix_pendente'), '24a) código do Pix em caixa de copiar e colar');
+select pg_temp.ok((select j->>'html' like '%prova-video.jpg%' and j->>'html' like '%href="https://escoladobumbum.com.br/assets/video/wa/prova.mp4"%' from t24v where chave = 'eb_prova'), '24a) eb_prova: quadro do vídeo com link');
+select pg_temp.ok((select j->>'html' like '%assets/img/wa/prova.jpg%' from t24v where chave = 'eb_link_novo_foto'), '24a) eb_link_novo_foto: foto da aluna no topo');
+
+-- 24b) pessoa nova (nome com HTML): Pix gerado → e-mail do p1_pix com link PRÓPRIO do e-mail
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-eva', 'customer', jsonb_build_object('name', 'Ze<script>alert(1)</script>', 'email', 'eva@exemplo.com', 'phone', '5511987650030'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('0 min'), 'pix', jsonb_build_object('qrCode', '000201PIXEVA')));
+update eb.orders set pix_expira = now() + interval '1 day' where order_id = 'rt-eva';
+create temp table t24t as select eb.regua_tick(pg_temp.at('5 min')) r;
+create temp table t24e as select e->'email' em, e->>'passo' passo from t24t, jsonb_array_elements(r->'envios') e where e->>'telefone' = '5511987650030';
+select pg_temp.ok((select em->>'para' = 'eva@exemplo.com' and em->>'html' like '%000201PIXEVA%' and em->>'html' like '%Pagar agora%' and em->>'html' not like '%<script%'
+                   and em->>'link_id' is not null from t24e where passo = 'p1_pix'), '24b) e-mail do Pix: código, botão, nome sem HTML (o cadastro já limpa o nome)');
+select pg_temp.ok(eb.email_html(jsonb_build_object('titulo', '<script>alert(1)</script>', 'paragrafos', jsonb_build_array('a <b>x</b> & "y"', jsonb_build_object('pix', '<i>1</i>')),
+                    'cta', jsonb_build_object('texto', '<u>ir</u>', 'url', 'https://x.com/?a=1&b="2"')))
+                  !~ '<script|<b>|<i>|<u>' and eb.email_html(jsonb_build_object('titulo', '<script>')) like '%&lt;script&gt;%', '24b) email_html escapa título, texto, Pix, botão e URL');
+select pg_temp.ok((select e.email_link_id = (select em->>'link_id' from t24e where passo = 'p1_pix') and e.link_id is distinct from e.email_link_id and l.canal = 'email' and w.canal = 'whatsapp'
+                   and l.destino like '%src=em\_pix\_p1_pix%' and l.destino like '%utm_source=email%' and w.destino like '%src=wa\_pix\_p1_pix%' and w.destino like '%utm_source=whatsapp%'
+                   from eb.wa_envios e join eb.wa_links l on l.id = e.email_link_id join eb.wa_links w on w.id = e.link_id where e.id = (pg_temp.env('eva@exemplo.com', 'p1_pix')).id),
+  '24b) link do e-mail é próprio (canal email, src=em_…, utm_source=email); o do WhatsApp segue o dele');
+-- clique no e-mail: grava email_clicou_em, não clicou_em, e NÃO dispara a régua "clique" por WhatsApp
+select eb.wa_clique((select em->>'link_id' from t24e where passo = 'p1_pix'), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+select pg_temp.ok((select email_clicou_em is not null and clicou_em is null from eb.wa_envios where id = (pg_temp.env('eva@exemplo.com', 'p1_pix')).id), '24b) clique no e-mail: email_clicou_em, não clicou_em');
+select pg_temp.ok((select props->>'via' = 'email' from eb.events where name = 'wa_link_click' and props->>'link' = (select em->>'link_id' from t24e where passo = 'p1_pix') limit 1), '24b) evento wa_link_click leva via=email');
+update eb.wa_links set primeiro_clique = pg_temp.at('6 min') where id = (select em->>'link_id' from t24e where passo = 'p1_pix');
+update eb.wa_passos set ativo = true where regua = 'clique' and passo = 'c1_clique';
+create temp table t24u as select eb.regua_tick(pg_temp.at('27 min')) r;
+select eb.regua_tick(pg_temp.at('28 min'));   -- 1 mensagem por pessoa por rodada: o passo do clique (se valesse) sairia na rodada seguinte
+select pg_temp.ok((pg_temp.env('eva@exemplo.com', 'c1_clique')).id is null, '24b) clique no e-mail não dispara a régua "clique" do WhatsApp');
+-- Pix lembrete (ligado): e-mail com o link de ajuda do WhatsApp
+select pg_temp.ok((select e->'email'->>'html' like '%wa.me/5531953484636%' and e->'email'->>'html' like '%000201PIXEVA%'
+                   from (select jsonb_array_elements(r->'envios') e from t24u) z where e->>'passo' = 'p1b_lembrete' and e->>'telefone' = '5511987650030'), '24b) lembrete do Pix: código + link de ajuda no WhatsApp');
+-- a venda recuperada pelo e-mail é atribuída ao canal e-mail (src=em_…)
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-eva2', 'customer', jsonb_build_object('name', 'Ze', 'email', 'eva@exemplo.com', 'phone', '5511987650030'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('2 hours'), 'paidAt', pg_temp.iso('2 hours'),
+  'sck', 'vis-eva-24', 'utm_source', null, 'src', 'em_pix_p1_pix.A'));
+select pg_temp.ok((select canal = 'email' and regua = 'pix' and passo = 'p1_pix' and variante = 'A' from eb.v_wa_vendas where order_id = 'rt-eva2'), '24b) venda com src=em_… é do canal e-mail (régua/passo/variante lidos do src)');
+
+-- 24c) "quebra" só abre conversa no WhatsApp (sem link), mas o e-mail leva o botão (oferta email_oferta)
+select pg_temp.ok(exists (select 1 from eb.wa_envios w where w.passo = 'p1_quebra' and w.email is not null and w.link_id is null and w.email_link_id is not null), '24c) quebra: WhatsApp sem link, e-mail com botão');
+-- 24d) acesso liberado não espelha e-mail (o e-mail de acesso da compra já existe)
+select pg_temp.ok(not (select email from eb.wa_passos where regua = 'compra' and passo = 'b1_acesso')
+                  and not exists (select 1 from eb.wa_envios where passo = 'b1_acesso' and email_link_id is not null)
+                  and (select count(*) from eb.wa_envios where passo = 'b1_acesso') > 0
+                  and not exists (select 1 from eb.wa_envios where passo = 'b1_acesso' and email_status is not null), '24d) b1_acesso: sem e-mail espelho');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

@@ -1,4 +1,4 @@
-# Recuperação por WhatsApp (e e-mail espelho)
+# Recuperação por WhatsApp e e-mail
 
 Régua **automática**, sem atendimento humano para quem não comprou.
 **Este arquivo é gerado** (`scripts/gerar-doc-recuperacao.py`) a partir das sementes de `db/migrations/003_recuperacao.sql`
@@ -139,7 +139,13 @@ Toque no botão pra abrir o app. Salve este número: é por aqui que você fala 
 
 **Botões:** [Abrir o app] (link)
 
-**Assunto do e-mail espelho:** Seu acesso ao Efeito Biquíni está liberado
+**E-mail** (assunto: Seu acesso ao Efeito Biquíni está liberado) · botão **Abrir o app**
+
+- Título: **Seu acesso está liberado, {{1}}.**
+
+```
+Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).
+```
 
 ### `eb_barriga` · marketing
 
@@ -167,7 +173,17 @@ Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
 
 **Botões:** [Quero a barriga] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Agora o olho vai pra barriga
+**E-mail** (assunto: Agora o olho vai pra barriga) · botão **Quero a barriga**
+
+- Versão A: **O bumbum acordou. Agora é a barriga, {{1}}.**
+
+- Versão B: **O próximo passo é a barriga, {{1}}.**
+
+```
+O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.
+
+Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
+```
 
 ### `eb_cartao_recusado` · utility
 
@@ -183,7 +199,17 @@ Dá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão pre
 
 **Botões:** [Pagar no Pix] (link)
 
-**Assunto do e-mail espelho:** O banco recusou o seu pagamento
+**E-mail** (assunto: O banco recusou o seu pagamento) · botão **Pagar no Pix**
+
+- Título: **O banco recusou o pagamento, {{1}}.**
+
+```
+Pedido #{{2}} ({{3}}).
+
+Isso acontece muito em compra online e não tem nada a ver com você. O pagamento é feito pela Cakto.
+
+Dá pra concluir pelo Pix em 1 minuto. Seus dados já vão preenchidos.
+```
 
 ### `eb_cartao_recusado2` · utility
 
@@ -199,7 +225,17 @@ Dá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão pre
 
 **Botões:** [Pagar no Pix] (link) [Me ajuda] (resposta: `cartao`)
 
-**Assunto do e-mail espelho:** O banco recusou o seu pagamento
+**E-mail** (assunto: O banco recusou o seu pagamento) · botão **Pagar no Pix** · link de ajuda: "Travou em alguma coisa? Fale com a Bia no WhatsApp"
+
+- Título: **O banco recusou o pagamento, {{1}}.**
+
+```
+Pedido #{{2}} ({{3}}).
+
+Isso acontece muito em compra online e não tem nada a ver com você. O pagamento é feito pela Cakto.
+
+Dá pra concluir pelo Pix em 1 minuto. Seus dados já vão preenchidos.
+```
 
 ### `eb_clique` · marketing
 
@@ -231,7 +267,17 @@ Toca em Me ajuda que eu te falo direto.
 
 **Botões:** [Voltar ao pagamento] (link) [Me ajuda] (resposta: `clique`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Você parou no pagamento
+**E-mail** (assunto: Você parou no pagamento) · botão **Voltar ao pagamento** · link de ajuda: "Quer conversar antes? Fale com a Bia no WhatsApp"
+
+- Versão A: **Você chegou até o pagamento e parou, {{1}}.**
+
+- Versão B: **Faltou só um passo, {{1}}.**
+
+```
+Aqui é a Bia, do Efeito Biquíni. Normalmente é um de três: o valor, a dúvida se funciona ou o tempo.
+
+São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Seu link já vai preenchido.
+```
 
 ### `eb_d21` · utility
 
@@ -245,7 +291,15 @@ Tira a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compara no a
 
 **Botões:** [Abrir o app] (link)
 
-**Assunto do e-mail espelho:** Dia 21: hora da foto de comparação
+**E-mail** (assunto: Dia 21: hora da foto de comparação) · botão **Abrir o app** · link de ajuda: "Quer me contar como ficou? Fale com a Bia no WhatsApp"
+
+- Título: **Dia 21: hora da foto de comparação, {{1}}.**
+
+```
+Hoje é o dia 21 do seu ritual.
+
+Tire a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compare no app. Depois me conta como ficou.
+```
 
 ### `eb_d4` · marketing
 
@@ -273,7 +327,17 @@ O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos 
 
 **Botões:** [Quero o Sob Medida] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Hoje é o dia em que a maioria larga
+**E-mail** (assunto: Hoje é o dia em que a maioria larga) · botão **Quero o Sob Medida**
+
+- Versão A: **Dia 4: é aqui que muita gente larga, {{1}}.**
+
+- Versão B: **Não desiste no dia 4, {{1}}.**
+
+```
+Não é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
+
+O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.
+```
 
 ### `eb_downsell` · marketing
 
@@ -297,7 +361,15 @@ Sobre o Bumbum Sob Medida que você viu hoje no chat. Você disse não pros R$ 3
 
 **Botões:** [Quero por R$ 33,50] (link) [Me explica] (resposta: `explica_sob`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Segurei os R$ 33,50 até meia-noite
+**E-mail** (assunto: Segurei os R$ 33,50 até meia-noite) · botão **Quero por R$ 33,50** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp"
+
+- Versão A: **R$ 33,50 só até meia-noite, {{1}}.**
+
+- Versão B: **Você disse não. Eu segurei o preço, {{1}}.**
+
+```
+Sobre o Bumbum Sob Medida que você viu hoje no chat do site. Você disse não pros R$ 33,50 e eu entendo. Mas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ 67.
+```
 
 ### `eb_falta_plano` · marketing
 
@@ -321,7 +393,15 @@ Seu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva
 
 **Botões:** [Montar meu plano] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Falta montar o seu plano
+**E-mail** (assunto: Falta montar o seu plano) · botão **Montar meu plano**
+
+- Versão A: **Falta uma escolha antes do dia 1, {{1}}.**
+
+- Versão B: **O seu ritual ainda não tem o seu plano, {{1}}.**
+
+```
+Seu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva 1 minuto.
+```
 
 ### `eb_kit` · marketing
 
@@ -345,7 +425,15 @@ Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Sepa
 
 **Botões:** [Quero o kit] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Dia 10: o kit completo
+**E-mail** (assunto: Dia 10: o kit completo) · botão **Quero o kit**
+
+- Versão A: **Dia 10: R$ 31,90 de economia no kit, {{1}}.**
+
+- Versão B: **O resto do corpo entra junto, {{1}}.**
+
+```
+Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.
+```
 
 ### `eb_link_novo` · marketing
 
@@ -369,7 +457,15 @@ O seu Pix venceu, mas o ritual continua separado. Gerei um link novo. Seus dados
 
 **Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Seu Pix venceu: aqui está um link novo
+**E-mail** (assunto: Seu Pix venceu: aqui está um link novo) · botão **Abrir meu link** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp"
+
+- Versão A: **O seu Pix venceu, {{1}}. O ritual não.**
+
+- Versão B: **Não joga fora o que você já começou, {{1}}.**
+
+```
+Seu Pix venceu, mas o seu ritual continua separado. Gerei um link novo: seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
+```
 
 ### `eb_link_novo_foto` · marketing
 
@@ -397,7 +493,17 @@ Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cart
 
 **Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Seu Pix venceu: aqui está um link novo
+**E-mail** (assunto: Seu Pix venceu: aqui está um link novo) · botão **Abrir meu link** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp"
+
+- Versão A: **O seu Pix venceu, {{1}}. O ritual não.**
+
+- Versão B: **Não deixa um Pix vencido te parar, {{1}}.**
+
+```
+Essa é uma aluna do ritual, na foto acima. Cada corpo responde no seu tempo.
+
+Gerei um link novo. Seus dados já vão preenchidos: é só escolher Pix ou cartão. Leva 1 minuto.
+```
 
 ### `eb_metade` · marketing
 
@@ -425,7 +531,17 @@ Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o
 
 **Botões:** [Quero pela metade] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Última mensagem: pela metade até amanhã
+**E-mail** (assunto: Última mensagem: pela metade até amanhã) · botão **Quero pela metade**
+
+- Versão A: **Última mensagem: metade do preço, {{1}}.**
+
+- Versão B: **Vai deixar o espelho decidir por você de novo, {{1}}?**
+
+```
+{{2}}
+
+Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+```
 
 ### `eb_metade_shot` · marketing
 
@@ -453,7 +569,17 @@ Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de pres
 
 **Botões:** [Quero com o presente] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Última mensagem: metade do preço + presente
+**E-mail** (assunto: Última mensagem: metade do preço + presente) · botão **Quero com o presente**
+
+- Versão A: **Metade do preço + um presente, {{1}}.**
+
+- Versão B: **Seu presente está guardado, {{1}}.**
+
+```
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
+```
 
 ### `eb_pix_lembrete` · utility
 
@@ -471,7 +597,19 @@ Se travou em alguma coisa, toca em Me ajuda.
 
 **Botões:** [Pagar agora] (link) [Me ajuda] (resposta: `pix2`)
 
-**Assunto do e-mail espelho:** Seu Pix ainda está aguardando pagamento
+**E-mail** (assunto: Seu Pix ainda está aguardando pagamento) · botão **Pagar agora** · link de ajuda: "Travou em alguma coisa? Fale com a Bia no WhatsApp"
+
+- Título: **Seu Pix ainda está aguardando, {{1}}.**
+
+```
+O Pix do seu pedido #{{2}} ({{3}}) continua aguardando pagamento.
+
+O código está aqui, é só copiar e colar no app do seu banco:
+
+{{4}}
+
+Se preferir cartão, use o botão abaixo.
+```
 
 ### `eb_pix_pendente` · utility
 
@@ -489,7 +627,19 @@ Se preferir cartão, toque no botão.
 
 **Botões:** [Pagar agora] (link) [Já paguei] (resposta: `pago`)
 
-**Assunto do e-mail espelho:** Seu Pix ainda não foi pago
+**E-mail** (assunto: Seu Pix ainda não foi pago) · botão **Pagar agora**
+
+- Título: **Seu Pix está esperando, {{1}}.**
+
+```
+O Pix do seu pedido #{{2}} ({{3}}) foi gerado e ainda não foi pago.
+
+É só copiar o código abaixo e colar no app do seu banco (Pix copia e cola). O pagamento é feito pela Cakto.
+
+{{4}}
+
+Prefere pagar com cartão? Use o botão abaixo.
+```
 
 ### `eb_prova` · marketing · vídeo no topo
 
@@ -521,7 +671,21 @@ Seu acesso continua separado no botão.
 
 **Botões:** [Quero meu ritual] (link) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Gravei isso pensando em você
+**E-mail** (assunto: Gravei isso pensando em você) · botão **Quero meu ritual** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp"
+
+- Versão A: **Assiste isso antes de desistir do seu bumbum, {{1}}.**
+
+- Versão B: **Você precisa ver isso antes de desistir, {{1}}.**
+
+```
+Clique na imagem acima para assistir (são 16 segundos).
+
+Gravei esse vídeo pra quem fez o teste, como você. {{2}}
+
+Não é genética e não é falta de treino: o seu bumbum dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.
+
+O seu acesso continua separado para você.
+```
 
 ### `eb_quebra_1` · marketing
 
@@ -553,7 +717,19 @@ A vaga na turma de hoje fica guardada até meia-noite. Preciso te falar uma cois
 
 **Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Seu ritual ficou salvo
+**E-mail** (assunto: Seu ritual ficou salvo) · botão **Voltar para o meu ritual** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp" · sem link no WhatsApp, o e-mail leva a oferta `cheio`
+
+- Versão A: **O problema não é o seu bumbum, {{1}}.**
+
+- Versão B: **Isso não era pra ficar pela metade, {{1}}.**
+
+```
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+{{3}}
+
+A vaga na turma de hoje fica guardada até meia-noite. Seus dados já vão preenchidos no link: é só voltar e terminar.
+```
 
 ### `eb_quebra_2` · marketing
 
@@ -585,7 +761,19 @@ Preciso te falar uma coisa rapidinho. Está aí?
 
 **Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
 
-**Assunto do e-mail espelho:** Seu pedido ainda está separado
+**E-mail** (assunto: Seu pedido ainda está separado) · botão **Voltar para o meu pedido** · link de ajuda: "Ficou com alguma dúvida? Fale com a Bia no WhatsApp" · sem link no WhatsApp, o e-mail leva a oferta `cheio`
+
+- Versão A: **Não deixa isso pra depois, {{1}}.**
+
+- Versão B: **Seu pedido travou no caminho, {{1}}.**
+
+```
+Aqui é a Bia, do Efeito Biquíni.
+
+{{2}}
+
+Seus dados já vão preenchidos no link: é só voltar e terminar.
+```
 
 ### `eb_reembolso` · utility
 
@@ -599,7 +787,15 @@ Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está n
 
 **Botões:** [Abrir o app] (link)
 
-**Assunto do e-mail espelho:** Recebemos o seu pedido de reembolso
+**E-mail** (assunto: Recebemos o seu pedido de reembolso) · botão **Abrir o app** · link de ajuda: "Quer me contar o motivo? Fale com a Bia no WhatsApp"
+
+- Título: **Recebemos o seu pedido de reembolso, {{1}}.**
+
+```
+Recebemos o pedido de reembolso do pedido #{{2}}. Ele segue normalmente, você não precisa fazer mais nada.
+
+Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está no app. Se quiser, me conta o motivo.
+```
 
 ## Respostas automáticas (dentro da janela de 24 h)
 
@@ -650,14 +846,22 @@ Frases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/bri
 7. **`wa_audio_cartao`** (8 s): "Seu cartão não passou. Às vezes o banco barra compra online sozinho. Tenta pelo Pix: é na hora."
 8. **`wa_audio_pix2`** (8 s): "Seu Pix tá gerado, só falta colar no app do banco. Leva um minuto. O código tá na mensagem aí em cima."
 
-## E-mail espelho
+## E-mail
 
-Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), com o mesmo texto do template, o botão em forma de link e:
+Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"), mas **com copy própria**: o e-mail não é o texto do WhatsApp. Sem "toca em", sem "Me ajuda" como botão, sem "Está aí?".
+- **Formato:** HTML (`eb.email_html`): título, parágrafos, botão colorido (o link da oferta), código do Pix em caixa de copiar e colar, foto/quadro do vídeo quando o template tem mídia, assinatura e rodapé de saída. Tudo com escape.
+- **Ajuda:** onde há, é um link `wa.me/<número da Bia>?text=Me ajuda` (abre o WhatsApp com a frase pronta; o robô responde conforme a régua do último envio).
+- **Link próprio:** o botão do e-mail tem link `/r/<id>` de canal `email` (`src=em_<régua>_<passo>[.A|.B]`, `utm_source=email` quando não há UTM de anúncio). Clique e venda do e-mail aparecem separados do WhatsApp no `/dash` (`wa_envios.email_clicou_em`); clique no e-mail **não** dispara a régua `clique` por WhatsApp.
+- **"Quebra" (abre conversa no WhatsApp, sem link):** o e-mail leva o botão da oferta (`email_oferta`).
+- **Versão B:** mesmo corpo do A, título próprio (gancho do teste A/B).
+- **Acesso liberado** (`compra/b1_acesso`): sem e-mail espelho (`wa_passos.email = false`); a pessoa já recebe o e-mail de acesso da compra.
+- **Rodapé:**
 
 ```
-Não quer mais receber e-mails? https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
+Não quer mais receber e-mails? Sair da lista → https://escoladobumbum.com.br/r/sair-<envio>-<assinatura>
 ```
 O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e-mail não descadastra ninguém). Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
+- **Prévia:** `docs/emails-recuperacao.png` (galeria de todos os e-mails, versões A e B).
 
 ## Operação
 

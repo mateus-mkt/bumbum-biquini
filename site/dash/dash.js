@@ -281,6 +281,8 @@ function rRecuperacao(r) {
     { t: 'Agendadas', k: 'agendadas', n: 1, f: int }, { t: 'Enviadas', k: 'enviadas', n: 1, f: int }, { t: 'Entregues', k: 'entregues', n: 1, f: int },
     { t: 'Lidas', k: 'lidas', n: 1, f: int }, { t: 'Toques', k: 'toques', n: 1, f: int }, { t: 'Cliques', k: 'cliques', n: 1, f: int },
     { t: 'Vendas via link', k: 'vendas', n: 1, f: int }, { t: 'Receita via link', k: 'receita', n: 1, f: brl },
+    { t: 'E-mails enviados', k: 'emails', n: 1, f: int }, { t: 'Cliques no e-mail', k: 'email_cliques', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.emails))}</small>` },
+    { t: 'Vendas via e-mail', k: 'email_vendas', n: 1, f: (v, l) => `${int(v)} <small>${brl(l.email_receita)}</small>` },
     { t: 'Pagaram o pedido', k: 'pagaram_pedido', n: 1, f: (v, l) => (num(l.com_pedido) ? `${int(v)} <small>${fpct(pct(v, l.com_pedido))}</small>` : '—') },
     { t: 'Compraram em 7 d', k: 'compraram_7d', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.entregues))}</small>` },
     { t: 'Receita em 7 d', k: 'receita_7d', n: 1, f: brl }, { t: 'Custo', k: 'custo', n: 1, f: brl },
@@ -303,6 +305,13 @@ function rRecuperacao(r) {
     { t: 'Custo', k: 'custo', n: 1, f: brl },
     { t: 'O que tocaram', k: 'template', f: (v, l) => esc(botoes.filter(b => b.template === v && (b.variante || '') === (l.variante || '')).map(b => `${b.gatilho} ${int(b.toques)}`).join(' · ') || '—') }])
     + '<p class="muted small"><b>Conversão sem depender de clique:</b> "Pagou o pedido" = o Pix/cartão que disparou a mensagem foi pago depois do envio. "Comprou depois" = a pessoa pagou qualquer pedido em até 7 dias depois do envio (clicando ou não). "Último toque" soma sem duplicar: só conta a mensagem que foi a última antes da compra (as anteriores também ajudaram, mas aparecem só em "Comprou depois"). É correlação, não prova que a mensagem causou a compra (não há grupo de controle). "Vendas via link" é a medida mais estrita: só quem clicou no link da mensagem.</p><p class="muted small">Taxa de resposta = pessoas que tocaram num botão ou escreveram depois do envio ÷ mensagens entregues. Só conta o que foi como template da Meta (mensagem livre dentro da conversa aberta não entra). Texto livre aparece como "texto".</p>';
+  $('#recTemplates').innerHTML += (r.emails || []).length
+    ? '<h4>E-mail por template <span class="muted small">(link próprio do e-mail · clique e venda do e-mail não entram nas colunas do WhatsApp)</span></h4>' + tabela(r.emails, [
+      { t: 'Template', k: 'template', f: (v, l) => `${esc(v)}${l.variante ? ' <b>' + esc(l.variante) + '</b>' : ''}${aviso(num(l.enviados))}` },
+      { t: 'Enviados', k: 'enviados', n: 1, f: int },
+      { t: 'Cliques', k: 'cliques', n: 1, f: (v, l) => `${int(v)} <small>${fpct(l.taxa_clique)}</small>` },
+      { t: 'Vendas via e-mail', k: 'vendas', n: 1, f: int }, { t: 'Receita via e-mail', k: 'receita', n: 1, f: brl }])
+    : '';
   const ne = r.nao_escolheu || {};
   $('#recObjecoes').innerHTML = tabela(r.objecoes || [], [
     { t: 'Objeção', k: 'objecao', f: (v, l) => `${esc(OBJ[v] || v)}${aviso(num(l.pessoas))}` },
@@ -400,15 +409,16 @@ function demo(q) {
       dores: { praia: 280, roupa: 190, luz: 80, foto: 50, academia: 40 } },
     alertas: { alertas: [{ criado_em: new Date().toISOString(), severidade: 'critico', origem: 'conciliacao', tipo: 'pedido_recuperado', detalhe: 'pedido X (front, paid, R$ 47) não tinha chegado pelo webhook' }], capi: [{ evento: 'Purchase', origem: 'cakto', ok: 151, erro: 0 }], conciliacoes: [{ iniciado_em: new Date().toISOString(), lidos: 160, inseridos: 1, atualizados: 2 }] },
     recuperacao: { modo: 'dry_run', periodo: {},
-      regua: [{ regua: 'pix', passo: 'p1_pix', agendadas: 120, dry_run: 0, enviadas: 118, entregues: 115, lidas: 96, toques: 22, cliques: 31, puladas: 2, falhas: 2, custo: 4.1, vendas: 14, receita: 330, com_pedido: 115, pagaram_pedido: 38, compraram_7d: 44, receita_7d: 1050, compraram_ultimo_toque: 30, receita_ultimo_toque: 720 },
-        { regua: 'pix', passo: 'p2_quebra', agendadas: 80, dry_run: 0, enviadas: 78, entregues: 75, lidas: 52, toques: 18, cliques: 20, puladas: 9, falhas: 1, custo: 25, vendas: 7, receita: 165, com_pedido: 75, pagaram_pedido: 9, compraram_7d: 12, receita_7d: 310, compraram_ultimo_toque: 8, receita_ultimo_toque: 210 },
-        { regua: 'lead', passo: 'p1_quebra', agendadas: 300, dry_run: 0, enviadas: 296, entregues: 280, lidas: 190, toques: 60, cliques: 48, puladas: 11, falhas: 4, custo: 94, vendas: 9, receita: 212, com_pedido: 0, pagaram_pedido: 0, compraram_7d: 16, receita_7d: 420, compraram_ultimo_toque: 12, receita_ultimo_toque: 330 }],
+      regua: [{ regua: 'pix', passo: 'p1_pix', emails: 90, email_cliques: 12, email_vendas: 2, email_receita: 94, agendadas: 120, dry_run: 0, enviadas: 118, entregues: 115, lidas: 96, toques: 22, cliques: 31, puladas: 2, falhas: 2, custo: 4.1, vendas: 14, receita: 330, com_pedido: 115, pagaram_pedido: 38, compraram_7d: 44, receita_7d: 1050, compraram_ultimo_toque: 30, receita_ultimo_toque: 720 },
+        { regua: 'pix', passo: 'p2_quebra', emails: 90, email_cliques: 12, email_vendas: 2, email_receita: 94, agendadas: 80, dry_run: 0, enviadas: 78, entregues: 75, lidas: 52, toques: 18, cliques: 20, puladas: 9, falhas: 1, custo: 25, vendas: 7, receita: 165, com_pedido: 75, pagaram_pedido: 9, compraram_7d: 12, receita_7d: 310, compraram_ultimo_toque: 8, receita_ultimo_toque: 210 },
+        { regua: 'lead', passo: 'p1_quebra', emails: 90, email_cliques: 12, email_vendas: 2, email_receita: 94, agendadas: 300, dry_run: 0, enviadas: 296, entregues: 280, lidas: 190, toques: 60, cliques: 48, puladas: 11, falhas: 4, custo: 94, vendas: 9, receita: 212, com_pedido: 0, pagaram_pedido: 0, compraram_7d: 16, receita_7d: 420, compraram_ultimo_toque: 12, receita_ultimo_toque: 330 }],
       puladas: [{ motivo: 'teto', n: 6 }, { motivo: 'atrasado', n: 14 }],
       ganchos: [{ grupo: 'eb_quebra_1', variante: 'A', pessoas: 150, envios: 150, entregues: 142, lidos: 98, tocaram: 31, cliques: 24, vendas: 6, receita: 141, receita_por_pessoa: 0.94, amostra_pequena: false },
         { grupo: 'eb_quebra_1', variante: 'B', pessoas: 150, envios: 150, entregues: 138, lidos: 92, tocaram: 29, cliques: 25, vendas: 3, receita: 70.5, receita_por_pessoa: 0.47, amostra_pequena: false },
         { grupo: 'eb_metade', variante: 'A', pessoas: 40, envios: 40, entregues: 39, lidos: 30, tocaram: 6, cliques: 9, vendas: 2, receita: 47, receita_por_pessoa: 1.18, amostra_pequena: true }],
       templates: [{ template: 'eb_quebra_1', categoria: 'marketing', variante: 'A', enviadas: 150, entregues: 142, lidas: 98, respostas: 31, cliques: 24, taxa_leitura: 69, taxa_resposta: 21.8, taxa_clique: 16.9, vendas: 6, receita: 141, com_pedido: 0, pagaram_pedido: 0, taxa_pagou_pedido: null, compraram_7d: 11, taxa_compra_7d: 7.7, receita_7d: 517, compraram_ultimo_toque: 8, receita_ultimo_toque: 376, min_mediana_ate_compra: 640, custo: 48, amostra_pequena: false },
         { template: 'eb_pix_pendente', categoria: 'utility', variante: null, enviadas: 118, entregues: 115, lidas: 96, respostas: 22, cliques: 31, taxa_leitura: 83.5, taxa_resposta: 19.1, taxa_clique: 27, vendas: 14, receita: 330, com_pedido: 115, pagaram_pedido: 38, taxa_pagou_pedido: 33, compraram_7d: 44, taxa_compra_7d: 38.3, receita_7d: 1050, compraram_ultimo_toque: 30, receita_ultimo_toque: 720, min_mediana_ate_compra: 42, custo: 4.1, amostra_pequena: false }],
+      emails: [{ template: 'eb_quebra_1', variante: 'A', enviados: 120, cliques: 14, taxa_clique: 11.7, vendas: 2, receita: 94, amostra_pequena: false }, { template: 'eb_quebra_1', variante: 'B', enviados: 118, cliques: 17, taxa_clique: 14.4, vendas: 3, receita: 141, amostra_pequena: false }, { template: 'eb_pix_pendente', variante: null, enviados: 40, cliques: 9, taxa_clique: 22.5, vendas: 4, receita: 188, amostra_pequena: true }],
       botoes: [{ template: 'eb_quebra_1', variante: 'A', gatilho: 'falar', toques: 22, pessoas: 22 }, { template: 'eb_quebra_1', variante: 'A', gatilho: 'sair', toques: 5, pessoas: 5 }, { template: 'eb_pix_pendente', variante: null, gatilho: 'pago', toques: 14, pessoas: 14 }],
       objecoes: [{ objecao: 'preco', origem_regua: 'lead', variante: 'A', pessoas: 18, toques: 18, cliques: 9, pct_clique: 50, vendas: 3, receita: 70.5, amostra_pequena: true },
         { objecao: 'funciona', origem_regua: 'lead', variante: 'A', pessoas: 7, toques: 7, cliques: 2, pct_clique: 28.6, vendas: 0, receita: 0, amostra_pequena: true }],

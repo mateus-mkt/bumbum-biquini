@@ -339,6 +339,14 @@ console.log('\n— 8) falhas da Graph (429, número sem WhatsApp) e supressão')
 console.log('\n— 9) e-mail espelho e descadastro em 2 passos');
 {
   const envId = envPix.envio_id;
+  // o botão do e-mail tem link PRÓPRIO: passa pelo mesmo /r/, abre o checkout com src=em_… e conta como clique de e-mail (não de WhatsApp)
+  const elink = sql(`select email_link_id from eb.wa_envios where id = ${envId}`);
+  ok(elink && elink !== sql(`select link_id from eb.wa_envios where id = ${envId}`), 'e-mail do Pix tem link próprio (diferente do link do WhatsApp)');
+  const antes = sql(`select clicou_em is null from eb.wa_envios where id = ${envId}`);
+  const ce = await get(`${SITE}/r/${elink}`, { 'user-agent': 'Mozilla/5.0 (iPhone) Mobile Safari' });
+  const ceu = new URL(ce.loc || 'http://x/');
+  ok(ce.status === 302 && ceu.searchParams.get('src') === 'em_pix_p1_pix' && ceu.searchParams.get('email') === 'paula@exemplo.com', `link do e-mail abre o checkout com src=em_pix_p1_pix (src=${ceu.searchParams.get('src')})`);
+  ok(sql(`select email_clicou_em is not null from eb.wa_envios where id = ${envId}`) === 't' && sql(`select clicou_em is null from eb.wa_envios where id = ${envId}`) === antes, 'clique no e-mail grava email_clicou_em e não mexe no clicou_em do WhatsApp');
   const sair = sql(`select eb.sair_id(${envId})`);
   const a = await get(`${SITE}/r/${sair}`, { 'user-agent': 'Mozilla/5.0 (iPhone) Mobile Safari' });
   ok(a.status === 302 && /\/saiu\/\?k=/.test(a.loc || ''), 'abrir o link só mostra a página /saiu/ (não descadastra)');
