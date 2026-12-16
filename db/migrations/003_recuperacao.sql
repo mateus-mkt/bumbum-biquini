@@ -906,9 +906,16 @@ end $$;
 --  · link + respostas rápidas → botões de RESPOSTA (as opções aparecem como botão, "Não quero receber" sempre incluso) e o link vai no fim do corpo; SEM rodapé
 --  · só link → botão de link (cta_url), sem rodapé
 --  · só respostas rápidas → botões de resposta (até 3)
+--  · foto/vídeo do cabeçalho do template vai junto: header da mensagem interativa; sem botões, vira imagem/vídeo com legenda (16/12)
 create or replace function eb.wa_sessao_json(t eb.wa_textos, p_vals text[], p_link text, p_envio bigint) returns jsonb language plpgsql stable as $$
-declare v_body text := left(eb.wa_render(t.corpo, p_vals), 1024); v_url jsonb; v_qr jsonb;
+declare v_body text := left(eb.wa_render(t.corpo, p_vals), 1024); v_url jsonb; v_qr jsonb; v_hdr jsonb; v_midia text;
 begin
+  if t.header in ('image', 'video') then
+    v_midia := nullif(btrim(coalesce(eb.cfg(t.header_cfg), '')), '');
+    if v_midia is not null then
+      v_hdr := jsonb_build_object('type', t.header, t.header, jsonb_build_object('link', v_midia));
+    end if;
+  end if;
   select b into v_url from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url' limit 1;
   select coalesce(jsonb_agg(jsonb_build_object('type', 'reply', 'reply', jsonb_build_object(
            'id', (x.b->>'payload') || ':' || p_envio, 'title', left(x.b->>'texto', 20))) order by x.is_sair, x.n), '[]'::jsonb)
@@ -917,16 +924,23 @@ begin
       from jsonb_array_elements(t.botoes) with ordinality z(b, n) where b->>'tipo' = 'quick_reply') x
     where x.rk <= 3;   -- "sair" tem prioridade (nunca fica de fora); aparece por último
   if v_url is not null and p_link is not null and jsonb_array_length(v_qr) > 0 then
-    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'button',
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_strip_nulls(jsonb_build_object('type', 'button',
+      'header', v_hdr,
       'body', jsonb_build_object('text', left(v_body, 1020 - length(p_link)) || E'\n\n' || p_link),
-      'action', jsonb_build_object('buttons', v_qr))));
+      'action', jsonb_build_object('buttons', v_qr)))));
   elsif v_url is not null and p_link is not null then
-    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'cta_url',
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_strip_nulls(jsonb_build_object('type', 'cta_url',
+      'header', v_hdr,
       'body', jsonb_build_object('text', v_body),
-      'action', jsonb_build_object('name', 'cta_url', 'parameters', jsonb_build_object('display_text', left(v_url->>'texto', 20), 'url', p_link)))));
+      'action', jsonb_build_object('name', 'cta_url', 'parameters', jsonb_build_object('display_text', left(v_url->>'texto', 20), 'url', p_link))))));
   elsif jsonb_array_length(v_qr) > 0 then
-    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'button',
-      'body', jsonb_build_object('text', v_body), 'action', jsonb_build_object('buttons', v_qr))));
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_strip_nulls(jsonb_build_object('type', 'button',
+      'header', v_hdr,
+      'body', jsonb_build_object('text', v_body), 'action', jsonb_build_object('buttons', v_qr)))));
+  end if;
+  if v_hdr is not null then
+    return jsonb_build_array(jsonb_build_object('type', t.header, t.header, jsonb_build_object('link', v_midia,
+      'caption', left(v_body || coalesce(E'\n\n' || p_link, ''), 1024))));
   end if;
   return jsonb_build_array(jsonb_build_object('type', 'text', 'text', jsonb_build_object('preview_url', p_link is not null,
     'body', v_body || coalesce(E'\n\n' || p_link, ''))));

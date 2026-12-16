@@ -130,6 +130,14 @@ select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave =
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria is not null and t.botoes @> '[{"tipo":"url"}]' and jsonb_array_length(eb.wa_sessao_json(t, array['Ana','a','b','c','d'], 'https://escoladobumbum.com.br/r/abcdef1234', 7)) <> 1), 'todos os templates com link geram 1 mensagem livre');
 select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->>'type' = 'button', 'só respostas rápidas: botões de resposta');
 select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->'action'->'buttons'->0->'reply'->>'id' = 'falar:7', 'botão de resposta leva gatilho:envio');
+-- foto/vídeo do cabeçalho do template também vai na mensagem livre (16/12)
+select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_link_novo_fotob'), array['Ana'], 'https://x/r/abc', 7))->0->'interactive'->'header'
+                  = jsonb_build_object('type', 'image', 'image', jsonb_build_object('link', eb.cfg('wa_img_prova'))), 'mensagem livre: foto do cabeçalho vai junto');
+select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_prova'), array['Ana', 'x'], 'https://x/r/abc', 7))->0->'interactive'->'header'
+                  = jsonb_build_object('type', 'video', 'video', jsonb_build_object('link', eb.cfg('wa_video_prova'))), 'mensagem livre: vídeo do cabeçalho vai junto');
+select pg_temp.ok(not ((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_acesso'), array['Ana', 'x'], 'https://x/r/abc', 7))->0->'interactive' ? 'header'), 'mensagem livre sem mídia: sem cabeçalho');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.header in ('image', 'video')
+                    and (eb.wa_sessao_json(t, array['Ana','a','b','c','d'], 'https://x/r/abc', 7))->0 #>> '{interactive,header,type}' is distinct from t.header), 'todo template com mídia leva a mídia na mensagem livre');
 -- wamids: status da 2ª mensagem de uma resposta (áudio + texto) não vira "atendimento humano"
 select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id, 'ok', true, 'wamid', 'wamid.A1', 'wamids', jsonb_build_array('wamid.A1', 'wamid.A2')));
 update eb.wa_envios set criado_em = now() - interval '2 hours' where telefone = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).telefone;

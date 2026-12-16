@@ -225,7 +225,7 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - Nenhuma compra real passou pelo fluxo novo ainda: roteiro em `docs/teste-compra.md`.
 
 ### Mensagem livre (conversa aberta) e `wamids`
-- Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`; a Graph API não mistura botão de link com botões de resposta): template com link + respostas rápidas → botões de **resposta** ("Não quero receber" sempre incluso, no máximo 3) com o link no fim do corpo, **sem rodapé**; só link → botão `cta_url`; só respostas → botões de resposta. Fora da conversa aberta vai o template real, com os botões de verdade.
+- Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`; a Graph API não mistura botão de link com botões de resposta): template com link + respostas rápidas → botões de **resposta** ("Não quero receber" sempre incluso, no máximo 3) com o link no fim do corpo, **sem rodapé**; só link → botão `cta_url`; só respostas → botões de resposta. A foto ou o vídeo do cabeçalho do template (`header`/`header_cfg`) vai junto, como `header` da mensagem interativa (sem botões: mensagem `image`/`video` com legenda). Fora da conversa aberta vai o template real, com os botões de verdade.
 - `eb.wa_resultado` aceita `wamids` (lista de todos os wamids do envio, ex.: áudio + texto da entrada); `eb.wa_status` reconhece status de qualquer um deles. Sem isso, o "lido" da 2ª mensagem chegava como wamid desconhecido e marcava o número como atendido à mão (7 dias sem robô).
 
 ### Pausa antes da resposta automática (`espera_seg`)
