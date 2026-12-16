@@ -1012,6 +1012,23 @@ begin
     'posthog', eb.posthog_lote(case when ev is null then '[]'::jsonb else jsonb_build_array(ev) end));
 end $$;
 
+-- ---------- Assinatura do webhook da Meta (X-Hub-Signature-256) ----------
+-- O App Secret nunca sai do banco (nada de segredo em execução do n8n). p = { corpo: texto cru do POST, assinatura: cabeçalho }
+-- Comparação em tempo constante: compara o HMAC das duas strings (a chave é o próprio segredo). Precisa da extensão pgcrypto.
+do $$ begin
+  create extension if not exists pgcrypto;
+exception when others then
+  raise notice 'pgcrypto não pôde ser criada (%): eb.wa_assinatura vai falhar até alguém criá-la', sqlerrm;
+end $$;
+create or replace function eb.wa_assinatura(p jsonb) returns jsonb language plpgsql stable as $$
+declare v_seg bytea := convert_to(eb.cfg('wa_app_secret'), 'UTF8'); v_esp text; v_ok boolean;
+begin
+  if eb.cfg('wa_app_secret') = '' then return jsonb_build_object('configurado', false, 'ok', false); end if;
+  v_esp := 'sha256=' || encode(hmac(convert_to(coalesce(p->>'corpo', ''), 'UTF8'), v_seg, 'sha256'), 'hex');
+  v_ok := hmac(convert_to(v_esp, 'UTF8'), v_seg, 'sha256') = hmac(convert_to(coalesce(p->>'assinatura', ''), 'UTF8'), v_seg, 'sha256');
+  return jsonb_build_object('configurado', true, 'ok', v_ok);
+end $$;
+
 -- ---------- Mensagem recebida → respostas automáticas ----------
 -- p = { telefone, wamid, tipo, payload? (botão/lista: "gatilho:envio_id" ou id da linha), texto?, origem }
 -- Devolve { acoes: [ {envio_id, espelho, mensagens:[…]} ], chatwoot: bool, repassar: bool }.
@@ -1209,6 +1226,9 @@ begin
   select * into ant from eb.wa_qualidade order by id desc limit 1;
   insert into eb.wa_qualidade (quality_rating, messaging_limit, status, payload)
   values (v_q, eb.txt(coalesce(p->'messaging_limit_tier', p->'throughput'->'level'), 40), eb.txt(p->'status', 40), p);
+  if v_q not in ('GREEN', 'YELLOW', 'RED') then
+    perform eb.alerta('whatsapp', 'qualidade_desconhecida', 'a Meta não devolveu a nota do número (token vencido ou sem permissão?): ' || left(coalesce(p->'error'->>'message', p::text), 200), 'critico');
+  end if;
   if v_q in ('YELLOW', 'RED') then
     perform eb.alerta('whatsapp', 'qualidade', 'nota do número: ' || v_q || coalesce(' (antes ' || ant.quality_rating || ')', '') ||
       '. Pausar primeiro a régua lead (wa_passos.ativo = false), depois abandono.', case when v_q = 'RED' then 'critico' else 'aviso' end);

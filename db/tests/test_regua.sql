@@ -330,5 +330,14 @@ select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(jsonb_bui
   'visitor_id', 'vis-captura-x1', 'page', 'quiz', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('captura', 'LIXO')))), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
 select pg_temp.ok(not exists (select 1 from eb.events where event_id = 'rt-cap-x' and props ? 'captura'), '20e) props.captura inválida é descartada');
 
+-- 20f) assinatura do webhook da Meta calculada no banco (segredo nunca vai ao n8n)
+update eb.config set valor = 'segredo123' where chave = 'wa_app_secret';
+select pg_temp.ok((eb.wa_assinatura(jsonb_build_object('corpo', '{"a":"olá 😀"}', 'assinatura',
+  'sha256=' || encode(hmac(convert_to('{"a":"olá 😀"}', 'UTF8'), 'segredo123'::bytea, 'sha256'), 'hex')))->>'ok')::boolean, '20f) assinatura válida confere (com acento e emoji)');
+select pg_temp.ok(not (eb.wa_assinatura(jsonb_build_object('corpo', '{"a":1}', 'assinatura', 'sha256=00'))->>'ok')::boolean, '20f) assinatura errada não confere');
+select pg_temp.ok(not (eb.wa_assinatura(jsonb_build_object('corpo', '{"a":1}'))->>'ok')::boolean, '20f) sem assinatura não confere');
+update eb.config set valor = '' where chave = 'wa_app_secret';
+select pg_temp.ok(not (eb.wa_assinatura(jsonb_build_object('corpo', 'x', 'assinatura', 'sha256=00'))->>'configurado')::boolean, '20f) segredo vazio = não configurado');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;
