@@ -881,7 +881,7 @@ begin
     -- variáveis
     select * into v_dor from eb.dor_textos where dor = coalesce(eb.dor_de(i.vid, i.contact_id), 'praia');
     v_nome := eb.primeiro_nome(i.quem);
-    v_ctx := case when i.regua = 'lead' then 'Seu resultado do teste ficou salvo aqui.'
+    v_ctx := case when i.regua = 'lead' then 'Seu ritual ficou separado aqui.'
                   when i.regua = 'abandono' then 'Seu ritual ficou separado aqui.'
                   else 'Seu pedido do Efeito Biquíni ainda está separado aqui.' end;
     select array_agg(case x
