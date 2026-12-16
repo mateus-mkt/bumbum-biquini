@@ -292,6 +292,10 @@ console.log('\n— 7) entrada do WhatsApp (assinatura, botões, objeções, opt-
     ok((await graph()).length > n0, `objeção "${k}": resposta automática enviada`);
   }
   ok(Number(sql(`select count(*) from eb.wa_envios where regua = 'conversa' and telefone = '${JOANA}'`)) >= 5, 'respostas registradas como régua "conversa"');
+  // Fase 2: pausa antes do áudio de objeção, rastreio da objeção tocada
+  const esp = await (await fetch(STUB + '/_esperas')).json();
+  ok(esp.some(e => e.espera_seg === 30) && esp.some(e => e.espera_seg === 0), 'objeção sai com pausa de 30 s (espera_seg); "Pode falar" sai na hora');
+  ok(sql(`select wa_objecoes::text from eb.contacts where telefone = '${JOANA}'`).replace(/\s/g, '') === '{preco,funciona,confiavel,tempo}', 'objeções tocadas ficam guardadas no contato, em ordem');
   const linkResp = (await graph()).filter(x => x.body.to === JOANA).map(x => JSON.stringify(x.body)).join(' ');
   ok(/escoladobumbum|127\.0\.0\.1:8766\/r\//.test(linkResp), 'resposta de objeção leva o link rastreado /r/<id>');
   ok(!(await (await fetch(STUB + '/_repasse')).json()).some(r => r.corpo.includes(JOANA)), 'lead que não comprou NÃO vai para o Chatwoot');
@@ -373,6 +377,8 @@ console.log('\n— 10) painel: API real e A × B');
   const j = JSON.parse(r.text);
   ok(r.status === 200 && Array.isArray(j.regua) && j.regua.length > 0, 'painel com token: régua × passo com dados (' + (j.regua || []).length + ' linhas)');
   ok(j.modo === 'teste' && Array.isArray(j.ganchos) && Array.isArray(j.captura), 'painel devolve modo, ganchos A×B e captura');
+  ok(Array.isArray(j.templates) && Array.isArray(j.botoes) && j.templates.length > 0, 'painel devolve taxa de resposta por template e botões tocados');
+  ok((j.objecoes || []).some(o => o.objecao === 'preco') && j.nao_escolheu && j.nao_escolheu.falaram >= 1, 'painel devolve objeções tocadas e "não escolheu"');
   const caps = (j.captura || []).map(c => c.braco || c.captura || JSON.stringify(c)).join(' | ');
   ok((j.captura || []).length >= 1, 'A/B de captura aparece no painel (' + caps.slice(0, 120) + ')');
   const inv = await get('/webhook/eb-dash?q=naoexiste', { 'x-dash-token': 'token-dash-homolog' });

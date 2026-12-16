@@ -363,5 +363,149 @@ select pg_temp.ok(not (eb.wa_assinatura(jsonb_build_object('corpo', '{"a":1}'))-
 update eb.config set valor = '' where chave = 'wa_app_secret';
 select pg_temp.ok(not (eb.wa_assinatura(jsonb_build_object('corpo', 'x', 'assinatura', 'sha256=00'))->>'configurado')::boolean, '20f) segredo vazio = não configurado');
 
+-- ---------- 21) Fase 2: rastreio de objeções, pausa, respostas novas (clique/cartão/Pix) ----------
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650020', 'nome', 'Obi Objeção', 'email', 'obi@exemplo.com'));
+create temp table t21 as select c.contact_id cid from eb.contacts c where c.email = 'obi@exemplo.com';
+create temp table t21e as
+  with e as (insert into eb.wa_envios (contact_id, telefone, regua, passo, ref, tipo, template, categoria, status, modo)
+             select cid, '5511987650020', 'abandono', 'p1_quebra', 'manual-obi', 'template', 'eb_quebra_1', 'marketing', 'entregue', 'dry_run' from t21 returning id)
+  select id from e;
+-- 21a) toque em "Preço": grava a objeção no contato, no envio da conversa (com a régua de origem) e no evento (PostHog)
+create temp table r21a as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o1', 'tipo', 'interactive', 'payload', 'preco:' || (select id from t21e), 'texto', 'Preço')) r;
+select pg_temp.ok((select r->'acoes'->0->>'espera_seg' from r21a) = '30', '21a) objeção: resposta sai com pausa de 30 s (espera_seg)');
+select pg_temp.ok((select wa_objecao from eb.contacts where contact_id = (select cid from t21)) = 'preco'
+  and (select wa_objecoes from eb.contacts where contact_id = (select cid from t21)) = '{preco}', '21a) contato guarda a última objeção e a lista');
+select pg_temp.ok((select objecao || '/' || origem_regua from eb.wa_envios where contact_id = (select cid from t21) and regua = 'conversa' and passo = 'preco') = 'preco/abandono', '21a) envio da conversa guarda objeção e régua de origem');
+select pg_temp.ok((select props->>'objecao' = 'preco' and props->>'origem_regua' = 'abandono' and props->'$set'->>'wa_objecao' = 'preco' from eb.events
+                    where event_id = 'wa_in_' || (select id from eb.wa_entrada where wamid = 'wamid.o1')), '21a) evento wa_reply leva objecao + origem_regua + $set wa_objecao');
+-- repetido não duplica; outra objeção entra na lista em ordem; a última muda
+select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o1', 'tipo', 'interactive', 'payload', 'preco:1', 'texto', 'Preço'));   -- mesmo wamid (reenvio da Meta)
+select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o2', 'tipo', 'interactive', 'payload', 'funciona:' || (select id from t21e), 'texto', 'Funciona pra mim?'));
+select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o3', 'tipo', 'interactive', 'payload', 'preco:' || (select id from t21e), 'texto', 'Preço'));
+select pg_temp.ok((select wa_objecoes from eb.contacts where contact_id = (select cid from t21)) = '{preco,funciona}' and (select wa_objecao from eb.contacts where contact_id = (select cid from t21)) = 'preco', '21a) reenvio não duplica; lista em ordem, sem repetir');
+-- "falar", "sair" e "pago" não são objeção e saem na hora; pausa configurável (0 desliga)
+select pg_temp.ok((select (eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o4', 'tipo', 'interactive', 'payload', 'falar:1', 'texto', 'Pode falar')))->'acoes'->0->>'espera_seg') = '0'
+  and (select wa_objecoes from eb.contacts where contact_id = (select cid from t21)) = '{preco,funciona}', '21a) falar: sem pausa e não conta como objeção');
+select pg_temp.ok((select (eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o5', 'tipo', 'interactive', 'payload', 'pago:1', 'texto', 'Já paguei')))->'acoes'->0->>'espera_seg') = '0', '21a) pago: sem pausa');
+update eb.config set valor = '0' where chave = 'wa_espera_resposta';
+select pg_temp.ok((select (eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.o6', 'tipo', 'interactive', 'payload', 'tempo:1', 'texto', 'Não tenho tempo')))->'acoes'->0->>'espera_seg') = '0', '21a) wa_espera_resposta = 0 desliga a pausa');
+update eb.config set valor = '30' where chave = 'wa_espera_resposta';
+-- objeção de compradora não entra no rastreio (vai pro Chatwoot)
+select pg_temp.ok((select (eb.wa_entrada(jsonb_build_object('telefone', '5511987650004', 'wamid', 'wamid.o7', 'tipo', 'interactive', 'payload', 'preco:1', 'texto', 'Preço')))->>'chatwoot') = 'true'
+  and (select wa_objecao from eb.contacts where telefone = '5511987650004') is null, '21a) compradora: não conta como objeção');
+
+-- 21b) respostas novas: clique (multipla, com pausa), cartão (pagamento, sem pausa, link), Pix (código do Pix; sem Pix válido, link novo)
+create temp table r21b as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.c1', 'tipo', 'interactive', 'payload', 'clique:' || (select id from t21e), 'texto', 'Me ajuda')) r;
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' = 'audio' and r->'acoes'->0->>'espera_seg' = '30' and r->'acoes'->0->'mensagens'->1->'text'->>'body' like '%/r/%' from r21b), '21b) clique: áudio + texto com link, pausa de 30 s');
+select pg_temp.ok((select wa_objecoes from eb.contacts where contact_id = (select cid from t21)) = '{preco,funciona,tempo,multipla}', '21b) clique conta como objeção "multipla"');
+create temp table r21c as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.c2', 'tipo', 'interactive', 'payload', 'cartao:' || (select id from t21e), 'texto', 'Me ajuda')) r;
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' = 'audio' and r->'acoes'->0->>'espera_seg' = '0' and r->'acoes'->0->'mensagens'->1->'text'->>'body' like '%/r/%' from r21c), '21b) cartão: áudio + link do Pix, sem pausa');
+create temp table r21d as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.c3', 'tipo', 'interactive', 'payload', 'pix2:' || (select id from t21e), 'texto', 'Me ajuda')) r;
+select pg_temp.ok((select jsonb_array_length(r->'acoes'->0->'mensagens') = 1 and r->'acoes'->0->'mensagens'->0->'text'->>'body' like '%venceu%' and r->'acoes'->0->'mensagens'->0->'text'->>'body' like '%/r/%'
+                   and r->'acoes'->0->'mensagens'->0->'text'->>'body' not like '%{pix}%' from r21d), '21b) Pix sem Pix válido: link novo, sem áudio de "Pix gerado"');
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-pia', 'customer', jsonb_build_object('name', 'Pia Pix', 'email', 'pia@exemplo.com', 'phone', '5511987650021'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('0 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDAPIA')));
+update eb.orders set pix_expira = now() + interval '1 day' where order_id = 'rt-pia';
+create temp table r21e as select eb.wa_entrada(jsonb_build_object('telefone', '5511987650021', 'wamid', 'wamid.p1', 'tipo', 'interactive', 'payload', 'pix2:1', 'texto', 'Me ajuda')) r;
+select pg_temp.ok((select r->'acoes'->0->'mensagens'->0->>'type' = 'audio' and r->'acoes'->0->'mensagens'->1->'text'->>'body' like '%000201PIXDAPIA%' and r->'acoes'->0->>'espera_seg' = '0' from r21e), '21b) Pix: áudio + código do Pix, sem pausa');
+update eb.orders set pix_expira = now() - interval '1 hour' where order_id = 'rt-pia';
+select pg_temp.ok((select (eb.wa_entrada(jsonb_build_object('telefone', '5511987650021', 'wamid', 'wamid.p2', 'tipo', 'interactive', 'payload', 'pix2:1', 'texto', 'Me ajuda')))->'acoes'->0->'mensagens'->0->'text'->>'body' like '%venceu%'), '21b) Pix vencido: link novo');
+update eb.orders set pix_expira = now() + interval '1 day' where order_id = 'rt-pia';
+
+-- 21c) "Me ajuda" digitado (rodapé da mensagem livre): o gatilho vem da régua do último envio
+select eb.regua_tick(pg_temp.at('5 min'));   -- Pia: p1_pix
+select pg_temp.ok((pg_temp.env('pia@exemplo.com', 'p1_pix')).id is not null, '21c) Pia recebe p1_pix');
+select eb.wa_entrada(jsonb_build_object('telefone', '5511987650021', 'wamid', 'wamid.p3', 'tipo', 'text', 'texto', 'Me ajuda'));
+select pg_temp.ok((select gatilho from eb.wa_entrada where wamid = 'wamid.p3') = 'pix2', '21c) "Me ajuda" digitado após mensagem do Pix → gatilho pix2');
+select eb.wa_entrada(jsonb_build_object('telefone', '5511987650020', 'wamid', 'wamid.p4', 'tipo', 'text', 'texto', 'me ajuda'));
+select pg_temp.ok((select gatilho from eb.wa_entrada where wamid = 'wamid.p4') = 'falar', '21c) "Me ajuda" digitado após o quebra do abandono → falar');
+
+-- 21d) passo p1b_lembrete (Pix, ~20 min): nasce desligado; ligado, sai entre o p1_pix e a 2ª quebra, com "Me ajuda" → pix2
+select pg_temp.ok(not (select ativo from eb.wa_passos where regua = 'pix' and passo = 'p1b_lembrete') and not (select ativo from eb.wa_passos where regua = 'clique' and passo = 'c1_clique'), '21d) passos novos nascem desligados');
+select eb.regua_tick(pg_temp.at('25 min'));
+select pg_temp.ok((pg_temp.env('pia@exemplo.com', 'p1b_lembrete')).id is null, '21d) desligado: não sai');
+update eb.wa_passos set ativo = true where (regua, passo) in (('pix', 'p1b_lembrete'), ('clique', 'c1_clique'));
+select eb.regua_tick(pg_temp.at('26 min'));
+select pg_temp.ok((pg_temp.env('pia@exemplo.com', 'p1b_lembrete')).template = 'eb_pix_lembrete' and (pg_temp.env('pia@exemplo.com', 'p1b_lembrete')).status = 'dry_run'
+                  and (pg_temp.env('pia@exemplo.com', 'p1b_lembrete')).categoria = 'utility', '21d) ligado: eb_pix_lembrete (utilidade) aos 20 min');
+select pg_temp.ok((select payload->'mensagens'->0->'template'->'components' @> '[{"type":"button","sub_type":"quick_reply","parameters":[{"type":"payload"}]}]'::jsonb
+                   and payload::text like '%000201PIXDAPIA%' and payload::text like '%pix2:%' from eb.wa_envios where id = (pg_temp.env('pia@exemplo.com', 'p1b_lembrete')).id), '21d) lembrete leva o código do Pix e o botão "Me ajuda" (pix2:<envio>)');
+select eb.regua_tick(pg_temp.at('45 min'));
+select pg_temp.ok((pg_temp.env('pia@exemplo.com', 'p2_quebra')).id is not null, '21d) a 2ª quebra continua depois do lembrete (ordem reajustada)');
+select pg_temp.ok((select array_agg(passo order by ordem) from eb.wa_passos where regua = 'pix') = '{p1_pix,p1b_lembrete,p2_quebra,p3_link_novo,p4_final}', '21d) ordem dos passos do Pix');
+
+-- 21e) clique no link de checkout e não comprou (20 min, 1x por 48 h) — passo extra, não rouba a régua do Pix
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650022', 'nome', 'Cly Clique', 'email', 'cly@exemplo.com'));
+create temp table t21f as select c.contact_id cid from eb.contacts c where c.email = 'cly@exemplo.com';
+update eb.forms set recebido_em = pg_temp.at('-10 days') where email = 'cly@exemplo.com';   -- fora da régua do lead: isola o passo do clique
+create or replace function pg_temp.clique(p_cid bigint, p_ref text, p_quando interval) returns text language plpgsql as $$
+declare v_env bigint; v_link text;
+begin
+  insert into eb.wa_envios (contact_id, telefone, regua, passo, ref, tipo, template, categoria, oferta, status, modo)
+  values (p_cid, '5511987650022', 'pix', 'p1_pix', p_ref, 'template', 'eb_pix_pendente', 'utility', 'cheio', 'entregue', 'dry_run') returning id into v_env;
+  v_link := eb.wa_novo_link(v_env, p_cid, 'cheio', 'https://pay.cakto.com.br/z3eh8ft', null);
+  perform eb.wa_clique(v_link, '200.2.2.2', 'Mozilla/5.0 (iPhone)');
+  update eb.wa_links set primeiro_clique = pg_temp.at(p_quando) where id = v_link;
+  return v_link;
+end $$;
+select pg_temp.clique((select cid from t21f), 'clk-1', '2 hours');
+select eb.regua_tick(pg_temp.at('2 hours 10 min'));   -- 10 min depois do clique: ainda não
+select pg_temp.ok((pg_temp.env('cly@exemplo.com', 'c1_clique')).id is null, '21e) clique: antes de 20 min não sai');
+select eb.regua_tick(pg_temp.at('2 hours 25 min'));
+select pg_temp.ok((pg_temp.env('cly@exemplo.com', 'c1_clique')).status = 'dry_run' and (pg_temp.env('cly@exemplo.com', 'c1_clique')).grupo = 'eb_clique'
+                  and (pg_temp.env('cly@exemplo.com', 'c1_clique')).categoria = 'marketing' and (pg_temp.env('cly@exemplo.com', 'c1_clique')).link_id is not null, '21e) clique: 20 min depois, eb_clique (A/B) com link');
+select pg_temp.clique((select cid from t21f), 'clk-2', '3 hours');
+select eb.regua_tick(pg_temp.at('3 hours 25 min'));
+select pg_temp.ok((select count(*) from eb.wa_envios where contact_id = (select cid from t21f) and passo = 'c1_clique' and status = 'dry_run') = 1
+  and (select motivo from eb.wa_envios where contact_id = (select cid from t21f) and passo = 'c1_clique' and ref = (select 'clk_' || id from eb.wa_links where envio_id = (select id from eb.wa_envios where ref = 'clk-2'))) = 'recente', '21e) 2º clique dentro de 48 h: pulado (recente)');
+select pg_temp.clique((select cid from t21f), 'clk-3', '4 days 2 hours');
+select eb.regua_tick(pg_temp.at('4 days 2 hours 25 min'));
+select eb.regua_tick(pg_temp.at('4 days 2 hours 25 min'));   -- 1 mensagem por pessoa por rodada: o passo do clique pode esperar a rodada seguinte
+select pg_temp.ok((select count(*) from eb.wa_envios where contact_id = (select cid from t21f) and passo = 'c1_clique' and status = 'dry_run') = 2, '21e) depois de 48 h libera de novo');
+-- comprou depois do clique: não manda
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-cly', 'customer', jsonb_build_object('name', 'Cly Clique', 'email', 'cly@exemplo.com', 'phone', '5511987650022'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('5 days'), 'paidAt', pg_temp.iso('5 days')));
+select pg_temp.clique((select cid from t21f), 'clk-4', '6 days 2 hours');
+select eb.regua_tick(pg_temp.at('6 days 2 hours 25 min'));
+select eb.regua_tick(pg_temp.at('6 days 2 hours 25 min'));   -- 1 mensagem por pessoa por rodada: o passo do clique pode esperar a rodada seguinte
+select pg_temp.ok((select count(*) from eb.wa_envios where contact_id = (select cid from t21f) and passo = 'c1_clique' and status = 'dry_run') = 2, '21e) quem comprou não recebe o passo do clique');
+-- clicou e gerou Pix depois: a régua do Pix cuida
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650023', 'nome', 'Gil Gerou', 'email', 'gil@exemplo.com'));
+create temp table t21g as select c.contact_id cid from eb.contacts c where c.email = 'gil@exemplo.com';
+update eb.forms set recebido_em = pg_temp.at('-10 days') where email = 'gil@exemplo.com';
+insert into eb.wa_envios (contact_id, telefone, regua, passo, ref, tipo, template, categoria, oferta, status, modo)
+  select cid, '5511987650023', 'pix', 'p1_pix', 'clk-g', 'template', 'eb_pix_pendente', 'utility', 'cheio', 'entregue', 'dry_run' from t21g;
+select eb.wa_clique(eb.wa_novo_link((select id from eb.wa_envios where ref = 'clk-g'), (select cid from t21g), 'cheio', 'https://pay.cakto.com.br/z3eh8ft', null), '200.2.2.2', 'Mozilla/5.0 (iPhone)');
+update eb.wa_links set primeiro_clique = pg_temp.at('8 days') where envio_id = (select id from eb.wa_envios where ref = 'clk-g');
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-gil', 'customer', jsonb_build_object('name', 'Gil Gerou', 'email', 'gil@exemplo.com', 'phone', '5511987650023'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('8 days 5 min'), 'pix', jsonb_build_object('qrCode', '000201PIXDOGIL')));
+select eb.regua_tick(pg_temp.at('8 days 30 min'));
+select eb.regua_tick(pg_temp.at('8 days 30 min'));   -- 1 mensagem por pessoa por rodada: o passo do clique pode esperar a rodada seguinte
+select pg_temp.ok((select motivo from eb.wa_envios where contact_id = (select cid from t21g) and passo = 'c1_clique') = 'em_outra_regua', '21e) gerou Pix depois do clique: passo do clique pulado (em_outra_regua)');
+-- o passo do clique não rouba a régua do Pix: Pia clicou e continuou na régua do Pix
+select eb.wa_clique(eb.wa_novo_link((select id from eb.wa_envios where id = (pg_temp.env('pia@exemplo.com', 'p1_pix')).id), (select contact_id from eb.contacts where email = 'pia@exemplo.com'), 'cheio', 'https://pay.cakto.com.br/z3eh8ft', null), '200.2.2.2', 'Mozilla/5.0 (iPhone)');
+select pg_temp.ok(exists (select 1 from eb.wa_passos where regua = 'pix' and passo = 'p3_link_novo' and ativo), '21e) régua do Pix segue com todos os passos');
+
+-- 21f) taxa de resposta por template + botões tocados + objeções no painel
+update eb.wa_envios set status = 'entregue', entregue_em = now(), respondeu_em = now() where id = (pg_temp.env('pia@exemplo.com', 'p1_pix')).id;
+update eb.wa_entrada set envio_id = (pg_temp.env('pia@exemplo.com', 'p1_pix')).id where wamid = 'wamid.p3';
+create temp table d21 as select eb.dash_recuperacao(current_date - 400, current_date + 1, true) d;
+select pg_temp.ok((select (x->>'respostas')::int >= 1 and (x->>'entregues')::int >= 1 and (x->>'taxa_resposta')::numeric > 0 from d21, jsonb_array_elements(d->'templates') x where x->>'template' = 'eb_pix_pendente'), '21f) dash: taxa de resposta por template');
+select pg_temp.ok(exists (select 1 from d21, jsonb_array_elements(d->'botoes') x where x->>'template' = 'eb_pix_pendente' and x->>'gatilho' = 'pix2'), '21f) dash: botões tocados por template');
+select pg_temp.ok(exists (select 1 from d21, jsonb_array_elements(d->'objecoes') x where x->>'objecao' = 'preco' and x->>'origem_regua' = 'abandono' and (x->>'toques')::int >= 2)
+  and exists (select 1 from d21, jsonb_array_elements(d->'objecoes') x where x->>'objecao' = 'multipla'), '21f) dash: objeções por régua de origem');
+select pg_temp.ok(jsonb_typeof((select d->'nao_escolheu' from d21)) = 'object' and (select (d->'nao_escolheu'->>'falaram')::int from d21) >= 1, '21f) dash: "não escolheu" (tocou Pode falar)');
+update eb.config set valor = '5511987650020' where chave = 'telefones_teste';   -- Obi vira "telefone de teste"
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, false)->'objecoes') x where x->>'origem_regua' = 'abandono')
+  and exists (select 1 from jsonb_array_elements(eb.dash_recuperacao(current_date - 400, current_date + 1, true)->'objecoes') x where x->>'origem_regua' = 'abandono'), '21f) dash: telefone de teste fora quando testes = false');
+update eb.config set valor = '5511987650006' where chave = 'telefones_teste';
+select pg_temp.ok((select count(*) from eb.v_wa_objecoes) >= 5 and not exists (select 1 from eb.v_wa_objecoes where objecao is null), '21f) v_wa_objecoes só tem respostas com objeção');
+-- 3 templates novos (+ B do clique): regras da Meta
+select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb')) = 4
+  and not exists (select 1 from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb') and jsonb_array_length(botoes) > 3), '21g) templates novos existem (≤ 3 botões)');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

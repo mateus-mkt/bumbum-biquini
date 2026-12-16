@@ -283,6 +283,25 @@ function rRecuperacao(r) {
     { t: 'Vendas', k: 'vendas', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl }, { t: 'Custo', k: 'custo', n: 1, f: brl },
     { t: 'Puladas', k: 'puladas', n: 1, f: int }, { t: 'Falhas', k: 'falhas', n: 1, f: int }])
     + ((r.puladas || []).length ? `<p class="muted small">Puladas por: ${(r.puladas || []).map(p => `${esc(p.motivo)} (${int(p.n)})`).join(' · ')}</p>` : '');
+  const OBJ = { preco: 'Preço', funciona: 'Funciona pra mim?', confiavel: 'É confiável?', tempo: 'Sem tempo', multipla: 'Clicou e parou (as 3)', pagamento: 'Pagamento (cartão/Pix)' };
+  const botoes = r.botoes || [];
+  $('#recTemplates').innerHTML = tabela(r.templates || [], [
+    { t: 'Template', k: 'template', f: (v, l) => `${esc(v)}${l.variante ? ' <b>' + esc(l.variante) + '</b>' : ''}${aviso(num(l.entregues))}` },
+    { t: 'Entregues', k: 'entregues', n: 1, f: int },
+    { t: 'Lidas', k: 'lidas', n: 1, f: (v, l) => `${int(v)} <small>${fpct(l.taxa_leitura)}</small>` },
+    { t: 'Respostas', k: 'respostas', n: 1, f: (v, l) => `${int(v)} <small>${fpct(l.taxa_resposta)}</small>` },
+    { t: 'Cliques', k: 'cliques', n: 1, f: (v, l) => `${int(v)} <small>${fpct(l.taxa_clique)}</small>` },
+    { t: 'Vendas', k: 'vendas', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl }, { t: 'Custo', k: 'custo', n: 1, f: brl },
+    { t: 'O que tocaram', k: 'template', f: (v, l) => esc(botoes.filter(b => b.template === v && (b.variante || '') === (l.variante || '')).map(b => `${b.gatilho} ${int(b.toques)}`).join(' · ') || '—') }])
+    + '<p class="muted small">Taxa de resposta = pessoas que tocaram num botão ou escreveram depois do envio ÷ mensagens entregues. Só conta o que foi como template da Meta (mensagem livre dentro da conversa aberta não entra). Texto livre aparece como "texto".</p>';
+  const ne = r.nao_escolheu || {};
+  $('#recObjecoes').innerHTML = tabela(r.objecoes || [], [
+    { t: 'Objeção', k: 'objecao', f: (v, l) => `${esc(OBJ[v] || v)}${aviso(num(l.pessoas))}` },
+    { t: 'Veio de', k: 'origem_regua', f: v => esc(REGUAS[v] || v || '—') }, { t: 'Gancho', k: 'variante', f: v => esc(v || '—') },
+    { t: 'Pessoas', k: 'pessoas', n: 1, f: int }, { t: 'Toques', k: 'toques', n: 1, f: int },
+    { t: 'Clicaram no link', k: 'cliques', n: 1, f: (v, l) => `${int(v)} <small>${fpct(l.pct_clique)}</small>` },
+    { t: 'Vendas', k: 'vendas', n: 1, f: int }, { t: 'Receita', k: 'receita', n: 1, f: brl }])
+    + `<p class="muted small">Tocaram em "Pode falar": ${int(ne.falaram)} · escolheram uma objeção: ${int(ne.escolheram)} · não escolheram (24 h): ${int(ne.nao_escolheram)} · ainda podem escolher: ${int(ne.em_aberto)}</p>`;
   $('#recGanchos').innerHTML = tabela(r.ganchos || [], [
     { t: 'Template', k: 'grupo', f: (v, l) => `${esc(v)} <b>${esc(l.variante)}</b>${aviso(num(l.pessoas))}` }, { t: 'Pessoas', k: 'pessoas', n: 1, f: int },
     { t: 'Lidas', k: 'lidos', n: 1, f: (v, l) => `${int(v)} <small>${fpct(pct(v, l.entregues))}</small>` },
@@ -379,6 +398,12 @@ function demo(q) {
       ganchos: [{ grupo: 'eb_quebra_1', variante: 'A', pessoas: 150, envios: 150, entregues: 142, lidos: 98, tocaram: 31, cliques: 24, vendas: 6, receita: 141, receita_por_pessoa: 0.94, amostra_pequena: false },
         { grupo: 'eb_quebra_1', variante: 'B', pessoas: 150, envios: 150, entregues: 138, lidos: 92, tocaram: 29, cliques: 25, vendas: 3, receita: 70.5, receita_por_pessoa: 0.47, amostra_pequena: false },
         { grupo: 'eb_metade', variante: 'A', pessoas: 40, envios: 40, entregues: 39, lidos: 30, tocaram: 6, cliques: 9, vendas: 2, receita: 47, receita_por_pessoa: 1.18, amostra_pequena: true }],
+      templates: [{ template: 'eb_quebra_1', categoria: 'marketing', variante: 'A', enviadas: 150, entregues: 142, lidas: 98, respostas: 31, cliques: 24, taxa_leitura: 69, taxa_resposta: 21.8, taxa_clique: 16.9, vendas: 6, receita: 141, custo: 48, amostra_pequena: false },
+        { template: 'eb_pix_pendente', categoria: 'utility', variante: null, enviadas: 118, entregues: 115, lidas: 96, respostas: 22, cliques: 31, taxa_leitura: 83.5, taxa_resposta: 19.1, taxa_clique: 27, vendas: 14, receita: 330, custo: 4.1, amostra_pequena: false }],
+      botoes: [{ template: 'eb_quebra_1', variante: 'A', gatilho: 'falar', toques: 22, pessoas: 22 }, { template: 'eb_quebra_1', variante: 'A', gatilho: 'sair', toques: 5, pessoas: 5 }, { template: 'eb_pix_pendente', variante: null, gatilho: 'pago', toques: 14, pessoas: 14 }],
+      objecoes: [{ objecao: 'preco', origem_regua: 'lead', variante: 'A', pessoas: 18, toques: 18, cliques: 9, pct_clique: 50, vendas: 3, receita: 70.5, amostra_pequena: true },
+        { objecao: 'funciona', origem_regua: 'lead', variante: 'A', pessoas: 7, toques: 7, cliques: 2, pct_clique: 28.6, vendas: 0, receita: 0, amostra_pequena: true }],
+      nao_escolheu: { falaram: 40, escolheram: 25, nao_escolheram: 11, em_aberto: 4 },
       captura: [{ braco: 'quiz', visitantes: 920, iniciaram: 610, deixaram_contato: 330, viram_resultado: 360, foram_ao_checkout: 120, compradores: 41, pedidos: 52, receita_7d: 2100, receita_por_visitante_7d: 2.28, amostra_pequena: true },
         { braco: 'compra', visitantes: 910, iniciaram: 640, deixaram_contato: 70, viram_resultado: 520, foram_ao_checkout: 130, compradores: 44, pedidos: 55, receita_7d: 2230, receita_por_visitante_7d: 2.45, amostra_pequena: true }],
       numero: { quality_rating: 'GREEN', messaging_limit: 'TIER_250', status: 'CONNECTED', lido_em: new Date().toISOString() },

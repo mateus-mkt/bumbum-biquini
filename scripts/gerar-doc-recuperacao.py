@@ -11,12 +11,22 @@ def q(sql):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo from eb.wa_passos order by regua, ordem")
 textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de from eb.wa_textos order by chave")}
-respostas = q("select gatilho, audio_cfg, texto, oferta, lista from eb.wa_respostas order by gatilho")
+respostas = q("select gatilho, audio_cfg, texto, oferta, lista, objecao, espera from eb.wa_respostas order by gatilho")
 dores = q("select dor, cena, consequencia, desejo from eb.dor_textos order by dor")
-audios = json.load(open(os.path.join(ROOT, 'scripts/wa-audio-textos.json'), encoding='utf-8'))
+# roteiros dos áudios no ar (voz da Bia, clipes do gerador de vídeo IA; sem preço em reais, sem prazo, sem promessa de resultado)
+audios = {
+  'falar': ('8 s', 'Vi que você fez o teste e parou. Foi o preço, a dúvida ou o tempo? Toca embaixo, eu te falo direto.'),
+  'preco': ('16 s', 'Hmm, entendi. Faz a conta: mais um ano escondendo o bumbum sai bem mais caro. São menos de três reais por dia. E se não for pra você, tem sete dias pra pedir o dinheiro de volta. O link tá aqui.'),
+  'funciona': ('16 s', 'Hmm, entendi. Vou ser direta: se agachar mais pesado resolvesse, já tinha resolvido. O seu bumbum dormiu de tanto você ficar sentada. E ninguém te ensinou a acordar ele primeiro. O ritual faz isso, na cama, em sete minutos. O link tá aqui.'),
+  'confiavel': ('14 s', 'Hmm, entendi. O pagamento é pela Cakto, uma plataforma grande de pagamento, e o acesso chega no seu e-mail na hora. E você tem sete dias de garantia: não gostou, pede o dinheiro de volta.'),
+  'tempo': ('8 s', 'Hmm, entendi. São sete minutos, na cama, antes de levantar. Se dá tempo de escovar os dentes, dá tempo do ritual.'),
+  'clique': ('16 s', 'Você chegou até o pagamento e parou. Normalmente é um de três: o valor, a dúvida se funciona ou o tempo. São menos de três reais por dia, sete dias de garantia, e sete minutos na cama. O link tá aqui, já preenchido.'),
+  'cartao': ('8 s', 'Seu cartão não passou. Às vezes o banco barra compra online sozinho. Tenta pelo Pix: é na hora.'),
+  'pix2': ('8 s', 'Seu Pix tá gerado, só falta colar no app do banco. Leva um minuto. O código tá na mensagem aí em cima.'),
+}
 
 NOMES = {'pix': 'Pix gerado e não pago', 'cartao': 'Cartão recusado', 'abandono': 'Checkout abandonado', 'lead': 'Lead do quiz sem checkout (braço A da captura)',
-         'compra': 'Comprou o front', 'downsell': 'Recusou o Sob Medida no chat', 'reembolso': 'Pediu reembolso'}
+         'clique': 'Clicou no link de checkout e não comprou (passo extra)', 'compra': 'Comprou o front', 'downsell': 'Recusou o Sob Medida no chat', 'reembolso': 'Pediu reembolso'}
 def quando(p):
     if p['apos']:
         h, m, _ = p['apos'].split(':')[0:3] if p['apos'].count(':') >= 2 else (0, 0, 0)
@@ -62,9 +72,27 @@ Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; pr
 O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
 
 ### Áudio e vídeo
-- Áudio: `ogg/opus` mono 16 kHz, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música.
-- Gerados com `scripts/wa-audio.py` (OpenRouter `openai/gpt-audio`, conferência por transcrição); roteiros em `scripts/wa-audio-textos.json`. Arquivos em `site/assets/audio/wa/` (URLs em `eb.config` `wa_audio_*`, só valem depois do deploy do site).
-- Vídeo do `eb_prova` (D1 do abandono): clipe novo da Bia, 16 s, conteúdo que a VSL não tem (aprovado 16/12; `site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`). Áudio `preco`: voz da Bia do gerador de vídeo IA, 16 s (aprovado 16/12). Os demais áudios ainda são o TTS antigo.
+- Áudio: `ogg/opus` mono, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música. **Template não carrega áudio** (cabeçalho só aceita texto, imagem, vídeo e documento): o áudio só vai dentro da conversa aberta (24 h), depois que a pessoa toca num botão.
+- **Voz = a da Bia do gerador de vídeo IA** (a mesma da VSL). O áudio é extraído de clipes de 8 s (Veo 3.1 Lite via OpenRouter, ~US$ 0,40 por clipe), juntados com ffmpeg e convertidos para opus. Arquivos em `site/assets/audio/wa/`; fontes em `docs/vsl/wa-amostras/`. URLs em `eb.config` `wa_audio_*` (só valem depois do deploy do site). Os áudios do TTS antigo (`gpt-audio`) saíram; sobram `pagamento` e `sob` (TTS, sem uso novo) até serem regravados.
+- **Regras de copy dos áudios** (aprovadas pelo dono, 16/12): **sem número de preço em reais** (a oferta da conversa pode ser R$ 47 ou R$ 23,50 e o áudio é estático; o preço vai no texto que acompanha), **sem prazo** (áudio não tem data), **sem promessa de resultado** e sem a Bia dizendo que fez o ritual; garantia só como política de 7 dias; 1 objeção por áudio, abre com "Hmm, entendi".
+- **Pausa de 30 s** (`eb.config.wa_espera_resposta`; 0 desliga) antes do áudio de resposta às objeções e ao `clique`, para a conversa parecer humana (áudio 1 pergunta: "Pode falar" → ela escolhe → ~30 s depois chega o "Hmm, entendi…"). `sair`, `pago`, "Me explica", `cartao` e `pix2` saem na hora. Quem espera é o node **Wait** do workflow `Escola · WhatsApp entrada` (campo `espera_seg` em cada ação).
+- Vídeo do `eb_prova` (D1 do abandono): clipe novo da Bia, 16 s, conteúdo que a VSL não tem (aprovado 16/12; `site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`).
+
+### Rastreio das objeções e taxa de resposta por template
+- **Objeção tocada:** cada toque numa objeção (`preco`, `funciona`, `confiavel`, `tempo`; `clique` = "multipla"; `cartao`/`pix2` = "pagamento") grava `eb.contacts.wa_objecao` (a última) e `wa_objecoes` (todas, em ordem, sem repetir), o envio da conversa (`wa_envios.objecao`, `origem_regua` = régua do botão tocado) e o evento `wa_reply` (`objecao`, `origem_regua`, `$set wa_objecao` no PostHog, para cohort). Compradora e número atendido à mão não entram.
+- **"Não escolheu":** tocou em "Pode falar" e não escolheu nenhuma objeção em 24 h.
+- **Onde ver:** `/dash` → Recuperação → "Objeções: o que trava" (view `eb.v_wa_objecoes`: pessoas, toques, % que clicou no link, vendas e receita por objeção × régua de origem × gancho A/B) e "Taxa de resposta por template" (entregues, lidas, **respostas** = tocou num botão ou escreveu depois do envio, cliques, vendas, custo, e o que tocaram: botão por botão). Taxas sobre as **entregues**; só conta o que foi como template da Meta. Abaixo de 100 entregues/pessoas o painel avisa "poucas pessoas".
+- **Atribuição da resposta:** o toque em botão leva o id do envio (`gatilho:envio_id`); texto digitado vai ao último envio daquele número.
+
+### Passos novos (Fase 2) e como ligar
+Nascem **desligados** (`wa_passos.ativo = false`) porque os templates novos estão em revisão na Meta. Depois de **APPROVED**:
+```sql
+update eb.wa_passos set ativo = true where (regua, passo) in (('pix','p1b_lembrete'), ('clique','c1_clique'));
+update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado';   -- troca o cartão pelo template com "Me ajuda"
+```
+- `pix`/`p1b_lembrete` (~20 min): `eb_pix_lembrete` (utilidade) com o código do Pix e o botão "Me ajuda" → áudio `pix2` + código. Sem Pix válido (venceu), a resposta manda link novo, sem o áudio "Pix gerado".
+- `clique`/`c1_clique` (20 min depois do 1º clique no link de checkout da régua, **1x a cada 48 h**): `eb_clique` (marketing, A/B no gancho) com "Me ajuda" → áudio `clique` + link preenchido. Não rouba a régua do Pix/abandono (passo extra). Pula se comprou, se gerou Pix/cartão recusado depois do clique ou se já recebeu há menos de 48 h.
+- `cartao`: `eb_cartao_recusado2` ("Me ajuda" → áudio `cartao`: "o banco barra compra online sozinho; tenta pelo Pix" + link do Pix).
 
 ## Réguas e passos
 """)
@@ -76,13 +104,13 @@ for r, ps in por.items():
     for p in ps:
         t = textos.get(p['template'], {})
         of = (p['oferta'] or '—') + (f" · prazo {p['vence']}" if p['vence'] else '')
-        w(f"| `{p['passo']}` | {quando(p)} | `{p['template']}` | {t.get('categoria', '?')} | {'mensagem livre' if p['se_janela'] == 'sessao' else 'pula'} | {'sim' if p['so_sem_toque'] else 'não'} | {cell(of)} |")
+        w(f"| `{p['passo']}`{'' if p['ativo'] else ' (desligado)'} | {quando(p)} | `{p['template']}` | {t.get('categoria', '?')} | {'mensagem livre' if p['se_janela'] == 'sessao' else 'pula'} | {'sim' if p['so_sem_toque'] else 'não'} | {cell(of)} |")
 w("""
 Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa `eb_quebra_1` ("turma de hoje" só aí); depois, `eb_quebra_2`. A oferta `final` vira METADE, ou METADE + Shot de presente para quem já viu o popup de 50%.
 
 ## Templates da Meta
 
-Todos criados em 15/12 (idioma `pt_BR`), **em revisão**. Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
+Os 27 primeiros foram criados em 15/12 e os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 """)
 A = [t for t in textos.values() if not t['variante_de']]
 for t in A:
@@ -93,15 +121,15 @@ for t in A:
         w(f"\n**Versão B** (`{b['chave']}`)\n\n```\n" + b['corpo'] + "\n```")
     bt = ' '.join(f"[{b['texto']}]" + (f" (resposta: `{b['payload']}`)" if b.get('payload') else ' (link)') for b in t['botoes'])
     w(f"\n**Botões:** {bt}\n\n**Assunto do e-mail espelho:** {t['email_assunto']}")
-w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta |\n|---|---|---|---|")
+w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta | Objeção rastreada | Pausa |\n|---|---|---|---|---|---|")
 for r in respostas:
-    w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} |")
+    w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} | {r['objecao'] or '—'} | {'30 s' if r['espera'] else '—'} |")
 w("\nA lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só \"sair\" e \"Me explica\" são automáticos; o resto vai ao Chatwoot. **Texto livre de qualquer pessoa** (lead, desconhecido, compradora) não recebe resposta do robô: vai ao Chatwoot (atendimento humano padrão); a linha `texto` acima fica sem uso.\n")
 w("## Cena da dor (quem respondeu o quiz)\n\nUsada em `{{cena}}`, `{{consequencia}}`, `{{desejo}}`. \"Tábua/reta\" só para quem marcou `piada`.\n\n| Dor | Cena | Consequência | Desejo |\n|---|---|---|---|")
 for d in dores: w(f"| `{d['dor']}` | {cell(d['cena'])} | {cell(d['consequencia'])} | {cell(d['desejo'])} |")
-w("\n## Roteiros de áudio\n\nFrases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). A voz `coral` da Bia **não é** a voz do vídeo (que vem do gerador de vídeo): conferir de ouvido.\n")
-for i, (k, a) in enumerate(audios.items(), 1):
-    w(f"{i}. **`wa_audio_{k}`** (voz `{a['voz']}`): \"{a['texto']}\"")
+w("\n## Roteiros de áudio\n\nFrases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). Voz = Bia do gerador de vídeo (mesma da VSL). Só o dono avalia voz e naturalidade (quem escreve não ouve).\n")
+for i, (k, (dur, txt)) in enumerate(audios.items(), 1):
+    w(f"{i}. **`wa_audio_{k}`** ({dur}): \"{txt}\"")
 w("""
 ## E-mail espelho
 

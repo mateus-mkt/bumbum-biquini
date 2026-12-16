@@ -268,6 +268,8 @@ begin
   assert (select count(*) from jsonb_array_elements(x->'body'->'captura')) = 2, 'dash: 2 braços de captura ' || x->'body'->>'captura';
   assert (select (e->>'viram_resultado')::int from jsonb_array_elements(x->'body'->'captura') e where e->>'braco' = 'quiz') = 1, 'dash: quiz viu resultado';
   assert (select (e->>'foram_ao_checkout')::int from jsonb_array_elements(x->'body'->'captura') e where e->>'braco' = 'compra') = 1, 'dash: compra foi ao checkout';
+  assert jsonb_typeof(x->'body'->'templates') = 'array' and jsonb_typeof(x->'body'->'botoes') = 'array' and jsonb_typeof(x->'body'->'objecoes') = 'array', 'dash: templates, botões e objeções (arrays)';
+  assert (x->'body'->'nao_escolheu'->>'falaram')::int = 0, 'dash: "não escolheu" zerado sem toques';
   assert (eb.dash_api('{"token":"errado","q":"recuperacao"}')->>'status')::int = 401, 'dash recuperacao exige token';
   assert eb.is_bot('1.1.1.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)') and eb.is_bot('1.1.1.1', 'bingbot/2.0') and not eb.is_bot('1.1.1.1', 'Mozilla/5.0 (iPhone) Safari'), 'is_bot reconhece Googlebot/bingbot e não pega navegador';
   raise notice 'CAPTURA A/B + DASH RECUPERAÇÃO OK';

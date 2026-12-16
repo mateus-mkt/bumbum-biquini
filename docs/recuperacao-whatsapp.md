@@ -18,7 +18,7 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 - **Janela de 24 h:** o toque no botão abre a janela; dentro dela as respostas saem como mensagem livre (grátis). Fora, só template.
 - **Horário:** passos **agendados** (dia + hora, ex.: D1 19h) só saem das 8h às 22h (São Paulo; `eb.config.wa_janela`). Só a **1ª reação a uma ação recente** (Pix gerado, cartão recusado, abandono, lead sem checkout, acesso liberado, reembolso) e o **downsell** (o preço vence no dia) saem a qualquer horário (`wa_passos.ignora_janela`). A 2ª quebra e os demais esperam as 8h. **Tetos:** régua A (não comprou) até 3 templates de marketing em 72 h; régua B (comprou) até 4 em 21 dias.
 - **Sai da régua:** comprou, "Não quero receber", número sem WhatsApp, reembolso.
-- **Texto livre:** sem resposta do robô, de qualquer pessoa (lead, desconhecido, compradora): vai ao Chatwoot, atendimento humano padrão (decisão do dono, 16/12). Só botão/lista da régua é automático.
+- **Texto livre:** resposta automática com a lista de dúvidas. Não há pessoa lendo (decisão do dono).
 - **Custo (config `wa_custo_marketing` / `wa_custo_utilidade`, usado só para estimar no /dash):** R$ 0,32 e R$ 0,035 por mensagem. Valor de referência: conferir a tabela oficial da Meta antes de confiar. Limite atual do número: TIER_250.
 
 ### Teste A × B dos ganchos (decisão do dono)
@@ -32,9 +32,27 @@ Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; pr
 O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
 
 ### Áudio e vídeo
-- Áudio: `ogg/opus` mono 16 kHz, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música.
-- Gerados com `scripts/wa-audio.py` (OpenRouter `openai/gpt-audio`, conferência por transcrição); roteiros em `scripts/wa-audio-textos.json`. Arquivos em `site/assets/audio/wa/` (URLs em `eb.config` `wa_audio_*`, só valem depois do deploy do site).
-- Vídeo do `eb_prova` (D1 do abandono): clipe novo da Bia, 16 s, conteúdo que a VSL não tem (aprovado 16/12; `site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`). Áudio `preco`: voz da Bia do gerador de vídeo IA, 16 s (aprovado 16/12). Os demais áudios ainda são o TTS antigo.
+- Áudio: `ogg/opus` mono, enviado com `"voice": true` (nota de voz com a foto do perfil). mp3 aparece como arquivo de música. **Template não carrega áudio** (cabeçalho só aceita texto, imagem, vídeo e documento): o áudio só vai dentro da conversa aberta (24 h), depois que a pessoa toca num botão.
+- **Voz = a da Bia do gerador de vídeo IA** (a mesma da VSL). O áudio é extraído de clipes de 8 s (Veo 3.1 Lite via OpenRouter, ~US$ 0,40 por clipe), juntados com ffmpeg e convertidos para opus. Arquivos em `site/assets/audio/wa/`; fontes em `docs/vsl/wa-amostras/`. URLs em `eb.config` `wa_audio_*` (só valem depois do deploy do site). Os áudios do TTS antigo (`gpt-audio`) saíram; sobram `pagamento` e `sob` (TTS, sem uso novo) até serem regravados.
+- **Regras de copy dos áudios** (aprovadas pelo dono, 16/12): **sem número de preço em reais** (a oferta da conversa pode ser R$ 47 ou R$ 23,50 e o áudio é estático; o preço vai no texto que acompanha), **sem prazo** (áudio não tem data), **sem promessa de resultado** e sem a Bia dizendo que fez o ritual; garantia só como política de 7 dias; 1 objeção por áudio, abre com "Hmm, entendi".
+- **Pausa de 30 s** (`eb.config.wa_espera_resposta`; 0 desliga) antes do áudio de resposta às objeções e ao `clique`, para a conversa parecer humana (áudio 1 pergunta: "Pode falar" → ela escolhe → ~30 s depois chega o "Hmm, entendi…"). `sair`, `pago`, "Me explica", `cartao` e `pix2` saem na hora. Quem espera é o node **Wait** do workflow `Escola · WhatsApp entrada` (campo `espera_seg` em cada ação).
+- Vídeo do `eb_prova` (D1 do abandono): clipe novo da Bia, 16 s, conteúdo que a VSL não tem (aprovado 16/12; `site/assets/video/wa/prova.mp4`, `eb.config.wa_video_prova`).
+
+### Rastreio das objeções e taxa de resposta por template
+- **Objeção tocada:** cada toque numa objeção (`preco`, `funciona`, `confiavel`, `tempo`; `clique` = "multipla"; `cartao`/`pix2` = "pagamento") grava `eb.contacts.wa_objecao` (a última) e `wa_objecoes` (todas, em ordem, sem repetir), o envio da conversa (`wa_envios.objecao`, `origem_regua` = régua do botão tocado) e o evento `wa_reply` (`objecao`, `origem_regua`, `$set wa_objecao` no PostHog, para cohort). Compradora e número atendido à mão não entram.
+- **"Não escolheu":** tocou em "Pode falar" e não escolheu nenhuma objeção em 24 h.
+- **Onde ver:** `/dash` → Recuperação → "Objeções: o que trava" (view `eb.v_wa_objecoes`: pessoas, toques, % que clicou no link, vendas e receita por objeção × régua de origem × gancho A/B) e "Taxa de resposta por template" (entregues, lidas, **respostas** = tocou num botão ou escreveu depois do envio, cliques, vendas, custo, e o que tocaram: botão por botão). Taxas sobre as **entregues**; só conta o que foi como template da Meta. Abaixo de 100 entregues/pessoas o painel avisa "poucas pessoas".
+- **Atribuição da resposta:** o toque em botão leva o id do envio (`gatilho:envio_id`); texto digitado vai ao último envio daquele número.
+
+### Passos novos (Fase 2) e como ligar
+Nascem **desligados** (`wa_passos.ativo = false`) porque os templates novos estão em revisão na Meta. Depois de **APPROVED**:
+```sql
+update eb.wa_passos set ativo = true where (regua, passo) in (('pix','p1b_lembrete'), ('clique','c1_clique'));
+update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado';   -- troca o cartão pelo template com "Me ajuda"
+```
+- `pix`/`p1b_lembrete` (~20 min): `eb_pix_lembrete` (utilidade) com o código do Pix e o botão "Me ajuda" → áudio `pix2` + código. Sem Pix válido (venceu), a resposta manda link novo, sem o áudio "Pix gerado".
+- `clique`/`c1_clique` (20 min depois do 1º clique no link de checkout da régua, **1x a cada 48 h**): `eb_clique` (marketing, A/B no gancho) com "Me ajuda" → áudio `clique` + link preenchido. Não rouba a régua do Pix/abandono (passo extra). Pula se comprou, se gerou Pix/cartão recusado depois do clique ou se já recebeu há menos de 48 h.
+- `cartao`: `eb_cartao_recusado2` ("Me ajuda" → áudio `cartao`: "o banco barra compra online sozinho; tenta pelo Pix" + link do Pix).
 
 ## Réguas e passos
 
@@ -54,6 +72,12 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 | `p1_recusado` | +5 min | `eb_cartao_recusado` | utility | mensagem livre | não | cheio |
 | `p2_quebra` | +2 h | `eb_quebra_2` | marketing | pula | sim | — |
 | `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
+
+### Clicou no link de checkout e não comprou (passo extra) (`clique`)
+
+| Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
+|---|---|---|---|---|---|---|
+| `c1_clique` (desligado) | +20 min | `eb_clique` | marketing | mensagem livre | não | cheio |
 
 ### Comprou o front (`compra`)
 
@@ -84,6 +108,7 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 | Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `p1_pix` | +3 min | `eb_pix_pendente` | utility | mensagem livre | não | cheio |
+| `p1b_lembrete` (desligado) | +20 min | `eb_pix_lembrete` | utility | mensagem livre | não | cheio |
 | `p2_quebra` | +40 min | `eb_quebra_2` | marketing | pula | sim | — |
 | `p3_link_novo` | D1 19:00 | `eb_link_novo` | marketing | mensagem livre | não | cheio |
 | `p4_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | sim | final · prazo 24h |
@@ -98,7 +123,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 
 ## Templates da Meta
 
-Todos criados em 15/12 (idioma `pt_BR`), **em revisão**. Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
+Os 27 primeiros foram criados em 15/12 e os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 
 
 ### `eb_acesso` · utility
@@ -158,6 +183,54 @@ Dá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão pre
 **Botões:** [Pagar no Pix] (link)
 
 **Assunto do e-mail espelho:** O banco recusou o seu pagamento
+
+### `eb_cartao_recusado2` · utility
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`
+
+```
+Oi, {{1}}. O banco recusou o pagamento do seu pedido #{{2}} ({{3}}).
+
+Isso acontece muito em compra online e não tem nada a ver com você. Pagamento pela Cakto.
+
+Dá pra concluir pelo Pix em 1 minuto, no botão abaixo. Seus dados já vão preenchidos. Se travou, toca em Me ajuda.
+```
+
+**Botões:** [Pagar no Pix] (link) [Me ajuda] (resposta: `cartao`)
+
+**Assunto do e-mail espelho:** O banco recusou o seu pagamento
+
+### `eb_clique` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+VOCÊ CHEGOU ATÉ O PAGAMENTO E PAROU, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. Normalmente é um de três: o valor, a dúvida se funciona ou o tempo.
+
+São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Seu link já vai preenchido.
+
+Toca em Me ajuda que eu te falo direto.
+```
+
+**Versão B** (`eb_cliqueb`)
+
+```
+FALTOU SÓ UM PASSO, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. Você chegou até o pagamento e parou. Normalmente é um de três: o valor, a dúvida se funciona ou o tempo.
+
+São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Seu link já vai preenchido.
+
+Toca em Me ajuda que eu te falo direto.
+```
+
+**Botões:** [Voltar ao pagamento] (link) [Me ajuda] (resposta: `clique`) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Você parou no pagamento
 
 ### `eb_d21` · utility
 
@@ -353,6 +426,24 @@ Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de pres
 
 **Assunto do e-mail espelho:** Última mensagem: metade do preço + presente
 
+### `eb_pix_lembrete` · utility
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`, {{4}} = `pix`
+
+```
+Oi, {{1}}. O seu Pix do pedido #{{2}} ({{3}}) ainda está aguardando pagamento.
+
+O código está aqui embaixo, é só copiar e colar no app do seu banco:
+
+{{4}}
+
+Se travou em alguma coisa, toca em Me ajuda.
+```
+
+**Botões:** [Pagar agora] (link) [Me ajuda] (resposta: `pix2`)
+
+**Assunto do e-mail espelho:** Seu Pix ainda está aguardando pagamento
+
 ### `eb_pix_pendente` · utility
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`, {{4}} = `pix`
@@ -483,18 +574,22 @@ Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está n
 
 ## Respostas automáticas (dentro da janela de 24 h)
 
-| Gatilho | Áudio (`eb.config`) | Texto | Oferta |
-|---|---|---|---|
-| `confiavel` | `wa_audio_confiavel` | O pagamento é pela Cakto, a plataforma de pagamento. O acesso chega na hora, no seu e-mail.<br><br>E tem garantia de 7 dias: não gostou, pede o dinheiro de volta, sem perguntas.<br><br>Seu link:<br>{link} | final_conversa |
-| `entrar` | — | Aqui está. Os seus dados já vão preenchidos, é só escolher Pix ou cartão:<br>{link} | final_conversa |
-| `explica_sob` | `wa_audio_sob` | O Sob Medida ajusta o ritual ao seu corpo e te dá 3 escudos extras pra um dia perdido não zerar a sua sequência.<br><br>R$ 33,50 até meia-noite:<br>{link} | downsell_conversa |
-| `falar` | `wa_audio_falar` | {nome}, o que te travou?<br><br>Escolhe aqui embaixo que eu te respondo agora. | — |
-| `funciona` | `wa_audio_funciona` | Funciona porque não é exercício de academia. É acordar o músculo que dormiu de tanto você ficar sentada: 7 minutos na cama, antes de levantar.<br><br>Por isso funciona mesmo pra quem já agachou muito e só viu a coxa crescer.<br><br>Seu link:<br>{link} | final_conversa |
-| `pago` | — | Se você acabou de pagar, o acesso chega no seu e-mail em alguns minutos. Se não chegar, responde aqui com o seu e-mail. | — |
-| `preco` | `wa_audio_preco` | Dá {preco_dia} por dia nos 21 dias. Menos que um café.<br><br>E tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.<br><br>Seu link, com os seus dados já preenchidos:<br>{link} | final_conversa |
-| `sair` | — | Pronto. Não te mando mais mensagens por aqui. | — |
-| `tempo` | `wa_audio_tempo` | São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.<br><br>Se dá tempo de escovar os dentes, dá tempo do ritual.<br><br>Seu link:<br>{link} | final_conversa |
-| `texto` | — | {nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora: | — |
+| Gatilho | Áudio (`eb.config`) | Texto | Oferta | Objeção rastreada | Pausa |
+|---|---|---|---|---|---|
+| `cartao` | `wa_audio_cartao` | {nome}, o banco às vezes barra compra online sozinho. Pelo Pix é na hora e os seus dados já vão preenchidos:<br>{link} | final_conversa | pagamento | — |
+| `clique` | `wa_audio_clique` | {nome}, é um desses três? O valor, a dúvida se funciona ou o tempo.<br><br>Seu link, já preenchido, é só escolher Pix ou cartão:<br>{link} | final_conversa | multipla | 30 s |
+| `confiavel` | `wa_audio_confiavel` | O pagamento é pela Cakto, a plataforma de pagamento. O acesso chega na hora, no seu e-mail.<br><br>E tem garantia de 7 dias: não gostou, pede o dinheiro de volta, sem perguntas.<br><br>Seu link:<br>{link} | final_conversa | confiavel | 30 s |
+| `entrar` | — | Aqui está. Os seus dados já vão preenchidos, é só escolher Pix ou cartão:<br>{link} | final_conversa | — | — |
+| `explica_sob` | `wa_audio_sob` | O Sob Medida ajusta o ritual ao seu corpo e te dá 3 escudos extras pra um dia perdido não zerar a sua sequência.<br><br>R$ 33,50 até meia-noite:<br>{link} | downsell_conversa | — | — |
+| `falar` | `wa_audio_falar` | {nome}, o que te travou?<br><br>Escolhe aqui embaixo que eu te respondo agora. | — | — | — |
+| `funciona` | `wa_audio_funciona` | Funciona porque não é exercício de academia. É acordar o músculo que dormiu de tanto você ficar sentada: 7 minutos na cama, antes de levantar.<br><br>Por isso funciona mesmo pra quem já agachou muito e só viu a coxa crescer.<br><br>Seu link:<br>{link} | final_conversa | funciona | 30 s |
+| `pago` | — | Se você acabou de pagar, o acesso chega no seu e-mail em alguns minutos. Se não chegar, responde aqui com o seu e-mail. | — | — | — |
+| `pix2` | `wa_audio_pix2` | {nome}, aqui está o código do seu Pix. É só copiar e colar no app do banco:<br><br>{pix} | — | pagamento | — |
+| `pix2_novo` | — | {nome}, o seu Pix venceu. Gerei um link novo, com os seus dados já preenchidos:<br>{link} | final_conversa | pagamento | — |
+| `preco` | `wa_audio_preco` | Dá {preco_dia} por dia nos 21 dias. Menos que um café.<br><br>E tem garantia de 7 dias: se não sentir o bumbum acordar, devolvemos 100% do seu dinheiro.<br><br>Seu link, com os seus dados já preenchidos:<br>{link} | final_conversa | preco | 30 s |
+| `sair` | — | Pronto. Não te mando mais mensagens por aqui. | — | — | — |
+| `tempo` | `wa_audio_tempo` | São 7 minutos. Na cama, antes de levantar. Sem roupa de academia e sem sair de casa.<br><br>Se dá tempo de escovar os dentes, dá tempo do ritual.<br><br>Seu link:<br>{link} | final_conversa | tempo | 30 s |
+| `texto` | — | {nome}, aqui é um canal automático e eu não consigo ler mensagens. Escolhe uma opção aqui embaixo que eu te respondo na hora: | — | — | — |
 
 A lista de dúvidas (Preço · Funciona pra mim? · É confiável? · Sem tempo) leva `gatilho:envio_id` em cada linha. Compradora: só "sair" e "Me explica" são automáticos; o resto vai ao Chatwoot. **Texto livre de qualquer pessoa** (lead, desconhecido, compradora) não recebe resposta do robô: vai ao Chatwoot (atendimento humano padrão); a linha `texto` acima fica sem uso.
 
@@ -515,15 +610,16 @@ Usada em `{{cena}}`, `{{consequencia}}`, `{{desejo}}`. "Tábua/reta" só para qu
 
 ## Roteiros de áudio
 
-Frases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). A voz `coral` da Bia **não é** a voz do vídeo (que vem do gerador de vídeo): conferir de ouvido.
+Frases curtas, fala natural. A Bia **nunca** diz que fez o ritual (`docs/vsl/briefing.md`). Voz = Bia do gerador de vídeo (mesma da VSL). Só o dono avalia voz e naturalidade (quem escreve não ouve).
 
-1. **`wa_audio_falar`** (voz `coral`): "Oi, aqui é a Bia, do Efeito Biquíni. Eu vi que você fez o teste e deixou o seu ritual separado. Eu só queria entender o que te travou. Escolhe aqui embaixo que eu te respondo agora."
-2. **`wa_audio_preco`** (voz `coral`): "É a dúvida mais comum, e eu entendo. Divide o valor por vinte e um dias e dá menos que um café por dia. E se você não sentir o bumbum acordar, devolvemos tudo em sete dias. Seu link já está aqui embaixo."
-3. **`wa_audio_funciona`** (voz `coral`): "Funciona porque não é exercício de academia. O seu bumbum dormiu de tanto você ficar sentada. O ritual acorda esse músculo, na cama, antes de levantar. Por isso funciona até pra quem já agachou muito e só viu a coxa crescer."
-4. **`wa_audio_confiavel`** (voz `coral`): "O pagamento é pela Cakto, que é uma plataforma de pagamento grande. O acesso chega na hora no seu e-mail. E você tem sete dias de garantia. Não gostou, pede o dinheiro de volta, sem pergunta nenhuma."
-5. **`wa_audio_tempo`** (voz `coral`): "São sete minutos. Na cama, antes de levantar. Sem roupa de academia, sem sair de casa. Se dá tempo de escovar os dentes, dá tempo do ritual."
-6. **`wa_audio_pagamento`** (voz `coral`): "Se o Pix ou o cartão deu problema, não se preocupa, acontece muito. O link que eu mandei já leva seus dados preenchidos. O Pix leva um minuto."
-7. **`wa_audio_sob`** (voz `nova`): "Eu sei que você disse não pro Sob Medida hoje. Ele ajusta o ritual ao seu corpo e te dá três escudos extras, pra um dia perdido não zerar a sua sequência. Eu segurei o valor de trinta e três reais e cinquenta centavos até a meia-noite. O link está aqui embaixo."
+1. **`wa_audio_falar`** (8 s): "Vi que você fez o teste e parou. Foi o preço, a dúvida ou o tempo? Toca embaixo, eu te falo direto."
+2. **`wa_audio_preco`** (16 s): "Hmm, entendi. Faz a conta: mais um ano escondendo o bumbum sai bem mais caro. São menos de três reais por dia. E se não for pra você, tem sete dias pra pedir o dinheiro de volta. O link tá aqui."
+3. **`wa_audio_funciona`** (16 s): "Hmm, entendi. Vou ser direta: se agachar mais pesado resolvesse, já tinha resolvido. O seu bumbum dormiu de tanto você ficar sentada. E ninguém te ensinou a acordar ele primeiro. O ritual faz isso, na cama, em sete minutos. O link tá aqui."
+4. **`wa_audio_confiavel`** (14 s): "Hmm, entendi. O pagamento é pela Cakto, uma plataforma grande de pagamento, e o acesso chega no seu e-mail na hora. E você tem sete dias de garantia: não gostou, pede o dinheiro de volta."
+5. **`wa_audio_tempo`** (8 s): "Hmm, entendi. São sete minutos, na cama, antes de levantar. Se dá tempo de escovar os dentes, dá tempo do ritual."
+6. **`wa_audio_clique`** (16 s): "Você chegou até o pagamento e parou. Normalmente é um de três: o valor, a dúvida se funciona ou o tempo. São menos de três reais por dia, sete dias de garantia, e sete minutos na cama. O link tá aqui, já preenchido."
+7. **`wa_audio_cartao`** (8 s): "Seu cartão não passou. Às vezes o banco barra compra online sozinho. Tenta pelo Pix: é na hora."
+8. **`wa_audio_pix2`** (8 s): "Seu Pix tá gerado, só falta colar no app do banco. Leva um minuto. O código tá na mensagem aí em cima."
 
 ## E-mail espelho
 

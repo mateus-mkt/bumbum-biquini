@@ -227,3 +227,10 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 ### Mensagem livre (conversa aberta) e `wamids`
 - Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`): link vira botão `cta_url`; respostas rápidas do template viram rodapé ("Responda PODE FALAR ou NÃO QUERO RECEBER", que `wa_entrada` entende como texto) ou, se não há link, botões de resposta (`gatilho:envio_id`). A régua do n8n manda só `mensagens[0]`, por isso é uma mensagem só.
 - `eb.wa_resultado` aceita `wamids` (lista de todos os wamids do envio, ex.: áudio + texto da entrada); `eb.wa_status` reconhece status de qualquer um deles. Sem isso, o "lido" da 2ª mensagem chegava como wamid desconhecido e marcava o número como atendido à mão (7 dias sem robô).
+
+### Pausa antes da resposta automática (`espera_seg`)
+- Cada ação de `eb.wa_entrada` (`acoes[]`) leva `espera_seg` (inteiro, segundos): `eb.config.wa_espera_resposta` (30) nas respostas às objeções (`preco`, `funciona`, `confiavel`, `tempo`) e ao `clique`; 0 em `falar`, `sair`, `pago`, "Me explica", `cartao` e `pix2`. `0` na config desliga a pausa.
+- No workflow `Escola · WhatsApp entrada`: o node "Decidir repasse, envios e PostHog" repassa `espera_seg` (limitado a 120 s) e o node **Wait** "Pausa antes da resposta (espera_seg)" fica entre "Resposta automática liberada?" e "Uma mensagem por vez". O webhook da Meta já responde na hora (`onReceived`), então a pausa não segura a Meta.
+- `eb.wa_entrada` também devolve, no evento `wa_reply`, `objecao` e `origem_regua` (+ `$set wa_objecao`); nada muda no contrato do PostHog além dessas propriedades.
+- A régua (`Escola · Régua WhatsApp`) não muda: os passos novos (`pix/p1b_lembrete`, `clique/c1_clique`) são 1 mensagem de template (`mensagens[0]`); nascem `ativo = false` em `eb.wa_passos`.
+

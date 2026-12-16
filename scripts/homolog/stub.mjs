@@ -11,6 +11,7 @@ import fs from 'node:fs';
 const PORT = +(process.argv[2] || 8787);
 const LOG = process.env.GRAPH_LOG || '/tmp/graph.log';
 let falha = { codigo: 0, vezes: 0 };
+const esperas = [];   // pausas (espera_seg) que o Wait do n8n aplicaria antes de cada resposta automática
 const repasses = [];   // o que o workflow repassaria ao Chatwoot (corpo + assinatura)
 let seq = 0;
 
@@ -61,7 +62,7 @@ async function whatsapp(req, res, u) {
       const b = JSON.stringify({ telefone: m.from, wamid: m.id, tipo: m.type, payload: pl, texto: tx, origem: 'meta' });
       const r = JSON.parse(await sql(`select eb.wa_entrada(:'b'::jsonb)`, { b }));
       if (r.repassar) repassar = true;
-      for (const x of r.acoes || []) acoes.push(x);
+      for (const x of r.acoes || []) { acoes.push(x); esperas.push({ envio_id: x.envio_id, espera_seg: x.espera_seg }); }
     }
     for (const s of v.statuses || []) {
       const e = (s.errors || [])[0] || null;
@@ -97,6 +98,7 @@ const srv = http.createServer(async (req, res) => {
     if (p === '/_graph') return json(res, 200, fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
     if (p === '/_graph/limpar') { fs.rmSync(LOG, { force: true }); repasses.length = 0; return json(res, 200, { ok: true }); }
     if (p === '/_repasse') return json(res, 200, repasses);
+    if (p === '/_esperas') return json(res, 200, esperas);
     if (p === '/_graph/falhar') { const j = JSON.parse(await body(req) || '{}'); falha = { codigo: +j.codigo || 500, vezes: +j.vezes || 1 }; return json(res, 200, falha); }
     // ---- webhooks
     const w = p.match(/^\/webhook\/(eb-[a-z]+)$/);
