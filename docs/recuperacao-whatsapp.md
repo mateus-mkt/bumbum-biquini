@@ -45,13 +45,14 @@ O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O praz
 - **Atribuição da resposta:** o toque em botão leva o id do envio (`gatilho:envio_id`); texto digitado vai ao último envio daquele número.
 
 ### Passos novos (Fase 2) e como ligar
-Nascem **desligados** (`wa_passos.ativo = false`) porque os templates novos estão em revisão na Meta. Depois de **APPROVED**:
+Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo teste; só enviam de verdade depois que o template for APPROVED). Trocas que dependem de **APPROVED**:
 ```sql
-update eb.wa_passos set ativo = true where (regua, passo) in (('pix','p1b_lembrete'), ('clique','c1_clique'));
 update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' and passo = 'p1_recusado';   -- troca o cartão pelo template com "Me ajuda"
+update eb.wa_passos set template = 'eb_link_novo_foto' where regua = 'pix' and passo = 'p3_link_novo';   -- Pix D+1 com a foto de aluna no cabeçalho
 ```
 - `pix`/`p1b_lembrete` (~20 min): `eb_pix_lembrete` (utilidade) com o código do Pix e o botão "Me ajuda" → áudio `pix2` + código. Sem Pix válido (venceu), a resposta manda link novo, sem o áudio "Pix gerado".
 - `clique`/`c1_clique` (20 min depois do 1º clique no link de checkout da régua, **1x a cada 48 h**): `eb_clique` (marketing, A/B no gancho) com "Me ajuda" → áudio `clique` + link preenchido. Não rouba a régua do Pix/abandono (passo extra). Pula se comprou, se gerou Pix/cartão recusado depois do clique ou se já recebeu há menos de 48 h.
+- `pix`/`p3_link_novo` (D+1): `eb_link_novo_foto` (+ B `eb_link_novo_fotob`): mesmo texto/botões do `eb_link_novo`, com a **foto de aluna (JPG, nº 1 da LP) no cabeçalho** (`eb.config.wa_img_prova`).
 - `cartao`: `eb_cartao_recusado2` ("Me ajuda" → áudio `cartao`: "o banco barra compra online sozinho; tenta pelo Pix" + link do Pix).
 
 ## Réguas e passos
@@ -77,7 +78,7 @@ update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' 
 
 | Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
-| `c1_clique` (desligado) | +20 min | `eb_clique` | marketing | mensagem livre | não | cheio |
+| `c1_clique` | +20 min | `eb_clique` | marketing | mensagem livre | não | cheio |
 
 ### Comprou o front (`compra`)
 
@@ -108,7 +109,7 @@ update eb.wa_passos set template = 'eb_cartao_recusado2' where regua = 'cartao' 
 | Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `p1_pix` | +3 min | `eb_pix_pendente` | utility | mensagem livre | não | cheio |
-| `p1b_lembrete` (desligado) | +20 min | `eb_pix_lembrete` | utility | mensagem livre | não | cheio |
+| `p1b_lembrete` | +20 min | `eb_pix_lembrete` | utility | mensagem livre | não | cheio |
 | `p2_quebra` | +40 min | `eb_quebra_2` | marketing | pula | sim | — |
 | `p3_link_novo` | D1 19:00 | `eb_link_novo` | marketing | mensagem livre | não | cheio |
 | `p4_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | sim | final · prazo 24h |
@@ -123,7 +124,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 
 ## Templates da Meta
 
-Os 27 primeiros foram criados em 15/12 e os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
+Os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 
 
 ### `eb_acesso` · utility
@@ -364,6 +365,34 @@ Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cart
 NÃO JOGA FORA O QUE VOCÊ JÁ COMEÇOU, {{1}}.
 
 O seu Pix venceu, mas o ritual continua separado. Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
+```
+
+**Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**Assunto do e-mail espelho:** Seu Pix venceu: aqui está um link novo
+
+### `eb_link_novo_foto` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+O SEU PIX VENCEU, {{1}}. O RITUAL NÃO.
+
+Essa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo.
+
+Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
+```
+
+**Versão B** (`eb_link_novo_fotob`)
+
+```
+NÃO DEIXA UM PIX VENCIDO TE PARAR, {{1}}.
+
+Essa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo.
+
+Gerei um link novo. Seus dados já vão preenchidos, é só escolher Pix ou cartão. Leva 1 minuto.
 ```
 
 **Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
