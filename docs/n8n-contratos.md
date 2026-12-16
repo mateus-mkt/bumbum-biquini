@@ -225,7 +225,7 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - Nenhuma compra real passou pelo fluxo novo ainda: roteiro em `docs/teste-compra.md`.
 
 ### Mensagem livre (conversa aberta) e `wamids`
-- Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`): link vira botão `cta_url`; respostas rápidas do template viram rodapé ("Responda PODE FALAR ou NÃO QUERO RECEBER", que `wa_entrada` entende como texto) ou, se não há link, botões de resposta (`gatilho:envio_id`). A régua do n8n manda só `mensagens[0]`, por isso é uma mensagem só.
+- Passo da régua com a conversa aberta (24 h) sai como **uma** mensagem livre (`eb.wa_sessao_json`; a Graph API não mistura botão de link com botões de resposta): template com link + respostas rápidas → botões de **resposta** ("Não quero receber" sempre incluso, no máximo 3) com o link no fim do corpo, **sem rodapé**; só link → botão `cta_url`; só respostas → botões de resposta. Fora da conversa aberta vai o template real, com os botões de verdade.
 - `eb.wa_resultado` aceita `wamids` (lista de todos os wamids do envio, ex.: áudio + texto da entrada); `eb.wa_status` reconhece status de qualquer um deles. Sem isso, o "lido" da 2ª mensagem chegava como wamid desconhecido e marcava o número como atendido à mão (7 dias sem robô).
 
 ### Pausa antes da resposta automática (`espera_seg`)
@@ -234,3 +234,5 @@ Contrato do webhook da Cakto (conferido em docs.cakto.com.br/conceitos/webhooks)
 - `eb.wa_entrada` também devolve, no evento `wa_reply`, `objecao` e `origem_regua` (+ `$set wa_objecao`); nada muda no contrato do PostHog além dessas propriedades.
 - A régua (`Escola · Régua WhatsApp`) não muda: os passos novos (`pix/p1b_lembrete`, `clique/c1_clique`) são 1 mensagem de template (`mensagens[0]`); nascem `ativo = false` em `eb.wa_passos`.
 - `eb.wa_entrada` pode devolver, em `mensagens[]`, um item `{type:'image', image:{link, caption}}` (resposta `funciona`: áudio → foto → texto; URL em `eb.config.wa_img_prova`, JPG/PNG; vazio = sem foto). O workflow de entrada já envia cada item pelo `type`.
+- **UTMs do link da régua (16/12):** `eb.wa_destino` mantém as UTMs do anúncio de quem veio de anúncio (Utmify credita o criativo). Quem não tem origem conhecida ganha `utm_source=whatsapp`, `utm_medium=recuperacao`, `utm_campaign=<régua>`, `utm_content=<template>[.A|.B]`, `utm_term=<passo>`. Em todos os casos `src=wa_<régua>_<passo>[.A|.B]` e `sck=<visitor_id>` vão junto.
+- **Conversão por template (16/12):** view `eb.v_wa_conversao` (1 linha por envio) e `eb.dash_recuperacao` → `templates[]` e `regua[]` com `com_pedido`, `pagaram_pedido`, `taxa_pagou_pedido`, `compraram_7d`, `taxa_compra_7d`, `receita_7d`, `compraram_ultimo_toque`, `receita_ultimo_toque`, `min_mediana_ate_compra`. Independe de clique; janela de 7 dias; é correlação (sem grupo de controle). `vendas`/`receita` continuam = "via link" (quem clicou).

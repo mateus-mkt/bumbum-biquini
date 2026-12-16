@@ -118,12 +118,16 @@ update eb.wa_entrada set recebido_em = pg_temp.at('1 day 8 hours') where wamid =
 select eb.regua_tick(pg_temp.at('1 day 9 hours 5 min'));
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).tipo = 'sessao', 'conversa aberta: passo vira mensagem livre');
 select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'p3_link_novo')).custo = 0, 'mensagem livre não custa');
--- mensagem livre mantém o botão do template: link vira cta_url (1 mensagem só) e as respostas rápidas viram instrução no rodapé
+-- mensagem livre: link + respostas rápidas = botões de RESPOSTA (opções só pelo botão), link no fim do corpo, SEM rodapé; só link = cta_url
 select pg_temp.ok((select jsonb_array_length(payload->'mensagens') from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) = 1, 'mensagem livre: 1 mensagem só (a régua manda mensagens[0])');
-select pg_temp.ok((select payload->'mensagens'->0->'interactive'->>'type' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) = 'cta_url', 'mensagem livre: botão de link (cta_url)');
-select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'action'->'parameters'->>'url' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) like '%/r/%', 'mensagem livre: link rastreado no botão');
-select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'footer'->>'text' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) like '%NÃO QUERO RECEBER%', 'mensagem livre: rodapé ensina a sair');
-select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria is not null and length('Responda ' || (select string_agg(upper(b->>'texto'), ' ou ') from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply')) > 60), 'rodapé cabe em 60 caracteres em todos os templates');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->>'type' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) = 'button', 'mensagem livre: opções viram botões de resposta');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'body'->>'text' from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id) like '%/r/%', 'mensagem livre: link rastreado no fim do corpo');
+select pg_temp.ok((select payload->'mensagens'->0->'interactive'->'footer' is null from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id), 'mensagem livre: sem rodapé');
+select pg_temp.ok((select exists (select 1 from jsonb_array_elements(payload->'mensagens'->0->'interactive'->'action'->'buttons') b where b->'reply'->>'id' like 'sair:%')
+                   from eb.wa_envios where id = (pg_temp.env('paula@exemplo.com', 'p3_link_novo')).id), 'mensagem livre: "Não quero receber" sempre é botão');
+select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_acesso'), array['Ana', 'x'], 'https://x/r/abc', 7))->0->'interactive'->>'type' = 'cta_url'
+                  and (eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_acesso'), array['Ana', 'x'], 'https://x/r/abc', 7))->0->'interactive' ? 'footer' = false, 'só link: botão de link, sem rodapé');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria is not null and t.botoes @> '[{"tipo":"url"}]' and jsonb_array_length(eb.wa_sessao_json(t, array['Ana','a','b','c','d'], 'https://escoladobumbum.com.br/r/abcdef1234', 7)) <> 1), 'todos os templates com link geram 1 mensagem livre');
 select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->>'type' = 'button', 'só respostas rápidas: botões de resposta');
 select pg_temp.ok((eb.wa_sessao_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana','x','y','z'], null, 7))->0->'interactive'->'action'->'buttons'->0->'reply'->>'id' = 'falar:7', 'botão de resposta leva gatilho:envio');
 -- wamids: status da 2ª mensagem de uma resposta (áudio + texto) não vira "atendimento humano"
@@ -520,6 +524,60 @@ select pg_temp.ok((select c->'parameters'->0->>'type' = 'image' and c->'paramete
 select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_link_novo_foto', 'eb_link_novo_fotob') and header = 'image' and categoria = 'marketing') = 2
                   and (select variante_de from eb.wa_textos where chave = 'eb_link_novo_fotob') = 'eb_link_novo_foto'
                   and not exists (select 1 from eb.wa_passos where template in ('eb_link_novo_foto', 'eb_link_novo_fotob')), '21i) foto no cabeçalho: A + B existem e nenhum passo usa antes de APPROVED');
+-- 22) CONVERSÃO POR TEMPLATE (independe de clique): pagou o pedido do Pix/cartão depois? comprou qualquer coisa depois (7 dias)? último toque?
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650030', 'nome', 'Vera Conv', 'email', 'vera@exemplo.com'));
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650031', 'nome', 'Wes Conv', 'email', 'wes@exemplo.com'));
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650032', 'nome', 'Xena Conv', 'email', 'xena@exemplo.com'));
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650033', 'nome', 'Yan Conv', 'email', 'yan@exemplo.com'));
+select eb.ingest_form(jsonb_build_object('tipo', 'lead', 'source', 'quiz', 'phone', '11987650034', 'nome', 'Zed Conv', 'email', 'zed@exemplo.com'));
+create temp table t22 as select email, contact_id cid from eb.contacts where email in ('vera@exemplo.com', 'wes@exemplo.com', 'xena@exemplo.com', 'yan@exemplo.com', 'zed@exemplo.com');
+-- Vera: Pix gerado → p1_pix (3 min) → p1b_lembrete (25 min) → pagou o MESMO pedido 2 h depois, sem clicar em nada
+insert into eb.orders (order_id, contact_id, email, status, metodo, offer_type, produto, valor_venda, criado_em, pago_em)
+  select 'cv-vera', cid, email, 'paid', 'pix', 'main', 'efeito-biquini', 47, pg_temp.at('100 days'), pg_temp.at('100 days 2 hours') from t22 where email = 'vera@exemplo.com';
+insert into eb.wa_envios (contact_id, email, telefone, regua, passo, ref, tipo, template, categoria, variante, status, enviado_em, entregue_em)
+  select cid, email, '5511987650030', 'pix', 'p1_pix', 'cv-vera', 'template', 'eb_pix_pendente', 'utility', null, 'entregue', pg_temp.at('100 days 3 min'), pg_temp.at('100 days 3 min') from t22 where email = 'vera@exemplo.com'
+  union all select cid, email, '5511987650030', 'pix', 'p1b_lembrete', 'cv-vera', 'template', 'eb_pix_lembrete', 'utility', null, 'lido', pg_temp.at('100 days 25 min'), pg_temp.at('100 days 25 min') from t22 where email = 'vera@exemplo.com';
+-- Wes: Pix nunca pago
+insert into eb.orders (order_id, contact_id, email, status, metodo, offer_type, produto, valor_venda, criado_em)
+  select 'cv-wes', cid, email, 'waiting_payment', 'pix', 'main', 'efeito-biquini', 47, pg_temp.at('100 days') from t22 where email = 'wes@exemplo.com';
+insert into eb.wa_envios (contact_id, email, telefone, regua, passo, ref, tipo, template, categoria, status, enviado_em, entregue_em)
+  select cid, email, '5511987650031', 'pix', 'p1_pix', 'cv-wes', 'template', 'eb_pix_pendente', 'utility', 'entregue', pg_temp.at('100 days 3 min'), pg_temp.at('100 days 3 min') from t22 where email = 'wes@exemplo.com';
+-- Xena: pagou ANTES do envio (não conta)
+insert into eb.orders (order_id, contact_id, email, status, metodo, offer_type, produto, valor_venda, criado_em, pago_em)
+  select 'cv-xena', cid, email, 'paid', 'pix', 'main', 'efeito-biquini', 47, pg_temp.at('100 days'), pg_temp.at('100 days 1 min') from t22 where email = 'xena@exemplo.com';
+insert into eb.wa_envios (contact_id, email, telefone, regua, passo, ref, tipo, template, categoria, status, enviado_em, entregue_em)
+  select cid, email, '5511987650032', 'pix', 'p1_pix', 'cv-xena', 'template', 'eb_pix_pendente', 'utility', 'entregue', pg_temp.at('100 days 3 min'), pg_temp.at('100 days 3 min') from t22 where email = 'xena@exemplo.com';
+-- Yan: abandono (sem pedido) → comprou 1 dia depois, sem clicar
+insert into eb.wa_envios (contact_id, email, telefone, regua, passo, ref, tipo, template, categoria, variante, grupo, status, enviado_em, entregue_em)
+  select cid, email, '5511987650033', 'abandono', 'p1_quebra', 'ab-yan', 'template', 'eb_quebra_1', 'marketing', 'A', 'eb_quebra_1', 'lido', pg_temp.at('100 days'), pg_temp.at('100 days') from t22 where email = 'yan@exemplo.com';
+insert into eb.orders (order_id, contact_id, email, status, metodo, offer_type, produto, valor_venda, criado_em, pago_em)
+  select 'cv-yan', cid, email, 'paid', 'cartao', 'main', 'efeito-biquini', 47, pg_temp.at('101 days'), pg_temp.at('101 days') from t22 where email = 'yan@exemplo.com';
+-- Zed: comprou 9 dias depois (fora da janela de 7 dias)
+insert into eb.wa_envios (contact_id, email, telefone, regua, passo, ref, tipo, template, categoria, variante, grupo, status, enviado_em, entregue_em)
+  select cid, email, '5511987650034', 'abandono', 'p1_quebra', 'ab-zed', 'template', 'eb_quebra_1', 'marketing', 'B', 'eb_quebra_1', 'lido', pg_temp.at('100 days'), pg_temp.at('100 days') from t22 where email = 'zed@exemplo.com';
+insert into eb.orders (order_id, contact_id, email, status, metodo, offer_type, produto, valor_venda, criado_em, pago_em)
+  select 'cv-zed', cid, email, 'paid', 'cartao', 'main', 'efeito-biquini', 47, pg_temp.at('109 days'), pg_temp.at('109 days') from t22 where email = 'zed@exemplo.com';
+create temp table cv22 as select cv.*, t.email from eb.v_wa_conversao cv join t22 t on t.cid = cv.contact_id;
+select pg_temp.ok((select pagou_pedido and compras = 1 and receita = 47 and min_ate_pagar between 110 and 125 from cv22 where email = 'vera@exemplo.com' and passo = 'p1_pix'), '22) Pix pago depois do envio, sem clique: pagou_pedido + compra + minutos até pagar');
+select pg_temp.ok((select not ultimo_toque from cv22 where email = 'vera@exemplo.com' and passo = 'p1_pix') and (select ultimo_toque from cv22 where email = 'vera@exemplo.com' and passo = 'p1b_lembrete'), '22) último toque = o lembrete (soma sem duplicar); o 1º envio é só "assistência"');
+select pg_temp.ok((select not pagou_pedido and compras = 0 and not ultimo_toque from cv22 where email = 'wes@exemplo.com'), '22) Pix nunca pago: sem conversão');
+select pg_temp.ok((select not pagou_pedido and compras = 0 from cv22 where email = 'xena@exemplo.com'), '22) pagou ANTES do envio não conta');
+select pg_temp.ok((select not tem_pedido and not pagou_pedido and compras = 1 and compras_front = 1 and receita = 47 and ultimo_toque from cv22 where email = 'yan@exemplo.com'), '22) template sem pedido (abandono): comprou depois, sem clique, conta como compra em 7 dias');
+select pg_temp.ok((select compras = 0 from cv22 where email = 'zed@exemplo.com'), '22) compra 9 dias depois: fora da janela de 7 dias');
+create temp table d22 as select eb.dash_recuperacao(current_date - 400, current_date + 1, true) d;
+select pg_temp.ok((select (x->>'pagaram_pedido')::int >= 1 and (x->>'com_pedido')::int >= 3 and (x->>'taxa_pagou_pedido')::numeric > 0 and (x->>'compraram_7d')::int >= 1 and (x->>'receita_7d')::numeric >= 47
+                          from d22, jsonb_array_elements(d->'templates') x where x->>'template' = 'eb_pix_pendente'), '22) dash por template: pagaram o pedido, taxa, compraram em 7 dias, receita');
+select pg_temp.ok((select (x->>'compraram_ultimo_toque')::int >= 1 and (x->>'receita_ultimo_toque')::numeric >= 47 from d22, jsonb_array_elements(d->'templates') x where x->>'template' = 'eb_pix_lembrete'), '22) dash por template: último toque (sem duplicar) no lembrete do Pix');
+select pg_temp.ok((select (x->>'compraram_7d')::int >= 1 and (x->>'min_mediana_ate_compra') is not null from d22, jsonb_array_elements(d->'templates') x where x->>'template' = 'eb_quebra_1' and x->>'variante' = 'A'), '22) dash por template (abandono, versão A): comprou depois, mediana de minutos');
+select pg_temp.ok((select (x->>'pagaram_pedido')::int >= 1 and (x->>'compraram_7d')::int >= 1 from d22, jsonb_array_elements(d->'regua') x where x->>'regua' = 'pix' and x->>'passo' = 'p1_pix'), '22) dash régua × passo: conversão por passo');
+
+-- 23) UTMs do link: sem origem conhecida ganha UTMs da recuperação (template/variante/passo); com anúncio mantém as do anúncio; src e sck sempre
+select pg_temp.ok((select u like '%utm_source=whatsapp%' and u like '%utm_medium=recuperacao%' and u like '%utm_campaign=pix%' and u like '%utm_content=eb_pix_pendenteb.B%' and u like '%utm_term=p1_pix%' and u like '%src=wa_pix_p1_pix.B%'
+                   from (select eb.wa_destino('cheio', null, 'vis-sem-utm-23', 'Ana', 'ana23@exemplo.com', '5511987650040', 'pix', 'p1_pix', 'r23', 'B') u) z), '23) UTMs: sem origem = whatsapp / recuperacao / régua / template.variante / passo');
+select pg_temp.ok((select u like '%utm_content=eb_quebra_1.A%' and u like '%utm_campaign=abandono%' from (select eb.wa_destino('cheio', null, 'vis-sem-utm-23', 'Ana', 'ana23@exemplo.com', '5511987650040', 'abandono', 'p1_quebra', 'r23', 'A') u) z), '23) UTMs: template da versão A');
+select pg_temp.ok((select u like '%utm_source=FB%' and u not like '%utm_medium=recuperacao%' and u like '%src=wa_pix_p1_pix%' and u like '%sck=' || v.visitor_id || '%'
+                   from (select visitor_id from eb.visitors where lt_source is not null or ft_source is not null limit 1) v,
+                        lateral (select eb.wa_destino('cheio', null, v.visitor_id, 'Ana', 'ana23@exemplo.com', '5511987650040', 'pix', 'p1_pix', 'r23', null) u) z), '23) UTMs: veio de anúncio = mantém as UTMs do anúncio (src e sck marcam a recuperação)');
 select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb')) = 4
   and not exists (select 1 from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb') and jsonb_array_length(botoes) > 3), '21g) templates novos existem (≤ 3 botões)');
 

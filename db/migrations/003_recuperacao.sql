@@ -546,9 +546,12 @@ create or replace function eb.wa_destino(p_oferta text, p_contact bigint, p_visi
                                          p_regua text, p_passo text, p_ref text, p_variante text default null)
 returns text language plpgsql stable as $$
 declare v eb.visitors; base text; q text := ''; v_src text := 'wa_' || p_regua || '_' || p_passo || coalesce('.' || p_variante, '');
-        nac text := case when p_tel ~ '^55[0-9]{10,11}$' then substr(p_tel, 3) end;
+        nac text := case when p_tel ~ '^55[0-9]{10,11}$' then substr(p_tel, 3) end; v_tpl text;
 begin
   select * into v from eb.visitors where visitor_id = coalesce(p_visitor, eb.visitante_de(p_contact));
+  -- template do passo (versão B = chave || 'b'); na conversa o "passo" é o gatilho da resposta
+  select ps.template || case when p_variante = 'B' then 'b' else '' end into v_tpl from eb.wa_passos ps where ps.regua = p_regua and ps.passo = p_passo;
+  v_tpl := coalesce(v_tpl, p_passo);
   base := case p_oferta
     when 'cheio'      then 'https://pay.cakto.com.br/z3eh8ft'
     when 'metade'     then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
@@ -572,15 +575,21 @@ begin
       case when p_email is not null then 'email=' || eb.urlenc(p_email) end,
       case when nac is not null then 'phone=' || nac end);
   end if;
-  -- UTMs do anúncio que trouxe a pessoa (Utmify credita o criativo); recuperação marcada em src
-  q := concat_ws('&', nullif(q, ''),
-    'utm_source=' || eb.urlenc(coalesce(v.lt_source, v.ft_source, 'whatsapp')),
-    case when coalesce(v.lt_campaign, v.ft_campaign) is not null then 'utm_campaign=' || eb.urlenc(coalesce(v.lt_campaign, v.ft_campaign)) end,
-    case when coalesce(v.lt_medium, v.ft_medium) is not null then 'utm_medium=' || eb.urlenc(coalesce(v.lt_medium, v.ft_medium)) end,
-    case when coalesce(v.lt_content, v.ft_content) is not null then 'utm_content=' || eb.urlenc(coalesce(v.lt_content, v.ft_content)) end,
-    case when coalesce(v.lt_term, v.ft_term) is not null then 'utm_term=' || eb.urlenc(coalesce(v.lt_term, v.ft_term)) end,
-    'src=' || eb.urlenc(v_src),
-    case when v.visitor_id is not null then 'sck=' || v.visitor_id end);
+  -- Quem veio de anúncio/origem conhecida mantém as UTMs originais (Utmify credita o criativo) e a recuperação fica em src.
+  -- Quem não tem UTM (orgânico/direto) ganha UTMs completas da recuperação: source=whatsapp, medium=recuperacao, campaign=<régua>,
+  -- content=<template>[.A|.B], term=<passo>. Em qualquer caso, src=wa_<régua>_<passo>[.A|.B] e sck=<visitor_id> vão junto.
+  if coalesce(v.lt_source, v.ft_source) is not null then
+    q := concat_ws('&', nullif(q, ''),
+      'utm_source=' || eb.urlenc(coalesce(v.lt_source, v.ft_source)),
+      case when coalesce(v.lt_campaign, v.ft_campaign) is not null then 'utm_campaign=' || eb.urlenc(coalesce(v.lt_campaign, v.ft_campaign)) end,
+      case when coalesce(v.lt_medium, v.ft_medium) is not null then 'utm_medium=' || eb.urlenc(coalesce(v.lt_medium, v.ft_medium)) end,
+      case when coalesce(v.lt_content, v.ft_content) is not null then 'utm_content=' || eb.urlenc(coalesce(v.lt_content, v.ft_content)) end,
+      case when coalesce(v.lt_term, v.ft_term) is not null then 'utm_term=' || eb.urlenc(coalesce(v.lt_term, v.ft_term)) end);
+  else
+    q := concat_ws('&', nullif(q, ''), 'utm_source=whatsapp', 'utm_medium=recuperacao', 'utm_campaign=' || eb.urlenc(p_regua),
+      'utm_content=' || eb.urlenc(v_tpl || coalesce('.' || p_variante, '')), 'utm_term=' || eb.urlenc(p_passo));
+  end if;
+  q := concat_ws('&', nullif(q, ''), 'src=' || eb.urlenc(v_src), case when v.visitor_id is not null then 'sck=' || v.visitor_id end);
   return base || case when base like '%?%' then '&' else '?' end || q;
 end $$;
 
@@ -720,22 +729,29 @@ begin
     'language', jsonb_build_object('code', eb.cfg('wa_idioma')), 'components', comps));
 end $$;
 
--- mesmo conteúdo do template, como mensagem livre da conversa aberta (24 h; grátis). UMA mensagem só (a régua do n8n manda mensagens[0]):
--- link → botão cta_url; as respostas rápidas viram instrução no rodapé ("Responda X ou Y": wa_entrada entende o texto);
--- só respostas rápidas (sem link) → botões de resposta (até 3)
+-- mesmo conteúdo do template, como mensagem livre da conversa aberta (24 h; grátis). UMA mensagem só (a régua do n8n manda mensagens[0]).
+-- A Graph API não aceita botão de link + botões de resposta na mesma mensagem livre. Regras:
+--  · link + respostas rápidas → botões de RESPOSTA (as opções aparecem como botão, "Não quero receber" sempre incluso) e o link vai no fim do corpo; SEM rodapé
+--  · só link → botão de link (cta_url), sem rodapé
+--  · só respostas rápidas → botões de resposta (até 3)
 create or replace function eb.wa_sessao_json(t eb.wa_textos, p_vals text[], p_link text, p_envio bigint) returns jsonb language plpgsql stable as $$
-declare v_body text := left(eb.wa_render(t.corpo, p_vals), 1024); v_url jsonb; v_qr jsonb; v_rod text;
+declare v_body text := left(eb.wa_render(t.corpo, p_vals), 1024); v_url jsonb; v_qr jsonb;
 begin
   select b into v_url from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url' limit 1;
   select coalesce(jsonb_agg(jsonb_build_object('type', 'reply', 'reply', jsonb_build_object(
-           'id', (b->>'payload') || ':' || p_envio, 'title', left(b->>'texto', 20)))), '[]'::jsonb)
-    into v_qr from (select b from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply' limit 3) q;
-  if v_url is not null and p_link is not null then
-    select 'Responda ' || string_agg(upper(b->>'texto'), ' ou ') into v_rod from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'quick_reply';
-    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_strip_nulls(jsonb_build_object('type', 'cta_url',
+           'id', (x.b->>'payload') || ':' || p_envio, 'title', left(x.b->>'texto', 20))) order by x.is_sair, x.n), '[]'::jsonb)
+    into v_qr from (
+      select b, n, (b->>'payload' = 'sair') is_sair, row_number() over (order by (b->>'payload' = 'sair') desc, n) rk
+      from jsonb_array_elements(t.botoes) with ordinality z(b, n) where b->>'tipo' = 'quick_reply') x
+    where x.rk <= 3;   -- "sair" tem prioridade (nunca fica de fora); aparece por último
+  if v_url is not null and p_link is not null and jsonb_array_length(v_qr) > 0 then
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'button',
+      'body', jsonb_build_object('text', left(v_body, 1020 - length(p_link)) || E'\n\n' || p_link),
+      'action', jsonb_build_object('buttons', v_qr))));
+  elsif v_url is not null and p_link is not null then
+    return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'cta_url',
       'body', jsonb_build_object('text', v_body),
-      'footer', case when v_rod is not null then jsonb_build_object('text', left(v_rod, 60)) end,
-      'action', jsonb_build_object('name', 'cta_url', 'parameters', jsonb_build_object('display_text', left(v_url->>'texto', 20), 'url', p_link))))));
+      'action', jsonb_build_object('name', 'cta_url', 'parameters', jsonb_build_object('display_text', left(v_url->>'texto', 20), 'url', p_link)))));
   elsif jsonb_array_length(v_qr) > 0 then
     return jsonb_build_array(jsonb_build_object('type', 'interactive', 'interactive', jsonb_build_object('type', 'button',
       'body', jsonb_build_object('text', v_body), 'action', jsonb_build_object('buttons', v_qr))));
@@ -1431,6 +1447,38 @@ select e.grupo, e.variante, e.pessoas, e.envios, e.entregues, e.lidos, e.tocaram
   round(100.0 * e.cliques / nullif(e.entregues, 0), 1) pct_clique, round(coalesce(v.receita, 0) / nullif(e.pessoas, 0), 2) receita_por_pessoa
 from e left join v using (grupo, variante);
 
+-- CONVERSÃO POR ENVIO (independe de clique): 1 linha por mensagem realmente enviada (régua, exceto a conversa).
+--  pagou_pedido  = o pedido que disparou a régua (Pix gerado / cartão recusado) foi pago depois do envio (só Pix e cartão têm pedido).
+--  compras/receita = pedidos pagos (não teste) da mesma pessoa DEPOIS do envio, em até 7 dias (qualquer produto; compras_front = só o produto principal).
+--  ultimo_toque  = nenhum outro envio da régua chegou entre este e a 1ª compra (soma sem duplicar; "assistência" = todos os envios dentro dos 7 dias).
+-- É correlação, não causa: sem grupo de controle. As vendas "via clique" (v_wa_vendas) continuam como a medida mais estrita.
+drop view if exists eb.v_wa_conversao;
+create view eb.v_wa_conversao as
+select e.id envio_id, e.contact_id, e.regua, e.passo, e.tipo, e.template, e.categoria, e.variante, e.is_test,
+  coalesce(e.enviado_em, e.criado_em) enviado_em, e.entregue_em, e.lido_em, e.clicou_em,
+  (e.regua in ('pix', 'cartao')) tem_pedido, (po.order_id is not null) pagou_pedido, po.pago_em pedido_pago_em,
+  round(extract(epoch from po.pago_em - coalesce(e.enviado_em, e.criado_em)) / 60) min_ate_pagar,
+  coalesce(c.n, 0) compras, coalesce(c.n_front, 0) compras_front, coalesce(c.valor, 0) receita, c.primeira compra_em,
+  round(extract(epoch from c.primeira - coalesce(e.enviado_em, e.criado_em)) / 60) min_ate_compra,
+  (coalesce(c.n, 0) > 0 and not exists (
+     select 1 from eb.wa_envios e2
+     where e2.contact_id = e.contact_id and e2.id <> e.id and e2.regua <> 'conversa' and e2.status in ('enviado', 'entregue', 'lido') and not e2.is_test
+       and coalesce(e2.enviado_em, e2.criado_em) > coalesce(e.enviado_em, e.criado_em) and coalesce(e2.enviado_em, e2.criado_em) < c.primeira)) ultimo_toque
+from eb.wa_envios e
+left join lateral (
+  select o.order_id, coalesce(o.pago_em, o.criado_em) pago_em from eb.orders o
+  where e.regua in ('pix', 'cartao') and o.order_id = e.ref and o.status = 'paid' and not o.is_test
+    and coalesce(o.pago_em, o.criado_em) >= coalesce(e.enviado_em, e.criado_em)
+  limit 1) po on true
+left join lateral (
+  select count(*) n, count(*) filter (where coalesce(nullif(o.offer_type, ''), 'main') = 'main') n_front,
+         sum(o.valor_venda) valor, min(coalesce(o.pago_em, o.criado_em)) primeira
+  from eb.orders o
+  where o.status = 'paid' and not o.is_test and (o.contact_id = e.contact_id or (o.email is not null and o.email = e.email))
+    and coalesce(o.pago_em, o.criado_em) > coalesce(e.enviado_em, e.criado_em)
+    and coalesce(o.pago_em, o.criado_em) <= coalesce(e.enviado_em, e.criado_em) + interval '7 days') c on true
+where e.regua <> 'conversa' and e.status in ('enviado', 'entregue', 'lido');
+
 -- objeções tocadas: 1 linha por resposta automática da conversa que trata uma objeção (preco | funciona | confiavel | tempo | multipla | pagamento).
 -- origem_regua = régua do envio cujo botão foi tocado; vendas/receita = pedidos pagos cujo último clique em link da régua (7 dias antes) foi o link dessa resposta.
 drop view if exists eb.v_wa_objecoes;
@@ -1489,10 +1537,17 @@ begin
       'puladas', count(*) filter (where e.status = 'pulado'),
       'falhas', count(*) filter (where e.status = 'falhou'),
       'custo', coalesce(sum(e.custo) filter (where e.status in ('enviado', 'entregue', 'lido')), 0),
-      'vendas', coalesce(max(v.vendas), 0), 'receita', coalesce(max(v.receita), 0)) x
+      'vendas', coalesce(max(v.vendas), 0), 'receita', coalesce(max(v.receita), 0),
+      'com_pedido', count(*) filter (where cv.tem_pedido and e.entregue_em is not null),
+      'pagaram_pedido', count(*) filter (where cv.pagou_pedido and e.entregue_em is not null),
+      'compraram_7d', count(distinct e.contact_id) filter (where cv.compras > 0 and e.entregue_em is not null),
+      'receita_7d', coalesce(sum(cv.receita) filter (where cv.compras > 0 and e.entregue_em is not null), 0),
+      'compraram_ultimo_toque', count(*) filter (where cv.ultimo_toque and e.entregue_em is not null),
+      'receita_ultimo_toque', coalesce(sum(cv.receita) filter (where cv.ultimo_toque and e.entregue_em is not null), 0)) x
     from eb.wa_envios e
+    left join eb.v_wa_conversao cv on cv.envio_id = e.id
     left join (select regua, passo, count(distinct order_id) vendas, sum(valor_venda) receita from eb.v_wa_vendas
-               where pago_em >= v_de and pago_em < v_ate group by 1, 2) v using (regua, passo)
+               where pago_em >= v_de and pago_em < v_ate group by 1, 2) v on v.regua = e.regua and v.passo = e.passo
     where e.criado_em >= v_de and e.criado_em < v_ate and e.regua <> 'conversa' and (p_testes or not e.is_test)
     group by e.regua, e.passo) t;
 
@@ -1561,9 +1616,19 @@ begin
       'taxa_resposta', round(100.0 * count(*) filter (where e.respondeu_em is not null) / nullif(count(*) filter (where e.entregue_em is not null), 0), 1),
       'taxa_clique', round(100.0 * count(*) filter (where e.clicou_em is not null) / nullif(count(*) filter (where e.entregue_em is not null), 0), 1),
       'vendas', coalesce(sum(v.vendas), 0), 'receita', coalesce(sum(v.receita), 0),
+      'com_pedido', count(*) filter (where cv.tem_pedido and e.entregue_em is not null),
+      'pagaram_pedido', count(*) filter (where cv.pagou_pedido and e.entregue_em is not null),
+      'taxa_pagou_pedido', round(100.0 * count(*) filter (where cv.pagou_pedido and e.entregue_em is not null) / nullif(count(*) filter (where cv.tem_pedido and e.entregue_em is not null), 0), 1),
+      'compraram_7d', count(distinct e.contact_id) filter (where cv.compras > 0 and e.entregue_em is not null),
+      'taxa_compra_7d', round(100.0 * count(*) filter (where cv.compras > 0 and e.entregue_em is not null) / nullif(count(*) filter (where e.entregue_em is not null), 0), 1),
+      'receita_7d', coalesce(sum(cv.receita) filter (where cv.compras > 0 and e.entregue_em is not null), 0),
+      'compraram_ultimo_toque', count(*) filter (where cv.ultimo_toque and e.entregue_em is not null),
+      'receita_ultimo_toque', coalesce(sum(cv.receita) filter (where cv.ultimo_toque and e.entregue_em is not null), 0),
+      'min_mediana_ate_compra', round((percentile_cont(0.5) within group (order by cv.min_ate_compra) filter (where cv.compras > 0 and e.entregue_em is not null))::numeric),
       'custo', coalesce(sum(e.custo) filter (where e.status in ('enviado', 'entregue', 'lido')), 0),
       'amostra_pequena', count(*) filter (where e.entregue_em is not null) < 100) x
     from eb.wa_envios e
+    left join eb.v_wa_conversao cv on cv.envio_id = e.id
     left join (select envio_id, count(distinct order_id) vendas, sum(valor_venda) receita from eb.v_wa_vendas where envio_id is not null group by 1) v on v.envio_id = e.id
     where e.tipo = 'template' and e.template is not null and e.status not in ('pulado', 'dry_run', 'pendente')
       and e.criado_em >= v_de and e.criado_em < v_ate and (p_testes or not e.is_test)
