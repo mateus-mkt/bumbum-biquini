@@ -12,7 +12,7 @@ Rascunho para gerar. ~95 s (abertura 8 s + corpo 11 × ~8 s). Trechos ≤ 22 pal
 |---|---|---|---|
 | A | Pergunta paradoxal | "Por que tem mulher que nunca pisou na academia e tem mais bumbum que você, que agacha três vezes por semana?" | 20 |
 | B | Vilão | "Quem te mandou agachar nunca te contou que o seu bumbum tá dormindo. Por isso só a coxa cresce. Fica comigo." | 21 |
-| C | Autoteste (prova na hora) | "Faz comigo agora: aperta só o bumbum, sem mexer a coxa. A coxa apertou junto? Fica até o fim que eu te explico." | 22 |
+| C | Autoteste (prova na hora) | "Faz comigo agora: aperta só o bumbum, sem mexer a coxa. A coxa apertou junto? Fica até o fim que eu explico." | 22 |
 
 ## Corpo (único)
 
