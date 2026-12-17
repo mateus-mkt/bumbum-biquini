@@ -24,6 +24,8 @@ import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia, 
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as BA from './produtos/barriga.js';
 import * as CH from './produtos/chas.js';
+import * as CA from './produtos/cadeira.js';
+import * as LI from './produtos/lisinho.js';
 import { planoView, bindPlano } from './plano-ui.js';
 import { termometroHTML, bindTermometro, respiracaoHTML, pausaHTML, bindCorpo, chaCardsHTML, chaReceitasHTML, agendaVisualHTML } from './corpo-ui.js';
 import { $, $$, answers, nome } from './ui.js';
@@ -71,9 +73,9 @@ function toast(msg) {
 /* ---------------- catálogo: próximo produto recomendado ---------------- */
 function recomendado() {
   const foco = ONB().foco;
-  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'acelerador']
-    : foco === 'inchaco' ? ['cha', 'barriga', 'acelerador']
-    : ['acelerador', 'barriga', 'cha'];
+  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'cadeira', 'lisinho', 'acelerador']
+    : foco === 'inchaco' ? ['cha', 'barriga', 'cadeira', 'lisinho', 'acelerador']
+    : ['acelerador', 'lisinho', 'cadeira', 'barriga', 'cha'];
   return ordem.filter(p => !has(p));
 }
 /* ---------------- ícones (traço, estilo lucide) ---------------- */
@@ -125,6 +127,8 @@ const VIEWS = {
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
       ${planoHome()}
+      ${cadeiraHome()}
+      ${lisinhoHome()}
       ${feedProdutos()}
       ${store.get('eb_lembrete') ? '' : `<button class="btn ghost" id="lembrete">⏰ Me lembra todo dia antes de levantar</button>`}`;
   },
@@ -155,9 +159,9 @@ const VIEWS = {
     const nMeus = meus.length + (comRitual ? bonus.length : 0);
     const nFalta = CATALOGO.filter(c => !has(c.id)).length;
     const combo = kitVale(f) ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v4.webp" alt="" onerror="this.remove()"></span>
+        <span class="cb-img"><img src="/assets/img/capa-combo-v5.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
-        <p>${f.length === 3 ? 'O Sob Medida, a barriga e o shot: tudo num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
+        <p>${f.length === CONFIG.products.combo.libera.length ? 'Os 5 programas: Sob Medida, Barriga, Shot, Lisinho e Cadeira, num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
         <p class="cb-eco">Você economiza ${brl(economia(f)).replace('R$', 'R$ ')}</p>
         <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o kit completo ${IC.arrow}</a></div></div>` : '';
@@ -224,6 +228,16 @@ const VIEWS = {
   cha(sec) {
     if (!has('cha')) return ofertaTela('cha');
     return chasOwned(sec || 'hoje');
+  },
+
+  cadeira(sec) {
+    if (!has('cadeira')) return ofertaTela('cadeira');
+    return cadeiraOwned(sec || 'hoje');
+  },
+
+  lisinho(sec) {
+    if (!has('lisinho')) return ofertaTela('lisinho');
+    return lisinhoOwned(sec || 'hoje');
   },
 
   perfil() {
@@ -343,6 +357,86 @@ function chasOwned(sec) {
     <p class="small muted">Escolha 1 ou 2 por dia. Máximo de 3 xícaras no total.</p>${alertas}`;
 }
 
+/* ---------------- Bumbum na Cadeira (dono) ---------------- */
+const pausasHoje = (k = ymd()) => CA.PAUSAS.filter(p => map('eb_cadeira')[`${k}|${p.id}`]).length;
+function pausasSemana() {
+  const d = new Date(); let n = 0;
+  for (let i = 0; i < 7; i++) { n += pausasHoje(ymd(d)); d.setDate(d.getDate() - 1); }
+  return n;
+}
+const pausaCard = (p, i, k) => `<div class="card step" id="pausa-${p.id}"><img class="bimg" src="${p.img}" alt="${esc(p.nome)}" loading="lazy" width="520" height="520" onerror="this.remove()">
+  <small class="rc-eye">PAUSA ${i + 1} · ${p.onde.toUpperCase()}${p.discreta ? ' · NINGUÉM PERCEBE' : ''}</small><h3>${p.nome}</h3>
+  <ol>${p.como.map(c => `<li>${c}</li>`).join('')}</ol>
+  <p><b>Onde sentir:</b> ${p.sentir}</p><p class="err">${p.erro}</p><p class="small muted">💡 ${p.dica}</p>
+  ${k ? ck('eb_cadeira', `${k}|${p.id}`, 'Fiz agora') : ''}</div>`;
+function cadeiraOwned(sec) {
+  const tabs = [['hoje', 'Hoje'], ['pausas', '5 pausas'], ['porque', 'Por que funciona'], ['faq', 'Dúvidas']];
+  const head = `<div class="eyebrow">✅ Bumbum na Cadeira</div><h2>Bumbum <mark>ligado</mark> o dia todo</h2>${sub('cadeira', tabs, sec)}`;
+  const alertas = `<div class="card alerta"><b>🤍 O seu cuidado vem primeiro</b><ul>${CA.ALERTAS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+  if (sec === 'pausas') return head + CA.PAUSAS.map((p, i) => pausaCard(p, i, ymd())).join('') + alertas;
+  if (sec === 'porque') return head + `<h3>${CA.PORQUE.h}</h3>${CA.PORQUE.p.map(p => `<p>${p}</p>`).join('')}<p class="tip">💡 ${CA.INTRO.gancho}</p>`;
+  if (sec === 'faq') return head + CA.FAQ.map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('') + alertas;
+  const k = ymd(), n = pausasHoje(k), lem = store.get('eb_cadeira_lembrete');
+  const prox = CA.PAUSAS.find(p => !map('eb_cadeira')[`${k}|${p.id}`]);
+  return head + `<div class="card"><small class="rc-eye">HOJE · ${n} DE ${CA.PAUSAS.length} PAUSAS${n >= CA.META_DIA ? ' · DIA VALEU ✓' : ''}</small>
+      <div class="bar"><i style="width:${Math.round(n / CA.PAUSAS.length * 100)}%"></i></div>
+      ${CA.PAUSAS.map(p => ck('eb_cadeira', `${k}|${p.id}`, `<b>${p.nome}</b><small>${p.onde}${p.discreta ? ' · ninguém percebe' : ''}</small>`, 'hab')).join('')}
+      <p class="small muted">${CA.META_DIA} pausas já fazem o dia valer. As 5 fecham o dia completo. Nesta semana: ${pausasSemana()} pausas.</p></div>
+    ${prox ? `<a class="dark-card sm" href="#cadeira/pausas" data-pausa="${prox.id}"><div><h3>Próxima: ${prox.nome}</h3><p>${prox.sentir}</p><span class="btn-white sm">Ver como fazer ${IC.arrow}</span></div></a>` : ''}
+    <div class="card"><h3>⏰ Lembrete de pausa</h3>
+      <p class="small">Com o app aberto (pode ficar numa aba do computador), ele te chama a cada ${lem || 60} minutos pra uma pausa.</p>
+      ${lem ? `<p><b>Ligado: a cada ${lem} min.</b></p><button class="btn ghost sm" data-cad-lem="0">Desligar</button>` : `<button class="btn grad sm" data-cad-lem="60">A cada 60 min</button> <button class="btn ghost sm" data-cad-lem="90">A cada 90 min</button>`}</div>
+    ${alertas}`;
+}
+function cadeiraHome() {
+  if (!has('cadeira')) return '';
+  const n = pausasHoje();
+  return `<a class="dark-card sm" href="#cadeira"><div><span class="chip-o">${IC.spark}BUMBUM NA CADEIRA</span><h3>${n >= CA.PAUSAS.length ? 'Pausas de hoje feitas ✓' : `${n} de ${CA.PAUSAS.length} pausas hoje`}</h3><p>${n >= CA.META_DIA ? 'O bumbum ficou ligado hoje.' : 'Sentada agora? 1 minuto e o bumbum não volta a dormir.'}</p><span class="btn-white sm">Fazer uma pausa ${IC.arrow}</span></div></a>`;
+}
+/* lembrete enquanto o app está aberto: toast + vibração e, se ela deixou, notificação do navegador */
+let cadTimer = null;
+function cadeiraTimer() {
+  clearInterval(cadTimer); cadTimer = null;
+  const min = +store.get('eb_cadeira_lembrete') || 0;
+  if (!min || !has('cadeira')) return;
+  cadTimer = setInterval(() => {
+    const p = CA.PAUSAS.find(x => !map('eb_cadeira')[`${ymd()}|${x.id}`]) || CA.PAUSAS[0];
+    const msg = `Hora da pausa: ${p.nome} (1 minuto)`;
+    track('cadeira_lembrete_fire', { min, pausa: p.id });
+    try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Bumbum na Cadeira', { body: msg, icon: '/assets/img/icon-192.png', tag: 'eb-cadeira' }); } catch (e) { /* ok */ }
+    navigator.vibrate?.(200);
+    toast('🪑 ' + msg);
+  }, min * 60000);
+}
+
+/* ---------------- Bumbum Lisinho (dono) ---------------- */
+const dow = () => (new Date().getDay() + 6) % 7;   // 0 = segunda
+function lisinhoOwned(sec) {
+  const tabs = [['hoje', 'Hoje'], ['passos', 'Passo a passo'], ['semana', 'Semana'], ['faq', 'Dúvidas'], ['alertas', 'Alertas']];
+  const head = `<div class="eyebrow">✅ Bumbum Lisinho</div><h2>A pele do bumbum <mark>pronta pro biquíni</mark></h2>${sub('lisinho', tabs, sec)}`;
+  const alertas = `<div class="card alerta"><b>🤍 Quando procurar o dermatologista</b><ul>${LI.ALERTAS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+  if (sec === 'passos') return head + LI.PASSOS.map((p, i) => `<div class="card step"><img class="bimg" src="${p.img}" alt="${esc(p.nome)}" loading="lazy" width="520" height="520" onerror="this.remove()">
+      <small class="rc-eye">PASSO ${i + 1} · ${p.quando.toUpperCase()}</small><h3>${p.nome}</h3><ol>${p.como.map(c => `<li>${c}</li>`).join('')}</ol>
+      <p class="err">${p.erro}</p><p class="small muted">💡 ${p.dica}</p></div>`).join('') + alertas;
+  if (sec === 'semana') return head + `<p>Esfoliação e escova seca se revezam; a hidratação é todo dia.</p>` + LI.SEMANA.map((d, i) => `<div class="card step ${i === dow() ? 'hoje' : ''}"><h3>${d.dia}${i === dow() ? ' · hoje' : ''}</h3><ul>${d.passos.map(x => `<li>${LI.CURTO[x]}</li>`).join('')}</ul></div>`).join('');
+  if (sec === 'faq') return head + LI.FAQ.map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('') + alertas;
+  if (sec === 'alertas') return head + alertas;
+  const k = ymd(), d = LI.SEMANA[dow()];
+  const feitos = d.passos.filter(x => map('eb_lisinho')[`${k}|${x}`]).length;
+  return head + `<p class="lead">${LI.INTRO.gancho}</p>
+    <div class="card"><small class="rc-eye">${d.dia.toUpperCase()} · ${feitos} DE ${d.passos.length}</small>
+      ${d.passos.map(x => ck('eb_lisinho', `${k}|${x}`, LI.CURTO[x], 'hab')).join('')}
+      <p class="small muted">5 minutos no banho. Não sabe como fazer? Veja o passo a passo.</p></div>
+    <a class="dark-card sm" href="#lisinho/passos"><div><h3>Passo a passo com fotos</h3><p>Receita do esfoliante, escova seca e o truque da pele úmida.</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>
+    ${alertas}`;
+}
+function lisinhoHome() {
+  if (!has('lisinho')) return '';
+  const k = ymd(), d = LI.SEMANA[dow()];
+  const feitos = d.passos.filter(x => map('eb_lisinho')[`${k}|${x}`]).length;
+  return `<a class="dark-card sm" href="#lisinho"><div><span class="chip-o">${IC.spark}BUMBUM LISINHO</span><h3>${feitos >= d.passos.length ? 'Pele cuidada hoje ✓' : `Hoje: ${d.passos.map(x => LI.CURTO[x].split(' (')[0]).join(' + ')}`}</h3><p>${feitos >= d.passos.length ? 'Amanhã tem mais 5 minutos.' : '5 minutos no banho.'}</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>`;
+}
+
 /* ---------------- Barriga (dono) ---------------- */
 function barrigaDay() {
   let st = store.get('eb_barriga_start');
@@ -382,7 +476,7 @@ function ofertaTela(p) {
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
   const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
   return `<a class="back" href="#protocolos">← Protocolos</a>
-    ${o ? `<div class="eyebrow">${has('front') ? 'Só pra quem já está no ritual' : 'Programa à parte'}</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>O Bumbum Sob Medida, a Barriga de Biquíni e o Shot da manhã, com as receitas de presente. Você não precisa comprar aos poucos.</p>`}
+    ${o ? `<div class="eyebrow">${has('front') ? 'Só pra quem já está no ritual' : 'Programa à parte'}</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>${f.length === CONFIG.products.combo.libera.length ? 'Os 5 programas no mesmo app: o Bumbum Sob Medida, a Barriga de Biquíni, o Shot da manhã, o Bumbum Lisinho e o Bumbum na Cadeira, com as receitas de presente.' : `Tudo que falta no seu app: ${f.map(tituloDe).join(', ')}.`} Separados, ${brl(somaIndividual(f))}. Você não precisa comprar aos poucos.</p>`}
     ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
     ${!kit ? `<div class="combo-box">
@@ -392,11 +486,11 @@ function ofertaTela(p) {
       <p class="small">Libera no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>
       <button class="btn pulse" data-checkout="${p}">QUERO DESBLOQUEAR →</button>
     </div>` : `<div class="combo-box">
-      <small>KIT · LEVE ${f.length === 3 ? 'OS 3' : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
+      <small>KIT · LEVE ${f.length === CONFIG.products.combo.libera.length ? `OS ${f.length}` : 'O QUE FALTA'} POR UM PREÇO SÓ</small>
       <h3>${CONFIG.products.combo.name}</h3>
       <ul class="combo-list">${lista}</ul>
       <p class="combo-price"><s>${brl(somaIndividual(f))}</s> <b>${brl(precoDe('combo'))}</b></p>
-      ${f.length === 3 ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
+      ${f.length === CONFIG.products.combo.libera.length ? `<p class="small">Você economiza ${brl(economia(f))}. Libera tudo no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>` : '<p class="small">Libera tudo que falta no app na hora. Garantia de 7 dias: se não gostar, devolvemos tudo.</p>'}
       <button class="btn pulse" data-checkout="combo">QUERO O KIT COMPLETO →</button>
       ${soUm}
     </div>`}
@@ -510,7 +604,7 @@ function ritualBloqueado() {
 }
 
 /* ---------------- roteador ---------------- */
-const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
+const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', cadeira: 'protocolos', lisinho: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
   refreshDay();
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
@@ -587,12 +681,22 @@ function bind(v) {
   bindPlano(v, ctx);
   bindTermometro(v, ctx);
   bindCorpo(v, ctx);
+  $$('[data-cad-lem]', v).forEach(b => b.addEventListener('click', async () => {
+    const min = +b.dataset.cadLem;
+    store.set('eb_cadeira_lembrete', min || null);
+    if (min && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) { /* ok */ } }
+    track('cadeira_lembrete', { min });
+    cadeiraTimer();
+    toast(min ? `Pronto: te chamo a cada ${min} minutos enquanto o app estiver aberto.` : 'Lembrete desligado.');
+    render();
+  }));
 }
 
 $$('#tabbar button').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.tab; }));
 addEventListener('hashchange', render);
 render();
 boasVindas();
+cadeiraTimer();
 carregarRemoto().then(mudou => { if (mudou) render(); });
 
 /* PWA: offline-first simples */

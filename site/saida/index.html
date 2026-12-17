@@ -51,9 +51,9 @@
     import { CONFIG } from '/assets/js/config.js';
     import { initTracking, track } from '/assets/js/track.js';
     import { goCheckout, finalPrice } from '/assets/js/checkout.js';
-    import { brl, installment } from '/assets/js/ab.js';
+    import { brl } from '/assets/js/ab.js';
     import { store } from '/assets/js/attribution.js';
-    import { $, $$, applyFlags, fillPrices, footer, countdown, nome } from '/assets/js/ui.js';
+    import { $, $$, applyFlags, fillPrices, instMetade, footer, countdown, nome } from '/assets/js/ui.js';
 
     applyFlags();
     initTracking('saida');
@@ -64,7 +64,7 @@
     const c = CONFIG.coupons.metade;
     const half = finalPrice('front', c.code);
     $('#half').textContent = brl(half);
-    $('#half-inst').textContent = `ou ${CONFIG.products.front.installments}x de ${installment(half, CONFIG.products.front.installments)}`;
+    $('#half-inst').textContent = instMetade(half);
 
     /* validade REAL de 24h a partir da 1ª vez que ela viu a saída */
     let until = store.get('eb_metade_until');

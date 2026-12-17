@@ -315,6 +315,7 @@ async function scenarioQuiz() {
   ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%') && !(await p.textContent('#exit-pop')).includes('20%'), '1º voltar → popup de 50% (sem 20%), sem precisar assistir o vídeo');
   ok(await p.$eval('#pl .mock-player', e => !e.classList.contains('playing')), 'popup aberto → VSL 2 parada');
   ok((await p.textContent('#pop-half')).length > 2, 'popup 50% mostra o preço com desconto');
+  ok(/até 5x de R\$\s*5,41/.test(await p.textContent('#pop-inst')), 'popup 50%: "até 5x de R$ 5,41"');
   await p.waitForTimeout(700);
   ok(await p.$('#pop-pl .mock-player') !== null && (await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'popup'), 'popup tem vídeo e ele toca sozinho (vsl popup)');
   ok(await p.$eval('#exit-yes', e => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; }), 'botão do popup liberado de cara');
@@ -324,6 +325,8 @@ async function scenarioQuiz() {
   await p.goBack();
   await p.waitForURL(/\/saida\//, { timeout: 5000 }).catch(() => {});
   ok(p.url().includes('/saida/'), 'voltar com o 50% já visto → /saida/');
+  await p.waitForFunction(() => document.querySelector('#half-inst')?.textContent.length > 3).catch(() => {});
+  ok(/até 5x de R\$\s*5,41/.test(await p.textContent('#half-inst')), '/saida: "até 5x de R$ 5,41"');
   ok((await p.textContent('#half')).length > 2, 'saída mostra preço com 50%');
   await shot(p, '04-saida');
   ok(p.errors.length === 0, 'sem erro de JS no cenário 1' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
@@ -686,12 +689,14 @@ async function scenarioApp() {
   await p.evaluate(() => { location.hash = 'protocolos'; });
   await p.waitForSelector('.pcard');
   const proto = await p.textContent('#view');
-  ok(proto.includes('Shot Ativa Bumbum') && /14,90/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Chás R$ 14,90)');
-  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto), 'Protocolos: cartão do combo (R$ 97)');
+  ok(proto.includes('Shot Ativa Bumbum') && /27,00/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 27)');
+  ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /47,00/.test(proto) && /37,00/.test(proto), 'Protocolos: Lisinho (R$ 47) e Cadeira (R$ 37) no catálogo');
+  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /245/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Os 5 programas'), 'Protocolos: cartão do combo (5 programas, de R$ 245 por R$ 97)');
   await shot(p, '14-app-protocolos');
   await p.evaluate(() => { location.hash = 'oferta/acelerador'; });
   await p.waitForSelector('.combo-box');
   ok(/97/.test(await p.textContent('.combo-box')) && (await p.$$('[data-checkout="combo"]')).length === 1 && (await p.$$('[data-checkout="acelerador"]')).length === 1, 'tocar em comprar abre o combo R$ 97 com a opção "só este"');
+  ok((await p.$$('.combo-box .combo-list li')).length === 5 && /LEVE OS 5/.test(await p.textContent('.combo-box')), 'kit lista os 5 programas');
   await shot(p, '15-app-combo');
   await p.evaluate(() => sessionStorage.setItem('eb_ck', 'mock'));   // o app não lê ?ck=: no teste o checkout simulado vem da sessão
   await p.click('[data-checkout="combo"]');
@@ -752,23 +757,28 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
-  /* só o Sob Medida liberado: faltam Barriga + Shot (R$ 61,90 < kit R$ 97) → nada de kit, só os avulsos */
+  /* só o Sob Medida liberado: faltam 4 (R$ 178 > kit R$ 97) → o kit aparece */
   await liberar(p, 'acelerador');
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'quem já tem o Sob Medida não vê o kit (sairia mais caro que os avulsos)');
-  await p.goto(`${BASE}/app/#oferta/barriga`);
+  ok((await p.$$('.combo-orange')).length === 1 && /4 que faltam/.test(await p.textContent('.combo-orange')), 'quem já tem o Sob Medida vê o kit com os 4 que faltam');
+  /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira (R$ 64 < kit R$ 97) → nada de kit, só os avulsos */
+  for (const pr of ['barriga', 'lisinho']) await liberar(p, pr);
+  await p.goto(`${BASE}/app/#protocolos`);
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'faltando só Shot + Cadeira: sem kit (sairia mais caro que os avulsos)');
+  await p.goto(`${BASE}/app/#oferta/cadeira`);
   await p.waitForSelector('.combo-box');
-  ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="barriga"]')).length === 1, 'oferta da Barriga sem kit: só o botão de comprar a Barriga');
+  ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="cadeira"]')).length === 1, 'oferta da Cadeira sem kit: só o botão de comprar a Cadeira');
   await p.goto(`${BASE}/app/#oferta/combo`);
   await p.waitForSelector('#view');
   ok(p.url().includes('#protocolos'), '#oferta/combo sem vantagem volta pra Protocolos');
 
-  /* compra liberada: Sob Medida, Barriga e Chás */
-  for (const pr of ['acelerador', 'barriga', 'cha']) await liberar(p, pr);
+  /* compra liberada: os 5 programas */
+  for (const pr of ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.st.ok')).length >= 3 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  ok((await p.$$('.st.ok')).length >= 5 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
   /* front reembolsado, mas Sob Medida/Barriga/Shot pagos: ritual (Home, Treinos, bônus) bloqueado e comprável; produtos seguem abertos */
   await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('eb_ent')); delete e.products.front; localStorage.setItem('eb_ent', JSON.stringify(e)); });
   for (const h of ['hoje', 'treinos', 'bonus']) {
@@ -822,6 +832,21 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8, 'Barriga: checklist de 8 hábitos');
+  /* Bumbum na Cadeira e Bumbum Lisinho */
+  await p.goto(`${BASE}/app/#cadeira`);
+  await p.waitForSelector('.ck.hab');
+  ok((await p.$$('.ck.hab')).length === 5 && (await p.$$('[data-cad-lem]')).length === 2, 'Cadeira: 5 pausas no checklist de hoje e lembrete 60/90 min');
+  await p.click('.ck.hab input'); await p.goto(`${BASE}/app/#hoje`); await p.waitForSelector('#view .dark-card');
+  ok(/1 de 5 pausas hoje/.test(await p.textContent('#view')), 'Home: cartão da Cadeira conta as pausas do dia');
+  await p.goto(`${BASE}/app/#cadeira/pausas`); await p.waitForSelector('.step .bimg');
+  ok((await p.$$('#view .step')).length === 5 && (await p.$$('#view .step img.bimg')).length === 5 && (await p.textContent('#view')).includes('Grávida'), 'Cadeira: 5 pausas com imagem e alertas');
+  ok((await Promise.all([1, 2, 3, 4, 5].map(i => p.request.get(`${BASE}/assets/img/cadeira/p${i}.webp`).then(r => r.status())))).every(x => x === 200), 'imagens das 5 pausas existem');
+  await p.goto(`${BASE}/app/#lisinho`); await p.waitForSelector('.ck.hab');
+  ok((await p.$$('.ck.hab')).length >= 2 && (await p.textContent('#view')).includes('dermatologista'), 'Lisinho: checklist do dia e alerta do dermatologista');
+  await p.goto(`${BASE}/app/#lisinho/passos`); await p.waitForSelector('.step .bimg');
+  ok((await p.$$('#view .step')).length === 4 && !/some a celulite|elimina|cura/i.test(await p.textContent('#view')), 'Lisinho: 4 passos, sem promessa de tratamento');
+  await p.goto(`${BASE}/app/#lisinho/semana`); await p.waitForSelector('.step');
+  ok((await p.$$('#view .step')).length === 7, 'Lisinho: semana de 7 dias');
   ok(!/card[áa]pio/i.test(await p.textContent('#view')), 'Barriga sem cardápio');
 
   let txt = '';
@@ -970,7 +995,7 @@ async function scenarioPendencias() {
   const listed = new Set([...md.matchAll(/^\|\s*#(\d+)\s*\|/gm)].map(m => +m[1]));
   const p = await newPage();
   const found = new Set();
-  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#plano', '/app/#barriga', '/app/#cha', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
+  for (const u of ['/', '/oferta/?reveal=1', '/saida/', '/upsell/', '/obrigado/', '/app/', '/app/#bonus', '/app/#plano', '/app/#barriga', '/app/#cha', '/app/#cadeira', '/app/#lisinho', '/app/#protocolos', '/app/#perfil', '/legal/privacidade.html', '/checkout-mock/']) {
     await p.goto(BASE + u);
     await p.waitForTimeout(300);
     (await p.$$eval('[data-pend]', els => els.map(e => +e.dataset.pend))).forEach(n => found.add(n));

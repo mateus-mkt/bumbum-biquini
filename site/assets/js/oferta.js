@@ -11,7 +11,7 @@ import { decorate } from './attribution.js';
 import { brl, price } from './ab.js';
 import { LABELS } from './quiz-data.js';
 import { indice } from './indice.js';
-import { $, $$, applyFlags, fillPrices, footer, vagas, turmaFim, turmaLabel, countdown, answers, nome } from './ui.js';
+import { $, $$, applyFlags, fillPrices, instMetade, footer, vagas, turmaFim, turmaLabel, countdown, answers, nome } from './ui.js';
 
 applyFlags();
 initTracking('oferta');
@@ -150,6 +150,7 @@ function openExitPop(kind) {
   $('#pop-sub').textContent = 'Última chance';
   $('#pop-lead').innerHTML = 'Vai a <b>metade do preço</b>. Só aqui, só agora: quando você fechar essa página, volta pro valor cheio.';
   $('#pop-half').textContent = brl(value);
+  $('#pop-inst').textContent = instMetade(value);
   $('#exit-yes').textContent = 'QUERO 50% DE DESCONTO AGORA';
   popOpen = true;
   pop.classList.remove('hidden');

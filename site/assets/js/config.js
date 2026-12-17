@@ -21,14 +21,20 @@ export const CONFIG = {
   },
 
   products: {
-    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6, parcela: { n: 11, valor: { '47': 5.24 } } },   // parcela = valor real da Cakto com juros (dono, 17/12): "até 11x de R$5,24" na oferta. Braço sem valor = conta antiga (6x sem juros)
+    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6, parcela: { n: 11, valor: { '47': 5.24 } }, parcelaMetade: { n: 5, valor: { '47': 5.41 } } },   // parcela = valor real da Cakto com juros (dono, 17/12): "até 11x de R$5,24" na oferta; parcelaMetade = R$ 23,50 com o cupom METADE (popup e /saida): "até 5x de R$ 5,41". Braço sem valor = conta antiga (6x sem juros)
     /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
-    barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },
-    /* Shot Ativa Bumbum (7 chás asiáticos): order bump do checkout (R$ 14,90) e item do catálogo do app */
-    cha:       { name: 'Shot Ativa Bumbum', price: { '37': 14.9, '67': 14.9, '47': 14.9 }, installments: 2 },
-    /* Combo "leve todos": libera acelerador (Sob Medida + Receitas) + barriga + cha. Preço fixo R$ 97 (decisão 14/12); `de` = soma real dos itens (67 + 47 + 14,90). */
-    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 128.9, libera: ['acelerador', 'barriga', 'cha'] },
+    /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */
+    barriga:   { name: 'Barriga de Biquíni',      price: { '37': 67, '67': 67, '47': 67 },  installments: 6 },
+    /* Shot Ativa Bumbum (7 chás): order bump do checkout (R$ 14,90, oferta própria do bump) e R$ 27 no app */
+    cha:       { name: 'Shot Ativa Bumbum', price: { '37': 27, '67': 27, '47': 27 }, installments: 3 },
+    /* Produtos novos (17/12): order bumps do checkout (Lisinho R$ 24,90 · Cadeira R$ 19,90) e avulsos no app */
+    lisinho:   { name: 'Bumbum Lisinho',     price: { '37': 47, '67': 47, '47': 47 }, installments: 6 },
+    cadeira:   { name: 'Bumbum na Cadeira',  price: { '37': 37, '67': 37, '47': 37 }, installments: 6 },
+    /* Dupla = Lisinho + Cadeira por R$ 37: só no D1 da recuperação da compradora (não aparece no catálogo) */
+    dupla:     { name: 'Bumbum Lisinho + Bumbum na Cadeira', price: { '37': 37, '67': 37, '47': 37 }, installments: 6, libera: ['lisinho', 'cadeira'] },
+    /* Combo "leve todos": libera os 5 programas. Preço fixo R$ 97; `de` = soma dos avulsos (67 + 67 + 27 + 47 + 37). */
+    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 245, libera: ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira'] },
   },
 
   /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
@@ -112,8 +118,11 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '34vuznk', '67': '34vuznk', '47': '34vuznk' },
-               cha:   { '37': '36otkm7', '67': '36otkm7', '47': '36otkm7' },     // produto Shot Ativa Bumbum (R$ 14,90) · também é o order bump do checkout do front (bump B45yTT3)
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': 'PENDENTE_BAR67', '67': 'PENDENTE_BAR67', '47': 'PENDENTE_BAR67' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
+               cha:   { '37': 'PENDENTE_CHA27', '67': 'PENDENTE_CHA27', '47': 'PENDENTE_CHA27' },     // oferta R$ 27 do Shot (app). A 36otkm7 (R$ 14,90) segue só como order bump do front (bump B45yTT3)
+               lisinho: { '37': 'PENDENTE_LIS47', '67': 'PENDENTE_LIS47', '47': 'PENDENTE_LIS47' },   // oferta R$ 47 do Bumbum Lisinho (app)
+               cadeira: { '37': 'PENDENTE_CAD37', '67': 'PENDENTE_CAD37', '47': 'PENDENTE_CAD37' },   // oferta R$ 37 do Bumbum na Cadeira (app)
+               dupla:   { '37': 'PENDENTE_DUP37', '67': 'PENDENTE_DUP37', '47': 'PENDENTE_DUP37' },   // oferta R$ 37 da Dupla (recuperação D1)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

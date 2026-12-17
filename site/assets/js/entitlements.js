@@ -3,7 +3,7 @@
      GET {acesso}?e=EMAIL → {ok, products[], startedAt, nome, email}  (ok:false = sem compra / reembolsada)
    A sessão fica no aparelho (eb_session) e é revalidada ao abrir/voltar ao app (no máx. 1 vez a cada 15 s).
    Compatível com o link antigo do e-mail (?t=TOKEN → {acesso}?t=TOKEN): continua valendo.
-   Produto "combo" libera os 4 produtos de CONFIG.products.combo.libera.
+   Pacotes ("combo", "dupla") liberam os produtos do campo `libera` em CONFIG.products.
    Sem n8n (CONFIG.n8n.acesso vazio): só localhost/mock entra (qualquer e-mail → libera o front) para teste. */
 import { CONFIG } from './config.js';
 import { store } from './attribution.js';
@@ -15,8 +15,8 @@ export function entitlements() { return store.get(KEY) || { products: {}, starte
 export function session() { return store.get(SESSION) || null; }
 export function userEmail() { return session()?.email || ''; }
 
-/* expande combo → produtos que ele libera */
-const expand = list => [...new Set(list.flatMap(p => p === 'combo' ? CONFIG.products.combo.libera : [p]))];
+/* expande pacotes (combo, dupla) → produtos que eles liberam (campo `libera` do CONFIG) */
+const expand = list => [...new Set(list.flatMap(p => CONFIG.products[p]?.libera || [p]))];
 
 export function grant(product, info = {}) {
   const e = entitlements();

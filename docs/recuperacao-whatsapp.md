@@ -82,6 +82,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 |---|---|---|---|---|---|---|
 | `b1_acesso` | +0 min | `eb_acesso` | utility | mensagem livre | não | app |
 | `b2_plano` | +30 min | `eb_falta_plano` | marketing | mensagem livre | não | upsell_chat |
+| `b1b_bumps` (desligado) | D1 19:00 | `eb_bumps` | marketing | mensagem livre | não | dupla · prazo 48h |
 | `b4_d4` | D3 19:00 | `eb_d4` | marketing | mensagem livre | não | sob_medida |
 | `b5_barriga` | D7 19:00 | `eb_barriga` | marketing | mensagem livre | não | barriga · prazo 48h |
 | `b6_kit` | D10 19:00 | `eb_kit` | marketing | mensagem livre | não | kit |
@@ -176,9 +177,51 @@ Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
 - Versão B: **O próximo passo é a barriga, {{1}}.**
 
 ```
-O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47.
+O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. No app ele custa R$ 67; por esta mensagem, R$ 47.
 
 Entrando até {{2}}, o Shot Ativa Bumbum vai de presente.
+```
+
+### `eb_bumps` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `prazo`
+
+**Versão A**
+
+```
+VOCÊ DEIXOU 2 COISAS NO CHECKOUT, {{1}}.
+
+O bumbum vai acordar. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).
+
+No app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.
+```
+
+**Versão B** (`eb_bumpsb`)
+
+```
+SEU BUMBUM AINDA DORME 8 HORAS POR DIA, {{1}}.
+
+O ritual acorda ele de manhã. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).
+
+No app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.
+```
+
+**Botões:** [Quero os dois] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail** (assunto: Você deixou 2 coisas no checkout) · botão **Quero os dois por R$ 37**
+
+- Versão A: **Você deixou 2 coisas no checkout, {{1}}.**
+
+- Versão B: **Seu bumbum ainda dorme 8 horas por dia, {{1}}.**
+
+```
+O ritual vai acordar o seu bumbum. Mas ele precisa de mais duas coisas pra aparecer no biquíni:
+
+Ficar ligado o dia todo. Cada hora sentada, ele volta a dormir e a coxa assume. O Bumbum na Cadeira são 5 pausas de 1 minuto que você faz sentada, sem ninguém perceber.
+
+Chegar lisinho na praia. Bolinha, manchinha e pele de lixa fazem você puxar a canga mesmo com o bumbum bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele dele ficar lisinha e macia.
+
+No app, os dois custam R$ 84. Até {{2}}, você leva os dois por R$ 37, liberados no mesmo app, na hora.
 ```
 
 ### `eb_cartao_recusado` · utility
@@ -431,6 +474,46 @@ Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Sepa
 Montei um kit: Bumbum Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum. Separados dão R$ 128,90. No kit, R$ 97.
 ```
 
+### `eb_kit5` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+5 PROGRAMAS. R$ 245 SEPARADOS. R$ 97 NO KIT, {{1}}.
+
+Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho, tudo liberado no mesmo app, na hora.
+```
+
+**Versão B** (`eb_kit5b`)
+
+```
+O CORPO TODO PELO PREÇO DE 1 E MEIO, {{1}}.
+
+Sob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho. Separados dão R$ 245. No kit, R$ 97, tudo liberado no mesmo app, na hora.
+```
+
+**Botões:** [Quero o kit] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail** (assunto: Dia 10: o kit completo) · botão **Quero o kit completo**
+
+- Versão A: **5 programas. R$ 245 separados. R$ 97 no kit, {{1}}.**
+
+- Versão B: **O corpo todo pelo preço de 1 e meio, {{1}}.**
+
+```
+Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:
+
+Bumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.
+Barriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.
+Shot Ativa Bumbum: o hábito da manhã que fecha o ritual.
+Bumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.
+Bumbum Lisinho: a pele do bumbum lisinha pro biquíni.
+
+Separados, R$ 245. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.
+```
+
 ### `eb_link_novo` · marketing
 
 **Variáveis:** {{1}} = `nome`
@@ -537,6 +620,44 @@ Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o
 {{2}}
 
 Liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+```
+
+### `eb_metade_lisinho` · marketing
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+METADE DO PREÇO + UM PRESENTE DE R$ 47, {{1}}.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.
+```
+
+**Versão B** (`eb_metade_lisinhob`)
+
+```
+TEM UM PRESENTE DE R$ 47 COM O SEU NOME, {{1}}.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.
+```
+
+**Botões:** [Quero com o presente] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail** (assunto: Última mensagem: metade do preço + presente) · botão **Quero com o presente**
+
+- Versão A: **Metade do preço + um presente de R$ 47, {{1}}.**
+
+- Versão B: **Tem um presente de R$ 47 com o seu nome, {{1}}.**
+
+```
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa R$ 47). Depois disso o link para de funcionar.
 ```
 
 ### `eb_metade_shot` · marketing

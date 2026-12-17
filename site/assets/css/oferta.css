@@ -19,6 +19,7 @@
 .pop-was s { color: var(--red); font-weight: 800; }
 .pop-now { font: 900 22px var(--font-h); color: var(--navy); }
 .pop-now b { font-size: 40px; color: var(--green); }
+.pop-inst { margin: -6px 0 8px; font-weight: 700; color: var(--ink-2); }
 .play-hl { font: 700 15px/1.35 var(--font-h); color: var(--navy); margin: 14px 0 12px; }
 .player-wrap { position: relative; margin-bottom: 16px; }
 .quote { font: 800 18px/1.35 var(--font-h); color: var(--terra-3); background: #fff; border-left: 5px solid var(--terra); padding: 14px 16px; border-radius: 12px; margin: 16px 0; }

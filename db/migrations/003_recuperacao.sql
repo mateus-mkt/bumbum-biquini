@@ -21,7 +21,8 @@ insert into eb.config (chave, valor, descricao) values
   ('telefones_teste', '5531994811420', 'telefones (com 55) que recebem de verdade no modo teste, mesmo com pedido de teste'),
   ('wa_janela', '08:00-22:00', 'horário de envio (São Paulo). Só a 1ª reação a uma ação recente (wa_passos.ignora_janela: Pix, cartão, abandono, lead, acesso, reembolso, downsell) sai fora dele; o resto espera o início da janela'),
   ('wa_teto_a', '3', 'máx. templates de marketing por pessoa na régua de quem não comprou (72 h)'),
-  ('wa_teto_b', '4', 'máx. templates de marketing por compradora em 21 dias'),
+  ('wa_teto_b', '5', 'máx. templates de marketing por compradora em 21 dias (5 desde 17/12: entrou o D1 da Dupla)'),
+  ('wa_presente_final', 'cha', 'presente da última mensagem (metade) p/ quem já viu o 50%: cha (Shot, template eb_metade_shot) | lisinho (Bumbum Lisinho, template eb_metade_lisinho; trocar só depois do APPROVED na Meta)'),
   ('wa_custo_marketing', '0.32', 'R$ por template de marketing (estimativa; conferir tabela oficial da Meta)'),
   ('wa_custo_utilidade', '0.035', 'R$ por template de utilidade (estimativa)'),
   ('wa_idioma', 'pt_BR', 'idioma dos templates'),
@@ -54,6 +55,8 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_app_secret', '', 'App Secret do app da Meta: o n8n confere X-Hub-Signature-256 com ele; VAZIO = o n8n ignora o webhook (preencher antes de apontar o número p/ o n8n)'),
   ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
 on conflict (chave) do nothing;
+-- 17/12: teto da compradora 4 → 5 (entrou o D1 da Dupla). Só troca se ainda estiver no valor antigo (ajuste manual é respeitado).
+update eb.config set valor = '5', descricao = 'máx. templates de marketing por compradora em 21 dias (5 desde 17/12: entrou o D1 da Dupla)' where chave = 'wa_teto_b' and valor = '4';
 
 -- Troca de número (16/12): +55 31 95348-4636 (BM 3) → +55 31 93621-0426 (BM Automato). O número antigo voltou para a
 -- caixa 1 do Chatwoot (direto da Meta); o novo recebe no n8n, que repassa à caixa 2. Só troca se ainda estiver no valor antigo.
@@ -593,6 +596,59 @@ insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_jan
   ('clique', 'c1_clique',    1, '20 min', null, null, 'eb_clique',       'sessao', false, 'cheio', null, false)
 on conflict (regua, passo) do nothing;
 
+-- ---------- Fase 3 (17/12): Bumbum Lisinho + Bumbum na Cadeira (order bumps) ----------
+-- Templates novos (criar na Meta: marketing, pt_BR). Os passos/ofertas que usam estes textos nascem DESLIGADOS até o APPROVED:
+--   ligar o D1 da Dupla:        update eb.wa_passos set ativo = true where regua = 'compra' and passo = 'b1b_bumps';
+--   Kit com 5 programas no D10: update eb.wa_passos set template = 'eb_kit5' where regua = 'compra' and passo = 'b6_kit';
+--   presente final = Lisinho:   update eb.config set valor = 'lisinho' where chave = 'wa_presente_final';
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda) values
+  ('eb_bumps', 'marketing', null, null,
+   E'VOCÊ DEIXOU 2 COISAS NO CHECKOUT, {{1}}.\n\nO bumbum vai acordar. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você deixou 2 coisas no checkout', null,
+   E'Você deixou 2 coisas no checkout, {{1}}.',
+   E'O ritual vai acordar o seu bumbum. Mas ele precisa de mais duas coisas pra aparecer no biquíni:\n\nFicar ligado o dia todo. Cada hora sentada, ele volta a dormir e a coxa assume. O Bumbum na Cadeira são 5 pausas de 1 minuto que você faz sentada, sem ninguém perceber.\n\nChegar lisinho na praia. Bolinha, manchinha e pele de lixa fazem você puxar a canga mesmo com o bumbum bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele dele ficar lisinha e macia.\n\nNo app, os dois custam R$ 84. Até {{2}}, você leva os dois por R$ 37, liberados no mesmo app, na hora.',
+   E'Quero os dois por R$ 37', null),
+  ('eb_bumpsb', 'marketing', null, null,
+   E'SEU BUMBUM AINDA DORME 8 HORAS POR DIA, {{1}}.\n\nO ritual acorda ele de manhã. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você deixou 2 coisas no checkout', 'eb_bumps',
+   E'Seu bumbum ainda dorme 8 horas por dia, {{1}}.', null, null, null),
+  ('eb_metade_lisinho', 'marketing', null, null,
+   E'METADE DO PREÇO + UM PRESENTE DE R$ 47, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null,
+   E'Metade do preço + um presente de R$ 47, {{1}}.',
+   E'{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa R$ 47). Depois disso o link para de funcionar.',
+   E'Quero com o presente', null),
+  ('eb_metade_lisinhob', 'marketing', null, null,
+   E'TEM UM PRESENTE DE R$ 47 COM O SEU NOME, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_metade_lisinho',
+   E'Tem um presente de R$ 47 com o seu nome, {{1}}.', null, null, null),
+  ('eb_kit5', 'marketing', null, null,
+   E'5 PROGRAMAS. R$ 245 SEPARADOS. R$ 97 NO KIT, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho, tudo liberado no mesmo app, na hora.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', null,
+   E'5 programas. R$ 245 separados. R$ 97 no kit, {{1}}.',
+   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\n\nSeparados, R$ 245. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.',
+   E'Quero o kit completo', null),
+  ('eb_kit5b', 'marketing', null, null,
+   E'O CORPO TODO PELO PREÇO DE 1 E MEIO, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho. Separados dão R$ 245. No kit, R$ 97, tudo liberado no mesmo app, na hora.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', 'eb_kit5',
+   E'O corpo todo pelo preço de 1 e meio, {{1}}.', null, null, null)
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto, variante_de = excluded.variante_de,
+  email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo, email_cta = excluded.email_cta, email_ajuda = excluded.email_ajuda;
+-- e-mail do D7 (barriga): âncora do preço do app (o template do WhatsApp não muda, pra não voltar pra análise)
+update eb.wa_textos set email_corpo = E'O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. No app ele custa R$ 67; por esta mensagem, R$ 47.\n\nEntrando até {{2}}, o Shot Ativa Bumbum vai de presente.'
+where chave = 'eb_barriga' and email_corpo not like '%R$ 67%';
+-- D1 19h da compradora: Dupla (Lisinho + Cadeira) por R$ 37, 48 h. Desligado até o eb_bumps ser APPROVED (ver acima).
+insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ativo) values
+  ('compra', 'b1b_bumps', 3, null, 1, '19:00', 'eb_bumps', 'sessao', false, 'dupla', '48h', false)
+on conflict (regua, passo) do nothing;
+
 -- ---------- Jornada: evento do WhatsApp/e-mail no eb.events + PostHog ----------
 create or replace function eb.visitante_de(p_contact bigint) returns text language sql stable as $$
   select v.visitor_id from eb.contact_visitors cv join eb.visitors v using (visitor_id)
@@ -640,6 +696,8 @@ begin
     when 'cheio'      then 'https://pay.cakto.com.br/z3eh8ft'
     when 'metade'     then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
     when 'metade_shot'then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
+    when 'metade_lisinho' then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
+    when 'dupla'      then 'https://pay.cakto.com.br/PENDENTE_DUP37'
     when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
     when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
     when 'barriga'    then 'https://pay.cakto.com.br/34vuznk'
@@ -832,9 +890,10 @@ create or replace function eb.wa_viu_metade(p_contact bigint, p_email text) retu
       or exists (select 1 from eb.orders o where upper(coalesce(o.cupom, '')) = 'METADE' and (o.contact_id = p_contact or o.email = p_email))
 $$;
 
--- preço da oferta "final": metade; quem já viu a metade ganha o Shot de presente
+-- preço da oferta "final": metade; quem já viu a metade ganha um presente (config wa_presente_final: Shot ou, desde 17/12, Bumbum Lisinho)
 create or replace function eb.wa_oferta_final(p_contact bigint, p_email text) returns text language sql stable as $$
-  select case when eb.wa_viu_metade(p_contact, p_email) then 'metade_shot' else 'metade' end
+  select case when not eb.wa_viu_metade(p_contact, p_email) then 'metade'
+              when eb.cfg('wa_presente_final') = 'lisinho' then 'metade_lisinho' else 'metade_shot' end
 $$;
 
 -- "cheio" = último preço visto (quem viu o 50% continua com 50%)
@@ -845,22 +904,24 @@ $$;
 -- oferta válida agora numa conversa: link de metade ainda vivo vence; senão o último preço visto
 create or replace function eb.wa_oferta_conversa(p_contact bigint, p_email text) returns text language sql stable as $$
   select coalesce(
-    (select l.oferta from eb.wa_links l where l.contact_id = p_contact and l.oferta in ('metade', 'metade_shot')
+    (select l.oferta from eb.wa_links l where l.contact_id = p_contact and l.oferta in ('metade', 'metade_shot', 'metade_lisinho')
        and (l.vence_em is null or l.vence_em > now()) order by l.criado_em desc limit 1),
     eb.wa_oferta_cheio(p_contact, p_email))
 $$;
 
 -- brindes: Shot de presente p/ quem pagou o front com METADE depois de receber a oferta "metade_shot",
--- ou pagou a Barriga depois da oferta da barriga. O workflow de acesso soma isso aos produtos.
+-- Bumbum Lisinho p/ quem pagou com METADE depois da "metade_lisinho" (17/12), e Shot p/ quem pagou a Barriga depois da oferta da barriga.
+-- O workflow de acesso soma isso aos produtos.
 create or replace function eb.brindes(p_email text) returns text[] language sql stable as $$
-  select coalesce(array_agg(distinct 'cha'::text), '{}') from eb.orders o
-  where o.email = lower(p_email) and o.status = 'paid'
+  select coalesce(array_agg(distinct g.brinde order by g.brinde), '{}') from eb.orders o
+  cross join lateral (values ('cha', 'metade_shot', 'front'), ('lisinho', 'metade_lisinho', 'front'), ('cha', 'barriga', 'barriga')) as g(brinde, oferta, produto)
+  where o.email = lower(p_email) and o.status = 'paid' and o.produto = g.produto
+    and (g.produto <> 'front' or upper(coalesce(o.cupom, '')) = 'METADE')
     and exists (select 1 from eb.wa_envios w join eb.contacts c on c.contact_id = w.contact_id
                 where (w.contact_id = o.contact_id or c.email = o.email)
                   and w.status in ('enviado', 'entregue', 'lido', 'pendente')
                   and coalesce(w.enviado_em, w.criado_em) <= coalesce(o.pago_em, o.criado_em)
-                  and ((o.produto = 'front' and upper(coalesce(o.cupom, '')) = 'METADE' and w.oferta = 'metade_shot')
-                    or (o.produto = 'barriga' and w.oferta = 'barriga')))
+                  and w.oferta = g.oferta)
 $$;
 
 -- ---------- Montagem da mensagem ----------
@@ -1043,7 +1104,7 @@ begin
       select l.contact_id, null::text telefone, null::text email, null::text nome, e.visitor_id, 'clique'::text regua, 'clk_' || l.id ref,
              l.primeiro_clique t0, e.is_test, null::text pedido, null::text produto, null::text pix_code, null::text status
       from eb.wa_links l join eb.wa_envios e on e.id = l.envio_id
-      where l.canal = 'whatsapp' and l.oferta in ('cheio', 'metade', 'metade_shot') and l.primeiro_clique > p_agora - interval '2 days'
+      where l.canal = 'whatsapp' and l.oferta in ('cheio', 'metade', 'metade_shot', 'metade_lisinho') and l.primeiro_clique > p_agora - interval '2 days'
         and l.contact_id is not null and l.contact_id > 0
     ),
     todos as (
@@ -1121,6 +1182,8 @@ begin
       elsif ps.passo = 'b3_downsell' and eb.local(v_due)::date > eb.local(i.t0)::date then v_motivo := 'fora_do_dia';   -- o preço vence no dia: sai mesmo à noite, mas não no dia seguinte
       elsif ps.passo = 'b5_barriga' and eb.wa_tem(i.contact_id, i.mail, '{barriga,combo}') then v_motivo := 'ja_tem';
       elsif ps.passo = 'b6_kit' and eb.wa_tem(i.contact_id, i.mail, '{acelerador,barriga,combo}') then v_motivo := 'ja_tem';
+      elsif ps.passo = 'b1b_bumps' and (eb.wa_tem(i.contact_id, i.mail, '{dupla,combo}')
+              or (eb.wa_tem(i.contact_id, i.mail, '{lisinho}') and eb.wa_tem(i.contact_id, i.mail, '{cadeira}'))) then v_motivo := 'ja_tem';
       end if;
     end if;
 
@@ -1155,6 +1218,7 @@ begin
     -- oferta e vencimento
     if v_oferta = 'final' then v_oferta := eb.wa_oferta_final(i.contact_id, i.mail);
       if v_oferta = 'metade_shot' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_shot'; end if;
+      if v_oferta = 'metade_lisinho' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_lisinho'; end if;
     elsif v_oferta = 'cheio' then v_oferta := eb.wa_oferta_cheio(i.contact_id, i.mail);
     end if;
     -- teste A/B do gancho: existe versão B do template? sorteio sticky por pessoa (A = principal, B = `variante_de`)
@@ -1468,7 +1532,7 @@ begin
       v_vence := (select max(l.vence_em) from eb.wa_links l where l.contact_id = v_cid and l.oferta = v_oferta and l.vence_em > now());
     end if;
   end if;
-  v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 end;
+  v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 when 'metade_lisinho' then 23.5 end;
 
   v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
   v_grp := (select w.grupo from eb.wa_envios w where w.contact_id = v_cid and w.grupo is not null and w.status <> 'pulado' order by w.id desc limit 1);   -- e o par A/B (receita das quebras passa pela conversa)

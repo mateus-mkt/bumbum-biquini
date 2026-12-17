@@ -102,6 +102,7 @@ function rResumo(r) {
     ['Ticket médio por compradora', fr ? brl(num(r.bruto) / fr) : '—', 'front + bump + upsell'],
     ['Receita por visitante', num(r.quiz_visitas) ? brl(num(r.bruto) / num(r.quiz_visitas)) : '—', `${int(r.quiz_visitas)} entraram no quiz`],
     ['Order bump', fpct(pct(r.bump, fr)), selo(pct(r.bump, fr), REGUA.bump)],
+    ['Bumps, um a um', r.bump_lisinho == null ? '—' : `${fpct(pct(r.bump_lisinho, fr))} · ${fpct(pct(r.bump_cadeira, fr))} · ${fpct(pct(r.bump_cha, fr))}`, 'Lisinho · Cadeira · Shot (cada um ≥ 10%)'],
     ['Upsell', fpct(pct(r.upsell, fr)), selo(pct(r.upsell, fr), REGUA.upsell)],
     ['Downsell', fpct(pct(r.downsell, fr - num(r.upsell))), 'de quem recusou o upsell · régua 30–40%'],
     ['Pix pago', fpct(pct(r.pix_pagos, r.pix_gerados)), `${int(r.pix_pagos)} de ${int(r.pix_gerados)} gerados`],
@@ -385,7 +386,7 @@ function demo(q) {
   const D = {
     resumo: { visitantes: 1840, quiz_visitas: 1600, quiz_inicio: 1050, quiz_fim: 640, oferta: 610, play_vsl2: 540, pitch_vsl2: 150, checkout_clique: 190,
       abandonos: 41, pix_gerados: 120, pix_pagos: 78, cartao_tentativas: 30, cartao_recusados: 9, compradoras: 92, pedidos_pagos: 151,
-      bruto: 6420.4, liquido: 5810.1, bump: 31, upsell: 18, downsell: 9, devolvidos: 4, devolvido_valor: 188,
+      bruto: 6420.4, liquido: 5810.1, bump: 31, bump_lisinho: 19, bump_cadeira: 14, bump_cha: 11, upsell: 18, downsell: 9, devolvidos: 4, devolvido_valor: 188,
       saude: { ultimo_evento_site: new Date().toISOString(), ultimo_webhook_cakto: new Date().toISOString(), ultima_conciliacao_ok: new Date().toISOString(), alertas_criticos: 1, capi_erros_24h: 0, capi_ok_24h: 2210, pct_robo_7d: 12.5 } },
     funil: { por: { criativo: [{ chave: 'praia-v3|120', visitas: 700, fim: 300, oferta: 290, pitch: 80, checkout: 95, compras: 48, receita: 3100 }, { chave: 'academia-v1|121', visitas: 520, fim: 190, oferta: 180, pitch: 40, checkout: 55, compras: 25, receita: 1650 }],
         angulo: [{ chave: 'praia', visitas: 900, fim: 380, oferta: 360, pitch: 95, checkout: 120, compras: 60, receita: 4100 }], braco: [{ chave: '47', visitas: 1600, fim: 640, oferta: 610, pitch: 150, checkout: 190, compras: 92, receita: 6420 }],

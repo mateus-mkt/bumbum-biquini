@@ -44,6 +44,8 @@ insert into eb.produtos values
   ('149d8c75-571d-4fd7-b10f-57ff31d59f8f', 'barriga',    'Barriga de Biquíni'),
   ('85e53768-fc1b-43eb-8e1c-2910746b0d71', 'cha',        'Shot Ativa Bumbum'),
   ('3e916d27-e108-49c3-9e29-e1d5ce2273b6', 'combo',      'Kit Biquíni Completo')
+  -- (17/12) Bumbum Lisinho, Bumbum na Cadeira e a Dupla (os dois) entram aqui com o id da Cakto assim que os produtos forem criados.
+  -- Até lá o nome do produto resolve o slug (ingest_cakto, abaixo), com alerta de produto desconhecido.
 on conflict (produto_cakto) do update set slug = excluded.slug, nome = excluded.nome;
 
 -- ---------- Utilitários ----------
@@ -563,6 +565,9 @@ begin
   if v_slug is null then
     v_slug := case
       when lower(coalesce(v_prod->>'name', '')) like '%combo%' or lower(coalesce(v_prod->>'name','')) like '%kit%' then 'combo'
+      when lower(coalesce(v_prod->>'name', '')) like '%lisinho%' and lower(coalesce(v_prod->>'name', '')) like '%cadeira%' then 'dupla'
+      when lower(coalesce(v_prod->>'name', '')) like '%lisinho%' then 'lisinho'
+      when lower(coalesce(v_prod->>'name', '')) like '%cadeira%' then 'cadeira'
       when lower(coalesce(v_prod->>'name', '')) ~ '(chá|chas|shot ativa)' then 'cha'
       when lower(coalesce(v_prod->>'name', '')) ~ '(acelerador|sob medida)' then 'acelerador'
       when lower(coalesce(v_prod->>'name', '')) like '%barriga%' then 'barriga'

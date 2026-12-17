@@ -20,6 +20,11 @@ export function fillPrices(root = document) {
   });
   $$('[data-anchor-total]', root).forEach(el => { el.textContent = brl(anchorTotal()); });
 }
+/* parcela do front com o cupom METADE (R$ 23,50): valor real da Cakto ("até 5x de R$ 5,41"); sem valor no braço = conta sem juros */
+export function instMetade(v) {
+  const f = CONFIG.products.front, pm = f.parcelaMetade, real = pm && pm.valor[getArm()];
+  return real ? `ou até ${pm.n}x de ${brl(real)}` : `ou ${f.installments}x de ${installment(v, f.installments)}`;
+}
 export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0); }
 
 export function vagas(now = new Date()) {
