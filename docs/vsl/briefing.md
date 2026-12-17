@@ -32,9 +32,15 @@ Decisões do dono (13/12): falar em **vagas acabando** e **última chance**, sem
 
 Estes vídeos são para a página (quiz/oferta). Antes e depois lado a lado em **anúncio** costuma reprovar na Meta; não reutilizar estes cortes como criativo.
 
-## Mecanismo (já no funil; não mexer)
+## Mecanismo (v5, 17/12: problema → função → solução)
 
-"O seu bumbum **dormiu** de tanto você ficar sentada. É como o funcionário que dorme no expediente: a coxa faz o serviço dele. Primeiro acorda, depois treina." Nome: **Bumbum Adormecido** / **Efeito Biquíni**. É a mesma tese do quiz (`quebra`) e da oferta; os vídeos só a repetem.
+- **Problema** (Bumbum Adormecido): sentada o dia todo, o bumbum fica esmagado e parado e o cérebro para de chamar ele; no agachamento quem atende é a coxa ("funcionário que dorme no expediente"); quanto mais treinou, mais a coxa roubou.
+- **Função:** lâmpada com fio solto: trocar por uma mais forte (treinar mais pesado) não acende; tem que religar o fio.
+- **Solução** (Efeito Biquíni): deitada, de joelho dobrado, a coxa fica de fora e o comando vai direto pro bumbum; antes de levantar, o primeiro comando do dia liga ele pro dia inteiro (cada degrau, cada vez que levanta da cadeira); "os 7 minutos são o despertador, quem treina é o seu dia"; todo dia o caminho abre mais (trilha que vira estrada).
+- **Prova na hora:** autoteste "aperta só o bumbum, sem mexer a coxa" (tela `aperta` do quiz, lead C da VSL 1) e demonstração do aperto deitada (VSL 1, T6).
+- One Belief: "Religar o bumbum deitada, antes de levantar, é o que faz ele trabalhar o dia inteiro no lugar da coxa, e isso o Efeito Biquíni faz em 7 minutos."
+
+Mesma tese no quiz (`aperta`, `quebra`, `como`, `como2`), na oferta (seção "Como o ritual acorda o seu bumbum", FAQ) e nos vídeos v5.
 
 Atenção: "só a coxa cresce / não é genética" é a alegação do funil, **sem fonte anexada** (#29 não conferido). Nos vídeos fica em tom de explicação ("é como…"), sem número e sem citar estudo.
 

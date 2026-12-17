@@ -1,43 +1,40 @@
-# Mini VSL 1 · o ritual (#1) · v4
+# Mini VSL 1 · o ritual (#1) · v5 (mecanismo da solução)
 
-Rascunho. ~62 s (abertura ~10 s + corpo ~52 s). Trechos ≤ 22 palavras (gerador: ≤ 8 s por clipe, corte seco). Contagem à mão.
+Rascunho para gerar. ~95 s (abertura 8 s + corpo 11 × ~8 s). Trechos ≤ 22 palavras (gerador: ≤ 8 s por clipe, corte seco). Substitui a v4: o `site/assets/video/vsl1.mp4` no ar ainda é a v4 até o vídeo novo ser montado.
 
-**Regra de tom (VTurb, copy Padrão 6):** agressão contra o **vilão** (treino que ignora o bumbum dormindo, ficar sentada o dia todo), **absolvição** da espectadora ("não é culpa sua"), e confronto direto só na **decisão** (pitch/CTA). Nunca culpar por ter o problema.
+**O que mudou da v4:** a v4 explicava o problema e só afirmava a solução. A v5 fecha a tese em 3 argumentos (Ouro VTurb, Estrutura 11 / Copy 5–6): **problema** (o cérebro parou de chamar o bumbum; a coxa atende; quanto mais treinou, mais ela roubou) → **função** (lâmpada com fio solto: treinar mais pesado não acende; tem que religar o fio) → **solução** (deitada a coxa fica de fora; antes de levantar ele liga pro dia inteiro; os 7 minutos são o despertador e quem treina é o seu dia; trilha que vira estrada). Prova testável na hora na lead C (Copy 8, Stefan Georgi) e demonstração do aperto em T6.
 
-Entrega as 3 promessas da tela `compromisso`: (a) T1–T3, (b) T4–T5, (c) T6–T8.
+**Contrato da tela `compromisso`** (atualizado no quiz): (a) por que o agachamento nunca acordou o seu bumbum → T1–T4; (b) por que 7 minutos deitada fazem o que o agachamento não fez → T5–T9; (c) o sinal, no dia 3, de que ele acordou → T10.
 
 ## Aberturas (1 por A/B no VTurb)
 
-| Lead | Ângulo | Fala | Pal. | Clipes |
-|---|---|---|---|---|
-| A | Vilão: quem te mandou agachar | "Quem te mandou agachar nunca falou que o seu bumbum tá dormindo. Por isso só a coxa cresce. Fica um minuto." | 21 | 1 × 8 s |
-| B | Absolvição + mistério | "Anos de academia e o bumbum continua reto. A culpa não é sua. Em um minuto eu te mostro de quem é." | 22 | 1 × 8 s |
-| C | Basta + absolvição | "Canga amarrada, luz apagada, risada fingida. Chega. Não é culpa sua. Em um minuto eu te mostro por quê." | 19 | 1 × 8 s |
+| Lead | Ângulo | Fala | Pal. |
+|---|---|---|---|
+| A | Pergunta paradoxal | "Por que tem mulher que nunca pisou na academia e tem mais bumbum que você, que agacha três vezes por semana?" | 20 |
+| B | Vilão | "Quem te mandou agachar nunca te contou que o seu bumbum tá dormindo. Por isso só a coxa cresce. Fica comigo." | 21 |
+| C | Autoteste (prova na hora) | "Faz comigo agora: aperta só o bumbum, sem mexer a coxa. A coxa apertou junto? Fica até o fim que eu te explico." | 22 |
 
 ## Corpo (único)
 
 | # | Fala | Pal. | Insert / legenda |
 |---|---|---|---|
-| T1 | "Escuta: não é genética e não é preguiça. Seu bumbum dormiu de tanto ficar sentada, e ninguém te avisou." | 19 | **NÃO É GENÉTICA. ELE DORMIU.** |
-| T2 | "Ele virou funcionário que dorme no expediente. A coxa faz o trabalho dele, em dobro. Por isso ela cresce e ele some." | 22 | ilustração funcionário × coxa |
-| T3 | "E o treino que te passaram ignora isso. Manda agachar pesado num bumbum dormindo. Primeiro acorda, depois treina. Nessa ordem." | 20 | **PRIMEIRO ACORDA. DEPOIS TREINA.** |
-| T4 | "São sete minutos, deitada na cama, antes de levantar. Sem academia, sem peso, sem equipamento. Cabe na sua manhã." | 19 | tela do app (`/app/`) |
-| T5 | "Olha o primeiro movimento: deitada, joelhos dobrados, aperta o bumbum por três segundos e solta. Só ele. Coxa e barriga soltas." | 21 | ilustração do passo "Acorda o bumbum" (`ritual-svg.js`) |
-| T6 | "Dia três: você sente o bumbum trabalhar na escada. Primeira semana: a calça veste diferente atrás. Esse é o plano." | 20 | **antes e depois real em tela cheia** (`provas/p1`, depois `p2`), legenda **MESMA MULHER. BUMBUM ACORDADO.** |
-| T7 | "Dia vinte e um: a meta é você parar de se esconder. Cada corpo responde de um jeito. Ninguém muda sem começar." | 22 | linha do tempo |
-| T8 | "As vagas dessa turma estão acabando. Agora a decisão é sua: toca em continuar meu teste e acorda esse bumbum hoje." | 21 | seta para o botão; legenda **VAGAS ACABANDO** |
+| T1 | "Não é genética, nem preguiça. Sentada o dia todo, o bumbum fica parado, e o cérebro para de chamar ele." | 20 | **NÃO É GENÉTICA. ELE DESLIGOU.** |
+| T2 | "Aí, quando você agacha, quem atende é a coxa. O bumbum dorme no expediente, e a coxa faz o serviço dele." | 21 | ilustração cérebro → coxa acesa, bumbum apagado |
+| T3 | "Por isso, quanto mais você treinou, mais a coxa cresceu e mais ela roubou. Não foi falta de esforço. Foi o contrário." | 22 | **QUANTO MAIS TREINOU, MAIS A COXA ROUBOU** |
+| T4 | "Treinar mais pesado não resolve. É lâmpada com fio solto: trocar por uma mais forte não acende. Tem que religar o fio." | 22 | lâmpada apagada → fio religado acende |
+| T5 | "Em pé, a coxa sempre ganha. Deitada, de joelho dobrado, ela fica de fora, e o comando vai direto pro bumbum." | 21 | **DEITADA, A COXA FICA DE FORA** |
+| T6 | "Olha: deitada, joelhos dobrados, aperta o bumbum três segundos e solta. Coxa e barriga soltas. Sentiu? É ele acordando." | 19 | ilustração do passo "Acorda o bumbum" (`ritual-svg.js`) |
+| T7 | "Por isso é antes de levantar. O primeiro comando do dia é o caminho que o corpo repete até a noite." | 21 | tela do app (`/app/`) |
+| T8 | "Ligado de manhã, ele trabalha em cada degrau, cada vez que você levanta da cadeira. Os sete minutos são o despertador." | 21 | escada / levantar da cadeira (ilustração) |
+| T9 | "Quem treina é o seu dia. E todo dia o caminho abre mais, como trilha no mato que vira estrada." | 20 | **QUEM TREINA É O SEU DIA** |
+| T10 | "O sinal vem no dia três: você sente o bumbum trabalhar na escada. É o fio religado. Esse é o plano." | 21 | **antes e depois real** (`provas/p1`, `p2`), legenda **MESMA MULHER. BUMBUM ACORDADO.** |
+| T11 | "As vagas dessa turma estão acabando. Toca em continuar meu teste, e o seu ritual sai no seu nome." | 19 | seta para o botão; legenda **VAGAS ACABANDO** |
 
 ## Direção para o gerador
 
-Mesma apresentadora, mesma cama, mesmo plano. Olhar na lente, queixo firme, tom direto ("confident, matter-of-fact", nunca "slowly"). Nas aberturas B e C, suavizar o rosto no "não é culpa sua" (olhar caloroso), e firmar de novo no T8. Depois da última palavra, segura o olhar com meio sorriso, boca fechada. Mão aberta na frente do peito; nunca na barriga/lombar.
+Mesma Bia, mesmo canto de treino, mesmo plano (da coxa para cima). Olhar na lente, tom "warm, confident, matter-of-fact", ritmo casual, sem ênfase nem sílaba esticada. Lead C: faz o aperto junto, de pé, só com o olhar de quem está sentindo (sem mão no corpo). T3: firme. T4–T9: tom de quem explica uma descoberta simples. Depois da última palavra, segura o olhar com meio sorriso, boca fechada. Mão aberta na frente do peito; nunca na barriga/lombar.
 
-## Checagem
+## Depois de gerar
 
-- [ ] (a) T1–T3, (b) T4–T5, (c) T6–T8 cobrem a tela `compromisso`.
-- [ ] Nenhuma frase culpa a espectadora pelo problema (a decisão pode ser cobrada).
-- [ ] Dia 3/semana 1/dia 21 conferidos com o dono.
-- [ ] Lido em voz alta sem tropeçar.
-
-## Imagem atualizada (14/12)
-
-O `site/assets/video/vsl1.mp4` no ar foi corrigido por cima do mp4 já editado, com `scripts/vsl-edit/patch_vsl1.py`: no insert "7 MINUTOS NA CAMA" (30,1–33,6 s) o print do app antigo ("Bom dia, Linda. Não levanta ainda.") virou o app atual (`scripts/vsl-edit/assets/mockup-app-v3.png`). Áudio idêntico (MD5 do áudio decodificado igual), mesmos 2.053 quadros, PSNR médio 45,4 dB fora do trecho. `config.videos.vsl1.src` com `?v=2` para furar cache. `edit_vsl1.py` já aponta para o mockup novo.
+- Montar com os inserts acima e trocar `site/assets/video/vsl1.mp4` (`config.videos.vsl1.src` com `?v=3`).
+- Projeto no gerador: "Efeito Biquíni · VSL 1 v5 (mecanismo)".

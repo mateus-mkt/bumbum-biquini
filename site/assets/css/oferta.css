@@ -28,6 +28,9 @@
 .tl li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: start; font-size: 15.5px; }
 .tl li b:first-child { font: 900 13px/1.6 var(--font-h); color: var(--ink); background: var(--hl); border-radius: 8px; text-align: center; padding: 3px 0; }
 .tl li:last-child b:first-child { background: #7FD49A; }
+.tl.how li { grid-template-columns: 34px 1fr; }
+.tl.how li span b, .tl.how li:last-child span b { font: inherit; font-weight: 800; background: none; color: inherit; padding: 0; border-radius: 0; text-align: left; }
+.tl.how li > b:first-child, .tl.how li:last-child > b:first-child { background: var(--terra); color: #fff; font-size: 15px; border-radius: 50%; width: 30px; height: 30px; line-height: 30px; padding: 0; }
 .carnaval { font-size: 16px; }
 .proof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
 .proof { margin: 0; min-height: 200px; aspect-ratio: 9 / 14; font-size: 12px; }

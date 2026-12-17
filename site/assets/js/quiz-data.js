@@ -48,10 +48,10 @@ export const SCREENS = [
 
   /* ---------- 4. MINI VSL 1 — o ritual ---------- */
   { id: 'compromisso', type: 'single', q: '{nome}, você se compromete a <mark>assistir 1 minutinho</mark> e me dar uma resposta sincera?',
-    sub: 'No próximo vídeo você vai descobrir:<br>✓ por que o agachamento nunca acordou o seu bumbum<br>✓ o movimento de 7 minutos, feito na cama<br>✓ o que muda no dia 3, no dia 7 e no dia 21',
+    sub: 'No próximo vídeo você vai descobrir:<br>✓ por que o agachamento nunca acordou o seu bumbum<br>✓ por que 7 minutos deitada fazem o que o agachamento não fez<br>✓ o sinal, no dia 3, de que ele acordou',
     options: [['sim', '🤝', 'Eu me comprometo'], ['olhar', '👀', 'Vou só dar uma olhada rápida']] },
   { id: 'vsl1', type: 'video', video: 'vsl1', q: '{nome}, não precisa fazer agora. <mark>Só olha.</mark>',
-    sub: 'Em 1 minuto você entende por que o agachamento nunca funcionou pra você.', cta: 'Continuar meu teste', label: 'Mini VSL 1 · o ritual (~1 min, 9:16)' },
+    sub: 'Em um minuto e meio você entende por que o agachamento nunca funcionou pra você.', cta: 'Continuar meu teste', label: 'Mini VSL 1 · o ritual (~1 min, 9:16)' },
 
   /* ---------- 5. SINAIS DO DIA A DIA ---------- */
   { id: 'escada', type: 'single', q: 'De costas, subindo a escada de jeans, <mark>o que a sua calça mostra</mark>?', photo: '/assets/img/quiz/escada.webp', imgLabel: 'Mulher subindo escada de jeans',
@@ -69,13 +69,19 @@ export const SCREENS = [
   { id: 'biquini', type: 'single', q: 'E de biquíni?', photo: '/assets/img/quiz/canga.webp', imgLabel: 'Mulher de costas na praia com canga amarrada',
     options: [['naouso', '🚫', 'Nem uso mais'], ['canga', '🏖️', 'Só com a canga amarrada'], ['vergonha', '😳', 'Uso, mas morro de vergonha'], ['short', '🩳', 'Coloco um shortinho por cima']] },
 
+  /* ---------- 6b. AUTOTESTE: a prova sai do corpo dela (Ouro VTurb, Copy 8: prova testável na hora) ---------- */
+  { id: 'aperta', type: 'single', q: 'Faz agora, sentada mesmo: <mark>aperta só o bumbum</mark>, sem mexer a coxa.', sub: 'Leva 3 segundos. Põe a mão atrás pra sentir. O que aconteceu?',
+    options: [['coxa', '🦵', 'A coxa apertou junto'], ['fraco', '😕', 'Senti, mas bem fraquinho'], ['demorou', '⏳', 'Demorou pra eu sentir'], ['nada', '🫥', 'Quase não senti nada']],
+    after: 'Guarda essa resposta. Na próxima tela você entende o que ela quer dizer.' },
+
   /* ---------- 7. QUEBRA EMOCIONAL ---------- */
   { id: 'quebra', type: 'info', html: r => `<div class="info-ico">😴</div>
       <h2>{nome}, seu bumbum <mark>não sumiu</mark>.<br>Ele está <span class="red">DORMINDO.</span></h2>
-      <p>Você passa <b>{horasTxt}</b> sentada por dia. Tempo demais em cima dele. O músculo <b>desligou</b>.</p>
-      <p>${r.treina === 'nao' ? 'E com ele desligado, qualquer agachamento que você fizesse iria pra… <b>coxa</b>.' : 'E com ele desligado, todo agachamento que você fez foi pra… <b>coxa</b>. Por isso ela cresce e o bumbum não.'}</p>
-      <p><b>Todas as vezes que você amarrou a canga, puxou a blusa pra baixo ou pediu pra apagar a luz</b>, não era o seu corpo que estava errado. Era um músculo dormindo.</p>
-      <div class="analogy">Seu bumbum virou o <b>funcionário que dorme no expediente</b> — e a coxa faz o trabalho dele.</div>`, cta: 'Faz todo sentido. Continuar' },
+      ${r.aperta ? `<p>No teste, ${LABELS.aperta[r.aperta]}. É o sinal: <b>o comando do cérebro não chega nele.</b></p>` : ''}
+      <p>São <b>{horasTxt}</b> sentada por dia, com ele esmagado e parado. Ele <b>desligou</b>.</p>
+      <p>${r.treina === 'nao' ? 'Aí, na escada e na cadeira, quem atende é a <b>coxa</b>. Por isso ela cresce e o bumbum some.' : 'Aí, no agachamento, quem atende é a <b>coxa</b>. Quanto mais você treinou, mais ela roubou. <b>Não foi falta de esforço.</b>'}</p>
+      <p><b>A canga amarrada, a blusa puxada, a luz apagada:</b> não era o seu corpo. Era um músculo dormindo.</p>
+      <div class="analogy">Ele virou o <b>funcionário que dorme no expediente</b>, e a coxa faz o trabalho dele.</div>`, cta: 'Faz todo sentido. Continuar' },
 
   /* ---------- 7b. PROVA (só aparece se sobrar foto inédita p/ este lugar: ver provas.js) ---------- */
   { id: 'prova', type: 'info', cond: () => provasDe('prova').length > 0, html: r => `
@@ -100,11 +106,22 @@ export const SCREENS = [
       <p>E o bumbum <b>continua dormindo</b>, porque nenhum deles acorda o músculo.</p>
       <p class="big">7 minutos na cama, antes de levantar: <b class="green">sem academia, sem creme, sem dieta.</b></p>`, cta: 'Quero saber como' },
 
+  /* ---------- 8b. COMO: mecanismo da solução (por que deitada, por que de manhã, por que 7 min bastam) ---------- */
+  { id: 'como', type: 'info', html: () => `<div class="info-ico">🛏️</div>
+      <h2>Por que <mark>7 minutos deitada</mark> fazem o que o agachamento não fez</h2>
+      <p>Tem mulher que nunca pisou numa academia e tem mais bumbum que quem agacha toda semana. <b>Não é carga. É comando.</b></p>
+      <div class="analogy">Bumbum dormindo é lâmpada com fio solto: trocar por uma mais forte não acende. Treinar mais pesado também não. <b>Tem que religar o fio.</b></div>
+      <p><b>Deitada, a coxa fica de fora.</b> Em pé, ela sempre ganha: é mais forte e chega primeiro. Deitada, de joelho dobrado, não tem como roubar. O comando vai direto pro bumbum.</p>`, cta: 'E por que antes de levantar?' },
+  { id: 'como2', type: 'info', html: () => `<div class="info-ico">⏰</div>
+      <h2>Os 7 minutos são o <mark>despertador</mark>. Quem treina é o seu dia.</h2>
+      <p><b>Antes de levantar, ele liga pro dia inteiro.</b> O primeiro comando do dia é o caminho que o corpo repete até a noite. Ligado cedo, ele trabalha em cada degrau e cada vez que você levanta da cadeira.</p>
+      <div class="analogy">É trilha no mato: passou uma vez, a grama volta. Passou todo dia, vira estrada. <b>Em 21 dias ele trabalha sem você pensar.</b></div>`, cta: 'Agora faz sentido. Continuar' },
+
   /* ---------- 9. OBJEÇÕES ---------- */
   { id: 'obj_agacha', type: 'single', cond: r => r.treina !== 'nao', q: '“Mas eu já faço agachamento…”', sub: 'Qual é a sua?',
     options: [['coxa', '😤', 'Faço, e só a coxa cresce'], ['asvezes', '🙃', 'Faço de vez em quando'], ['parei', '😮‍💨', 'Parei porque não via resultado'], ['nunca', '🆕', 'Nunca fiz direito']] },
   { id: 'tempo', type: 'single', q: 'Quanto tempo livre você tem por dia, de verdade?',
-    options: [['zero', '⏳', 'Quase nenhum'], ['15', '⏱️', 'Uns 15 minutos'], ['30', '🕐', 'Uns 30 minutos'], ['1h', '🕒', '1 hora ou mais']], after: 'Perfeito: o ritual leva <b>7 minutos</b> e você faz <b>antes de levantar da cama</b>. Não precisa de tempo extra.' },
+    options: [['zero', '⏳', 'Quase nenhum'], ['15', '⏱️', 'Uns 15 minutos'], ['30', '🕐', 'Uns 30 minutos'], ['1h', '🕒', '1 hora ou mais']], after: 'Perfeito: o ritual leva <b>7 minutos</b>, <b>antes de levantar da cama</b>. O resto do dia, quem treina é a sua rotina. Não precisa de tempo extra.' },
 
   /* ---------- 10. ROTINA ---------- */
   { id: 'acorda', type: 'single', q: 'Que horas você costuma acordar?',
@@ -138,4 +155,5 @@ export const LABELS = {
   horas: { '<4': 'menos de 4 horas', '4-6': 'de 4 a 6 horas', '6-8': 'de 6 a 8 horas', '8+': 'mais de 8 horas' },
   escada: { coxa: 'vê só a coxa aparecer e o bumbum sumir na calça', igual: 'vê a calça sobrando atrás, sem forma', nada: 'não vê volume nenhum atrás', nunca: 'nunca reparou como o bumbum aparece na calça' },
   formato: { caido: 'caído', achatado: 'achatado', quadrado: '"quadrado"', semvolume: 'sem volume' },
+  aperta: { coxa: 'a coxa apertou junto', fraco: 'ele respondeu bem fraquinho', demorou: 'ele demorou pra responder', nada: 'ele quase não respondeu' },
 };

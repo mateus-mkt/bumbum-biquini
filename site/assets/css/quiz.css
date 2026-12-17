@@ -81,3 +81,23 @@
 .ig-own { background: #1B1B1B; color: #FFE7A8; }
 .ig-b small { color: var(--muted); font-size: 12px; }
 .ig-pend { min-height: 90px; margin-top: 18px; }
+
+/* celular baixo (ex.: 360×740): toda tela do quiz cabe sem rolar */
+@media (max-height: 780px) {
+  .info { padding: 16px 16px; margin-bottom: 12px; }
+  .info-ico { font-size: 32px; margin-bottom: 2px; }
+  .info h2 { font-size: clamp(20px, 5.6vw, 23px); margin-bottom: 8px; }
+  .info p { font-size: 15px; margin: 0 0 9px; }
+  .analogy { font-size: 14.5px; padding: 10px 12px; }
+  .q { margin: 4px 0 4px; }
+  .sub { margin-bottom: 10px; }
+  .opt { padding: 12px 14px; }
+  .q-photo { max-height: 24vh; margin-bottom: 10px; }
+}
+
+/* prova da Carla (tela "sozinha") compacta: botão e prova na mesma tela, sem rolar */
+.depo { margin-top: 12px; padding: 10px 12px; }
+.depo-h { margin-bottom: 6px; }
+img.depo-img { min-height: 0; max-height: 20vh; object-fit: cover; object-position: center 62%; }
+.depo-t { margin-top: 6px; font-size: 14px; line-height: 1.35; }
+@media (max-height: 780px) { img.depo-img { max-height: 15vh; } .depo-t { font-size: 13.5px; } }
