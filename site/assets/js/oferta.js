@@ -42,7 +42,7 @@ if (LABELS.acorda[ans.r.acorda]) $('#app-hora').textContent = `, marcado pra ${L
 const DOR = dores(ans.r);
 $('#dor').innerHTML = DOR.slice(0, 2).map(d => `<li>${d.chega}</li>`).join('');
 $('#prova-h').innerHTML = DOR[0].prova;
-$('#tl-21').innerHTML = DOR[0].dia21;
+$('#tl-21').innerHTML = '👙 ' + DOR[0].dia21;
 
 /* preços, ancoragem, bônus */
 fillPrices();
