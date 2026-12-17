@@ -27,6 +27,14 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 - **Rastreio:** `wa_envios.variante`/`grupo`; todo evento (`wa_scheduled`, `wa_sent`, `wa_delivered`, `wa_read`, `wa_reply`, `wa_link_click`) leva `variante` e `grupo`; o PostHog recebe `$set wa_variante`; o link leva `src=wa_<régua>_<passo>.A|.B` (Utmify → UTMs → agrupar por **src**).
 - **Onde ver:** `/dash` → Recuperação por WhatsApp → "Teste A × B dos ganchos" (view `eb.v_wa_ab`). Decide a **receita por pessoa**; lido, toque e clique são guardas. Abaixo de 100 pessoas por lado o painel avisa "poucas pessoas".
 
+### Utilidade em escada (17/12, decisão do dono)
+- Utilidade custa menos que marketing. Meta: utilidade = **não promocional** e **específica do pedido/conta**. Utilidade julgada marketing é **aprovada como MARKETING** (sem rejeição). Uso indevido repetido gera aviso, depois limite e bloqueio de utilidade (risco aceito pelo dono).
+- Cada passo de venda ganhou uma versão `eb_u_*` (degrau 1: sem gancho em caixa alta, sem "último"/"o link para de funcionar", sem foto de aluna; com o dado do pedido; **preço e oferta ficam**; "bumbum" vira 🍑). Os templates de marketing atuais ficam como **reserva**.
+- `eb.wa_textos.liberado = false` até a Meta aprovar **como UTILITY**. Depois: `update eb.wa_textos set liberado = true where chave in (…)` e `select eb.wa_ligar_utilidade();` (troca o template dos passos e liga o D1 da Dupla / WhatsApp do D5). Passo apontado para um `eb_u_*` não liberado usa a reserva (`email_de`).
+- Voltou MARKETING: fica desligado e desce um degrau com nome novo (`eb_u_x2`: sai preço/desconto/prazo; a oferta vai depois do toque ou no app). Degrau 3: só status do pedido + ação + botão neutro.
+- **Essenciais** (`essencial`): Pix pendente, lembrete do Pix, cartão recusado (2), acesso, reembolso. Saem mesmo depois de "Não quero receber" e não contam no teto. Todo o resto, inclusive utilidade de venda, respeita "Não quero receber", teto e espaçamento (`eb.wa_conta_teto`; o D21 fica fora do teto).
+- E-mail do passo: o mesmo do template de reserva (`email_de`, variáveis remapeadas por nome). Utilidade não tem teste A/B.
+
 ### Links
 Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; prévia do WhatsApp e robôs não contam) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio e marca `src` + `sck=<visitor_id>`.
 O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
@@ -125,7 +133,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 Na conta do número novo (93621-0426, conta de mensagens `1814913213566340`) os 33 foram recriados idênticos em 16/12. Na conta antiga, os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 
 
-### `eb_acesso` · utility
+### `eb_acesso` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
 
@@ -225,7 +233,7 @@ Chegar lisinho na praia. Bolinha, manchinha e pele de lixa fazem você puxar a c
 No app, os dois custam R$ 84. Até {{2}}, você leva os dois por R$ 37, liberados no mesmo app, na hora.
 ```
 
-### `eb_cartao_recusado` · utility
+### `eb_cartao_recusado` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`
 
@@ -251,7 +259,7 @@ Isso acontece muito em compra online e não tem nada a ver com você. O pagament
 Dá pra concluir pelo Pix em 1 minuto. Seus dados já vão preenchidos.
 ```
 
-### `eb_cartao_recusado2` · utility
+### `eb_cartao_recusado2` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`
 
@@ -515,6 +523,47 @@ Bumbum Lisinho: a pele do bumbum lisinha pro biquíni.
 Separados, R$ 245. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.
 ```
 
+### `eb_kit6` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+6 PROGRAMAS. R$ 272 SEPARADOS. R$ 97 NO KIT, {{1}}.
+
+🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera, tudo liberado no mesmo app, na hora.
+```
+
+**Versão B** (`eb_kit6b`)
+
+```
+O CORPO TODO, 6 PROGRAMAS, POR R$ 97, {{1}}.
+
+🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera. Separados dão R$ 272. No kit, R$ 97, tudo liberado no mesmo app, na hora.
+```
+
+**Botões:** [Quero o kit] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail** (assunto: Dia 10: o kit completo) · botão **Quero o kit completo**
+
+- Versão A: **6 programas. R$ 272 separados. R$ 97 no kit, {{1}}.**
+
+- Versão B: **O corpo todo, 6 programas, por R$ 97, {{1}}.**
+
+```
+Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:
+
+Bumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.
+Barriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.
+Shot Ativa Bumbum: o hábito da manhã que fecha o ritual.
+Bumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.
+Bumbum Lisinho: a pele do bumbum lisinha pro biquíni.
+Protocolo Véspera: o roteiro da manhã de um dia importante, da roupa à pose da foto.
+
+Separados, R$ 272. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.
+```
+
 ### `eb_link_novo` · marketing
 
 **Variáveis:** {{1}} = `nome`
@@ -699,7 +748,7 @@ Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de pres
 Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
 ```
 
-### `eb_pix_lembrete` · utility
+### `eb_pix_lembrete` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`, {{4}} = `pix`
 
@@ -729,7 +778,7 @@ O código está aqui, é só copiar e colar no app do seu banco:
 Se preferir cartão, use o botão abaixo.
 ```
 
-### `eb_pix_pendente` · utility
+### `eb_pix_pendente` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`, {{4}} = `pix`
 
@@ -893,7 +942,7 @@ Aqui é a Bia, do Efeito Biquíni.
 Seus dados já vão preenchidos no link: é só voltar e terminar.
 ```
 
-### `eb_reembolso` · utility
+### `eb_reembolso` · utility · essencial
 
 **Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
 
@@ -914,6 +963,278 @@ Recebemos o pedido de reembolso do pedido #{{2}}. Ele segue normalmente, você n
 
 Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está no app. Se quiser, me conta o motivo.
 ```
+
+### `eb_u_barriga` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_barriga` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `prazo`
+
+```
+Oi, {{1}}. Hoje fecha a semana 1 do seu ritual: o seu 🍑 já está acordando. O próximo passo é a barriga.
+
+O Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47. Até {{2}}, o Shot Ativa 🍑 vai junto, sem custo.
+```
+
+**Botões:** [Quero a barriga] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_bumps` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_bumps` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `prazo`
+
+```
+Oi, {{1}}. Dois itens que apareceram no seu checkout ficaram de fora do pedido.
+
+O ritual acorda o seu 🍑 de manhã. Mas ele precisa ficar ligado o dia todo (🍑 na Cadeira: 5 pausas de 1 minuto, sentada) e chegar lisinho no biquíni (🍑 Lisinho: 5 minutos no banho).
+
+No app os dois custam R$ 84. Até {{2}}, você pode adicionar os dois por R$ 37.
+```
+
+**Botões:** [Adicionar os dois] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_clique` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_clique` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+```
+Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Você abriu o link de pagamento, mas o pedido não foi concluído.
+
+Normalmente é um de três: o valor, a dúvida se funciona ou o tempo. São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Seus dados ficaram salvos no link.
+
+Toca em Me ajuda que eu te falo direto.
+```
+
+**Botões:** [Voltar ao pagamento] (link) [Me ajuda] (resposta: `clique`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_d21` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_d21` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
+
+```
+Oi, {{1}}. Hoje é o dia 21 do seu ritual (pedido #{{2}}). Você chegou até o fim. 🎉
+
+Tire a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compare no app. A diferença que o espelho do dia a dia esconde aparece lado a lado.
+```
+
+**Botões:** [Abrir o app] (link)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_d4` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_d4` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+```
+Oi, {{1}}. Amanhã é o dia 4 do seu ritual, e é aqui que muita gente larga. Não é preguiça: nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
+
+Pra não perder a sequência, o 🍑 Sob Medida ajusta o plano ao seu corpo e dá 3 escudos extras pra um dia perdido não zerar tudo. R$ 67, no app.
+```
+
+**Botões:** [Ver o Sob Medida] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_d5` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_d5_erros` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+```
+Oi, {{1}}. Dia 5 do seu ritual: se parecer que não está funcionando, quase nunca o problema é o ritual. É um destes 5 erros:
+
+1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o 🍑; o espelho vem com as semanas.
+2. Fazer rápido. Devagar, apertando o 🍑 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.
+3. Pular o dia da preguiça. São 7 minutos, na cama.
+4. Dormir pouco.
+5. Quase nada de proteína no prato.
+
+Qual desses é o seu? Me conta aqui que eu te ajudo a ajustar.
+```
+
+**Botões:** [Abrir o ritual de hoje] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_downsell` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_downsell` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+```
+Oi, {{1}}. Sobre o 🍑 Sob Medida que você viu hoje no chat, depois da sua compra. Você disse não e eu entendo.
+
+Ele ajusta o ritual ao seu corpo e te dá 3 escudos pra um dia perdido não zerar a sua sequência. O valor de R$ 33,50 fica disponível pra você até meia-noite de hoje. Depois volta pra R$ 67.
+```
+
+**Botões:** [Quero por R$ 33,50] (link) [Me explica] (resposta: `explica_sob`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_kit` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_kit5` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+```
+Oi, {{1}}. Hoje é o dia 10 do seu ritual. O 🍑 acordou; o resto do corpo pode vir junto.
+
+Os outros programas do app estão num kit: 🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho. Separados dão R$ 245. No kit, R$ 97, tudo liberado no mesmo app, na hora.
+```
+
+**Botões:** [Quero o kit] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_link_novo` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_link_novo_foto` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
+
+```
+Oi, {{1}}. O Pix do seu pedido #{{2}} venceu. O seu ritual, não.
+
+Gerei um link novo com os seus dados já preenchidos. É só escolher Pix ou cartão, leva 1 minuto. Amanhã cedo, antes de levantar, você já pode fazer o dia 1.
+```
+
+**Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_metade` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_metade` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+```
+Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}
+
+Pra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, válido até {{3}}. É o mesmo ritual de 21 dias, com a garantia de 7 dias.
+```
+
+**Botões:** [Concluir pelo novo valor] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_metade_lisinho` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_metade_lisinho` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+```
+Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}
+
+Pra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, com o 🍑 Lisinho incluído (a rotina de 5 minutos no banho pra pele chegar lisinha no biquíni). Esse valor vale até {{3}}, no botão abaixo.
+```
+
+**Botões:** [Concluir com o Lisinho] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_metade_shot` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_metade_shot` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+```
+Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}
+
+Pra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, com o Shot Ativa 🍑 incluído (o hábito da manhã que fecha o ritual). Esse valor vale até {{3}}, no botão abaixo.
+```
+
+**Botões:** [Concluir com o Shot] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_plano` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_falta_plano` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`
+
+```
+Oi, {{1}}. Seu acesso ao Efeito Biquíni (pedido #{{2}}) está liberado. ✅
+
+Falta uma escolha antes do dia 1: responder umas perguntinhas pra montar o seu plano, no seu horário e do jeito do seu corpo. Leva 1 minuto.
+```
+
+**Botões:** [Montar meu plano] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_prova` · utility · vídeo no topo · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_prova` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `cena`
+
+```
+Oi, {{1}}. Gravei esse vídeo pra quem fez o Teste do 🍑 Adormecido, como você. {{2}}
+
+Não é genética e não é falta de treino: o seu 🍑 dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.
+
+O resultado do seu teste e o seu ritual de 21 dias continuam salvos no botão abaixo.
+```
+
+**Botões:** [Ver meu ritual] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_quebra_1` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_quebra_1` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`, {{3}} = `cena`
+
+```
+Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Seu pedido ficou em aberto no pagamento. {{2}}
+
+O problema não é o seu 🍑. Me diz uma coisa: {{3}}
+
+Não é genética e não é falta de treino: ele dormiu de tanto você ficar sentada. Posso te falar uma coisa?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_u_quebra_2` · utility · **aguardando aprovação como UTILITY** (desligado)
+
+Versão de utilidade de `eb_quebra_2` (o e-mail é o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `pedido`, {{3}} = `produto`, {{4}} = `contexto`
+
+```
+Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Seu pedido #{{2}} ({{3}}) ainda está aguardando pagamento.
+
+{{4}}
+
+São 7 minutos na cama, antes de levantar, pra acordar o seu 🍑. Não deixa isso pra depois: posso te ajudar a concluir?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
 
 ## E-mails sem WhatsApp
 
