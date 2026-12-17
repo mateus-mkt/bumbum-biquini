@@ -601,8 +601,8 @@ select t.chave, t.variante_de, j
 from eb.wa_textos t, lateral eb.wa_email_json(t, array_fill('Valor'::text, array[greatest(coalesce(array_length(t.vars, 1), 0), 1)]), 'https://escoladobumbum.com.br/r/abc123', 1) j
 where t.chave <> 'eb_acesso';
 select pg_temp.ok((select count(*) from t24v) >= 30, '24a) todos os templates geram e-mail (' || (select count(*) from t24v) || ')');
-select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select a.email_corpo from eb.wa_textos a where a.chave = t.variante_de)) is null),
-  '24a) todo template tem copy de e-mail própria (B herda do A)');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select a.email_corpo from eb.wa_textos a where a.chave = coalesce(t.variante_de, t.email_de))) is null),
+  '24a) todo template tem copy de e-mail própria (B herda do A; utilidade usa a do template de reserva)');
 select pg_temp.ok(not exists (select 1 from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'),
   '24a) nenhum e-mail fala em botão/chat do WhatsApp: ' || coalesce((select string_agg(chave, ',') from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'), ''));
 select pg_temp.ok(not exists (select 1 from t24v where j->'cta'->>'url' is distinct from 'https://escoladobumbum.com.br/r/abc123' or coalesce(j->'cta'->>'texto', '') = '' or coalesce(j->>'titulo', '') = ''
@@ -814,6 +814,78 @@ select pg_temp.ok((pg_temp.env('lara@exemplo.com', 'p2_prova')).email_status = '
 -- D2 19:05: o e-mail cairia às 22:05 → vai p/ 08:00 do dia seguinte (janela)
 select eb.regua_tick(pg_temp.at('42 days 9 hours 5 min'));
 select pg_temp.ok(eb.local((pg_temp.env('lara@exemplo.com', 'p3_final')).email_em) = (eb.local(pg_temp.at('43 days'))::date + time '08:00'), '28) e-mail fora da janela vai às 8h');
+
+-- 29) UTILIDADE EM ESCADA (17/12): eb_u_* só entram liberados; e-mail = o do template de reserva; "não quero receber" e teto valem p/ utilidade de venda
+select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_u\_%' and categoria = 'utility' and not liberado and email_de is not null) = 16, '29) 16 eb_u_* de utilidade, desligados, com e-mail de reserva');
+select pg_temp.ok((select count(*) from eb.wa_textos where essencial) = 6 and (select essencial from eb.wa_textos where chave = 'eb_acesso') and not (select essencial from eb.wa_textos where chave = 'eb_d21'), '29) só os 6 avisos são essenciais');
+select pg_temp.ok((select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '\{\{[0-9]+\}\}$' and (select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '^\{\{'
+                  and not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~ '\}\}\s*\{\{'), '29) formato da Meta: corpo não começa/termina em variável, nem variáveis coladas');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~* 'bumbum'), '29) eb_u_*: "bumbum" virou 🍑');
+-- e-mail da utilidade = e-mail da reserva, com as variáveis remapeadas por nome
+select pg_temp.ok((eb.wa_email_json((select t from eb.wa_textos t where chave = 'eb_u_quebra_2'), array['Ana', 'PED9', 'Efeito Biquíni', 'Contexto X'], 'https://x/r/1', 1))->>'html'
+                  = (eb.wa_email_json((select t from eb.wa_textos t where chave = 'eb_quebra_2'), array['Ana', 'Contexto X'], 'https://x/r/1', 1))->>'html', '29) e-mail do eb_u_quebra_2 = e-mail do eb_quebra_2 (vars por nome)');
+select pg_temp.ok(eb.wa_conta_teto('eb_u_plano', 'utility') and eb.wa_conta_teto('eb_kit', 'marketing') and not eb.wa_conta_teto('eb_acesso', 'utility')
+                  and not eb.wa_conta_teto('eb_u_d21', 'utility') and not eb.wa_conta_teto('eb_d21', 'utility'), '29) teto conta marketing e utilidade de venda; não conta avisos nem o D21');
+-- nada liberado: nada troca
+select pg_temp.ok(eb.wa_ligar_utilidade() = '[]'::jsonb, '29) sem template liberado, nenhum passo troca');
+-- passo apontado p/ eb_u_* ainda não liberado (ajuste manual): a régua usa a reserva
+update eb.wa_passos set template = 'eb_u_d4' where regua = 'compra' and passo = 'b4_d4';
+select pg_temp.ok(true, '29) (passo b4_d4 apontado p/ eb_u_d4 desligado)');
+-- libera alguns (como se aprovados como UTILITY) e liga
+update eb.wa_textos set liberado = true where chave in ('eb_u_plano', 'eb_u_metade', 'eb_u_metade_lisinho', 'eb_u_quebra_2', 'eb_u_bumps');
+create temp table l29 as select eb.wa_ligar_utilidade() j;
+select pg_temp.ok((select jsonb_array_length(j) from l29) = 8, '29) liga 8 passos (plano, 4 finais, 2 quebras, bumps): (' || (select j::text from l29) || ')');
+select pg_temp.ok((select ativo and template = 'eb_u_bumps' from eb.wa_passos where regua = 'compra' and passo = 'b1b_bumps')
+                  and (select template from eb.wa_passos where regua = 'abandono' and passo = 'p3_final') = 'eb_u_metade'
+                  and (select template from eb.wa_passos where regua = 'abandono' and passo = 'p1_quebra') = 'eb_quebra_1', '29) passos trocados (D1 da Dupla ligado); o não liberado fica na reserva');
+select pg_temp.ok(eb.wa_ligar_utilidade() = '[]'::jsonb, '29) ligar de novo não troca nada (idempotente)');
+update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bumps';   -- fora do escopo do resto do teste
+
+-- 29a) compradoras: Uma (normal) recebe o plano de utilidade com o nº do pedido; Olívia ("não quero receber") recebe o acesso, mas não o plano
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-uma', 'customer', jsonb_build_object('name', 'Uma Util', 'email', 'uma@exemplo.com', 'phone', '5511987650060'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'createdAt', pg_temp.iso('60 days'), 'paidAt', pg_temp.iso('60 days')));
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-oli', 'customer', jsonb_build_object('name', 'Olívia Opt', 'email', 'olivia@exemplo.com', 'phone', '5511987650061'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'createdAt', pg_temp.iso('60 days'), 'paidAt', pg_temp.iso('60 days')));
+insert into eb.wa_supressao (chave, canal, motivo, detalhe) values ('5511987650061', 'whatsapp', 'optout', 'teste');
+select eb.regua_tick(pg_temp.at('60 days 5 min'));
+select eb.regua_tick(pg_temp.at('60 days 40 min'));
+select pg_temp.ok((pg_temp.env('uma@exemplo.com', 'b2_plano')).template = 'eb_u_plano' and (pg_temp.env('uma@exemplo.com', 'b2_plano')).categoria = 'utility'
+                  and (pg_temp.env('uma@exemplo.com', 'b2_plano')).status = 'dry_run'
+                  and (pg_temp.env('uma@exemplo.com', 'b2_plano')).payload->'vals' = '["Uma", "rt-uma"]'::jsonb, '29a) plano de utilidade sai com nome e nº do pedido');
+select pg_temp.ok((pg_temp.env('uma@exemplo.com', 'b2_plano')).payload->'mensagens'->0->'template'->>'name' = 'eb_u_plano', '29a) Graph API recebe o template eb_u_plano');
+select pg_temp.ok((pg_temp.env('olivia@exemplo.com', 'b1_acesso')).status = 'dry_run', '29a) "não quero receber": acesso (essencial) continua saindo');
+select pg_temp.ok((pg_temp.env('olivia@exemplo.com', 'b2_plano')).motivo = 'suprimido', '29a) "não quero receber": utilidade de venda é barrada');
+-- D3: b4_d4 aponta p/ eb_u_d4 não liberado → sai a reserva eb_d4 (marketing)
+select eb.regua_tick(pg_temp.at('63 days 9 hours 5 min'));
+select pg_temp.ok((pg_temp.env('uma@exemplo.com', 'b4_d4')).template in ('eb_d4', 'eb_d4b'), '29a) passo em eb_u_* não liberado usa a reserva: ' || coalesce((pg_temp.env('uma@exemplo.com', 'b4_d4')).template, 'nada'));
+update eb.wa_passos set template = 'eb_d4' where regua = 'compra' and passo = 'b4_d4';
+
+-- 29b) cartão recusado com cupom METADE (já viu a metade): 2ª quebra = eb_u_quebra_2 (com pedido); final = presente
+--      presente Shot: eb_u_metade_shot não liberado → reserva eb_metade_shot (marketing); presente Lisinho liberado → eb_u_metade_lisinho
+select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-cida', 'customer', jsonb_build_object('name', 'Cida Card', 'email', 'cida@exemplo.com', 'phone', '5511987650062'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'refused', 'paymentMethod', 'credit_card', 'amount', 23.5, 'couponCode', 'METADE', 'createdAt', pg_temp.iso('70 days')));
+select eb.regua_tick(pg_temp.at('70 days 5 min'));
+select eb.regua_tick(pg_temp.at('70 days 2 hours 5 min'));
+select pg_temp.ok((pg_temp.env('cida@exemplo.com', 'p2_quebra')).template = 'eb_u_quebra_2'
+                  and (pg_temp.env('cida@exemplo.com', 'p2_quebra')).payload->'vals'->>1 = 'rt-cida', '29b) 2ª quebra de utilidade cita o pedido: ' || coalesce((pg_temp.env('cida@exemplo.com', 'p2_quebra')).template, 'nada'));
+update eb.config set valor = 'cha' where chave = 'wa_presente_final';
+select eb.regua_tick(pg_temp.at('72 days 9 hours 5 min'));
+select pg_temp.ok((pg_temp.env('cida@exemplo.com', 'p3_final')).template in ('eb_metade_shot', 'eb_metade_shotb') and (pg_temp.env('cida@exemplo.com', 'p3_final')).oferta = 'metade_shot',
+                  '29b) presente Shot: eb_u_metade_shot não liberado → reserva de marketing: ' || coalesce((pg_temp.env('cida@exemplo.com', 'p3_final')).template, 'nada'));
+select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-cora', 'customer', jsonb_build_object('name', 'Cora Card', 'email', 'cora@exemplo.com', 'phone', '5511987650063'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'refused', 'paymentMethod', 'credit_card', 'amount', 23.5, 'couponCode', 'METADE', 'createdAt', pg_temp.iso('80 days')));
+select eb.regua_tick(pg_temp.at('80 days 5 min'));
+select eb.regua_tick(pg_temp.at('80 days 2 hours 5 min'));
+update eb.config set valor = 'lisinho' where chave = 'wa_presente_final';
+select eb.regua_tick(pg_temp.at('82 days 9 hours 5 min'));
+select pg_temp.ok((pg_temp.env('cora@exemplo.com', 'p3_final')).template = 'eb_u_metade_lisinho' and (pg_temp.env('cora@exemplo.com', 'p3_final')).categoria = 'utility'
+                  and (pg_temp.env('cora@exemplo.com', 'p3_final')).variante is null, '29b) presente Lisinho liberado: eb_u_metade_lisinho (utilidade, sem A/B): ' || coalesce((pg_temp.env('cora@exemplo.com', 'p3_final')).template, 'nada'));
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'cora@exemplo.com' and w.status = 'dry_run'
+                   and eb.wa_conta_teto(w.template, w.categoria)) = 2, '29b) teto da Cora conta 2ª quebra e final de utilidade (não o aviso do cartão)');
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

@@ -679,6 +679,140 @@ insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_jan
   ('compra', 'b4b_erros', 4, null, 5, '10:00', 'eb_d5_erros', 'sessao', false, null, null, true, true, false)
 on conflict (regua, passo) do nothing;
 
+-- ---------- Fase 4 (17/12): templates de UTILIDADE em escada ----------
+-- Meta cobra menos por utilidade. Os templates eb_u_* têm o mesmo papel dos de marketing atuais, com menos cara de venda (degrau 1;
+-- ver docs/recuperacao-whatsapp.md, "Utilidade em escada"). Criados na Meta em 17/12 como UTILITY. Os de marketing seguem como reserva.
+-- Regras:
+--  · `liberado` = false até o template ser APPROVED **como UTILITY** na Meta. A régua só troca para um eb_u_* liberado.
+--    Ligar os aprovados (um comando só, depois de conferir na Meta):
+--      update eb.wa_textos set liberado = true where chave in ('eb_u_…', …);   -- só os APPROVED + UTILITY
+--      select eb.wa_ligar_utilidade();                                          -- troca o template dos passos (lista no fim desta seção)
+--    Voltou MARKETING? Fica liberado = false: o passo continua no template de marketing atual e o eb_u_* desce um degrau (nome novo).
+--  · `essencial` = aviso que a pessoa precisa receber (Pix, cartão recusado, acesso, reembolso): sai mesmo depois de "Não quero receber"
+--    e não conta no teto. Todo o resto (marketing ou utilidade de venda) respeita o "Não quero receber", o teto e o espaçamento.
+--  · `email_de` = o e-mail do passo continua com a copy do template antigo (as variáveis são remapeadas por nome).
+alter table eb.wa_textos add column if not exists essencial boolean not null default false;
+alter table eb.wa_textos add column if not exists liberado boolean not null default true;
+alter table eb.wa_textos add column if not exists email_de text;
+update eb.wa_textos set essencial = true
+ where chave in ('eb_pix_pendente', 'eb_pix_lembrete', 'eb_cartao_recusado', 'eb_cartao_recusado2', 'eb_acesso', 'eb_reembolso') and not essencial;
+
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, email_de, liberado) values
+  ('eb_u_quebra_1', 'utility', null, null,
+   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Seu pedido ficou em aberto no pagamento. {{2}}\n\nO problema não é o seu 🍑. Me diz uma coisa: {{3}}\n\nNão é genética e não é falta de treino: ele dormiu de tanto você ficar sentada. Posso te falar uma coisa?',
+   '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_quebra_1', false),
+  ('eb_u_quebra_2', 'utility', null, null,
+   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Seu pedido #{{2}} ({{3}}) ainda está aguardando pagamento.\n\n{{4}}\n\nSão 7 minutos na cama, antes de levantar, pra acordar o seu 🍑. Não deixa isso pra depois: posso te ajudar a concluir?',
+   '{nome,pedido,produto,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_quebra_2', false),
+  ('eb_u_prova', 'utility', 'video', 'wa_video_prova',
+   E'Oi, {{1}}. Gravei esse vídeo pra quem fez o Teste do 🍑 Adormecido, como você. {{2}}\n\nNão é genética e não é falta de treino: o seu 🍑 dormiu de tanto você ficar sentada. São 7 minutos na cama, antes de levantar.\n\nO resultado do seu teste e o seu ritual de 21 dias continuam salvos no botão abaixo.',
+   '{nome,cena}', '[{"tipo":"url","texto":"Ver meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_prova', false),
+  ('eb_u_link_novo', 'utility', null, null,
+   E'Oi, {{1}}. O Pix do seu pedido #{{2}} venceu. O seu ritual, não.\n\nGerei um link novo com os seus dados já preenchidos. É só escolher Pix ou cartão, leva 1 minuto. Amanhã cedo, antes de levantar, você já pode fazer o dia 1.',
+   '{nome,pedido}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_link_novo_foto', false),
+  ('eb_u_metade', 'utility', null, null,
+   E'Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}\n\nPra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, válido até {{3}}. É o mesmo ritual de 21 dias, com a garantia de 7 dias.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Concluir pelo novo valor"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_metade', false),
+  ('eb_u_metade_shot', 'utility', null, null,
+   E'Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}\n\nPra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, com o Shot Ativa 🍑 incluído (o hábito da manhã que fecha o ritual). Esse valor vale até {{3}}, no botão abaixo.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Concluir com o Shot"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_metade_shot', false),
+  ('eb_u_metade_lisinho', 'utility', null, null,
+   E'Oi, {{1}}. Sobre o seu pedido do Efeito Biquíni que ficou em aberto: {{2}}\n\nPra o dinheiro não ser o motivo, o valor do seu pedido foi atualizado de R$ 47 para R$ 23,50, com o 🍑 Lisinho incluído (a rotina de 5 minutos no banho pra pele chegar lisinha no biquíni). Esse valor vale até {{3}}, no botão abaixo.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Concluir com o Lisinho"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_metade_lisinho', false),
+  ('eb_u_clique', 'utility', null, null,
+   E'Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Você abriu o link de pagamento, mas o pedido não foi concluído.\n\nNormalmente é um de três: o valor, a dúvida se funciona ou o tempo. São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Seus dados ficaram salvos no link.\n\nToca em Me ajuda que eu te falo direto.',
+   '{nome}', '[{"tipo":"url","texto":"Voltar ao pagamento"},{"tipo":"quick_reply","texto":"Me ajuda","payload":"clique"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_clique', false),
+  ('eb_u_plano', 'utility', null, null,
+   E'Oi, {{1}}. Seu acesso ao Efeito Biquíni (pedido #{{2}}) está liberado. ✅\n\nFalta uma escolha antes do dia 1: responder umas perguntinhas pra montar o seu plano, no seu horário e do jeito do seu corpo. Leva 1 minuto.',
+   '{nome,pedido}', '[{"tipo":"url","texto":"Montar meu plano"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_falta_plano', false),
+  ('eb_u_downsell', 'utility', null, null,
+   E'Oi, {{1}}. Sobre o 🍑 Sob Medida que você viu hoje no chat, depois da sua compra. Você disse não e eu entendo.\n\nEle ajusta o ritual ao seu corpo e te dá 3 escudos pra um dia perdido não zerar a sua sequência. O valor de R$ 33,50 fica disponível pra você até meia-noite de hoje. Depois volta pra R$ 67.',
+   '{nome}', '[{"tipo":"url","texto":"Quero por R$ 33,50"},{"tipo":"quick_reply","texto":"Me explica","payload":"explica_sob"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_downsell', false),
+  ('eb_u_bumps', 'utility', null, null,
+   E'Oi, {{1}}. Dois itens que apareceram no seu checkout ficaram de fora do pedido.\n\nO ritual acorda o seu 🍑 de manhã. Mas ele precisa ficar ligado o dia todo (🍑 na Cadeira: 5 pausas de 1 minuto, sentada) e chegar lisinho no biquíni (🍑 Lisinho: 5 minutos no banho).\n\nNo app os dois custam R$ 84. Até {{2}}, você pode adicionar os dois por R$ 37.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Adicionar os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_bumps', false),
+  ('eb_u_d4', 'utility', null, null,
+   E'Oi, {{1}}. Amanhã é o dia 4 do seu ritual, e é aqui que muita gente larga. Não é preguiça: nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.\n\nPra não perder a sequência, o 🍑 Sob Medida ajusta o plano ao seu corpo e dá 3 escudos extras pra um dia perdido não zerar tudo. R$ 67, no app.',
+   '{nome}', '[{"tipo":"url","texto":"Ver o Sob Medida"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_d4', false),
+  ('eb_u_d5', 'utility', null, null,
+   E'Oi, {{1}}. Dia 5 do seu ritual: se parecer que não está funcionando, quase nunca o problema é o ritual. É um destes 5 erros:\n\n1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o 🍑; o espelho vem com as semanas.\n2. Fazer rápido. Devagar, apertando o 🍑 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.\n3. Pular o dia da preguiça. São 7 minutos, na cama.\n4. Dormir pouco.\n5. Quase nada de proteína no prato.\n\nQual desses é o seu? Me conta aqui que eu te ajudo a ajustar.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir o ritual de hoje"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_d5_erros', false),
+  ('eb_u_barriga', 'utility', null, null,
+   E'Oi, {{1}}. Hoje fecha a semana 1 do seu ritual: o seu 🍑 já está acordando. O próximo passo é a barriga.\n\nO Barriga de Biquíni é do mesmo jeito do ritual: poucos minutos, em casa, sem academia. R$ 47. Até {{2}}, o Shot Ativa 🍑 vai junto, sem custo.',
+   '{nome,prazo}', '[{"tipo":"url","texto":"Quero a barriga"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_barriga', false),
+  ('eb_u_kit', 'utility', null, null,
+   E'Oi, {{1}}. Hoje é o dia 10 do seu ritual. O 🍑 acordou; o resto do corpo pode vir junto.\n\nOs outros programas do app estão num kit: 🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho. Separados dão R$ 245. No kit, R$ 97, tudo liberado no mesmo app, na hora.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   null, 'eb_kit5', false),
+  ('eb_u_d21', 'utility', null, null,
+   E'Oi, {{1}}. Hoje é o dia 21 do seu ritual (pedido #{{2}}). Você chegou até o fim. 🎉\n\nTire a foto de lado, no mesmo lugar e com a mesma roupa do dia 1, e compare no app. A diferença que o espelho do dia a dia esconde aparece lado a lado.',
+   '{nome,pedido}', '[{"tipo":"url","texto":"Abrir o app"}]',
+   null, 'eb_d21', false)
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_de = excluded.email_de;   -- `liberado` não volta a false numa reaplicação
+-- link do e-mail quando o passo do WhatsApp não tem oferta (quebra, D5): o mesmo do template antigo
+update eb.wa_textos u set email_oferta = o.email_oferta from eb.wa_textos o
+ where o.chave = u.email_de and u.email_oferta is distinct from o.email_oferta;
+
+-- Kit com 6 programas (marketing, reserva p/ quem comprou fora de época, depois de 09/02/2027: ainda não está em nenhum passo)
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda) values
+  ('eb_kit6', 'marketing', null, null,
+   E'6 PROGRAMAS. R$ 272 SEPARADOS. R$ 97 NO KIT, {{1}}.\n\n🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera, tudo liberado no mesmo app, na hora.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', null,
+   E'6 programas. R$ 272 separados. R$ 97 no kit, {{1}}.',
+   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\nProtocolo Véspera: o roteiro da manhã de um dia importante, da roupa à pose da foto.\n\nSeparados, R$ 272. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.',
+   E'Quero o kit completo', null),
+  ('eb_kit6b', 'marketing', null, null,
+   E'O CORPO TODO, 6 PROGRAMAS, POR R$ 97, {{1}}.\n\n🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera. Separados dão R$ 272. No kit, R$ 97, tudo liberado no mesmo app, na hora.',
+   '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', 'eb_kit6',
+   E'O corpo todo, 6 programas, por R$ 97, {{1}}.', null, null, null)
+on conflict (chave) do update set categoria = excluded.categoria, corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes,
+  email_assunto = excluded.email_assunto, variante_de = excluded.variante_de, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,
+  email_cta = excluded.email_cta, email_ajuda = excluded.email_ajuda;
+
+-- Troca o template dos passos para a versão de utilidade **liberada**. Idempotente; devolve o que trocou.
+-- eb_u_metade_shot/_lisinho não têm passo: a régua troca na hora, se liberados (ver eb.regua_tick). eb_u_quebra_2 também é usado
+-- no lugar do eb_u_quebra_1 p/ quem já recebeu algo e tem pedido.
+-- Passos que estavam desligados só por falta de template aprovado (D1 da Dupla, WhatsApp do D5) são ligados junto.
+create or replace function eb.wa_ligar_utilidade() returns jsonb language plpgsql as $$
+declare v jsonb := '[]'::jsonb; r record;
+begin
+  for r in
+    update eb.wa_passos p set template = m.u,
+           ativo = case when p.passo = 'b1b_bumps' then true else p.ativo end,
+           whatsapp = case when p.passo = 'b4b_erros' then true else p.whatsapp end
+      from (values ('eb_u_quebra_1', 'abandono', 'p1_quebra'), ('eb_u_quebra_1', 'lead', 'p1_quebra'),
+                   ('eb_u_quebra_2', 'pix', 'p2_quebra'), ('eb_u_quebra_2', 'cartao', 'p2_quebra'),
+                   ('eb_u_prova', 'abandono', 'p2_prova'), ('eb_u_link_novo', 'pix', 'p3_link_novo'),
+                   ('eb_u_metade', 'pix', 'p4_final'), ('eb_u_metade', 'cartao', 'p3_final'), ('eb_u_metade', 'abandono', 'p3_final'), ('eb_u_metade', 'lead', 'p2_final'),
+                   ('eb_u_clique', 'clique', 'c1_clique'), ('eb_u_plano', 'compra', 'b2_plano'), ('eb_u_downsell', 'downsell', 'b3_downsell'),
+                   ('eb_u_bumps', 'compra', 'b1b_bumps'), ('eb_u_d4', 'compra', 'b4_d4'), ('eb_u_d5', 'compra', 'b4b_erros'),
+                   ('eb_u_barriga', 'compra', 'b5_barriga'), ('eb_u_kit', 'compra', 'b6_kit'), ('eb_u_d21', 'compra', 'b7_d21')) m(u, regua, passo)
+      join eb.wa_textos t on t.chave = m.u and t.liberado and t.categoria = 'utility'
+     where p.regua = m.regua and p.passo = m.passo and p.template <> m.u
+    returning p.regua, p.passo, p.template
+  loop
+    v := v || jsonb_build_object('regua', r.regua, 'passo', r.passo, 'template', r.template);
+  end loop;
+  return v;
+end $$;
+
 -- ---------- E-mail em cascata (17/12, decisão do dono) ----------
 -- O e-mail não sai mais no mesmo instante do WhatsApp nos passos de marketing: sai `email_atraso` depois (padrão 3 h, na janela 08–22h),
 -- e só se ela não clicou, não respondeu e não comprou nesse meio-tempo (é o 2º toque, não uma cópia). Urgentes (1ª reação, Pix, cartão,
@@ -702,6 +836,8 @@ $$;
 update eb.wa_passos set ignora_janela = true
  where (regua, passo) in (('pix', 'p1_pix'), ('cartao', 'p1_recusado'), ('abandono', 'p1_quebra'), ('lead', 'p1_quebra'), ('compra', 'b1_acesso'), ('downsell', 'b3_downsell'), ('reembolso', 'r1_ajuda'))
    and not ignora_janela;
+-- urgente (1ª reação) manda o e-mail junto: num banco novo o atraso da cascata foi gravado antes deste ajuste (ex.: downsell)
+update eb.wa_passos set email_atraso = null where ignora_janela and email_atraso is not null;
 
 -- grava o evento (id determinístico: reenvio não duplica) e devolve o item p/ o lote do PostHog (null se já existia)
 create or replace function eb.wa_evento(p_id text, p_contact bigint, p_visitor text, p_nome text, p_props jsonb, p_page text default 'whatsapp')
@@ -835,6 +971,13 @@ create or replace function eb.wa_email_json(t eb.wa_textos, p_vals text[], p_cta
 declare a eb.wa_textos; v_tit text; v_corpo text; v_cta text; v_ajuda text; v_par jsonb := '[]'::jsonb; raw text; v_pixn int;
         v_img text; v_imgl text; v_pre text; v_j jsonb; v_primeira text;
 begin
+  -- utilidade (eb_u_*): o e-mail é o do template de reserva (`email_de`), com as variáveis remapeadas por nome
+  if t.email_de is not null and t.email_corpo is null then
+    select * into a from eb.wa_textos where chave = t.email_de;
+    if a.chave is not null then
+      return eb.wa_email_json(a, array(select coalesce(p_vals[array_position(t.vars, x)], '') from unnest(a.vars) with ordinality u(x, n) order by n), p_cta_url, p_envio);
+    end if;
+  end if;
   if t.variante_de is not null then select * into a from eb.wa_textos where chave = t.variante_de; end if;
   v_corpo := coalesce(t.email_corpo, a.email_corpo);
   v_cta := coalesce(t.email_cta, a.email_cta);
@@ -1083,6 +1226,11 @@ end $$;
 -- ============================================================
 -- RÉGUA: escolhe o próximo passo de cada pessoa, reserva (sem duplicar) e devolve o que enviar
 -- ============================================================
+-- conta no teto de mensagens pagas e no espaçamento? marketing e as utilidades de venda (eb_u_*); avisos (Pix, acesso…) e o D21 (só conteúdo) não
+create or replace function eb.wa_conta_teto(p_chave text, p_categoria text) returns boolean language sql immutable as $$
+  select p_categoria = 'marketing' or (coalesce(p_chave, '') like 'eb\_u\_%' and p_chave <> 'eb_u_d21')
+$$;
+
 create or replace function eb.regua_tick(p_agora timestamptz default now(), p_limite int default 200)
 returns jsonb language plpgsql as $$
 declare
@@ -1198,6 +1346,7 @@ begin
     end if;
     v_motivo := null; v_tipo := case when v_wa then 'template' else 'email' end; v_oferta := ps.oferta; v_vence := null;
     select * into t from eb.wa_textos where chave = ps.template;
+    if t.chave is not null and not t.liberado then select * into t from eb.wa_textos where chave = t.email_de; end if;   -- utilidade ainda não aprovada: usa o template de reserva
     v_janela := v_wa and eb.wa_janela_aberta(v_tel, p_agora);   -- só e-mail: janela, toque, teto e espaçamento do WhatsApp não se aplicam
 
     -- atrasado (só A): o passo seguinte também já venceu → este perdeu o sentido
@@ -1220,7 +1369,7 @@ begin
       if v_tel is null then v_motivo := 'sem_telefone';
       elsif not eb.fone_valido(v_tel) then v_motivo := 'telefone_invalido';
       elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp'
-                    and (s.motivo <> 'optout' or t.categoria = 'marketing')) then v_motivo := 'suprimido';   -- "não quero receber" barra marketing; acesso/Pix (utilidade) seguem
+                    and (s.motivo <> 'optout' or not t.essencial)) then v_motivo := 'suprimido';   -- "não quero receber" barra tudo que não é aviso essencial; acesso/Pix/cartão/reembolso seguem
       elsif t.chave is null then v_motivo := 'sem_texto';
       end if;
     end if;
@@ -1256,32 +1405,38 @@ begin
     end if;
     if v_motivo is null and v_tipo = 'template' and ps.so_sem_toque and eb.wa_tocou(v_tel, i.t0) then v_motivo := 'ja_tocou'; end if;
 
-    -- teto de marketing
-    if v_motivo is null and v_tipo = 'template' and t.categoria = 'marketing' then
+    -- teto de mensagens de venda (marketing + utilidade de venda: eb.wa_conta_teto)
+    if v_motivo is null and v_tipo = 'template' and eb.wa_conta_teto(t.chave, t.categoria) then
       if i.compradora then
         v_teto := eb.cfg('wa_teto_b')::int;
-        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and eb.wa_conta_teto(w.template, w.categoria)
           and w.status not in ('pulado', 'falhou') and w.regua in ('compra', 'downsell') and w.criado_em > p_agora - interval '21 days';
-        if exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+        if exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and eb.wa_conta_teto(w.template, w.categoria)
                    and w.status not in ('pulado', 'falhou') and w.criado_em > p_agora - interval '20 hours') then v_motivo := 'espacamento'; end if;
       else
         v_teto := eb.cfg('wa_teto_a')::int;
-        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and w.categoria = 'marketing'
+        select count(*) into v_usados from eb.wa_envios w where w.contact_id = i.contact_id and w.tipo = 'template' and eb.wa_conta_teto(w.template, w.categoria)
           and w.status not in ('pulado', 'falhou') and w.regua in ('pix', 'cartao', 'abandono', 'lead', 'clique') and w.criado_em > p_agora - interval '72 hours';
       end if;
       if v_motivo is null and v_usados >= v_teto then v_motivo := 'teto'; end if;
     end if;
 
-    -- 1ª mensagem: eb_quebra_1 (com "turma de hoje") só p/ quem nunca recebeu nada; senão eb_quebra_2
-    if v_motivo is null and t.chave = 'eb_quebra_1' and exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id
+    -- 1ª mensagem: eb_quebra_1 (com "turma de hoje") só p/ quem nunca recebeu nada; senão eb_quebra_2.
+    -- Versão utilidade: eb_u_quebra_2 (cita o pedido) só se liberado e se há pedido; senão a reserva eb_quebra_2.
+    if v_motivo is null and t.chave in ('eb_quebra_1', 'eb_u_quebra_1') and exists (select 1 from eb.wa_envios w where w.contact_id = i.contact_id
          and w.status not in ('pulado', 'falhou')) then
-      select * into t from eb.wa_textos where chave = 'eb_quebra_2';
+      select * into t from eb.wa_textos where chave = case when t.chave = 'eb_u_quebra_1' and i.pedido is not null
+        and exists (select 1 from eb.wa_textos x where x.chave = 'eb_u_quebra_2' and x.liberado) then 'eb_u_quebra_2' else 'eb_quebra_2' end;
     end if;
 
     -- oferta e vencimento
     if v_oferta = 'final' then v_oferta := eb.wa_oferta_final(i.contact_id, i.mail);
-      if v_oferta = 'metade_shot' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_shot'; end if;
-      if v_oferta = 'metade_lisinho' and t.chave = 'eb_metade' then select * into t from eb.wa_textos where chave = 'eb_metade_lisinho'; end if;
+      -- presente: eb_metade → eb_metade_shot/_lisinho; eb_u_metade → eb_u_metade_shot/_lisinho se liberado (senão a reserva de marketing)
+      if v_oferta in ('metade_shot', 'metade_lisinho') and t.chave in ('eb_metade', 'eb_u_metade') then
+        select * into t from eb.wa_textos where chave = case
+          when t.chave = 'eb_u_metade' and exists (select 1 from eb.wa_textos x where x.chave = 'eb_u_' || v_oferta and x.liberado) then 'eb_u_' || v_oferta
+          else 'eb_' || v_oferta end;
+      end if;
     elsif v_oferta = 'cheio' then v_oferta := eb.wa_oferta_cheio(i.contact_id, i.mail);
     end if;
     -- teste A/B do gancho: existe versão B do template? sorteio sticky por pessoa (A = principal, B = `variante_de`)
