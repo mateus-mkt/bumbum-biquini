@@ -159,7 +159,7 @@ const VIEWS = {
     const nMeus = meus.length + (comRitual ? bonus.length : 0);
     const nFalta = CATALOGO.filter(c => !has(c.id)).length;
     const combo = kitVale(f) ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v5.webp" alt="" onerror="this.remove()"></span>
+        <span class="cb-img"><img src="/assets/img/capa-combo-v6.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
         <p>${f.length === CONFIG.products.combo.libera.length ? 'Os 5 programas: Sob Medida, Barriga, Shot, Lisinho e Cadeira, num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
@@ -344,7 +344,7 @@ const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href=
 function chasOwned(sec) {
   const tabs = [['hoje', 'Hoje'], ['chas', '7 chás'], ['receitas', 'Receitas'], ['agenda', 'Agenda'], ['faq', 'Dúvidas']];
   const head = `<div class="eyebrow">✅ Shot Ativa Bumbum</div><h2>Seu shot da <mark>manhã</mark></h2>${sub('cha', tabs, sec)}`;
-  const alertas = `<div class="card alerta"><b>🤍 O seu cuidado vem primeiro</b><ul>${CH.ALERTAS_GERAIS.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+  const alertas = `<p class="small muted">${CH.NOTA}</p>`;
   if (sec === 'chas') return head + chaCardsHTML(ctx) + alertas;
   if (sec === 'receitas') return head + chaReceitasHTML() + alertas;
   if (sec === 'agenda') return head + `<p>${CH.AGENDA_NOTA}</p>${agendaVisualHTML()}
@@ -418,7 +418,7 @@ function lisinhoOwned(sec) {
   if (sec === 'passos') return head + LI.PASSOS.map((p, i) => `<div class="card step"><img class="bimg" src="${p.img}" alt="${esc(p.nome)}" loading="lazy" width="520" height="520" onerror="this.remove()">
       <small class="rc-eye">PASSO ${i + 1} · ${p.quando.toUpperCase()}</small><h3>${p.nome}</h3><ol>${p.como.map(c => `<li>${c}</li>`).join('')}</ol>
       <p class="err">${p.erro}</p><p class="small muted">💡 ${p.dica}</p></div>`).join('') + alertas;
-  if (sec === 'semana') return head + `<p>Esfoliação e escova seca se revezam; a hidratação é todo dia.</p>` + LI.SEMANA.map((d, i) => `<div class="card step ${i === dow() ? 'hoje' : ''}"><h3>${d.dia}${i === dow() ? ' · hoje' : ''}</h3><ul>${d.passos.map(x => `<li>${LI.CURTO[x]}</li>`).join('')}</ul></div>`).join('');
+  if (sec === 'semana') return head + `<p>Banho morno e hidratante são todo dia; a máscara de aveia é no domingo.</p>` + LI.SEMANA.map((d, i) => `<div class="card step ${i === dow() ? 'hoje' : ''}"><h3>${d.dia}${i === dow() ? ' · hoje' : ''}</h3><ul>${d.passos.map(x => `<li>${LI.CURTO[x]}</li>`).join('')}</ul></div>`).join('');
   if (sec === 'faq') return head + LI.FAQ.map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('') + alertas;
   if (sec === 'alertas') return head + alertas;
   const k = ymd(), d = LI.SEMANA[dow()];
@@ -427,7 +427,7 @@ function lisinhoOwned(sec) {
     <div class="card"><small class="rc-eye">${d.dia.toUpperCase()} · ${feitos} DE ${d.passos.length}</small>
       ${d.passos.map(x => ck('eb_lisinho', `${k}|${x}`, LI.CURTO[x], 'hab')).join('')}
       <p class="small muted">5 minutos no banho. Não sabe como fazer? Veja o passo a passo.</p></div>
-    <a class="dark-card sm" href="#lisinho/passos"><div><h3>Passo a passo com fotos</h3><p>Receita do esfoliante, escova seca e o truque da pele úmida.</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>
+    <a class="dark-card sm" href="#lisinho/passos"><div><h3>Passo a passo com fotos</h3><p>Banho morno sem bucha, máscara de aveia e o truque da pele úmida.</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>
     ${alertas}`;
 }
 function lisinhoHome() {

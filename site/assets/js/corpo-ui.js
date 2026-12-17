@@ -75,7 +75,7 @@ export function bindCorpo(v, ctx) {
 export function chaCardsHTML(ctx) {
   return `<div class="cha-grid">${CH.CHAS.map(c => `<details class="card chacard"><summary><span class="cha-foto"><img src="/assets/img/chas/${c.id}.webp" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${c.ico}'}))"></span><b>${c.nome}</b><small>${c.resumo}</small></summary>
     <p><b>Quando tomar:</b> ${c.quando}</p>
-    <p class="err">⚠️ ${c.alerta}</p><a class="btn ghost sm" href="#cha/receitas">Ver a receita →</a></details>`).join('')}</div>`;
+    <a class="btn ghost sm" href="#cha/receitas">Ver a receita →</a></details>`).join('')}</div>`;
 }
 /* ----- Shot: aba Receitas (ingredientes, passo a passo, timer) ----- */
 export function chaReceitasHTML() {
@@ -84,8 +84,7 @@ export function chaReceitasHTML() {
     <h4>Ingredientes</h4><ul class="ing">${r.ing.map(i => `<li>${i}</li>`).join('')}</ul>
     <h4>Modo de preparo</h4><ol class="passos">${r.passos.map(p => `<li>${p}</li>`).join('')}</ol>
     <button class="btn grad sm" data-infusao="${c.min}" data-cha="${c.id}">⏱ Timer de ${c.min} min</button><div class="coz-timer" hidden></div>
-    <p><b>Quando tomar:</b> ${c.quando}</p><p class="dica-cha">💡 ${r.dica}</p>
-    <p class="err">⚠️ ${c.alerta}</p></details>`; }).join('')}</div>`;
+    <p><b>Quando tomar:</b> ${c.quando}</p><p class="dica-cha">💡 ${r.dica}</p></details>`; }).join('')}</div>`;
 }
 /* agenda visual: grade dia × (manhã/tarde/noite) com o dia de hoje destacado */
 export function agendaVisualHTML() {

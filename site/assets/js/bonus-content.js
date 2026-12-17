@@ -65,8 +65,8 @@ export const OFFERS = {
     title: 'Bumbum Lisinho', ico: '✨',
     shout: 'NÃO ADIANTA O BUMBUM EMPINAR E CHEGAR NO BIQUÍNI ÁSPERO.',
     parabens: 'Seu bumbum já está acordando. Agora é a pele dele que vai aparecer.',
-    text: 'Bolinha, manchinha, pele de lixa: é isso que faz você puxar a canga mesmo com o bumbum mais bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele do bumbum ficar lisinha e macia: o que fazer em cada dia da semana, o esfoliante de cozinha e os erros de roupa, depilação e sol que deixam bolinha.',
-    itens: ['✨ Rotina de 5 minutos no banho, dia a dia da semana', '🧂 Esfoliante caseiro (açúcar + óleo) e o jeito certo de usar', '🪮 Escova seca: o movimento certo, antes do banho', '🧴 Hidratação na pele úmida: o passo que quase todo mundo pula', '🩲 Adeus bolinhas: roupa, depilação e protetor no bumbum', 'Checklist no app, do lado do ritual'],
+    text: 'Bolinha, manchinha, pele de lixa: é isso que faz você puxar a canga mesmo com o bumbum mais bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele do bumbum ficar lisinha e macia: o que fazer em cada dia da semana, a máscara de aveia que acalma a pele e os erros de roupa, depilação e sol que deixam bolinha. Sem esfregar e sem nada que agrida.',
+    itens: ['✨ Rotina de 5 minutos no banho, dia a dia da semana', '🚿 Banho morno sem bucha: o jeito que não resseca', '🥣 Máscara de aveia 1x por semana: calma e maciez', '🧴 Hidratação na pele úmida: o passo que quase todo mundo pula', '🩲 Adeus bolinhas: roupa, depilação e protetor no bumbum', 'Checklist no app, do lado do ritual'],
     cta: 'QUERO O BUMBUM LISINHO →',
   },
   cadeira: {

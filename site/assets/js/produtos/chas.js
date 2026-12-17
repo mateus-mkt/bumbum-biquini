@@ -1,7 +1,8 @@
 /* SHOT ATIVA BUMBUM (7 chás) — order bump (R$ 14,90), R$ 27 no app e item do Kit. Posicionado como o shot da manhã do bumbum (17/12).
    Copy própria do Efeito Biquíni. Foco: rotina de bebida morna que acompanha o ritual.
    SEM promessa de emagrecimento ou de resultado: é hábito de bebida morna sem açúcar + informação prática.
-   REVISAR com profissional de saúde antes de escalar (PENDENCIAS #38). Todos os alertas abaixo são obrigatórios na tela. */
+   REGRA (dono, 17/12): só chás leves de uso comum (sem diurético forte, sem erva que mexa com pressão ou fígado)
+   e sem caixas de alerta na tela. Fica 1 linha discreta (NOTA) para gravidez/amamentação/remédio contínuo. */
 
 export const INTRO = {
   titulo: 'Shot Ativa Bumbum',
@@ -12,81 +13,68 @@ export const INTRO = {
   ],
 };
 
-export const ALERTAS_GERAIS = [
-  'Chá é bebida, não remédio. Não trata doença e não substitui acompanhamento médico.',
-  'Grávidas, mulheres amamentando, crianças e pessoas com doença crônica (pressão, rim, fígado, coração, diabetes) ou que tomam remédio contínuo devem falar com o médico antes de usar qualquer um deles.',
-  'Teve reação (coceira, enjoo, diarreia, palpitação)? Para na hora e procure atendimento se continuar.',
-  'Sem açúcar. Adoçar derruba o motivo de tomar o chá.',
-  'Não use mais de 3 xícaras por dia no total, somando todos os chás.',
-];
+export const NOTA = 'Grávida, amamentando ou com remédio contínuo? Confirme com o seu médico antes.';
 
 /* nome, o que é, como fazer, quando tomar, cuidado */
 export const CHAS = [
   {
-    id: 'hibisco', min: 8, nome: 'Hibisco', ico: '🌺',
-    resumo: 'Vermelho, azedinho e bom gelado. Um clássico de verão.',
-    fazer: '1 colher de sopa de flores secas em 250 ml de água quase fervendo. Tampa e deixa 8 minutos. Coa.',
-    quando: 'Entre as refeições, de manhã ou no meio da tarde. Pode tomar gelado.',
-    alerta: 'Pode baixar a pressão. Quem tem pressão baixa, está grávida ou toma remédio para pressão deve evitar. Não tome à noite se ele te deixa com frio.',
+    id: 'camomila', min: 5, nome: 'Camomila', ico: '🌼',
+    resumo: 'Suave e floral. O chá de fechar o dia com calma.',
+    fazer: '1 colher de sopa de flores secas em 250 ml de água quase fervendo. Tampa e deixa 5 minutos. Coa.',
+    quando: 'No fim da tarde ou depois do jantar, morna.',
   },
   {
-    id: 'cavalinha', min: 5, nome: 'Cavalinha', ico: '🌿',
-    resumo: 'Erva leve, de sabor suave, tradicional nas casas brasileiras.',
-    fazer: '1 colher de chá da erva seca em 250 ml de água fervente. Abafa 5 minutos e coa.',
-    quando: 'Pela manhã ou até o começo da tarde.',
-    alerta: 'Não use por mais de 5 dias seguidos. Evitar em doença renal ou cardíaca, na gravidez e na amamentação.',
+    id: 'hortela', min: 5, nome: 'Hortelã', ico: '🌿',
+    resumo: 'Fresquinho e leve. Fica ótimo gelado no calor.',
+    fazer: '8 a 10 folhas frescas (ou 1 colher de chá da seca) em 250 ml de água fervente. Abafa 5 minutos e coa.',
+    quando: 'A qualquer hora do dia. Pode tomar gelado.',
   },
   {
     id: 'verde', min: 3, nome: 'Chá Verde', ico: '🍵',
     resumo: 'O clássico: leve e com um pouco de cafeína para a manhã render.',
     fazer: 'Água a 80 °C, não fervendo (ferver amarga). 1 colher de chá de folhas em 250 ml por 3 minutos.',
-    quando: 'Manhã ou depois do almoço. Nunca à noite: tem cafeína e atrapalha o sono.',
-    alerta: 'Contém cafeína. Evitar na gravidez, com ansiedade, insônia, gastrite ou em uso de anticoagulante. Não tome de estômago vazio se enjoa.',
+    quando: 'Só de manhã ou logo depois do almoço: tem cafeína e à noite atrapalha o sono.',
   },
   {
-    id: 'dente', min: 10, nome: 'Dente-de-Leão', ico: '🌼',
-    resumo: 'A folha de sabor amargo e marcante, boa para o meio da manhã.',
-    fazer: '1 colher de sopa de folha seca em 250 ml de água fervente. Abafa 10 minutos e coa.',
-    quando: 'Meio da manhã. Uma xícara basta.',
-    alerta: 'Evitar com pedra na vesícula, problema nas vias biliares ou doença renal, na gravidez e se usa diurético. Pode dar azia em algumas pessoas.',
+    id: 'cidreira', min: 5, nome: 'Erva-Cidreira', ico: '🍃',
+    resumo: 'Cheirinho de limão, sabor macio. Chá de vó.',
+    fazer: '1 colher de sopa de folhas (frescas ou secas) em 250 ml de água fervente. Abafa 5 minutos e coa.',
+    quando: 'No fim da tarde ou à noite, morna.',
   },
   {
     id: 'gengibre', min: 5, nome: 'Gengibre com Limão', ico: '🍋',
-    resumo: 'Quente, picante e cheiroso. Ótimo para o jantar leve e para o frio.',
+    resumo: 'Quente, picante e cheiroso. Ótimo para o frio.',
     fazer: '3 rodelas finas de gengibre fresco em 250 ml de água. Ferve 5 minutos, desliga, espreme meio limão e coa.',
-    quando: 'Depois do almoço ou do jantar, morno.',
-    alerta: 'Evitar com gastrite ou refluxo ativos e em uso de anticoagulante. Na gravidez, só com liberação médica.',
+    quando: 'Depois do almoço, morno.',
   },
   {
     id: 'erva-doce', min: 8, nome: 'Erva-Doce', ico: '🌾',
     resumo: 'Suave e perfumada. Boa companheira do fim do dia.',
     fazer: '1 colher de chá de sementes em 250 ml de água fervente. Abafa 8 minutos e coa.',
-    quando: 'Depois do jantar, morna. Ajuda a fechar o dia.',
-    alerta: 'Evitar na gravidez e na amamentação e se tiver alergia a cenoura, aipo ou erva-doce. Não use em quantidade grande.',
+    quando: 'Depois do jantar, morna.',
   },
   {
-    id: 'carqueja', min: 5, nome: 'Carqueja', ico: '🌱',
-    resumo: 'Amarga e forte. Chá de uso curto e ocasional.',
-    fazer: '1 colher de chá da erva seca em 250 ml de água fervente. Abafa 5 minutos. Coa. Amarga mesmo.',
-    quando: 'No máximo 1 vez por dia e só 2 a 3 dias por semana. Meia hora antes do almoço.',
-    alerta: 'Uso curto. Evitar com pressão baixa, problema no fígado, gravidez e amamentação. Pode interagir com remédio para diabetes.',
+    id: 'maca-canela', min: 10, nome: 'Maçã com Canela', ico: '🍎',
+    resumo: 'Docinho sem açúcar nenhum. Gosto de sobremesa.',
+    fazer: 'Meia maçã em fatias finas e 1 pau de canela pequeno em 300 ml de água. Ferve 10 minutos em fogo baixo e coa.',
+    quando: 'À tarde, morno. Também fica bom gelado.',
   },
 ];
 
 /* Receitas dos chás (aba "Receitas"): ingredientes e passo a passo. Sem quantidade que vire dose terapêutica,
    sem promessa de efeito. O timer usa `min` de cada chá. `dica` = variação de sabor/serviço, nunca de "força". */
 export const RECEITAS = {
-  hibisco: {
+  camomila: {
     rende: '1 xícara (250 ml)',
-    ing: ['1 colher de sopa de flores secas de hibisco', '250 ml de água', 'Gelo e folhinhas de hortelã (opcional, para servir gelado)'],
-    passos: ['Esquente a água até quase ferver (as primeiras bolinhas no fundo da panela).', 'Coloque o hibisco na xícara e despeje a água por cima.', 'Tampe com um pratinho e deixe 8 minutos.', 'Coe. Tome morno ou espere esfriar e sirva com gelo.'],
-    dica: 'Para o gelado: faça em jarra, deixe esfriar e leve à geladeira. Ele fica ótimo com rodelas de laranja e hortelã, sem açúcar.',
+    ing: ['1 colher de sopa de flores secas de camomila', '250 ml de água'],
+    passos: ['Esquente a água até quase ferver (as primeiras bolinhas no fundo da panela).', 'Coloque a camomila na xícara e despeje a água por cima.', 'Tampe com um pratinho e deixe 5 minutos.', 'Coe e tome morna, sem açúcar.'],
+    dica: 'Uma casquinha de laranja na infusão deixa o chá ainda mais perfumado.',
   },
-  cavalinha: {
+  hortela: {
     rende: '1 xícara (250 ml)',
-    ing: ['1 colher de chá da erva cavalinha seca', '250 ml de água'],
-    passos: ['Ferva a água.', 'Coloque a erva na xícara e despeje a água fervente.', 'Abafe com um pratinho por 5 minutos.', 'Coe e tome morno.'],
-    dica: 'Compre em loja de produtos naturais ou farmácia de manipulação, de marca com lote e validade. Erva velha perde o sabor.',
+    ing: ['8 a 10 folhas de hortelã fresca (ou 1 colher de chá da seca)', '250 ml de água', 'Gelo (opcional, para servir gelado)'],
+    passos: ['Lave as folhas e amasse de leve com as mãos (libera o aroma).', 'Ferva a água e despeje sobre as folhas na xícara.', 'Abafe com um pratinho por 5 minutos.', 'Coe. Tome morno ou espere esfriar e sirva com gelo.'],
+    dica: 'Para o gelado: faça em jarra, deixe esfriar e leve à geladeira com rodelas de limão.',
   },
   verde: {
     rende: '1 xícara (250 ml)',
@@ -94,16 +82,16 @@ export const RECEITAS = {
     passos: ['Ferva a água e espere 2 a 3 minutos (ela não pode estar fervendo, senão amarga).', 'Coloque as folhas na xícara e despeje a água.', 'Deixe 3 minutos, sem passar disso.', 'Coe e tome morno, de manhã ou depois do almoço.'],
     dica: 'Ficou amargo? A água estava quente demais ou passou do tempo. Na próxima, tire o chá 30 segundos antes.',
   },
-  dente: {
+  cidreira: {
     rende: '1 xícara (250 ml)',
-    ing: ['1 colher de sopa de folhas secas de dente-de-leão', '250 ml de água'],
-    passos: ['Ferva a água.', 'Coloque as folhas na xícara e despeje a água fervente.', 'Abafe por 10 minutos.', 'Coe e tome morno, no meio da manhã.'],
-    dica: 'É amargo mesmo. Uma casca de limão na infusão ajuda no sabor (sem açúcar).',
+    ing: ['1 colher de sopa de folhas de erva-cidreira (frescas ou secas)', '250 ml de água'],
+    passos: ['Ferva a água.', 'Coloque as folhas na xícara e despeje a água fervente.', 'Abafe por 5 minutos.', 'Coe e tome morno, no fim da tarde ou à noite.'],
+    dica: 'Uma rodela de limão na xícara combina com o cheirinho cítrico da erva.',
   },
   gengibre: {
     rende: '1 xícara (250 ml)',
     ing: ['3 rodelas finas de gengibre fresco', '250 ml de água', '½ limão'],
-    passos: ['Coloque a água e o gengibre numa panelinha.', 'Quando ferver, conte 5 minutos em fogo baixo.', 'Desligue, espreme o meio limão e coe.', 'Tome morno, depois do almoço ou do jantar.'],
+    passos: ['Coloque a água e o gengibre numa panelinha.', 'Quando ferver, conte 5 minutos em fogo baixo.', 'Desligue, espreme o meio limão e coe.', 'Tome morno, depois do almoço.'],
     dica: 'Esprema o limão só depois de desligar o fogo: o gosto fica mais fresco. Sobrou gengibre? Guarde fatiado no congelador.',
   },
   'erva-doce': {
@@ -112,23 +100,23 @@ export const RECEITAS = {
     passos: ['Amasse de leve as sementes com as costas de uma colher (libera o aroma).', 'Ferva a água e despeje sobre as sementes.', 'Abafe por 8 minutos.', 'Coe e tome morno, depois do jantar.'],
     dica: 'Combina com uma casquinha de laranja. Bom para fechar o dia com calma, sem tela.',
   },
-  carqueja: {
-    rende: '1 xícara (250 ml)',
-    ing: ['1 colher de chá da erva carqueja seca', '250 ml de água'],
-    passos: ['Ferva a água.', 'Coloque a erva na xícara e despeje a água fervente.', 'Abafe por 5 minutos.', 'Coe e tome devagar, meia hora antes do almoço.'],
-    dica: 'É o mais amargo dos sete e de uso curto: só 2 a 3 dias por semana. Veja o alerta antes de usar.',
+  'maca-canela': {
+    rende: '1 xícara grande (300 ml)',
+    ing: ['½ maçã com casca, em fatias finas', '1 pau de canela pequeno', '300 ml de água'],
+    passos: ['Coloque a água, a maçã e a canela numa panelinha.', 'Quando ferver, abaixe o fogo e conte 10 minutos.', 'Desligue e deixe descansar 2 minutos.', 'Coe e tome morno. As fatias de maçã podem ser comidas.'],
+    dica: 'A maçã já adoça. Se quiser gelado, deixe esfriar e leve à geladeira.',
   },
 };
 
 /* Agenda de 7 dias (repete nas 3 semanas dos 21 dias) */
 export const AGENDA = [
-  { dia: 'Segunda',  manha: 'Chá Verde (cedo)',         tarde: 'Hibisco gelado',     noite: 'Erva-Doce' },
-  { dia: 'Terça',    manha: 'Dente-de-Leão',            tarde: 'Hibisco',            noite: 'Gengibre com Limão' },
-  { dia: 'Quarta',   manha: 'Cavalinha',                tarde: 'Chá Verde',          noite: 'Erva-Doce' },
-  { dia: 'Quinta',   manha: 'Hibisco',                  tarde: 'Gengibre com Limão', noite: 'Erva-Doce' },
-  { dia: 'Sexta',    manha: 'Chá Verde (cedo)',         tarde: 'Dente-de-Leão',      noite: 'Gengibre com Limão' },
-  { dia: 'Sábado',   manha: 'Cavalinha',                tarde: 'Hibisco gelado',     noite: 'Erva-Doce' },
-  { dia: 'Domingo',  manha: 'Carqueja (só hoje)',       tarde: 'Hibisco',            noite: 'Descanso: só água morna com limão' },
+  { dia: 'Segunda',  manha: 'Chá Verde (cedo)',   tarde: 'Hortelã gelado',     noite: 'Camomila' },
+  { dia: 'Terça',    manha: 'Hortelã',            tarde: 'Maçã com Canela',    noite: 'Erva-Doce' },
+  { dia: 'Quarta',   manha: 'Chá Verde (cedo)',   tarde: 'Gengibre com Limão', noite: 'Erva-Cidreira' },
+  { dia: 'Quinta',   manha: 'Hortelã',            tarde: 'Maçã com Canela',    noite: 'Camomila' },
+  { dia: 'Sexta',    manha: 'Chá Verde (cedo)',   tarde: 'Hortelã gelado',     noite: 'Erva-Doce' },
+  { dia: 'Sábado',   manha: 'Gengibre com Limão', tarde: 'Maçã com Canela',    noite: 'Erva-Cidreira' },
+  { dia: 'Domingo',  manha: 'Hortelã',            tarde: 'Maçã com Canela',    noite: 'Camomila' },
 ];
 export const AGENDA_NOTA = 'Não precisa tomar os três horários. Escolha 1 ou 2 por dia e siga a ordem. Respeite o limite de 3 xícaras por dia.';
 
@@ -149,11 +137,10 @@ export const BOOSTERS = [
 ];
 
 export const FAQ = [
-  ['Posso tomar tudo de uma vez para ir mais rápido?', 'Não. O limite é 3 xícaras por dia somando todos. Mais que isso só traz desconforto e nenhum benefício a mais.'],
+  ['Posso tomar tudo de uma vez para ir mais rápido?', 'Não. O limite é 3 xícaras por dia somando todos. Chá é para ser gostoso, não para tomar em quantidade.'],
   ['Preciso comprar chá importado?', 'Não. Todos os 7 são ervas comuns, vendidas em mercado, casa de produtos naturais ou loja de ervas.'],
   ['Pode usar sachê?', 'Pode, mas a erva solta costuma ter mais sabor e dosagem mais clara. Siga a instrução da embalagem quando for sachê.'],
   ['Substitui o ritual?', 'Não. O chá é um complemento de rotina. O ritual é o seu movimento do dia.'],
-  ['Estou grávida ou amamentando. Posso?', 'Não use nenhum dos chás sem liberação do seu médico.'],
-  ['Tomo remédio contínuo. Posso?', 'Fale com o seu médico antes. Vários chás interagem com remédio de pressão, diabetes e anticoagulante.'],
+  ['Estou grávida, amamentando ou tomo remédio contínuo. Posso?', 'São chás leves de uso comum, mas nesses casos confirme com o seu médico antes de começar.'],
   ['Quanto tempo até notar diferença?', 'Varia de pessoa para pessoa e não prometemos prazo nem número. Cada corpo responde de um jeito. O app oferece a rotina; use o Termômetro do Inchaço (aba Barriga) para acompanhar como você se sente.'],
 ];

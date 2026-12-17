@@ -823,12 +823,15 @@ async function scenarioApp() {
   ok((await p.textContent('.resp')).includes('Grávida') && !(await p.textContent('.resp')).includes('puxa o umbigo'), 'Respiração guiada leva os alertas e não usa mais o vácuo abdominal');
   await p.goto(`${BASE}/app/#cha/chas`);
   await p.waitForSelector('.chacard', { state: 'attached' });
-  ok((await p.$$('.chacard')).length === 7 && (await p.textContent('#view')).includes('Grávidas') && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: 7 chás com alertas e linguagem neutra (sem desentope/limpar)');
+  { const t = await p.textContent('#view'), velhos = t.match(/hibisco|cavalinha|carqueja|dente-de-le/i);
+    ok((await p.$$('.chacard')).length === 7 && !t.includes('⚠️') && (await p.$$('#view .card.alerta')).length === 0 && t.includes('Grávida, amamentando ou com remédio contínuo') && !velhos && !/desentope|limpar/i.test(t),
+      `Chás: 7 chás leves, sem caixa de alerta, 1 linha discreta${velhos ? ` (achou: ${velhos[0]})` : ''}`); }
   await p.goto(`${BASE}/app/#cha/receitas`);
   await p.waitForSelector('.cha-receita', { state: 'attached' });
   ok((await p.$$('.cha-receita')).length === 7 && (await p.$$('.cha-receita [data-infusao]')).length === 7 && (await p.$$('.cha-receita ol.passos li')).length >= 28 && !/desentope|limpar/i.test(await p.textContent('#view')), 'Chás: aba Receitas com 7 receitas (ingredientes, passo a passo, timer)');
-  await p.click('#rc-hibisco summary'); await p.click('#rc-hibisco [data-infusao]');
-  ok((await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 8:00') || (await p.textContent('#rc-hibisco .coz-timer')).includes('Infusão: 07:5') || /Infusão: \d+:\d\d/.test(await p.textContent('#rc-hibisco .coz-timer')), 'Receita do hibisco: timer de infusão inicia');
+  ok(!(await p.textContent('#view')).includes('⚠️'), 'Chás: receitas sem aviso ⚠️');
+  await p.click('#rc-camomila summary'); await p.click('#rc-camomila [data-infusao]');
+  ok(/Infusão: \d+:\d\d/.test(await p.textContent('#rc-camomila .coz-timer')), 'Receita da camomila: timer de infusão inicia');
   await p.goto(`${BASE}/app/#barriga`);
   await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length === 8, 'Barriga: checklist de 8 hábitos');
@@ -845,7 +848,9 @@ async function scenarioApp() {
   ok((await p.$$('.ck.hab')).length >= 2 && (await p.textContent('#view')).includes('dermatologista'), 'Lisinho: checklist do dia e alerta do dermatologista');
   await p.goto(`${BASE}/app/#lisinho/passos`); await p.waitForSelector('.step .bimg');
   { const n = (await p.$$('#view .step')).length, m = (await p.textContent('#view')).match(/.{0,30}(some a celulite|elimina|\bcura)/i);
-    ok(n === 4 && !m, `Lisinho: 4 passos, sem promessa de tratamento${n !== 4 || m ? ` (passos: ${n}; achou: ${m && m[0]})` : ''}`); }
+    ok(n === 4 && !m, `Lisinho: 4 passos, sem promessa de tratamento${n !== 4 || m ? ` (passos: ${n}; achou: ${m && m[0]})` : ''}`);
+    const ag = (await p.textContent('#view')).match(/escova seca|açúcar|café|ureia/i);
+    ok(!ag && (await p.textContent('#view')).includes('aveia'), `Lisinho: só cuidado suave (aveia, sem escova/açúcar/café)${ag ? ` (achou: ${ag[0]})` : ''}`); }
   await p.goto(`${BASE}/app/#lisinho/semana`); await p.waitForSelector('.step');
   ok((await p.$$('#view .step')).length === 7, 'Lisinho: semana de 7 dias');
   ok(!/card[áa]pio/i.test(await p.textContent('#view')), 'Barriga sem cardápio');

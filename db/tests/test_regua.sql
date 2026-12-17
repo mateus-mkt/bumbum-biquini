@@ -721,5 +721,52 @@ select pg_temp.ok(eb.brindes('luana@exemplo.com') = '{cha}', '26) link antigo (m
 update eb.config set valor = 'cha' where chave = 'wa_presente_final';
 update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bumps';
 
+-- ---------- 27) D5 da compradora: e-mail "5 erros" (só e-mail, sem WhatsApp) ----------
+select pg_temp.ok((select not whatsapp and email and ativo and dia = 5 and hora = '10:00' from eb.wa_passos where regua = 'compra' and passo = 'b4b_erros'), '27) D5 é só e-mail, ligado, dia 5 às 10h');
+select pg_temp.ok((select email_titulo is not null and email_corpo like '%1. %5. %' and email_corpo like '%pare e me chame%' and email_oferta = 'app'
+                   from eb.wa_textos where chave = 'eb_d5_erros'), '27) texto com os 5 erros, a regra da dor e o link do app');
+-- Iris: pediu reembolso; Jade: comprou há tempo (1ª ativação do passo); Kira: comprou sem e-mail
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-iris-1', 'customer', jsonb_build_object('name', 'Iris Lima', 'email', 'iris@exemplo.com', 'phone', '5511987650043'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 47.99, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
+select pg_temp.cakto('refund_requested', jsonb_build_object('id', 'rt-iris-1', 'customer', jsonb_build_object('name', 'Iris Lima', 'email', 'iris@exemplo.com', 'phone', '5511987650043'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 47.99, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-jade-1', 'customer', jsonb_build_object('name', 'Jade Rocha', 'email', 'jade@exemplo.com', 'phone', '5511987650044'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 47.99, 'createdAt', pg_temp.iso('-3 days'), 'paidAt', pg_temp.iso('-3 days')));
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-kira-1', 'customer', jsonb_build_object('name', 'Kira Alves', 'phone', '5511987650045'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 47.99, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
+-- Helena: descadastrou o e-mail
+insert into eb.wa_supressao (chave, canal, motivo, detalhe) values ('helena@exemplo.com', 'email', 'optout', 'teste');
+-- D5 às 10:05 (compra no D0 = "6 days"): várias rodadas, 1 mensagem por pessoa por rodada
+create temp table r27 (r jsonb);
+insert into r27 select eb.regua_tick(pg_temp.at('11 days 5 min'));
+insert into r27 select eb.regua_tick(pg_temp.at('11 days 6 min'));
+insert into r27 select eb.regua_tick(pg_temp.at('11 days 7 min'));
+insert into r27 select eb.regua_tick(pg_temp.at('11 days 8 min'));
+insert into r27 select eb.regua_tick(pg_temp.at('11 days 9 min'));
+select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'b4b_erros')).tipo = 'email' and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).status = 'dry_run'
+                  and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).custo = 0 and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).telefone is null
+                  and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).email_status = 'pendente', '27) D5: envio tipo email, sem custo e sem telefone');
+select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'b4b_erros')).link_id is null
+                  and (select destino from eb.wa_links where id = (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).email_link_id) like eb.cfg('app_url') || '%', '27) só link de e-mail, levando ao app');
+select pg_temp.ok((select count(*) from r27, jsonb_array_elements(r->'envios') x
+                   where x->>'passo' = 'b4b_erros' and (x->>'so_email')::boolean and jsonb_array_length(x->'mensagens') = 0 and x->>'telefone' is null
+                     and not (x->>'espelho')::boolean and x->'email'->>'para' = 'gabi@exemplo.com'
+                     and x->'email'->>'titulo' like 'Gabi, antes de achar%' and jsonb_array_length(x->'email'->'paragrafos') = 7) = 1, '27) n8n recebe so_email, e-mail pronto e nenhuma mensagem de WhatsApp');
+select pg_temp.ok((select count(*) from r27, jsonb_array_elements(r->'envios') x where x->>'passo' <> 'b4b_erros' and coalesce((x->>'so_email')::boolean, true)) = 0, '27) os outros passos seguem com so_email = false');
+select pg_temp.ok((pg_temp.env('helena@exemplo.com', 'b4b_erros')).status = 'pulado' and (pg_temp.env('helena@exemplo.com', 'b4b_erros')).motivo = 'suprimido', '27) e-mail descadastrado: pula');
+select pg_temp.ok((pg_temp.env('iris@exemplo.com', 'b4b_erros')).status = 'pulado' and (pg_temp.env('iris@exemplo.com', 'b4b_erros')).motivo = 'pediu_reembolso', '27) pediu reembolso: não recebe');
+select pg_temp.ok((pg_temp.env('jade@exemplo.com', 'b4b_erros')).status = 'pulado' and (pg_temp.env('jade@exemplo.com', 'b4b_erros')).motivo = 'atrasado', '27) compra antiga: não recebe o "dia 5" atrasado');
+select pg_temp.ok((select w.motivo from eb.wa_envios w join eb.contacts c using (contact_id) where c.telefone = '5511987650045' and w.passo = 'b4b_erros') = 'sem_email', '27) sem e-mail: pula');
+-- resultado do SES: o status do envio só e-mail acompanha o do e-mail
+select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).id, 'canal', 'email', 'ok', true));
+select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'b4b_erros')).status = 'enviado' and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).email_status = 'enviado'
+                  and (pg_temp.env('gabi@exemplo.com', 'b4b_erros')).enviado_em is not null, '27) SES ok → envio enviado');
+-- não conta no teto nem no espaçamento do WhatsApp
+select pg_temp.ok(not exists (select 1 from eb.wa_envios where passo = 'b4b_erros' and (tipo = 'template' or categoria = 'marketing')), '27) não entra no teto de marketing');
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

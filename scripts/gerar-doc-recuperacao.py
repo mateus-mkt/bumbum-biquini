@@ -9,8 +9,10 @@ def q(sql):
     return json.loads(out)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo from eb.wa_passos order by regua, ordem")
+passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo, whatsapp from eb.wa_passos order by regua, ordem, dia nulls first")
 textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta from eb.wa_textos order by chave")}
+# textos usados só por passos sem WhatsApp (só e-mail): não são templates da Meta
+so_email = {p['template'] for p in passos if not p['whatsapp']} - {p['template'] for p in passos if p['whatsapp']}
 respostas = q("select gatilho, audio_cfg, texto, oferta, lista, objecao, espera from eb.wa_respostas order by gatilho")
 dores = q("select dor, cena, consequencia, desejo from eb.dor_textos order by dor")
 # roteiros dos áudios no ar (voz da Bia, clipes do gerador de vídeo IA; sem preço em reais, sem prazo, sem promessa de resultado)
@@ -101,6 +103,9 @@ for r, ps in por.items():
     for p in ps:
         t = textos.get(p['template'], {})
         of = (p['oferta'] or '—') + (f" · prazo {p['vence']}" if p['vence'] else '')
+        if not p['whatsapp']:
+            w(f"| `{p['passo']}`{'' if p['ativo'] else ' (desligado)'} | {quando(p)} | `{p['template']}` (**só e-mail**) | — | — | — | {cell(of if p['oferta'] else (t.get('email_oferta') or '—'))} |")
+            continue
         w(f"| `{p['passo']}`{'' if p['ativo'] else ' (desligado)'} | {quando(p)} | `{p['template']}` | {t.get('categoria', '?')} | {'mensagem livre' if p['se_janela'] == 'sessao' else 'pula'} | {'sim' if p['so_sem_toque'] else 'não'} | {cell(of)} |")
 w("""
 Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa `eb_quebra_1` ("turma de hoje" só aí); depois, `eb_quebra_2`. A oferta `final` vira METADE, ou METADE + Shot de presente para quem já viu o popup de 50%.
@@ -109,7 +114,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 
 Na conta do número novo (93621-0426, conta de mensagens `1814913213566340`) os 33 foram recriados idênticos em 16/12. Na conta antiga, os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 """)
-A = [t for t in textos.values() if not t['variante_de']]
+A = [t for t in textos.values() if not t['variante_de'] and t['chave'] not in so_email]
 for t in A:
     w(f"\n### `{t['chave']}` · {t['categoria']}" + (" · vídeo no topo" if t['header'] == 'video' else ''))
     w(f"\n**Variáveis:** " + ', '.join(f"{{{{{i+1}}}}} = `{v}`" for i, v in enumerate(t['vars'])))
@@ -125,6 +130,10 @@ for t in A:
         w("\n```\n" + t['email_corpo'] + "\n```")
     else:
         w("\n**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).")
+w("\n## E-mails sem WhatsApp\n\nPassos com `wa_passos.whatsapp = false`: saem **só por e-mail** (sem template na Meta, sem custo de WhatsApp, fora do teto e do espaçamento). O `regua_tick` devolve `so_email: true` e `mensagens: []`; o n8n manda só o e-mail. Pula: sem e-mail, e-mail descadastrado, reembolso pedido/feito e passo vencido há mais de 1 dia (compra antiga na 1ª ativação).")
+for t in [textos[k] for k in sorted(so_email) if k in textos]:
+    w(f"\n### `{t['chave']}`\n\n**Assunto:** {t['email_assunto']} · **Título:** {t['email_titulo']} · botão **{t['email_cta']}** (oferta `{t['email_oferta']}`)" + (f" · link de ajuda: \"{t['email_ajuda']}\"" if t['email_ajuda'] else ''))
+    w("\n```\n" + (t['email_corpo'] or '') + "\n```")
 w("\n## Respostas automáticas (dentro da janela de 24 h)\n\n| Gatilho | Áudio (`eb.config`) | Texto | Oferta | Objeção rastreada | Pausa |\n|---|---|---|---|---|---|")
 for r in respostas:
     w(f"| `{r['gatilho']}` | {('`' + r['audio_cfg'] + '`') if r['audio_cfg'] else '—'} | {cell(r['texto']).replace(chr(10), '<br>')} | {r['oferta'] or '—'} | {r['objecao'] or '—'} | {'30 s' if r['espera'] else '—'} |")

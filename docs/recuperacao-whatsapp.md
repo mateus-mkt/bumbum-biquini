@@ -84,6 +84,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 | `b2_plano` | +30 min | `eb_falta_plano` | marketing | mensagem livre | não | upsell_chat |
 | `b1b_bumps` (desligado) | D1 19:00 | `eb_bumps` | marketing | mensagem livre | não | dupla · prazo 48h |
 | `b4_d4` | D3 19:00 | `eb_d4` | marketing | mensagem livre | não | sob_medida |
+| `b4b_erros` | D5 10:00 | `eb_d5_erros` (**só e-mail**) | — | — | — | app |
 | `b5_barriga` | D7 19:00 | `eb_barriga` | marketing | mensagem livre | não | barriga · prazo 48h |
 | `b6_kit` | D10 19:00 | `eb_kit` | marketing | mensagem livre | não | kit |
 | `b7_d21` | D21 10:00 | `eb_d21` | utility | mensagem livre | não | app |
@@ -912,6 +913,30 @@ Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está n
 Recebemos o pedido de reembolso do pedido #{{2}}. Ele segue normalmente, você não precisa fazer mais nada.
 
 Se o problema foi tempo ou dúvida sobre o ritual, a versão de 1 minuto está no app. Se quiser, me conta o motivo.
+```
+
+## E-mails sem WhatsApp
+
+Passos com `wa_passos.whatsapp = false`: saem **só por e-mail** (sem template na Meta, sem custo de WhatsApp, fora do teto e do espaçamento). O `regua_tick` devolve `so_email: true` e `mensagens: []`; o n8n manda só o e-mail. Pula: sem e-mail, e-mail descadastrado, reembolso pedido/feito e passo vencido há mais de 1 dia (compra antiga na 1ª ativação).
+
+### `eb_d5_erros`
+
+**Assunto:** 5 erros que apagam o resultado do ritual · **Título:** {{1}}, antes de achar que não está funcionando, leia isto · botão **Abrir o ritual de hoje** (oferta `app`) · link de ajuda: "Falar com a Bia no WhatsApp"
+
+```
+Hoje é o seu 5º dia de ritual. É justo aqui que muita mulher desiste, e quase nunca o problema é o ritual: é um destes 5 erros. Todos têm conserto, e nenhum custa nada.
+
+1. Esperar ver no espelho na 1ª semana. A 1ª semana é para acordar o bumbum: você começa a sentir ele trabalhando. O espelho vem com as semanas. Tire uma foto hoje e outra no dia 21, e compare as duas.
+
+2. Fazer rápido. Rápido, o movimento vira exercício de coxa. Faça devagar, aperte o bumbum 2 segundos lá em cima e desça contando. Sentir o bumbum cansado é normal. Dor de verdade (fisgada, joelho, lombar) não é sinal de resultado: pare e me chame.
+
+3. Pular o dia da preguiça. São 7 minutos e dá pra fazer na cama. Metade feita vale mais que dia pulado. Marque no app: ver a sequência ajuda a não largar.
+
+4. Dormir pouco. O músculo se recupera enquanto você dorme. Noite curta, ritual rende menos.
+
+5. Comer quase nada de proteína. Não é dieta e não tem meta de grama: só coloque uma proteína em cada refeição (ovo, frango, carne, peixe, feijão ou iogurte).
+
+Qual desses é o seu? Me conta no WhatsApp que eu te ajudo a ajustar. E se ainda não fez o ritual de hoje, ele está aqui:
 ```
 
 ## Respostas automáticas (dentro da janela de 24 h)
