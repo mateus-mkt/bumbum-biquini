@@ -1,6 +1,6 @@
 # Mini VSL 2 · só a oferta (#2) · v5 (mecanismo da solução)
 
-Rascunho para gerar. ~105 s (abertura 8 s + corpo 12 × ~8 s). Topo de `/oferta/`. Substitui a v4: o `site/assets/video/vsl2.mp4` no ar ainda é a v4.
+No ar desde 17/12: `site/assets/video/vsl2.mp4` (lead A, 96,9 s, pitch em 60 s). Topo de `/oferta/`. Substituiu a v4.
 
 **Pitch** depois de T7 (~64 s, ~2/3 do vídeo; Estrutura 11). Ao trocar o mp4, ajustar `videos.vsl2.pitchSeconds` (hoje 53) para o segundo real em que T8 começa no vídeo montado.
 
@@ -38,5 +38,5 @@ Igual à VSL 1. Lead C: olhar caloroso no "não é culpa sua". T2–T4: tom de q
 
 ## Depois de gerar
 
-- Trocar `site/assets/video/vsl2.mp4` (`config.videos.vsl2.src` com `?v=3`) e `pitchSeconds`.
+- ✅ Feito (17/12): `site/assets/video/vsl2.mp4` trocado (`?v=3`), `mockSeconds: 97`, `pitchSeconds: 60` (fim do T7).
 - Projeto no gerador: "Efeito Biquíni · VSL 2 v5 (mecanismo)".
