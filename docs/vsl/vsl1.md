@@ -1,6 +1,6 @@
 # Mini VSL 1 · o ritual (#1) · v5 (mecanismo da solução)
 
-Rascunho para gerar. ~95 s (abertura 8 s + corpo 11 × ~8 s). Trechos ≤ 22 palavras (gerador: ≤ 8 s por clipe, corte seco). Substitui a v4: o `site/assets/video/vsl1.mp4` no ar ainda é a v4 até o vídeo novo ser montado.
+Rascunho para gerar. ~95 s (abertura 8 s + corpo 11 × ~8 s). Trechos ≤ 22 palavras (gerador: ≤ 8 s por clipe, corte seco). No ar desde 17/12: `site/assets/video/vsl1.mp4` (lead A, 87,2 s, pitch em 80,6 s). Substituiu a v4.
 
 **O que mudou da v4:** a v4 explicava o problema e só afirmava a solução. A v5 fecha a tese em 3 argumentos (Ouro VTurb, Estrutura 11 / Copy 5–6): **problema** (o cérebro parou de chamar o bumbum; a coxa atende; quanto mais treinou, mais ela roubou) → **função** (lâmpada com fio solto: treinar mais pesado não acende; tem que religar o fio) → **solução** (deitada a coxa fica de fora; antes de levantar ele liga pro dia inteiro; os 7 minutos são o despertador e quem treina é o seu dia; trilha que vira estrada). Prova testável na hora na lead C (Copy 8, Stefan Georgi) e demonstração do aperto em T6.
 
@@ -36,5 +36,5 @@ Mesma Bia, mesmo canto de treino, mesmo plano (da coxa para cima). Olhar na lent
 
 ## Depois de gerar
 
-- Montar com os inserts acima e trocar `site/assets/video/vsl1.mp4` (`config.videos.vsl1.src` com `?v=3`).
+- ✅ Feito (17/12): montado com os inserts acima, `site/assets/video/vsl1.mp4` trocado (`?v=3`), `mockSeconds: 88`, `pitchSeconds: 80.6`.
 - Projeto no gerador: "Efeito Biquíni · VSL 1 v5 (mecanismo)".
