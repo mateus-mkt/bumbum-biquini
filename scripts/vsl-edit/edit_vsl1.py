@@ -117,7 +117,8 @@ def detect(path, loud_db, max_speech=None):
     """Retorna (dur, fala_ini, fala_fim, pausas[(ini, fim)]), por energia RMS em janelas de 20 ms.
 
     Fala = trechos acima de `loud_db` (padrão -30 dB; a fala dos clipes fica entre -12 e -25 dB e o ruído
-    de sala abaixo de -34). Trechos de fala com menos de 0,25 s (cliques, respiração) são ignorados.
+    de sala abaixo de -34). Trechos curtos e baixos (cliques, respiração) são ignorados, e a cabeça e a cauda são aparadas
+    quando têm som solto antes da primeira ou depois da última palavra.
     (silencedetect não serve: olha o pico das amostras e o ruído de sala passa do limiar.)"""
     import numpy as np
     dur = duration(path)
@@ -168,6 +169,20 @@ def detect(path, loud_db, max_speech=None):
         if (b - a < 0.7 and gap >= 0.35) or late or faint or edge:
             print(f'   cauda descartada: {a:.2f}-{b:.2f}s (silêncio antes {gap:.2f}s, pico {peak(runs[-1]):.0f} dB)')
             runs.pop()
+        else:
+            break
+    # Cabeça: antes da primeira palavra o gerador às vezes solta um estalo, respiro alto ou som solto.
+    # Descarta o primeiro trecho se for curto e bem mais baixo que a fala, se for um estalo nos
+    # primeiros quadros, ou se for curto, isolado por silêncio longo e não for uma palavra alta.
+    while len(runs) > 1:
+        a, b = runs[0]
+        gap = runs[1][0] - b
+        faint = b - a < 0.6 and peak(runs[0]) < top - 14
+        edge = a <= 0.06 and b - a < 0.3 and gap >= 0.25  # estalo nos primeiros quadros, solto da fala
+        isolated = b - a < 0.5 and gap >= 0.6 and peak(runs[0]) < top - 6
+        if faint or edge or isolated:
+            print(f'   cabeça descartada: {a:.2f}-{b:.2f}s (silêncio depois {gap:.2f}s, pico {peak(runs[0]):.0f} dB)')
+            runs.pop(0)
         else:
             break
     ini, fim = runs[0][0], runs[-1][1]
