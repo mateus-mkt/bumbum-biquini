@@ -38,7 +38,7 @@ export const SCREENS = [
   { id: 'sozinha', type: 'info', html: r => `<div class="info-ico">🫂</div>
       <h2>Você <mark>não está sozinha.</mark></h2>
       <p>${r.horas === '<4' ? 'Mesmo com menos horas sentada, o' : 'Passar ' + ({ '4-6': 'de 4 a 6 horas', '6-8': 'de 6 a 8 horas', '8+': 'mais de 8 horas' }[r.horas] || 'horas') + ' sentada por dia é a rotina de quase toda mulher que trabalha, dirige e cuida da casa. E o'} seu bumbum paga essa conta <b>calado</b>.</p>
-      <p>Não é preguiça. Não é falta de força de vontade. <b>É o músculo que desligou.</b></p>`, cta: 'Entendi, quero continuar',
+      <p><b>A culpa não é sua 🍑</b> Não é preguiça nem falta de força de vontade. <b>É o músculo que desligou.</b></p>`, cta: 'Entendi, quero continuar',
     below: () => depoCarla() },
 
 
