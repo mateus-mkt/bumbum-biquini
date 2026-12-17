@@ -224,7 +224,7 @@ create table if not exists eb.wa_envios (
   wamids       text[],                      -- todos os wamids do envio (resposta com áudio + texto = 2 mensagens)
   erro         text,
   custo        numeric(8,4) not null default 0,
-  email_status text,                        -- null | pendente | enviado | falhou | sem_email | suprimido
+  email_status text,                        -- null | agendado (cascata) | pendente | enviado | falhou | pulado | sem_email | suprimido
   payload      jsonb,
   is_test      boolean not null default false,
   criado_em    timestamptz not null default now(),
@@ -651,13 +651,14 @@ insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_jan
   ('compra', 'b1b_bumps', 3, null, 1, '19:00', 'eb_bumps', 'sessao', false, 'dupla', '48h', false)
 on conflict (regua, passo) do nothing;
 
--- ---------- D5 da compradora (17/12): e-mail "5 erros" (só e-mail, sem WhatsApp) ----------
+-- ---------- D5 da compradora (17/12): "5 erros" ----------
 -- Dia 5 é quando bate o "não está funcionando" e o pedido de reembolso (garantia de 7 dias). Conteúdo de apoio, sem oferta: o link leva ao app.
--- `corpo` é só um resumo interno (o passo não sai pelo WhatsApp, não existe template na Meta para ele).
+-- Templates eb_d5_erros / eb_d5_errosb criados na Meta em 17/12 (marketing). Até o APPROVED o passo sai só por e-mail (whatsapp = false). Ligar:
+--   update eb.wa_passos set whatsapp = true where regua = 'compra' and passo = 'b4b_erros';   (o e-mail continua junto: é passo de apoio)
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta) values
-  ('eb_d5_erros', 'utility', null, null,
-   E'[só e-mail] D5 da compradora, {{1}}: os 5 erros que apagam o resultado do ritual.',
-   '{nome}', '[]', '5 erros que apagam o resultado do ritual', null,
+  ('eb_d5_erros', 'marketing', null, null,
+   E'DIA 5: ANTES DE ACHAR QUE NÃO ESTÁ FUNCIONANDO, LEIA ISTO, {{1}}.\n\nQuase nunca o problema é o ritual. É um destes 5 erros:\n\n1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o bumbum; o espelho vem com as semanas.\n2. Fazer rápido. Devagar, apertando o bumbum 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.\n3. Pular o dia da preguiça. São 7 minutos, na cama.\n4. Dormir pouco.\n5. Quase nada de proteína no prato.\n\nQual desses é o seu? Me conta aqui que eu te ajudo a ajustar.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir o ritual de hoje"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]', '5 erros que apagam o resultado do ritual', null,
    E'{{1}}, antes de achar que não está funcionando, leia isto',
    E'Hoje é o seu 5º dia de ritual. É justo aqui que muita mulher desiste, e quase nunca o problema é o ritual: é um destes 5 erros. Todos têm conserto, e nenhum custa nada.\n\n'
    || E'1. Esperar ver no espelho na 1ª semana. A 1ª semana é para acordar o bumbum: você começa a sentir ele trabalhando. O espelho vem com as semanas. Tire uma foto hoje e outra no dia 21, e compare as duas.\n\n'
@@ -666,13 +667,32 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    || E'4. Dormir pouco. O músculo se recupera enquanto você dorme. Noite curta, ritual rende menos.\n\n'
    || E'5. Comer quase nada de proteína. Não é dieta e não tem meta de grama: só coloque uma proteína em cada refeição (ovo, frango, carne, peixe, feijão ou iogurte).\n\n'
    || E'Qual desses é o seu? Me conta no WhatsApp que eu te ajudo a ajustar. E se ainda não fez o ritual de hoje, ele está aqui:',
-   'Abrir o ritual de hoje', 'Falar com a Bia no WhatsApp', 'app')
+   'Abrir o ritual de hoje', 'Falar com a Bia no WhatsApp', 'app'),
+  ('eb_d5_errosb', 'marketing', null, null,
+   E'5 ERROS QUE APAGAM O SEU RESULTADO, {{1}}.\n\nQuase nunca o problema é o ritual. É um destes 5 erros:\n\n1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o bumbum; o espelho vem com as semanas.\n2. Fazer rápido. Devagar, apertando o bumbum 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.\n3. Pular o dia da preguiça. São 7 minutos, na cama.\n4. Dormir pouco.\n5. Quase nada de proteína no prato.\n\nQual desses é o seu? Me conta aqui que eu te ajudo a ajustar.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir o ritual de hoje"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]', '5 erros que apagam o resultado do ritual', 'eb_d5_erros',
+   E'5 erros que apagam o seu resultado, {{1}}', null, null, null, 'app')
 on conflict (chave) do update set categoria = excluded.categoria, corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes,
-  email_assunto = excluded.email_assunto, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,
+  email_assunto = excluded.email_assunto, variante_de = excluded.variante_de, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,
   email_cta = excluded.email_cta, email_ajuda = excluded.email_ajuda, email_oferta = excluded.email_oferta;
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ativo, email, whatsapp) values
   ('compra', 'b4b_erros', 4, null, 5, '10:00', 'eb_d5_erros', 'sessao', false, null, null, true, true, false)
 on conflict (regua, passo) do nothing;
+
+-- ---------- E-mail em cascata (17/12, decisão do dono) ----------
+-- O e-mail não sai mais no mesmo instante do WhatsApp nos passos de marketing: sai `email_atraso` depois (padrão 3 h, na janela 08–22h),
+-- e só se ela não clicou, não respondeu e não comprou nesse meio-tempo (é o 2º toque, não uma cópia). Urgentes (1ª reação, Pix, cartão,
+-- acesso, downsell, reembolso, utilidade e o D5) seguem com o e-mail junto. Quem não tem WhatsApp utilizável recebe o passo só por e-mail, na hora.
+alter table eb.wa_envios add column if not exists email_em timestamptz;   -- e-mail agendado: quando sai
+alter table eb.wa_envios add column if not exists email_motivo text;      -- por que o e-mail agendado não saiu (clicou | respondeu | comprou | reembolso | suprimido | vencido)
+create index if not exists wa_envios_email_agendado on eb.wa_envios (email_em) where email_status = 'agendado';
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'eb' and table_name = 'wa_passos' and column_name = 'email_atraso') then
+    alter table eb.wa_passos add column email_atraso interval;   -- null = e-mail junto com o WhatsApp
+    update eb.wa_passos p set email_atraso = interval '3 hours' from eb.wa_textos t
+     where t.chave = p.template and t.categoria = 'marketing' and p.whatsapp and p.email and not p.ignora_janela and p.passo <> 'b4b_erros';
+  end if;
+end $$;
 
 -- ---------- Jornada: evento do WhatsApp/e-mail no eb.events + PostHog ----------
 create or replace function eb.visitante_de(p_contact bigint) returns text language sql stable as $$
@@ -722,7 +742,7 @@ begin
     when 'metade'     then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
     when 'metade_shot'then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
     when 'metade_lisinho' then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
-    when 'dupla'      then 'https://pay.cakto.com.br/PENDENTE_DUP37'
+    when 'dupla'      then 'https://pay.cakto.com.br/34bzue3'
     when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
     when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
     when 'barriga'    then 'https://pay.cakto.com.br/34vuznk'
@@ -1073,13 +1093,15 @@ declare
   v_ph jsonb := '[]'::jsonb; ev jsonb; v_custo numeric; v_teto int; v_usados int; v_nome text; v_dor eb.dor_textos;
   v_tel text; v_email_ok boolean; v_n int := 0; v_feitos bigint[] := '{}'; v_ctx text; v_destino text; v_url text;
   v_janela boolean; r eb.wa_respostas; v_em jsonb; v_elink text; v_eof text;
+  v_wa boolean; v_email_em timestamptz; w2 eb.wa_envios; v_quem text; v_vence2 timestamptz;
 begin
   if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
   if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;
 
   -- envio reservado que nunca recebeu resultado (n8n caiu entre o tick e o envio): vira falha visível, não fica pendente para sempre
   with x as (update eb.wa_envios set status = 'falhou', custo = 0, erro = 'sem_resultado (n8n não devolveu o envio em 15 min)',
-                    email_status = case when tipo = 'email' and email_status = 'pendente' then 'falhou' else email_status end
+                    email_status = case when tipo = 'email' and email_status = 'pendente' then 'falhou' else email_status end,
+                    email_em = case when email_status = 'agendado' then p_agora else email_em end   -- WhatsApp não saiu: o e-mail agendado vai já
              where status = 'pendente' and criado_em < p_agora - interval '15 minutes' and modo <> 'dry_run' returning id)
   select count(*) into v_n from x;
   if v_n > 0 then perform eb.alerta('whatsapp', 'envio_sem_resultado', v_n || ' envio(s) reservado(s) sem resultado há mais de 15 min: conferir o workflow da régua.', 'critico'); end if;
@@ -1166,9 +1188,17 @@ begin
     continue when not ps.ignora_janela and ps.whatsapp and eb.wa_na_janela(p_agora) > p_agora;   -- fora da janela (08–22h): espera; só a 1ª reação a uma ação recente e o downsell saem a qualquer hora
 
     -- decide: manda (template ou sessão) ou pula, com motivo
-    v_motivo := null; v_tipo := case when ps.whatsapp then 'template' else 'email' end; v_oferta := ps.oferta; v_vence := null;
+    -- sem WhatsApp utilizável (sem número, número inválido, número sem WhatsApp) e com e-mail: o passo sai só por e-mail, na hora
+    v_wa := ps.whatsapp;
+    if v_wa and ps.email and i.mail is not null
+       and (v_tel is null or not eb.fone_valido(v_tel)
+            or exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp' and s.motivo = 'sem_whatsapp'))
+       and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
+      v_wa := false;
+    end if;
+    v_motivo := null; v_tipo := case when v_wa then 'template' else 'email' end; v_oferta := ps.oferta; v_vence := null;
     select * into t from eb.wa_textos where chave = ps.template;
-    v_janela := ps.whatsapp and eb.wa_janela_aberta(v_tel, p_agora);   -- só e-mail: janela, toque, teto e espaçamento do WhatsApp não se aplicam
+    v_janela := v_wa and eb.wa_janela_aberta(v_tel, p_agora);   -- só e-mail: janela, toque, teto e espaçamento do WhatsApp não se aplicam
 
     -- atrasado (só A): o passo seguinte também já venceu → este perdeu o sentido
     if not i.compradora then
@@ -1177,11 +1207,11 @@ begin
       if nx.passo is not null and eb.wa_passo_due(nx, i.t0, i.contact_id) <= p_agora and eb.wa_passo_due(nx, i.t0, i.contact_id) > v_due then v_motivo := 'atrasado'; end if;
     elsif ps.passo in ('b1_acesso', 'b2_plano') and p_agora - i.t0 > interval '1 day' then
       v_motivo := 'atrasado';   -- compra antiga (ex.: 1ª ativação da régua): não manda "acesso liberado" nem "falta seu plano" dias depois
-    elsif not ps.whatsapp and p_agora - v_due > interval '1 day' then
+    elsif not v_wa and p_agora - v_due > interval '1 day' then
       v_motivo := 'atrasado';   -- só e-mail (D5): compra antiga na 1ª ativação do passo não recebe o "dia 5" semanas depois
     end if;
 
-    if v_motivo is null and not ps.whatsapp then
+    if v_motivo is null and not v_wa then
       if i.mail is null then v_motivo := 'sem_email';
       elsif exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then v_motivo := 'suprimido';
       elsif t.chave is null then v_motivo := 'sem_texto';
@@ -1268,12 +1298,16 @@ begin
     v_custo := case when v_status = 'pulado' or v_tipo in ('sessao', 'email') then 0
                when t.categoria = 'marketing' then eb.cfg('wa_custo_marketing')::numeric else eb.cfg('wa_custo_utilidade')::numeric end;
 
+    -- e-mail em cascata: nos passos com email_atraso, o e-mail só sai depois (e só se ela não agiu no WhatsApp)
+    v_email_em := case when v_motivo is null and v_wa and ps.email and ps.email_atraso is not null then eb.wa_na_janela(p_agora + ps.email_atraso) end;
     insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, oferta, status, motivo, modo,
-                              custo, is_test, variante, grupo, email_status)
-    values (i.contact_id, i.vid, case when ps.whatsapp then v_tel end, i.mail, i.regua, ps.passo, i.ref, case when v_motivo is null then v_tipo else 'nenhum' end, t.chave,
+                              custo, is_test, variante, grupo, email_status, email_em)
+    values (i.contact_id, i.vid, case when v_wa then v_tel end, i.mail, i.regua, ps.passo, i.ref, case when v_motivo is null then v_tipo else 'nenhum' end, t.chave,
             t.categoria, v_oferta, v_status, v_motivo, v_modo, v_custo, i.is_test, v_var, v_grupo,
             case when v_motivo is not null or not ps.email then null when i.mail is null then 'sem_email'
-                 when exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then 'suprimido' else 'pendente' end)
+                 when exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then 'suprimido'
+                 when v_email_em is not null then 'agendado' else 'pendente' end,
+            case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then v_email_em end)
     on conflict (contact_id, regua, ref, passo) do nothing
     returning id into v_id;
     continue when v_id is null;
@@ -1288,7 +1322,7 @@ begin
 
     -- link rastreado (/r/<id>) com destino pronto
     v_link := null;
-    if v_oferta is not null and ps.whatsapp then
+    if v_oferta is not null and v_wa then
       v_destino := eb.wa_destino(v_oferta, i.contact_id, i.vid, i.quem, i.mail, v_tel, i.regua, ps.passo, i.ref, v_var);
       v_link := eb.wa_novo_link(v_id, i.contact_id, v_oferta, v_destino, v_vence);
     end if;
@@ -1306,7 +1340,7 @@ begin
         when 'consequencia' then v_dor.consequencia when 'prazo' then eb.quando_txt(v_vence) else '' end order by n)
       into v_vals from unnest(t.vars) with ordinality u(x, n);
 
-    if not ps.whatsapp then
+    if not v_wa then
       v_msgs := '[]'::jsonb;   -- só e-mail
     elsif v_tipo = 'template' then
       v_msgs := jsonb_build_array(eb.wa_template_json(t, v_vals, v_link, v_id));
@@ -1316,7 +1350,7 @@ begin
 
     -- e-mail: copy própria + link próprio (canal email). Quando o passo do WhatsApp não tem link (ex.: "quebra", que só abre conversa), usa email_oferta.
     v_em := null; v_elink := null;
-    if ps.email and i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
+    if ps.email and v_email_em is null and i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
       v_eof := coalesce(v_oferta, t.email_oferta);
       if v_eof is not null then
         v_elink := eb.wa_novo_link(v_id, i.contact_id, v_eof,
@@ -1329,11 +1363,51 @@ begin
     update eb.wa_envios set link_id = v_link, email_link_id = v_elink, payload = jsonb_build_object('mensagens', v_msgs, 'vals', to_jsonb(v_vals)) where id = v_id;
     v_n := v_n + 1;
     v_ret := v_ret || jsonb_build_object(
-      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'so_email', not ps.whatsapp,
-      'espelho', ps.whatsapp and eb.wa_espelho(i.contact_id, i.mail), 'telefone', case when ps.whatsapp then v_tel end,
+      'envio_id', v_id, 'modo', v_modo, 'enviar', v_status = 'pendente', 'so_email', not v_wa,
+      'espelho', v_wa and eb.wa_espelho(i.contact_id, i.mail), 'telefone', case when v_wa then v_tel end,
       'nome', v_nome, 'texto', eb.wa_render(t.corpo, v_vals), 'regua', i.regua, 'passo', ps.passo, 'variante', v_var,
       'tipo', v_tipo, 'template', t.chave, 'categoria', t.categoria, 'mensagens', v_msgs,
       'email', v_em);
+  end loop;
+
+  -- e-mails em cascata que venceram: 2º toque só p/ quem não agiu no WhatsApp
+  for w2 in select w.* from eb.wa_envios w where w.email_status = 'agendado' and w.email_em <= p_agora
+            order by w.email_em limit greatest(p_limite - v_n, 0) loop
+    v_motivo := null;
+    select l.vence_em into v_vence2 from eb.wa_links l where l.id = w2.link_id;
+    if w2.clicou_em is not null or w2.email_clicou_em is not null then v_motivo := 'clicou';
+    elsif w2.respondeu_em is not null then v_motivo := 'respondeu';
+    elsif w2.regua not in ('compra', 'downsell') and eb.wa_compradora(w2.contact_id, w2.email) then v_motivo := 'comprou';
+    elsif w2.regua in ('compra', 'downsell') and exists (select 1 from eb.orders o where o.status = 'paid' and coalesce(o.pago_em, o.criado_em) > w2.criado_em
+            and (o.contact_id = w2.contact_id or o.email = w2.email)) then v_motivo := 'comprou';
+    elsif w2.regua in ('compra', 'downsell') and exists (select 1 from eb.orders o where o.produto = 'front' and (o.contact_id = w2.contact_id or o.email = w2.email)
+            and (o.status in ('refunded', 'chargedback') or exists (select 1 from eb.order_events x where x.order_id = o.order_id and x.evento = 'refund_requested'))) then v_motivo := 'reembolso';
+    elsif exists (select 1 from eb.wa_supressao s where s.chave = w2.email and s.canal = 'email') then v_motivo := 'suprimido';
+    elsif v_vence2 is not null and v_vence2 <= p_agora then v_motivo := 'vencido';
+    end if;
+    if v_motivo is not null then
+      update eb.wa_envios set email_status = 'pulado', email_motivo = v_motivo where id = w2.id;
+      continue;
+    end if;
+    select * into t from eb.wa_textos where chave = w2.template;
+    v_vals := coalesce(array(select jsonb_array_elements_text(w2.payload->'vals')), '{}');
+    v_eof := coalesce(w2.oferta, t.email_oferta);
+    v_quem := coalesce((select c.nome from eb.contacts c where c.contact_id = w2.contact_id),
+                       (select q.nome from eb.contact_visitors cv join eb.quiz q using (visitor_id)
+                        where cv.contact_id = w2.contact_id and q.nome is not null order by q.atualizado_em desc limit 1));
+    v_elink := null;
+    if v_eof is not null then
+      v_elink := eb.wa_novo_link(w2.id, w2.contact_id, v_eof,
+                   eb.wa_destino(v_eof, w2.contact_id, w2.visitor_id, v_quem, w2.email, w2.telefone, w2.regua, w2.passo, w2.ref, w2.variante, 'email'), v_vence2, 'email');
+    end if;
+    v_em := eb.wa_email_json(t, v_vals, case when v_elink is not null then eb.cfg('site_url') || '/r/' || v_elink end, w2.id)
+            || jsonb_build_object('para', w2.email, 'link_id', v_elink);
+    update eb.wa_envios set email_status = 'pendente', email_link_id = v_elink where id = w2.id;
+    v_n := v_n + 1;
+    v_ret := v_ret || jsonb_build_object(
+      'envio_id', w2.id, 'modo', v_modo, 'enviar', v_modo <> 'dry_run' and w2.modo <> 'dry_run', 'so_email', true, 'cascata', true,
+      'espelho', false, 'telefone', null, 'nome', eb.primeiro_nome(v_quem), 'texto', null, 'regua', w2.regua, 'passo', w2.passo,
+      'variante', w2.variante, 'tipo', 'email', 'template', t.chave, 'categoria', t.categoria, 'mensagens', '[]'::jsonb, 'email', v_em);
   end loop;
 
   return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', v_ret, 'posthog', eb.posthog_lote(v_ph));
@@ -1369,7 +1443,8 @@ begin
       wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
       wamids = (select array_agg(distinct x) from unnest(coalesce(wamids, '{}') || coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(p->'wamids') = 'array' then p->'wamids' else '[]'::jsonb end)), '{}') || coalesce(array[eb.txt(p->'wamid', 200)], '{}')) x where x is not null),
       enviado_em = case when v_ok then coalesce(enviado_em, now()) else enviado_em end, custo = case when v_ok then custo else 0 end,
-      erro = case when not v_ok then left(coalesce(p->'erro'->>'code', '') || ' ' || coalesce(p->'erro'->>'message', p::text), 500) end
+      erro = case when not v_ok then left(coalesce(p->'erro'->>'code', '') || ' ' || coalesce(p->'erro'->>'message', p::text), 500) end,
+      email_em = case when not v_ok and email_status = 'agendado' then now() else email_em end   -- WhatsApp falhou: o e-mail agendado vai já
     where id = e.id;
     ev := eb.wa_evento('wa_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'wa_sent' else 'wa_failed' end,
             jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'tipo', e.tipo, 'oferta', e.oferta,
@@ -1434,7 +1509,8 @@ begin
       status = case when status in ('pendente', 'enviado', 'entregue') then 'lido' else status end where id = e.id;
   elsif v_st = 'failed' then
     v_code := (eb.num(p->'erro'->'code'))::int;
-    update eb.wa_envios set status = 'falhou', custo = 0, erro = left(coalesce(v_code::text, '') || ' ' || coalesce(p->'erro'->>'title', ''), 500) where id = e.id;
+    update eb.wa_envios set status = 'falhou', custo = 0, erro = left(coalesce(v_code::text, '') || ' ' || coalesce(p->'erro'->>'title', ''), 500),
+      email_em = case when email_status = 'agendado' then now() else email_em end where id = e.id;
     perform eb.wa_tratar_erro(e.telefone, v_code, p->'erro'->>'title');
   end if;
   ev := eb.wa_evento('wa_st_' || e.id || '_' || coalesce(v_st, '?'), e.contact_id, e.visitor_id, 'wa_' || coalesce(v_st, 'status'),

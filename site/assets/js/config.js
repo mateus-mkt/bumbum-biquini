@@ -118,11 +118,11 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': 'PENDENTE_BAR67', '67': 'PENDENTE_BAR67', '47': 'PENDENTE_BAR67' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
-               cha:   { '37': 'PENDENTE_CHA27', '67': 'PENDENTE_CHA27', '47': 'PENDENTE_CHA27' },     // oferta R$ 27 do Shot (app). A 36otkm7 (R$ 14,90) segue só como order bump do front (bump B45yTT3)
-               lisinho: { '37': 'PENDENTE_LIS47', '67': 'PENDENTE_LIS47', '47': 'PENDENTE_LIS47' },   // oferta R$ 47 do Bumbum Lisinho (app)
-               cadeira: { '37': 'PENDENTE_CAD37', '67': 'PENDENTE_CAD37', '47': 'PENDENTE_CAD37' },   // oferta R$ 37 do Bumbum na Cadeira (app)
-               dupla:   { '37': 'PENDENTE_DUP37', '67': 'PENDENTE_DUP37', '47': 'PENDENTE_DUP37' },   // oferta R$ 37 da Dupla (recuperação D1)
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '35jo33w', '67': '35jo33w', '47': '35jo33w' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
+               cha:   { '37': 't4ueqns', '67': 't4ueqns', '47': 't4ueqns' },     // oferta R$ 27 do Shot (app). A 36otkm7 (R$ 14,90) segue só como order bump do front (bump B45yTT3)
+               lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 47 do Bumbum Lisinho (app)
+               cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 37 do Bumbum na Cadeira (app)
+               dupla:   { '37': '34bzue3', '67': '34bzue3', '47': '34bzue3' },   // oferta R$ 37 da Dupla (recuperação D1)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

@@ -996,6 +996,7 @@ Cada passo sai também por e-mail (AWS SES, remetente "Bia · Efeito Biquíni"),
 - **Link próprio:** o botão do e-mail tem link `/r/<id>` de canal `email` (`src=em_<régua>_<passo>[.A|.B]`, `utm_source=email` quando não há UTM de anúncio). Clique e venda do e-mail aparecem separados do WhatsApp no `/dash` (`wa_envios.email_clicou_em`); clique no e-mail **não** dispara a régua `clique` por WhatsApp.
 - **"Quebra" (abre conversa no WhatsApp, sem link):** o e-mail leva o botão da oferta (`email_oferta`).
 - **Versão B:** mesmo corpo do A, título próprio (gancho do teste A/B).
+- **Cascata (17/12):** nos passos de marketing não urgentes o e-mail **não sai junto** com o WhatsApp: fica `email_status = 'agendado'` e sai `wa_passos.email_atraso` depois (3 h; fora da janela 08–22h vai para as 8h), como 2º toque. Não sai (`email_status = 'pulado'`, `email_motivo`) se nesse meio-tempo ela clicou no link do WhatsApp, respondeu, comprou, pediu/teve reembolso, descadastrou o e-mail ou o link venceu. WhatsApp com falha (envio ou status `failed`) → o e-mail agendado sai na rodada seguinte. Quem não tem WhatsApp utilizável (sem telefone, inválido, `sem_whatsapp`) recebe o passo **só por e-mail, na hora**. O link do e-mail é criado no disparo. No n8n o item da cascata vem com `so_email: true` e `cascata: true`. Urgentes (1ª reação, Pix, cartão, acesso, downsell, utilidade e o D5) seguem com o e-mail junto.
 - **Acesso liberado** (`compra/b1_acesso`): sem e-mail espelho (`wa_passos.email = false`); a pessoa já recebe o e-mail de acesso da compra.
 - **Rodapé:**
 
