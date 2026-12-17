@@ -178,7 +178,7 @@ def detect(path, loud_db, max_speech=None):
         a, b = runs[0]
         gap = runs[1][0] - b
         faint = b - a < 0.6 and peak(runs[0]) < top - 14
-        edge = a <= 0.06 and b - a < 0.3 and gap >= 0.25  # estalo nos primeiros quadros, solto da fala
+        edge = a <= 0.06 and b - a < 0.3 and gap >= 0.25 and peak(runs[0]) < top - 6  # estalo nos primeiros quadros (palavra curta e alta como "Olha" fica)
         isolated = b - a < 0.5 and gap >= 0.6 and peak(runs[0]) < top - 6
         if faint or edge or isolated:
             print(f'   cabeça descartada: {a:.2f}-{b:.2f}s (silêncio depois {gap:.2f}s, pico {peak(runs[0]):.0f} dB)')
