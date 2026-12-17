@@ -5,7 +5,8 @@
    Cenário 2 (?ck=mock): oferta → checkout simulado → chat de upsell (R$ 67, recusa) → downsell R$ 33,50 (aceita) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
    Cenário 5: app — login por e-mail, boas-vindas, 5 abas, catálogo/combo, ritual guiado (?speed), comemoração, produtos liberados.
-   Cenário 13: captura A/B (quiz × compra) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
+   Cenário 13: captura (quiz × compra; no ar só 'compra' desde 17/12) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
+   Cenário 14: copy de época por data (?hoje=) e fallback pra copy padrão. Cenário 15: quiz, 1ª dobra e popup cabem no celular sem rolar.
    Os outros cenários rodam no braço 'quiz' da captura (fixado no aparelho), salvo quando dizem outro. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
@@ -43,8 +44,15 @@ const browser = await chromium.launch();
 const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
 delete ctxOpts.defaultBrowserType;
 
-async function newPage(opts = ctxOpts, { captura = 'quiz' } = {}) {
+async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } = {}) {
   const ctx = await browser.newContext(opts);
+  /* Produção usa só o braço 'compra' da captura (17/12, quiz = 0). O código dos 2 braços continua e o teste cobre os dois:
+     aqui o peso do 'quiz' volta a valer, e cada cenário fixa o seu braço. configReal = config como está no ar. */
+  if (!configReal) await ctx.route(/\/assets\/js\/config\.js(\?|$)/, async r => {
+    const res = await r.fetch();
+    const body = (await res.text()).replace(/arms: \{ quiz: 0, compra: 100 \}/, 'arms: { quiz: 50, compra: 50 }');
+    return r.fulfill({ response: res, body });
+  });
   // sendBeacon não passa pelo ctx.route: desliga p/ o postJSON cair no fetch (interceptado) e nada de teste vazar pro n8n real
   await ctx.addInitScript(() => { try { Object.defineProperty(navigator, 'sendBeacon', { value: () => false }); } catch (e) { /* ok */ } });
   if (captura) await ctx.addInitScript(c => { if (!localStorage.getItem('eb_cap')) localStorage.setItem('eb_cap', JSON.stringify(c)); }, captura);
@@ -62,7 +70,8 @@ async function newPage(opts = ctxOpts, { captura = 'quiz' } = {}) {
       let resp = { ok: false };
       if (em) {
         if (globalThis.__revogado) resp = { ok: false };
-        else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
+        else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-11-15T12:00:00-03:00', nome: 'Bia' };   // comprou FORA de época: sem o bônus de época (Protocolo Véspera)
+        else if (em === 'natal@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-12-10T12:00:00-03:00', nome: 'Bia' };   // comprou no Natal: ganha o Protocolo Véspera
         else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
       }
@@ -194,7 +203,8 @@ async function scenarioQuiz() {
   await shot(p, '01-quiz-capa');
   ok((await p.textContent('h1')).includes('CANGA'), 'capa usa o ângulo do utm_content (praia)');
   await p.waitForLoadState('load');
-  ok(await imgsOk(p, '.cover .provas img'), 'capa mostra foto de aluna (carregada)');
+  ok(await imgsOk(p, '.cover .prova-capa img'), 'capa mostra foto de aluna em zoom (as 2 metades carregadas)');
+  ok((await p.$$eval('.cover .pc-lab', e => e.map(x => x.textContent))).join() === 'ANTES,DEPOIS', 'capa: etiquetas ANTES e DEPOIS sobre a foto');
   ok((await p.textContent('.cover')).includes('+4.000 alunas'), 'capa mostra +4.000 alunas');
   ok((await p.$$eval('.cover .ig-c, .cover .ig-comments', e => e.length)) === 0, 'capa sem comentários estilo Instagram');
   ok(await imgsOk(p, '.logo img'), 'logo (wordmark) do cabeçalho carregou');
@@ -691,12 +701,21 @@ async function scenarioApp() {
   const proto = await p.textContent('#view');
   ok(proto.includes('Shot Ativa Bumbum') && /R\$\s*27\b/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 27)');
   ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /R\$\s*47\b/.test(proto) && /R\$\s*37\b/.test(proto), 'Protocolos: Lisinho (R$ 47) e Cadeira (R$ 37) no catálogo');
-  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /245/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Os 5 programas'), 'Protocolos: cartão do combo (5 programas, de R$ 245 por R$ 97)');
+  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /272/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Os 6 programas'), 'Protocolos: cartão do combo (6 programas, de R$ 272 por R$ 97)');
+  ok(/Protocolo Véspera/.test(proto) && (await p.$$('a.pcard[href="#oferta/vespera"] .st.lock')).length === 1 && (await p.$$('a[href="#bonus/vespera"]')).length === 0, 'comprou fora de época: Protocolo Véspera bloqueado no catálogo (R$ 27), fora dos bônus do ritual');
+  await p.evaluate(() => { location.hash = 'vespera'; });
+  await p.waitForSelector('[data-checkout="vespera"]', { state: 'attached' });
+  ok(/R\$\s*27\b/.test(await p.textContent('#view')) && (await p.$$('.card.step')).length === 0, '#vespera sem o bônus: vira oferta de R$ 27 (conteúdo fechado)');
+  await p.evaluate(() => { location.hash = 'bonus'; });
+  await p.waitForSelector('.tile');
+  ok(!(await p.textContent('#view')).includes('Véspera'), 'aba Bônus do ritual não lista o Protocolo Véspera');
+  await p.evaluate(() => { location.hash = 'protocolos'; });
+  await p.waitForSelector('.pcard');
   await shot(p, '14-app-protocolos');
   await p.evaluate(() => { location.hash = 'oferta/acelerador'; });
   await p.waitForSelector('.combo-box');
   ok(/97/.test(await p.textContent('.combo-box')) && (await p.$$('[data-checkout="combo"]')).length === 1 && (await p.$$('[data-checkout="acelerador"]')).length === 1, 'tocar em comprar abre o combo R$ 97 com a opção "só este"');
-  ok((await p.$$('.combo-box .combo-list li')).length === 5 && /LEVE OS 5/.test(await p.textContent('.combo-box')), 'kit lista os 5 programas');
+  ok((await p.$$('.combo-box .combo-list li')).length === 6 && /LEVE OS 6/.test(await p.textContent('.combo-box')), 'kit lista os 6 programas (com o Protocolo Véspera)');
   await shot(p, '15-app-combo');
   await p.evaluate(() => sessionStorage.setItem('eb_ck', 'mock'));   // o app não lê ?ck=: no teste o checkout simulado vem da sessão
   await p.click('[data-checkout="combo"]');
@@ -757,16 +776,16 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
-  /* só o Sob Medida liberado: faltam 4 (R$ 178 > kit R$ 97) → o kit aparece */
+  /* só o Sob Medida liberado: faltam 5 (R$ 205 > kit R$ 97) → o kit aparece */
   await liberar(p, 'acelerador');
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.combo-orange')).length === 1 && /4 que faltam/.test(await p.textContent('.combo-orange')), 'quem já tem o Sob Medida vê o kit com os 4 que faltam');
-  /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira (R$ 64 < kit R$ 97) → nada de kit, só os avulsos */
+  ok((await p.$$('.combo-orange')).length === 1 && /5 que faltam/.test(await p.textContent('.combo-orange')), 'quem já tem o Sob Medida vê o kit com os 5 que faltam');
+  /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira + Véspera (R$ 91 < kit R$ 97) → nada de kit, só os avulsos */
   for (const pr of ['barriga', 'lisinho']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`); await p.reload();   // mesma URL: o goto não recarrega e o app não relê o que foi liberado
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'faltando só Shot + Cadeira: sem kit (sairia mais caro que os avulsos)');
+  ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'faltando só Shot + Cadeira + Véspera: sem kit (sairia mais caro que os avulsos)');
   await p.goto(`${BASE}/app/#oferta/cadeira`);
   await p.waitForSelector('.combo-box');
   ok((await p.$$('[data-checkout="combo"]')).length === 0 && (await p.$$('[data-checkout="cadeira"]')).length === 1, 'oferta da Cadeira sem kit: só o botão de comprar a Cadeira');
@@ -774,11 +793,11 @@ async function scenarioApp() {
   await p.waitForSelector('#view');
   ok(p.url().includes('#protocolos'), '#oferta/combo sem vantagem volta pra Protocolos');
 
-  /* compra liberada: os 5 programas */
-  for (const pr of ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira']) await liberar(p, pr);
+  /* compra liberada: os 6 programas */
+  for (const pr of ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira', 'vespera']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
-  ok((await p.$$('.st.ok')).length >= 5 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
+  ok((await p.$$('.st.ok')).length >= 6 && (await p.$$('.combo-orange')).length === 0, 'comprou → "Desbloqueado" e o combo some');
   /* front reembolsado, mas Sob Medida/Barriga/Shot pagos: ritual (Home, Treinos, bônus) bloqueado e comprável; produtos seguem abertos */
   await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('eb_ent')); delete e.products.front; localStorage.setItem('eb_ent', JSON.stringify(e)); });
   for (const h of ['hoje', 'treinos', 'bonus']) {
@@ -1073,6 +1092,102 @@ async function scenarioOfertaBotoes() {
   await p.context().close();
 }
 
+/* ---------------- Cenário 14: copy de época (epoca.js) + fallback padrão ---------------- */
+const EPOCAS = [
+  // [nome, ?hoje=, época?, popSub, faixa, linha do Carnaval visível?]
+  ['natal', '2026-12-18', true, 'Presente de Natal', 'natal', true],
+  ['anonovo', '2026-12-28', true, 'Presente de Ano Novo', 'anonovo', true],
+  ['carnaval', '2027-01-10', true, 'Presente de Carnaval', 'carnaval', true],
+  ['verao', '2027-01-25', true, 'Presente de Verão', 'verao', false],
+  ['padrao-antes', '2026-11-15', false, 'Última chance', '', true],
+  ['padrao-depois', '2027-02-10', false, 'Última chance', '', false],
+];
+async function scenarioEpoca() {
+  console.log('\n— Cenário 14: copy de época (Natal → Ano Novo → Carnaval → Verão) e fallback pra copy padrão');
+  for (const [nome, d, ep, popSub, faixa, carnaval] of EPOCAS) {
+    const p = await newPage();
+    await p.goto(`${BASE}/oferta/?hoje=${d}&fast=1&idle=600000&ck=none&exit=1`);
+    await p.waitForLoadState('load');
+    await p.waitForTimeout(400);
+    const vis = sel => p.$eval(sel, e => !e.closest('.hidden') && e.offsetParent !== null).catch(() => false);
+    ok(await vis('#ep-block') === ep, `${nome}: bloco da época ${ep ? 'aparece' : 'some'}`);
+    ok(await vis('#ep-bonus') === ep, `${nome}: bônus Protocolo Véspera ${ep ? 'na pilha' : 'fora da pilha'}`);
+    const total = await p.$eval('[data-anchor-total]', e => e.textContent).catch(() => '');
+    ok(total.includes(ep ? '245' : '208'), `${nome}: ancoragem ${ep ? 'R$ 245 (com o bônus da época)' : 'R$ 208 (padrão)'} → ${total}`);
+    ok((await p.textContent('#pop-sub')).trim() === popSub, `${nome}: popup "${popSub}"`);
+    ok((await p.$eval('#ep-carnaval', e => !e.classList.contains('hidden'))) === carnaval, `${nome}: linha "21 dias antes do Carnaval" ${carnaval ? 'aparece' : 'some'}`);
+    if (!ep) ok((await p.textContent('#ep-de')).trim() === 'Tudo isso de', `${nome}: preço "de" com a copy padrão`);
+    await p.goto(`${BASE}/?hoje=${d}&a=paradoxo`);
+    await p.waitForLoadState('load');
+    const cab = async () => p.$eval('.qhead', e => ({ cls: e.classList.contains('ep-faixa'), bg: getComputedStyle(e).backgroundImage }));
+    let h = await cab();
+    ok(h.cls === !!faixa && (faixa ? h.bg.includes(`${faixa}-l.webp`) && h.bg.includes(`${faixa}-r.webp`) : h.bg === 'none'), `${nome}: cabeçalho do quiz ${faixa ? 'com a ilustração ' + faixa : 'sem ilustração (padrão)'}`);
+    if (faixa) {
+      ok(await p.evaluate(async f => (await Promise.all(['l', 'r'].map(s => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = `/assets/img/epoca/${f}-${s}.webp`; })))).every(Boolean), faixa), `${nome}: as 2 imagens da ilustração carregam`);
+      await p.click('#start');
+      await p.waitForTimeout(300);
+      h = await cab();
+      ok(h.cls && h.bg.includes(`${faixa}-l.webp`), `${nome}: ilustração continua nas perguntas`);
+    }
+    ok(p.errors.length === 0, `${nome}: sem erro de JS` + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
+    await p.context().close();
+  }
+  /* config real (como está no ar): captura só na compra, sem tela de WhatsApp no quiz */
+  const r = await newPage(ctxOpts, { captura: 'quiz', configReal: true });
+  await r.goto(`${BASE}/?fast=1&idle=600000&ck=none`);
+  await r.waitForLoadState('load');
+  ok(await r.evaluate(async () => (await import('/assets/js/ab.js')).getCaptura()) === 'compra', 'config no ar: captura só na compra (braço quiz com peso 0 é ignorado mesmo se gravado no aparelho)');
+  await r.context().close();
+}
+
+/* ---------------- Cenário 15: cabe no celular sem rolar ---------------- */
+/* Toda tela do quiz, a 1ª dobra da oferta (vídeo inteiro) e o popup 50% (até o "Não, prefiro…") cabem na tela, em 4 celulares. */
+const CELULARES = [[390, 844], [375, 667], [360, 780], [412, 915]];
+/* ---------------- Cenário 16 ---------------- */
+async function scenarioVespera() {
+  console.log('\n— Cenário 16: Protocolo Véspera (bônus de quem comprou em época; produto de R$ 27 pra quem não ganhou)');
+  const p = await newPage();
+  await p.goto(`${BASE}/app/?email=natal%40teste.com`);
+  await p.waitForSelector('.welcome, #start');
+  await p.evaluate(() => localStorage.setItem('eb_welcome', '1'));
+  await p.goto(`${BASE}/app/#protocolos`); await p.reload();
+  await p.waitForSelector('.pcard');
+  ok((await p.$$('a.pcard[href="#vespera"] .st.ok')).length === 1 && (await p.$$('a.pcard[href="#oferta/vespera"]')).length === 0, 'comprou o ritual no Natal: Protocolo Véspera desbloqueado sem pagar à parte');
+  ok((await p.textContent('.combo-orange')).includes('5 que faltam'), 'kit oferece só os 5 que faltam (o Véspera ela já tem)');
+  await p.evaluate(() => { location.hash = 'vespera'; });
+  await p.waitForSelector('.card.step');
+  ok((await p.$$('.card.step')).length === 5 && (await p.$$('[data-checkout="vespera"]')).length === 0, '#vespera abre o conteúdo (5 passos), sem botão de compra');
+  await shot(p, '60-app-vespera');
+  await p.context().close();
+}
+
+async function scenarioCabe() {
+  console.log('\n— Cenário 15: quiz, 1ª dobra da oferta e popup cabem no celular sem rolar');
+  for (const [w, hgt] of CELULARES) {
+    const p = await newPage({ viewport: { width: w, height: hgt }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    await p.context().addInitScript(() => localStorage.setItem('eb_quiz', JSON.stringify({ nome: 'Ana', r: { idade: '30-34', horas: '8h', aperta: 'nada', treina: 'nao' } })));
+    const over = [];
+    for (let st = 0; st < 32; st++) {
+      await p.goto(`${BASE}/?hoje=2026-12-18&a=paradoxo&idle=600000&step=${st}`, { waitUntil: 'load' });
+      await p.waitForTimeout(600);
+      const r = await p.evaluate(() => ({ b: Math.ceil(Math.max(0, ...[...document.querySelectorAll('#quiz *')].filter(e => e.offsetParent !== null).map(e => e.getBoundingClientRect().bottom))), ih: innerHeight }));
+      if (r.b > r.ih + 1) over.push(`${st}:+${r.b - r.ih}px`);
+    }
+    ok(over.length === 0, `${w}×${hgt}: todas as telas do quiz cabem` + (over.length ? ' — passam: ' + over.join(', ') : ''));
+    for (const d of ['2026-11-15', '2026-12-18', '2027-01-10']) {
+      await p.goto(`${BASE}/oferta/?hoje=${d}&idle=600000&ck=none`, { waitUntil: 'load' });
+      await p.waitForTimeout(1200);
+      const pl = await p.$eval('#pl', e => Math.round(e.getBoundingClientRect().bottom - innerHeight));
+      ok(pl <= 0, `${w}×${hgt} ${d}: vídeo da oferta inteiro na 1ª dobra (${pl}px)`);
+      await p.goto(`${BASE}/oferta/?hoje=${d}&idle=600000&ck=none&exit=1`, { waitUntil: 'load' });
+      await p.waitForTimeout(1200);
+      const pop = await p.evaluate(() => { const c = document.querySelector('#exit-pop .card'); return { scroll: c.scrollHeight - c.clientHeight, no: Math.round(document.querySelector('#exit-no').getBoundingClientRect().bottom - innerHeight) }; });
+      ok(pop.scroll <= 0 && pop.no <= 0, `${w}×${hgt} ${d}: popup 50% cabe sem rolar (sobra ${pop.scroll}px, botão "não" ${pop.no}px)`);
+    }
+    await p.context().close();
+  }
+}
+
 try {
   await scenarioQuiz();
   await scenarioCaptura();
@@ -1088,6 +1203,9 @@ try {
   await scenarioVoltaCheckout();
   await scenarioDash();
   await scenarioPendencias();
+  await scenarioEpoca();
+  await scenarioCabe();
+  await scenarioVespera();
 } catch (e) {
   fails++;
   console.error('❌ erro inesperado:', e.message);

@@ -33,8 +33,11 @@ export const CONFIG = {
     cadeira:   { name: 'Bumbum na Cadeira',  price: { '37': 37, '67': 37, '47': 37 }, installments: 6 },
     /* Dupla = Lisinho + Cadeira por R$ 37: só no D1 da recuperação da compradora (não aparece no catálogo) */
     dupla:     { name: 'Bumbum Lisinho + Bumbum na Cadeira', price: { '37': 37, '67': 37, '47': 37 }, installments: 6, libera: ['lisinho', 'cadeira'] },
-    /* Combo "leve todos": libera os 5 programas. Preço fixo R$ 97; `de` = soma dos avulsos (67 + 67 + 27 + 47 + 37). */
-    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 245, libera: ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira'] },
+    /* Protocolo Véspera (17/12): bônus de época da oferta (epoca.js). Quem comprou o ritual DENTRO de uma época ganha (entitlements.has);
+       quem não ganhou compra avulso por R$ 27 no app. Entra no Kit Biquíni Completo. */
+    vespera:   { name: 'Protocolo Véspera', price: { '37': 27, '67': 27, '47': 27 }, installments: 3 },
+    /* Combo "leve todos": libera os 6 programas. Preço fixo R$ 97; `de` = soma dos avulsos (67 + 67 + 27 + 47 + 37 + 27). */
+    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 272, libera: ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira', 'vespera'] },
   },
 
   /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
@@ -89,7 +92,7 @@ export const CONFIG = {
   /* Prova social: fotos de alunas reais e AUTORIZADAS (informado pelo dono, 12/12), sem rosto.
      Gerar com: python3 scripts/proof.py <foto.jpg> site/assets/img/provas/pN.webp <topo> <base> <cx_antes> <cx_depois> */
   provas: [
-    { img: '/assets/img/provas/p1.webp', alt: 'Antes e depois de aluna, de lado, de short preto' },
+    { img: '/assets/img/provas/p1.webp', capa: ['/assets/img/provas/p1-a.webp', '/assets/img/provas/p1-d.webp'], alt: 'Antes e depois de aluna, de lado, de short preto' },
     { img: '/assets/img/provas/p2.webp', alt: 'Antes e depois de aluna, de lado, de short azul' },
     { img: '/assets/img/provas/p3.webp', alt: 'Antes e depois de aluna, de lado, de short vinho' },
     { img: '/assets/img/provas/p4.webp', alt: 'Antes e depois de aluna, de lado, de short cinza' },
@@ -123,6 +126,7 @@ export const CONFIG = {
                lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 47 do Bumbum Lisinho (app)
                cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 37 do Bumbum na Cadeira (app)
                dupla:   { '37': '34bzue3', '67': '34bzue3', '47': '34bzue3' },   // oferta R$ 37 da Dupla (recuperação D1)
+               vespera: { '37': 'afz5hsu', '67': 'afz5hsu', '47': 'afz5hsu' },   // oferta R$ 27 do Protocolo Véspera (produto 2172f928, criado 17/12 duplicando o Shot)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
@@ -178,12 +182,14 @@ export const CONFIG = {
     nameFallback: 'Linda',
   },
 
-  /* ---------- Captura de contato p/ a recuperação (A/B sticky por visitante; decisão 15/12) ----------
+  /* ---------- Captura de contato p/ a recuperação ----------
      quiz   = nome + WhatsApp obrigatórios no fim do quiz, antes do resultado
-     compra = nome + WhatsApp + e-mail numa janela ao clicar em comprar
-     Peso 0 tira o braço (?cap=quiz|compra ainda força p/ QA). Métrica: receita por visitante em 7 dias (/dash). */
+     compra = nome + WhatsApp + e-mail numa janela ao clicar em comprar (preenche o checkout)
+     17/12: A/B removido (verba de até R$ 300/dia não dá leitura estatística). Fica só 'compra': checkout pré-preenchido
+     e sem etapa de contato no quiz (Ouro VTurb: etapa de e-mail no quiz custa 15-20% de retenção).
+     Peso 0 tira o braço (?cap=quiz|compra ainda força p/ QA). */
   captura: {
-    arms: { quiz: 50, compra: 50 },
+    arms: { quiz: 0, compra: 100 },
   },
 };
 

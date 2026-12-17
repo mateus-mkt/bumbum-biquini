@@ -655,3 +655,7 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 .dark-card.sm { grid-template-columns: 1fr; padding: 16px 18px; } .dark-card.sm h3 { font-size: 18px; margin: 8px 0 4px; }
 .plano-home { margin: 0; }
 @media (min-width: 1024px) { .agenda-v { margin-inline: 0; padding-inline: 0; } .rec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* bônus de época (Protocolo Véspera): sem capa própria ainda, fundo + ícone */
+.cover-vespera { background: linear-gradient(135deg, #2F7A4A, #0E5E3A); }
+.cover-vespera:not(:has(img))::after { content: '🎁'; font-size: 34px; }

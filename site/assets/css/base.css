@@ -139,3 +139,11 @@ details.faq p { color: var(--ink-2); }
 @keyframes snd-pulse { 0%, 100% { box-shadow: 0 8px 28px rgba(0,0,0,.35), 0 0 0 0 rgba(255, 213, 74, .7); } 50% { box-shadow: 0 8px 28px rgba(0,0,0,.35), 0 0 0 10px rgba(255, 213, 74, 0); } }   /* brilho, sem mexer no tamanho */
 /* autoplay barrado de vez: ▶ + "Toque para assistir" (o toque começa com som) */
 .native-player.tap::after { content: 'Toque para assistir'; position: absolute; left: 0; right: 0; top: calc(50% + 50px); text-align: center; color: #fff; font: 800 15px var(--font-h); text-shadow: 0 1px 6px rgba(0,0,0,.7); pointer-events: none; }
+
+/* época (epoca.js) */
+.ep-block { background: #0E5E3A; color: #fff; }
+.ep-block .eyebrow { color: #FFD66B; }
+.ep-block mark { background: #FFD66B; color: #1B1B1B; }
+/* bônus de época: tracejado com folga (preço e ícone não encostam na borda) */
+.stack .item.ep-bonus { outline: 2px dashed #0E5E3A; outline-offset: -2px; border-radius: 12px; padding: 14px 14px 14px 12px; margin: 8px 0; background: #F2F8F4; border-bottom: 0; }
+.ep-block h2 { color: #fff; }

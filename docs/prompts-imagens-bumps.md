@@ -123,3 +123,16 @@ Ilustração em animação 3D premium (acabamento tipo Pixar/Disney), luz quente
 
 Flat lay (vista de cima) sobre um lençol creme: uma calcinha de algodão creme dobrada, uma legging azul-marinho dobrada, um frasco de protetor solar terracota, uma lâmina de depilação nova com selo dourado de brilho, e uma canga terracota com um biquíni dobrado por cima. Composição organizada, sombras suaves, brilhos dourados. Sensação: pronta pro biquíni, tudo certo.
 ```
+
+---
+
+## D) PROTOCOLO VÉSPERA (17/12) — arquivo `capa-vespera-v1` (2048×2048, 1:1)
+
+No app aparece só como "Protocolo Véspera": a imagem NÃO cita data comemorativa (nada de Natal, fogos, árvore, confete de Carnaval). Anexe `site/assets/img/ritual/capa.webp` como referência da personagem.
+```
+Crie uma ilustração em estilo de animação 3D premium (acabamento tipo Pixar/Disney), luz quente e suave do começo da manhã entrando pela janela, materiais macios, cores saturadas porém elegantes, alto detalhe, foco nítido no elemento central. Paleta da marca (use apenas estas famílias de cor): azul-marinho #1F3A4D, terracota #C4664A, creme #F5EFE7, verde-folha, detalhes em amarelo-dourado #FFD54A. Composição: um único conjunto principal grande e centralizado, ocupando cerca de 60% da imagem, com margem de respiro em todas as bordas. Deixe o terço inferior da imagem LIVRE e com fundo liso e mais escuro/limpo, porque vou escrever o título ali depois. REGRAS: NENHUM texto legível, letra, número, logotipo ou marca d'água na imagem (inclusive na tela do celular e no relógio: só formas). Sem mãos deformadas. Nada de corpo feminino em destaque sexualizado. Nenhum símbolo de data comemorativa: sem árvore de Natal, sem fogos, sem confete, sem fantasia, sem bandeirinhas. Visual leve, acolhedor, feminino e premium. Formato quadrado 1:1, 2048x2048 px.
+
+Elemento principal: a mesma personagem 3D da imagem de referência (mulher brasileira, pele morena clara, cabelo castanho solto e arrumado, sorriso confiante e discreto) em pé num quarto aconchegante, de 3/4 de lado, se olhando num espelho de chão com moldura dourada. Ela veste um vestido midi terracota #C4664A de tecido que cai bem e marca a cintura, elegante e nada vulgar. Em cima da cama arrumada (roupa de cama creme), ao lado dela: um cabide com uma segunda opção de roupa (calça de cintura alta azul-marinho e blusa creme) e uma sandália dourada, como quem separou a roupa na noite anterior. Na mesa de cabeceira, um despertador redondo dourado (sem números) e um smartphone apoiado, pronto pra foto (tela só com um anel de progresso terracota, sem texto). Um brilho dourado suave e pequenas faíscas douradas saem discretamente da região do quadril, como se algo "ligasse" ali. Uma planta verde no canto.
+Fundo: quarto com luz de manhã, degradê do creme #F5EFE7 (perto da janela) para azul-marinho #1F3A4D (base), bokeh suave.
+Sensação: "hoje é o dia que importa, e eu acordei pronta": calma, confiança e preparo, sem correria.
+```

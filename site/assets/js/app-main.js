@@ -14,6 +14,8 @@ import { has, entitlements, userEmail, logout } from './entitlements.js';
 import { fireBrowserPurchases } from './purchase.js';
 import { LABELS } from './quiz-data.js';
 import { BONUS, OFFERS } from './bonus-content.js';
+/* bônus do ritual = todos menos o de época (Protocolo Véspera), que é produto do catálogo */
+const BONUS_RITUAL = Object.keys(BONUS).filter(k => k !== 'vespera');
 import { dores } from './dor.js';
 import { provasStrip } from './provas.js';
 import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
@@ -73,9 +75,9 @@ function toast(msg) {
 /* ---------------- catálogo: próximo produto recomendado ---------------- */
 function recomendado() {
   const foco = ONB().foco;
-  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'cadeira', 'lisinho', 'acelerador']
-    : foco === 'inchaco' ? ['cha', 'barriga', 'cadeira', 'lisinho', 'acelerador']
-    : ['acelerador', 'lisinho', 'cadeira', 'barriga', 'cha'];
+  const ordem = foco === 'barriga' ? ['barriga', 'cha', 'cadeira', 'lisinho', 'acelerador', 'vespera']
+    : foco === 'inchaco' ? ['cha', 'barriga', 'cadeira', 'lisinho', 'acelerador', 'vespera']
+    : ['acelerador', 'lisinho', 'cadeira', 'barriga', 'cha', 'vespera'];
   return ordem.filter(p => !has(p));
 }
 /* ---------------- ícones (traço, estilo lucide) ---------------- */
@@ -149,7 +151,7 @@ const VIEWS = {
 
   protocolos() {
     const meus = [...CATALOGO.filter(c => has(c.id)).map(c => c.id)];
-    const bonus = Object.keys(BONUS);
+    const bonus = BONUS_RITUAL;
     const f = faltam(has);
     const grupos = cat => CATALOGO.filter(c => c.cat === cat);
     const meusCat = cat => grupos(cat).filter(c => has(c.id)).map(c => cardMeu(c.id)).join('');
@@ -161,7 +163,7 @@ const VIEWS = {
     const combo = kitVale(f) ? `<div class="combo-orange">
         <span class="cb-img"><img src="/assets/img/capa-combo-v6.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
-        <p>${f.length === CONFIG.products.combo.libera.length ? 'Os 5 programas: Sob Medida, Barriga, Shot, Lisinho e Cadeira, num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
+        <p>${f.length === CONFIG.products.combo.libera.length ? 'Os 6 programas: Sob Medida, Barriga, Shot, Lisinho, Cadeira e o Protocolo Véspera, num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
         <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
         <p class="cb-eco">Você economiza ${brl(economia(f)).replace('R$', 'R$ ')}</p>
         <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o kit completo ${IC.arrow}</a></div></div>` : '';
@@ -200,13 +202,15 @@ const VIEWS = {
 
   bonus() {
     return `<div class="eyebrow">Seus bônus</div><h2>Use hoje. Funciona <mark>na hora</mark>.</h2>
-      ${Object.entries(BONUS).map(([k, b], i) => {
+      ${BONUS_RITUAL.map(k => [k, BONUS[k]]).map(([k, b], i) => {
         const n = (b.items || b.table).length, feitos = Object.keys(map('eb_bonus')).filter(x => x.startsWith(k + '-')).length;
         return `<a class="tile" href="#bonus/${k}"><span class="tile-img cover-${k}"><img src="/assets/img/capa-${k}-v2.webp" alt="" loading="lazy" onerror="this.remove()"></span>
           <div><small>BÔNUS ${i + 1}</small><b>${b.title}</b><p>${b.hook.split('. ')[0]}.</p>${b.items ? `<span class="tile-prog">${feitos}/${n} feitos</span>` : ''}</div></a>`;
       }).join('')}`;
   },
+  vespera() { return VIEWS.bonusDetail('vespera'); },
   bonusDetail(key) {
+    if (key === 'vespera' && !has('vespera')) return ofertaTela('vespera');   // bônus de época também é produto: sem ele, vira oferta
     const b = BONUS[key];
     if (!b) return VIEWS.bonus();
     track('app_bonus_view', { bonus: key });
@@ -333,9 +337,9 @@ function diaCard(d, s, fase) {
       <button class="btn ${ok ? 'ghost' : 'grad'} sm" data-start="${d}">${IC.play}${ok ? 'Fazer de novo' : 'Iniciar treino guiado'}</button>
     </div></article>`;
 }
-const cardMeu = id => { const o = infoDe(id); return `<a class="pcard" href="#${o.rota}" data-prod="${id}"><span class="pc-img"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"></span>
+const cardMeu = id => { const o = infoDe(id); return `<a class="pcard" href="#${o.rota}" data-prod="${id}"><span class="pc-img cover-${id}"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"></span>
   <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
-const cardBloq = id => { const o = infoDe(id); return `<a class="pcard" href="#oferta/${id}" data-prod="${id}"><span class="pc-img lk"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"><i>${IC.lock}</i></span>
+const cardBloq = id => { const o = infoDe(id); return `<a class="pcard" href="#oferta/${id}" data-prod="${id}"><span class="pc-img lk cover-${id}"><img src="${o.capa}" alt="" loading="lazy" onerror="this.remove()"><i>${IC.lock}</i></span>
   <div><span class="st lock">${IC.lock} BLOQUEADO</span><h3>${tituloDe(id)}</h3><p>${o.resumo}</p><span class="acc"><b>${brl(precoDe(id)).replace('R$', 'R$ ')}</b> Ver detalhes ${IC.right}</span></div></a>`; };
 const cardBonus = (k, i) => { const b = BONUS[k]; return `<a class="pcard" href="#bonus/${k}"><span class="pc-img cover-${k}"><img src="/assets/img/capa-${k}-v2.webp" alt="" loading="lazy" onerror="this.remove()"></span>
   <div><span class="st ok">${IC.check} DESBLOQUEADO</span><h3>${b.title}</h3><p>${b.hook.split('. ')[0]}.</p><span class="acc">Acessar programa ${IC.right}</span></div></a>`; };
@@ -476,7 +480,7 @@ function ofertaTela(p) {
   const lista = f.map(x => `<li><img src="${infoDe(x).capa}" alt="" onerror="this.remove()"><span><b>${tituloDe(x)}</b><small>${brl(precoDe(x))}</small></span></li>`).join('');
   const soUm = p !== 'combo' && CONFIG.products[p] ? `<button class="link" data-checkout="${p}">Prefiro só ${tituloDe(p)}, por ${brl(precoDe(p))} →</button>` : '';
   return `<a class="back" href="#protocolos">← Protocolos</a>
-    ${o ? `<div class="eyebrow">${has('front') ? 'Só pra quem já está no ritual' : 'Programa à parte'}</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>${f.length === CONFIG.products.combo.libera.length ? 'Os 5 programas no mesmo app: o Bumbum Sob Medida, a Barriga de Biquíni, o Shot da manhã, o Bumbum Lisinho e o Bumbum na Cadeira, com as receitas de presente.' : `Tudo que falta no seu app: ${f.map(tituloDe).join(', ')}.`} Separados, ${brl(somaIndividual(f))}. Você não precisa comprar aos poucos.</p>`}
+    ${o ? `<div class="eyebrow">${has('front') ? 'Só pra quem já está no ritual' : 'Programa à parte'}</div><h2 class="shout-s big">${o.shout}</h2><p class="lead"><b>${esc(nm)}, ${o.parabens.charAt(0).toLowerCase() + o.parabens.slice(1)}</b></p><p>${o.text}</p>` : `<div class="eyebrow">Kit completo · pague 1 vez</div><h2>O corpo todo, <mark>de uma vez</mark>.</h2><p>${f.length === CONFIG.products.combo.libera.length ? 'Os 6 programas no mesmo app: o Bumbum Sob Medida, a Barriga de Biquíni, o Shot da manhã, o Bumbum Lisinho, o Bumbum na Cadeira e o Protocolo Véspera, com as receitas de presente.' : `Tudo que falta no seu app: ${f.map(tituloDe).join(', ')}.`} Separados, ${brl(somaIndividual(f))}. Você não precisa comprar aos poucos.</p>`}
     ${o?.itens ? `<div class="card oitens"><b>O que você leva</b><ul>${o.itens.map(i => `<li>${i}</li>`).join('')}</ul></div>` : ''}
     ${provasStrip({ place: 'full' })}
     ${!kit ? `<div class="combo-box">
@@ -604,7 +608,7 @@ function ritualBloqueado() {
 }
 
 /* ---------------- roteador ---------------- */
-const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', cadeira: 'protocolos', lisinho: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
+const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', cadeira: 'protocolos', lisinho: 'protocolos', vespera: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
   refreshDay();
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
@@ -619,7 +623,7 @@ function render() {
   else html = (VIEWS[tab] || VIEWS.hoje)(subk);
   if (!html) return;   // oferta já comprada: redirecionou
   v.innerHTML = html;
-  v.dataset.view = semRitual && RITUAL_TABS.includes(tab) ? 'oferta' : tab === 'bonus' && subk ? 'bonusDetail' : (VIEWS[tab] || tab === 'oferta') ? tab : 'hoje';   // o CSS do desktop escolhe grade ou coluna única por aqui
+  v.dataset.view = semRitual && RITUAL_TABS.includes(tab) ? 'oferta' : (tab === 'bonus' && subk) || (tab === 'vespera' && has('vespera')) ? 'bonusDetail' : (VIEWS[tab] || tab === 'oferta') ? tab : 'hoje';   // o CSS do desktop escolhe grade ou coluna única por aqui
   const cur = TAB_DE[tab] || 'hoje';
   $$('#tabbar button').forEach(b => { b.classList.toggle('on', b.dataset.tab === cur); if (b.dataset.tab === 'ofertas') b.classList.toggle('hidden', !(CONFIG.ofertasApp || []).length); });
   window.scrollTo(0, 0);

@@ -1,4 +1,4 @@
-/* Conteúdo dos 3 bônus + copy das ofertas dentro do app. Escrito direto na dor. (REVISAR: PENDENCIAS #38) */
+/* Conteúdo dos bônus (3 do ritual + Protocolo Véspera, o bônus de época) + copy das ofertas dentro do app. Escrito direto na dor. (REVISAR: PENDENCIAS #38) */
 
 export const BONUS = {
   pose: {
@@ -34,6 +34,21 @@ export const BONUS = {
     ],
     tip: 'Regra da cor: escuro diminui, claro e brilho aumentam. Use a cor clara ONDE você quer volume.',
   },
+  /* Protocolo Véspera. Na página de oferta é o bônus de época (epoca.js muda só o nome lá). NO APP: só o nome do produto, sem citar época/data comemorativa (decisão do dono, 17/12).
+     Também é produto (CONFIG.products.vespera, R$ 27, no kit): fica FORA da lista de bônus do ritual e aparece no catálogo.
+     Liberado por compra ou por ter comprado o ritual dentro de uma época (entitlements.has). Capa: capa-vespera-v1.webp (17/12). */
+  vespera: {
+    title: 'Protocolo Véspera',
+    hook: 'Uma festa, uma viagem, um casamento, uma foto: a manhã de um dia importante tem roteiro. A peça que valoriza, 2 minutos de ativação antes de se vestir e a pose da foto.',
+    items: [
+      { t: '1. Na véspera: separe a peça certa', how: 'Escolha a roupa na noite anterior, com calma. Pro bumbum aparecer: tecido com um pouco de elastano, que acompanha o corpo; cintura alta marcando a cintura; bolso de trás pequeno e alto. No vestido, tecido que cai, nem duro nem grudado.', err: 'O erro que achata: decidir na correria e pegar a roupa mais larga do armário “pra disfarçar”. Bolso grande e baixo também achata.' },
+      { t: '2. Ao acordar: o seu ritual, na cama', how: 'Faça o ritual de 7 minutos como em qualquer dia, antes de levantar. Dia importante não é dia de testar exercício novo: é dia de fazer o que você já sabe fazer.', err: 'O erro: fazer o dobro “pra compensar” e passar o dia sentindo a coxa em vez do bumbum.' },
+      { t: '3. 2 minutos antes de se vestir: a ativação', how: 'Em pé, do lado da cama: aperte o bumbum com força por 5 segundos e solte, 10 vezes. Depois apoie as mãos na cama, leve uma perna esticada pra trás e aperte o bumbum por 3 segundos, 10 vezes de cada lado. Você se veste sentindo o bumbum ligado.', err: 'Sentiu a lombar ou a coxa? Leve a perna menos alto e aperte mais devagar.' },
+      { t: '4. Na hora da foto: a pose', how: 'Meio de lado, peso na perna de trás, joelho da frente dobrado de leve. Peça a foto na altura do quadril. 2 segundos antes do clique, aperte o bumbum. Mais poses no bônus Pose de Biquíni.', err: 'O erro que achata: foto de cima pra baixo, de frente, com o peso dividido nos dois pés.' },
+      { t: '5. Durante o dia: sentou muito, levanta e liga', how: 'No jantar, na festa, na viagem: toda vez que levantar depois de muito tempo sentada, aperte o bumbum 5 vezes antes do primeiro passo. É o gatilho do Bumbum na Rua, no dia que importa.', err: 'Não precisa sair da mesa nem chamar atenção: ninguém vê.' },
+    ],
+    tip: 'Use o Protocolo Véspera em qualquer data que importa pra você. Ele não substitui o ritual de todo dia: é o roteiro da manhã especial.',
+  },
 };
 
 export const OFFERS = {
@@ -68,6 +83,14 @@ export const OFFERS = {
     text: 'Bolinha, manchinha, pele de lixa: é isso que faz você puxar a canga mesmo com o bumbum mais bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele do bumbum ficar lisinha e macia: o que fazer em cada dia da semana, a máscara de aveia que acalma a pele e os erros de roupa, depilação e sol que deixam bolinha. Sem esfregar e sem nada que agrida.',
     itens: ['✨ Rotina de 5 minutos no banho, dia a dia da semana', '🚿 Banho morno sem bucha: o jeito que não resseca', '🥣 Máscara de aveia 1x por semana: calma e maciez', '🧴 Hidratação na pele úmida: o passo que quase todo mundo pula', '🩲 Adeus bolinhas: roupa, depilação e protetor no bumbum', 'Checklist no app, do lado do ritual'],
     cta: 'QUERO O BUMBUM LISINHO →',
+  },
+  vespera: {
+    title: 'Protocolo Véspera', ico: '🎁',
+    shout: 'A MANHÃ DO DIA QUE IMPORTA TEM ROTEIRO.',
+    parabens: 'Você já acorda o bumbum todo dia. Agora é o dia que todo mundo vai ver.',
+    text: 'Uma festa, uma viagem, um casamento, uma foto: o dia importante não é dia de improvisar. O Protocolo Véspera é o roteiro dessa manhã, do jeito que você já faz o ritual: a peça que valoriza escolhida na véspera, o ritual na cama, 2 minutos de ativação antes de se vestir, a pose da foto e o gatilho pra religar o bumbum depois de muito tempo sentada.',
+    itens: ['👗 Na véspera: como escolher a peça que valoriza (e a que achata)', '⚡ 2 minutos de ativação antes de se vestir', '📸 A pose da foto, com o ângulo certo', '🪑 O gatilho de 5 segundos depois de muito tempo sentada', 'Nova aba no seu app, na hora, pra usar em toda data que importa'],
+    cta: 'QUERO O MEU ROTEIRO →',
   },
   cadeira: {
     title: 'Bumbum na Cadeira', ico: '🪑',

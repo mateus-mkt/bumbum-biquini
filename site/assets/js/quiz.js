@@ -1,8 +1,9 @@
 /* Engine do quiz: renderiza SCREENS, salva respostas, rastreia cada passo. */
 import { dores } from './dor.js';
 import { indice } from './indice.js';
-import { provasStrip, alunasLine } from './provas.js';
+import { provasStrip, alunasLine, provaCapa } from './provas.js';
 import { CONFIG, ANGLES } from './config.js';
+import { epoca } from './epoca.js';
 import { SCREENS, LABELS } from './quiz-data.js';
 import { initTracking, track } from './track.js';
 import { getAngle } from './ab.js';
@@ -54,10 +55,46 @@ function go(i) {
   delete root.dataset.locked;   // trava anti-duplo-clique é por tela
   RENDER[s.type](s);
   window.scrollTo(0, 0);
+  fitScreen();
   if (s.type !== 'cover') track('quiz_step_view', { step: idx, id: s.id, total: list.length });
   if (s.track) track(s.track, { id: s.id, triagem: S.r.triagem, filhos: S.r.filhos });
 }
 function next() { go(idx + 1); }
+
+/* Toda tela cabe no celular sem rolar: se passar da altura, aperta espaços (tight) e, se ainda passar, fontes e imagens (tighter).
+   Vídeo do quiz: o player ocupa só o que sobra acima do botão. Refaz quando imagem/fonte carrega ou a tela muda (resposta, aviso). */
+/* sobra = quanto o último elemento da tela passa do fim da tela visível */
+const sobra = () => { let b = 0; root.querySelectorAll('*').forEach(e => { if (e.offsetParent !== null) b = Math.max(b, e.getBoundingClientRect().bottom); }); return Math.ceil(b + 6 - innerHeight); };
+function fitVideo() {
+  const box = root.querySelector('#pl .native-player, #pl .mock-player'), btn = root.querySelector('#cont');
+  if (!box || !btn) return;
+  box.style.maxHeight = 'none';
+  const top = box.getBoundingClientRect().top + scrollY;
+  const h = Math.max(220, innerHeight - top - btn.offsetHeight - 26);
+  box.style.width = `min(100%, ${Math.round(h * 9 / 16)}px)`;
+}
+let fitting = false;
+function fitScreen() {
+  if (fitting) return; fitting = true;
+  root.classList.remove('tight', 'tighter');
+  fitVideo();
+  if (sobra() > 1) root.classList.add('tight');
+  if (sobra() > 1) root.classList.add('tighter');
+  fitVideo();
+  fitting = false;
+}
+let fitT = 0;
+const refit = () => { clearTimeout(fitT); fitT = setTimeout(fitScreen, 60); };
+new MutationObserver(refit).observe(root, { childList: true, subtree: true });
+if ('ResizeObserver' in window) new ResizeObserver(refit).observe(root);   // imagem carregou, aviso apareceu: a altura mudou
+root.addEventListener('load', refit, true);
+addEventListener('resize', refit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+/* ilustração de época nas laterais do cabeçalho, em todas as telas do quiz, só dentro da janela da época (epoca.js).
+   Não muda nada do cabeçalho (logo e barra de progresso) nem a altura. Fora de época (PADRAO, faixa vazia): cabeçalho de sempre. */
+const QHEAD = document.querySelector('.qhead'), FAIXA = epoca().faixa;
+if (FAIXA) { QHEAD.style.setProperty('--ep-l', `url(/assets/img/epoca/${FAIXA}-l.webp)`); QHEAD.style.setProperty('--ep-r', `url(/assets/img/epoca/${FAIXA}-r.webp)`); QHEAD.classList.add('ep-faixa'); }
+
 
 function answer(s, value) {
   S.r[s.id] = value; save();
@@ -69,7 +106,7 @@ const RENDER = {
   cover() {
     const a = ANGLES[getAngle()] || ANGLES.paradoxo;
     const pills = `<div class="pills">${(a.p || []).map(x => `<span>✓ ${x}</span>`).join('')}</div>`;
-    const proof = provasStrip({ place: 'cover', badge: true });
+    const proof = provaCapa();
     root.innerHTML = proof ? `
       <div class="cover has-proof">
         <h1 class="center cover-h">${a.h}</h1>
