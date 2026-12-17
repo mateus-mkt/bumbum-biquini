@@ -52,6 +52,8 @@ const refreshDay = () => {
 };
 const complete = () => diaAtual('ritual', DIAS) > DIAS;
 const ONB = () => store.get('eb_onb') || {};
+/* resposta do quiz já marcada no onboarding do app (ela já disse que horas acorda: não pergunta do zero) */
+const ONB_QUIZ = { acorda: { '<6': 'cedo', '6-7': 'manha', '7-8': 'manha', '8+': 'tarde' }[A.acorda] };
 const PROMISE = d => d < 3 ? 'No dia 3, repara na escada: você vai sentir o bumbum trabalhar pela primeira vez.'
   : d <= 7 ? 'Semana 1: a calça jeans começa a vestir diferente atrás.'
   : d <= 14 ? 'Semana 2: a legging e o short param de sobrar atrás.'
@@ -470,7 +472,7 @@ function boasVindas(force = false, startAt = 0) {
   const passos = [
     `<button class="x" data-skip aria-label="Fechar">✕</button><span class="w-ico">👋</span><h2>Bem-vinda!</h2><p class="small">Veja como funciona em 30 segundos</p>
       <ul class="w-list">${item(1, '🎯', 'Treino do dia', 'Fica no topo da tela inicial: toque no vídeo pra começar o seu ritual.')}${item(2, '🔊', 'Voz e vídeo guiando', 'Uma voz avisa cada movimento e o vídeo 3D mostra como fazer. Os intervalos são automáticos.')}${item(3, '✅', 'Marque seu progresso', 'Ao terminar o ritual o dia é marcado como concluído. Mantenha a sequência e ganhe escudos.')}</ul>`,
-    `<h2>Conta pra gente</h2><p class="small">4 perguntas rápidas pra organizar o app pra você.</p>${PERGUNTAS.map(p => `<fieldset><legend>${p.q}</legend>${p.o.map(([v, l]) => `<label class="opt"><input type="radio" name="${p.k}" value="${v}" ${ONB()[p.k] === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`).join('')}`,
+    `<h2>Conta pra gente</h2><p class="small">4 perguntas rápidas pra organizar o app pra você.</p>${PERGUNTAS.map(p => `<fieldset><legend>${p.q}</legend>${p.o.map(([v, l]) => `<label class="opt"><input type="radio" name="${p.k}" value="${v}" ${(ONB()[p.k] ?? ONB_QUIZ[p.k]) === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`).join('')}`,
   ];
   let i = startAt;
   const draw = () => {

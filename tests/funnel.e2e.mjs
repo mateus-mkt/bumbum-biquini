@@ -199,14 +199,17 @@ async function scenarioQuiz() {
   ok((await p.$$eval('.cover .ig-c, .cover .ig-comments', e => e.length)) === 0, 'capa sem comentários estilo Instagram');
   ok(await imgsOk(p, '.logo img'), 'logo (wordmark) do cabeçalho carregou');
   ok(!(await p.textContent('body')).includes('foto autorizada'), 'sem legenda "foto autorizada"');
+  { const c = await p.textContent('.cover'); ok(c.includes('3 minutos') && !c.includes('60 segundos'), 'capa promete 3 minutos (não 60 segundos)'); }
   { const r = await p.$eval('#start', e => e.getBoundingClientRect().bottom); ok(r <= p.viewportSize().height, `botão da capa acima da dobra (${Math.round(r)}px de ${p.viewportSize().height})`); }
   await collectProofs(p, 'capa');
   await p.click('#start');
 
-  let vslBtn = false;
+  let vslBtn = false, teaser = '', acordaAfter = '';
   for (let guard = 0; guard < 60 && !p.url().includes('/oferta/'); guard++) {
     await p.waitForTimeout(150);
     if (p.url().includes('/oferta/')) break;
+    if (await p.$('.idx-lock')) teaser = await p.textContent('.idx-lock');
+    if ((await p.textContent('#quiz')).includes('Que horas você costuma acordar')) { await p.click('.opt >> nth=0'); await p.waitForSelector('.after:not(.hidden)'); acordaAfter = await p.textContent('.after'); await p.waitForTimeout(400); continue; }
     if (await p.$('.info .provas')) await collectProofs(p, 'quiz:' + (await p.textContent('.info h2')).slice(0, 40));
     if (await p.$('#wa')) { await p.fill('#wa', '11912345678'); await p.click('#cont'); continue; }
     if (await p.$('#nm')) { await p.fill('#nm', 'Joana'); await p.click('#cont'); continue; }
@@ -226,6 +229,9 @@ async function scenarioQuiz() {
   ok(steps >= 24, `quiz_step_view em ${steps} telas (esperado ≥ 24)`);
   ok(!names.includes('quiz_triage_flag') && !ev.some(e => e.props && e.props.id === 'triagem'), 'quiz sem triagem/aviso médico');
   ok(vslBtn, 'mini VSL 1: botão de continuar já liberado, sem assistir');
+  ok(teaser.includes('Índice de Bumbum Adormecido') && teaser.includes('??%') && !/\d+%/.test(teaser), 'quebra: Índice de Bumbum Adormecido travado (??%), o número só sai no resultado');
+  ok(acordaAfter.includes('antes das 6h') && acordaAfter.includes('antes de levantar'), 'acorda: a resposta vira o horário do ritual na hora');
+  ok(!['filhos', 'obj_agacha', 'antes'].some(id => ev.some(e => e.name === 'quiz_step_view' && e.props.id === id)), 'sem as telas que não personalizavam nada (filhos, obj_agacha, antes)');
   ok(ev.some(e => e.name === 'vsl_play' && e.props.vsl === 'vsl1'), 'mini VSL 1 deu play sozinha (autoplay)');
   ok(ev.every(e => e.attribution.utm_campaign === 'testeA'), 'todo evento carrega a utm_campaign');
   ok(new Set(ev.map(e => e.event_id)).size === ev.length, 'event_id único por evento');
@@ -240,6 +246,7 @@ async function scenarioQuiz() {
   const qc = col.find(c => c.name === 'quiz_complete');
   ok(qc && qc.props.dor && Array.isArray(qc.props.dores) && qc.capi && qc.meta.event_name === 'CompleteRegistration', 'quiz_complete no coletor leva dor/dores e vai pra CAPI');
   ok(qc && qc.private && qc.private.nome === 'Joana', 'nome do quiz vai só no campo private do coletor');
+  ok(qc && qc.props.indice === 88 && qc.props.indice_nivel === 'ALTO', `quiz_complete leva o Índice (${qc && qc.props.indice}%, esperado 88% ALTO)`);
   ok(!JSON.stringify(obq.filter(o => ['posthog', 'gtm', 'meta'].includes(o.dest))).includes('Joana'), 'nome não vai pra PostHog/GTM/Pixel');
   ok(!col.find(c => c.name === 'quiz_answer').capi, 'quiz_answer não vai pra CAPI');
   const fbc = ev[ev.length - 1].attribution.fbc || '';
@@ -248,6 +255,9 @@ async function scenarioQuiz() {
   // oferta
   ok(['prova', 'prova2'].every(id => ev.some(e => e.name === 'quiz_step_view' && e.props.id === id)), 'quiz mostrou as 2 telas de prova');
   ok((await p.textContent('h1')).includes('JOANA'), 'oferta personalizada com o nome');
+  ok(await p.$eval('#idx', e => !e.classList.contains('hidden')) && (await p.textContent('#idx')).includes('88% · ALTO'), 'resultado revela o Índice de Bumbum Adormecido (88% · ALTO)');
+  ok((await p.textContent('#diag')).includes('No teste do aperto, a coxa apertou junto'), 'diagnóstico do resultado usa o autoteste do aperto');
+  ok((await p.textContent('#app-hora')).includes('antes das 6h'), 'oferta: o ritual aparece marcado pro horário que ela acorda');
   await p.waitForLoadState('load');
   ok(await imgsOk(p, '#hero-provas img'), 'resultado: foto de aluna logo abaixo do vídeo');
   ok(!(await p.$('#hero-provas .prova-badge')) && !(await p.$('#pre-preco-provas .prova-badge')), 'oferta: sem selo "+4.000 alunas" em cima de foto de antes/depois');
@@ -885,12 +895,20 @@ async function scenarioSaida() {
   const r = await p.evaluate(async () => {
     const m = await import('/assets/js/quiz-data.js');
     const by = id => m.SCREENS.find(x => x.id === id);
-    return { treinaNao: ['agacha', 'obj_agacha'].map(id => by(id).cond({ treina: 'nao' })), treinaSim: ['agacha', 'obj_agacha'].map(id => by(id).cond({ treina: 'regular' })),
+    return { treinaNao: ['agacha'].map(id => by(id).cond({ treina: 'nao' })), treinaSim: ['agacha'].map(id => by(id).cond({ treina: 'regular' })),
       treinaAntes: m.SCREENS.findIndex(x => x.id === 'treina') < m.SCREENS.findIndex(x => x.id === 'agacha'),
       formatoImgs: by('formato').options.filter(o => o[3]).length, carla: !!by('sozinha').below, espelho: !!by('espelho') };
   });
   ok(r.treinaNao.every(x => x === false) && r.treinaSim.every(x => x === true) && r.treinaAntes, 'pergunta "você treina?" vem antes; quem não treina pula o agachamento');
   ok(r.formatoImgs === 4, 'formato do bumbum: 4 opções com foto/ilustração');
+  { const ix = await p.evaluate(async () => {
+      const { indice } = await import('/assets/js/indice.js'); const all = [indice({})];
+      for (const aperta of ['nada', 'coxa', 'demorou', 'fraco', undefined]) for (const horas of ['8+', '6-8', '4-6', '<4', undefined])
+        for (const [treina, agacha, escada] of [['regular', 'coxa'], ['regular', 'joelho'], ['regular', 'naofaco'], ['regular', 'poucobumbum'], ['nao', undefined, 'coxa'], ['nao', undefined, 'nunca'], ['nao', undefined, 'igual'], ['nao', undefined, undefined]])
+          for (const formato of ['semvolume', 'achatado', 'caido', 'quadrado', undefined]) all.push(indice({ aperta, horas, treina, agacha, escada, formato }));
+      return { min: Math.min(...all.map(x => x.pct)), max: Math.max(...all.map(x => x.pct)), niveis: [...new Set(all.map(x => x.nivel))].sort() };
+    });
+    ok(ix.min > 80 && ix.max <= 97 && ix.niveis.join() === 'ALTO,MUITO ALTO', `Índice sempre acima de 80% em qualquer resposta (${ix.min}–${ix.max}%, níveis ${ix.niveis.join(' / ')})`); }
   ok(r.carla && !r.espelho, 'tela "não está sozinha" tem card de prova abaixo do botão; sem tela do espelho');
   { const c = await p.evaluate(async () => { const m = await import('/assets/js/config.js'); return { img: m.CONFIG.depoCarla.img, txt: !!m.CONFIG.depoCarla.texto }; });
     const q = await p.request.get(BASE + c.img); ok(c.txt && q.status() === 200 && (q.headers()['content-type'] || '').includes('image'), 'caso da Carla preenchido (foto + texto) e a imagem carrega'); }

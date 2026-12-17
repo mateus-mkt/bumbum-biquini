@@ -1,5 +1,6 @@
 /* Engine do quiz: renderiza SCREENS, salva respostas, rastreia cada passo. */
 import { dores } from './dor.js';
+import { indice } from './indice.js';
 import { provasStrip, alunasLine } from './provas.js';
 import { CONFIG, ANGLES } from './config.js';
 import { SCREENS, LABELS } from './quiz-data.js';
@@ -26,7 +27,8 @@ const visible = () => SCREENS.filter(s => !s.cond || s.cond(S.r));
 const nm = () => (S.nome || CONFIG.quiz.nameFallback).split(' ')[0];
 const fill = t => (t || '')
   .replace(/\{nome\}/g, esc(nm()))
-  .replace(/\{horasTxt\}/g, LABELS.horas[S.r.horas] || 'horas demais');
+  .replace(/\{horasTxt\}/g, LABELS.horas[S.r.horas] || 'horas demais')
+  .replace(/\{acordaTxt\}/g, LABELS.acorda[S.r.acorda] || 'a hora que você acorda');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* Comentários estilo Instagram na capa (PENDENTE #44). SÓ comentários reais e autorizados, em CONFIG.comentarios:
@@ -73,10 +75,10 @@ const RENDER = {
         <h1 class="center cover-h">${a.h}</h1>
         <p class="center lead">${a.s}</p>
         ${proof}
-        <p class="center test-cta">👇 <b>Teste do Bumbum Adormecido</b> · 60 segundos</p>
+        <p class="center test-cta">👇 <b>Teste do Bumbum Adormecido</b> · 3 minutos</p>
         <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
         ${pills}
-        <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
+        <p class="ticks center small">✓ 3 minutos · ✓ Resultado na hora · ✓ 100% gratuito</p>
         <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
         ${comentarios()}
       </div>` : `
@@ -84,10 +86,10 @@ const RENDER = {
         <h1 class="center cover-h">${a.h}</h1>
         <p class="center lead">${a.s}</p>
         ${pills}
-        <p class="center test-cta">👇 Faça o <b>Teste do Bumbum Adormecido</b> e descubra em 60 segundos se o seu bumbum está dormindo</p>
+        <p class="center test-cta">👇 Faça o <b>Teste do Bumbum Adormecido</b> e descubra em 3 minutos se o seu bumbum está dormindo</p>
         <div class="pend pend-box cover-img sensitive" data-pend="13"><span class="pend-tag">PENDENTE #13 — imagem da etapa 1 (ângulo: ${esc(getAngle())})</span>imagem 4:3 · cena do dia a dia do ângulo (sem close)</div>
         <button class="btn pulse" id="start">Fazer meu teste grátis →</button>
-        <p class="ticks center small">✓ 60 segundos · ✓ Resultado na hora · ✓ 100% gratuito</p>
+        <p class="ticks center small">✓ 3 minutos · ✓ Resultado na hora · ✓ 100% gratuito</p>
         ${alunasLine() || `<p class="center small pend-inline" data-pend="8">[contador de alunas aparece aqui quando houver número real]</p>`}
         <p class="center once">⚠️ Este teste é programado para ser feito <b>uma única vez</b> por pessoa.</p>
         ${comentarios()}
@@ -208,12 +210,12 @@ const RENDER = {
     const r = S.r;
     const items = [
       `Analisando ${LABELS.horas[r.horas] || 'suas horas'} sentada por dia`,
-      `Cruzando com: ${LABELS.escada[r.escada] || 'seus sinais do dia a dia'}`,
+      `Teste do aperto: ${LABELS.aperta[r.aperta] || 'resposta do bumbum'}`,
       `Bumbum ${LABELS.formato[r.formato] || 'adormecido'}: escolhendo os movimentos`,
-      'Encaixando 7 minutos antes de você levantar',
-      'Preparando seus 3 bônus',
+      'Calculando o seu Índice de Bumbum Adormecido',
+      `Encaixando 7 minutos ${LABELS.acorda[r.acorda] ? LABELS.acorda[r.acorda] + ', ' : ''}antes de você levantar`,
     ];
-    root.innerHTML = `<div class="info center"><div class="spinner"></div><h2>Montando o seu ritual, ${esc(nm())}…</h2>
+    root.innerHTML = `<div class="info center"><div class="spinner"></div><h2>Preparando o seu resultado, ${esc(nm())}…</h2>
       <ul class="load">${items.map(t => `<li>${t}</li>`).join('')}</ul><p class="small muted">Não feche esta página.</p></div>`;
     const lis = root.querySelectorAll('.load li');
     const step = FAST ? 120 : 900;
@@ -222,7 +224,8 @@ const RENDER = {
       S.completed = new Date().toISOString(); save();
       const ds = dores(S.r);
       // dor principal = base da personalização (oferta, recuperação). O nome vai só pro banco próprio (private), não pros analytics.
-      track('quiz_complete', { answers: S.r, has_name: !!S.nome, dor: ds[0].key, dores: ds.map(d => d.key) }, { private: S.nome ? { nome: S.nome } : undefined });
+      const ix = indice(S.r);
+      track('quiz_complete', { answers: S.r, has_name: !!S.nome, dor: ds[0].key, dores: ds.map(d => d.key), indice: ix.pct, indice_nivel: ix.nivel }, { private: S.nome ? { nome: S.nome } : undefined });
       disarmBackRedirect();
       location.href = decorate('/oferta/');
     }, step * (lis.length + 1.2));

@@ -10,6 +10,7 @@ import { armExitIntent } from './exit-intent.js';
 import { decorate } from './attribution.js';
 import { brl, price } from './ab.js';
 import { LABELS } from './quiz-data.js';
+import { indice } from './indice.js';
 import { $, $$, applyFlags, fillPrices, footer, vagas, turmaFim, turmaLabel, countdown, answers, nome } from './ui.js';
 
 applyFlags();
@@ -21,8 +22,20 @@ $$('.nm').forEach(e => { e.textContent = nome(); });
 $$('.nm-up').forEach(e => { e.textContent = nome().toUpperCase(); });
 const FAIXA = { '25-29': '25 a 29 anos', '30-34': '30 a 34 anos', '35-39': '35 a 39 anos', '40-45': '40 a 45 anos', '46+': '46 anos ou mais' };
 if (FAIXA[ans.r.idade]) $('#faixa').textContent = FAIXA[ans.r.idade];
-const h = LABELS.horas[ans.r.horas], esc = LABELS.escada[ans.r.escada];
-if (h || esc) $('#diag').innerHTML = `Você passa <b>${h || 'horas demais'}</b> sentada por dia e ${esc ? '<b>' + esc + '</b>' : 'sente a coxa trabalhar no lugar do bumbum'}. O seu bumbum desligou, e o agachamento foi todo pra coxa.`;
+/* diagnóstico: o autoteste do aperto (a prova que saiu do corpo dela) vem primeiro; depois horas sentada e quem trabalha no lugar dele */
+const h = LABELS.horas[ans.r.horas], esc = LABELS.escada[ans.r.escada], ap = LABELS.aperta[ans.r.aperta];
+const ladrao = ans.r.treina === 'nao' ? 'na escada e na cadeira, quem trabalha é a coxa' : 'o agachamento foi todo pra coxa';
+if (ap) $('#diag').innerHTML = `No teste do aperto, <b>${ap}</b>. Com <b>${h || 'horas demais'}</b> sentada por dia, ele desligou e ${ladrao}.`;
+else if (h || esc) $('#diag').innerHTML = `Você passa <b>${h || 'horas demais'}</b> sentada por dia e ${esc ? '<b>' + esc + '</b>' : 'sente a coxa trabalhar no lugar do bumbum'}. O seu bumbum desligou, e o agachamento foi todo pra coxa.`;
+/* Índice de Bumbum Adormecido: só aparece pra quem fez o teste (é o resultado dele) */
+if (ans.r.horas || ans.r.aperta) {
+  const ix = indice(ans.r);
+  $('#idx-pct').textContent = ix.pct;
+  $('#idx-nv').textContent = ix.nivel;
+  $('#idx').classList.remove('hidden');
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('#idx-fill').style.width = ix.pct + '%'; }));   // a barra enche na frente dela
+}
+if (LABELS.acorda[ans.r.acorda]) $('#app-hora').textContent = `, marcado pra ${LABELS.acorda[ans.r.acorda]}`;
 
 /* dor principal (respostas do quiz) → frases do resultado */
 const DOR = dores(ans.r);
