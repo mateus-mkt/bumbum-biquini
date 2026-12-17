@@ -138,22 +138,35 @@ def detect(path, loud_db, max_speech=None):
             j = i
             while j < n and loud[j]:
                 j += 1
-            if (j - i) * 0.02 >= 0.25:
-                runs.append((i * 0.02, j * 0.02))
+            runs.append((i * 0.02, j * 0.02))
             i = j
         else:
             i += 1
     if not runs:
         return dur, 0.0, dur, []
+    # Trecho curto (< 0,25 s) só conta como fala se for alto (palavra curta como "Faz", "Seu");
+    # baixo e curto é clique ou respiração.
+    db_all = 20 * np.log10(rms)
+    pk = lambda r: db_all[int(round(r[0] / 0.02)):max(int(round(r[0] / 0.02)) + 1, int(round(r[1] / 0.02)))].max()
+    top0 = max(pk(r) for r in runs)
+    runs = [r for r in runs if r[1] - r[0] >= 0.25 or pk(r) >= top0 - 8]
+    if not runs:
+        return dur, 0.0, dur, []
     # Cauda: depois da última palavra o gerador às vezes solta um ruído/som solto ou a Bia mexe a boca.
     # Um trecho curto (< 0,7 s) separado da fala por silêncio >= 0,35 s no fim do clipe não é fala: descarta.
     # Com `max_speech` (duração esperada pela contagem de palavras), também descarta o que começa muito depois.
+    # Também descarta trecho curto no fim bem mais baixo que a fala (pico 14 dB abaixo do pico da fala): é o som solto.
+    db = 20 * np.log10(rms)
+    peak = lambda r: db[int(r[0] / 0.02):max(int(r[0] / 0.02) + 1, int(r[1] / 0.02))].max()
+    top = max(peak(r) for r in runs)
     while len(runs) > 1:
         a, b = runs[-1]
         gap = a - runs[-2][1]
         late = max_speech is not None and a > runs[0][0] + max_speech * 1.2
-        if (b - a < 0.7 and gap >= 0.35) or late:
-            print(f'   cauda descartada: {a:.2f}-{b:.2f}s (silêncio antes {gap:.2f}s)')
+        faint = b - a < 0.6 and peak(runs[-1]) < top - 14
+        edge = b >= dur - 0.06 and b - a < 0.3  # estalo nos últimos quadros do clipe
+        if (b - a < 0.7 and gap >= 0.35) or late or faint or edge:
+            print(f'   cauda descartada: {a:.2f}-{b:.2f}s (silêncio antes {gap:.2f}s, pico {peak(runs[-1]):.0f} dB)')
             runs.pop()
         else:
             break
@@ -327,7 +340,7 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         title = ins.get('title')
         if title and kind != 'chip':
             n += 1
-            ty = 45 if kind in ('ba', 'grid4', 'img', 'vid') else 300
+            ty = 45 if kind in ('ba', 'grid4', 'img', 'vid') else 120  # 'title' no alto, longe do rosto
             chain.append(
                 f"[{cur}]drawtext=fontfile={FONT_FILE}:text='{esc(title)}':fontsize=44:fontcolor=white:"
                 f"borderw=4:bordercolor=black:x=(w-text_w)/2:y={ty}:line_spacing=8:{en}[t{n}]")
