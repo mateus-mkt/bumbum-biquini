@@ -5,6 +5,7 @@
    ?hoje=AAAA-MM-DD força a data (QA/prévia).
    ============================================================ */
 
+/* value = ancoragem na pilha da oferta (R$ 37). No app o Véspera é vendido avulso por R$ 27 (CONFIG.products.vespera): decisão do dono, 17/12, manter os dois. */
 const BONUS = { key: 'vespera', name: 'Protocolo Véspera', value: 37 };
 
 /* fim = último instante da época (inclusivo), em -03:00. Ordem importa. */
