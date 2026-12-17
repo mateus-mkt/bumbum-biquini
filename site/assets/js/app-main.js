@@ -128,6 +128,7 @@ const VIEWS = {
       ${fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
+      ${comboCard('home')}
       ${planoHome()}
       ${cadeiraHome()}
       ${lisinhoHome()}
@@ -160,13 +161,7 @@ const VIEWS = {
     const comRitual = has('front');
     const nMeus = meus.length + (comRitual ? bonus.length : 0);
     const nFalta = CATALOGO.filter(c => !has(c.id)).length;
-    const combo = kitVale(f) ? `<div class="combo-orange">
-        <span class="cb-img"><img src="/assets/img/capa-combo-v6.webp" alt="" onerror="this.remove()"></span>
-        <div><span class="chip-o w">KIT COMPLETO · PAGUE 1 VEZ</span><h3>${CONFIG.products.combo.name}</h3>
-        <p>${f.length === CONFIG.products.combo.libera.length ? 'Os 6 programas: Sob Medida, Barriga, Shot, Lisinho, Cadeira e o Protocolo Véspera, num pagamento só.' : `Os ${f.length} que faltam, num pagamento só. Libera na hora.`}</p>
-        <p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b></p>
-        <p class="cb-eco">Você economiza ${brl(economia(f)).replace('R$', 'R$ ')}</p>
-        <a class="btn-white sm" href="#oferta/combo" data-combo="protocolos">Quero o kit completo ${IC.arrow}</a></div></div>` : '';
+    const combo = comboCard('protocolos');
     const prox = recomendado()[0];
     const promo = prox ? `<a class="promo" href="#oferta/${prox}"><span class="pr-img"><img src="${infoDe(prox).capa}" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">RECOMENDADO PRA VOCÊ</span><h3>${tituloDe(prox)}</h3><p>${infoDe(prox).resumo}</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>` : '';
@@ -174,13 +169,13 @@ const VIEWS = {
       <p class="pg-sub">Programas bônus pra intensificar sua transformação. Desbloqueia individualmente.</p>
       ${comRitual ? '' : `<a class="promo" href="#hoje"><span class="pr-img"><img src="/assets/img/ritual/capa.webp" alt="" onerror="this.remove()"></span>
         <div><span class="chip-o w">${IC.lock}RITUAL BLOQUEADO</span><h3>O ritual de 7 minutos</h3><p>Seu reembolso do ritual foi processado. Você pode voltar quando quiser.</p><span class="btn-white sm">Ver detalhes ${IC.arrow}</span></div></a>`}
-      ${promo}
+      ${combo || promo}
       <h2 class="blk meus">MEUS PROTOCOLOS <b>${nMeus}</b></h2>
       ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => has(c.id)).length, meusCat('Alimentação'))}
       ${sec('PLANO', grupos('Plano').filter(c => has(c.id)).length, meusCat('Plano'))}
       ${sec('CORPO', grupos('Corpo').filter(c => has(c.id)).length, meusCat('Corpo'))}
       ${comRitual ? sec('BÔNUS DO RITUAL', bonus.length, bonus.map((k, i) => cardBonus(k, i)).join('')) : ''}
-      ${nFalta ? `<h2 class="blk desc">DESCOBRIR MAIS <b>${nFalta}</b></h2>${combo}
+      ${nFalta ? `<h2 class="blk desc">DESCOBRIR MAIS <b>${nFalta}</b></h2>
         ${sec('ALIMENTAÇÃO', grupos('Alimentação').filter(c => !has(c.id)).length, bloqCat('Alimentação'))}
         ${sec('PLANO', grupos('Plano').filter(c => !has(c.id)).length, bloqCat('Plano'))}
         ${sec('CORPO', grupos('Corpo').filter(c => !has(c.id)).length, bloqCat('Corpo'))}` : ''}`;
@@ -314,6 +309,21 @@ function planoHome() {
   return `<a class="dark-card sm plano-home" href="#plano${foto ? '/diario' : ''}"><div><span class="chip-o">${IC.spark}BUMBUM SOB MEDIDA</span><h3>Seu plano está aqui</h3><p>${txt}</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>`;
 }
 /* feed da Home: cartões escuros dos protocolos que ainda faltam */
+/* Kit Biquíni Completo em destaque ("recomendado pra você"): topo da Home e de Protocolos.
+   Só aparece quando o kit compensa (kitVale: falta mais de 1 produto e sai mais barato que os avulsos). */
+function comboCard(from) {
+  const f = faltam(has);
+  if (!kitVale(f)) return '';
+  track('combo_card_view', { from, faltam: f.join(','), day: DAY });
+  const todos = f.length === CONFIG.products.combo.libera.length;
+  return `<a class="combo-orange cb-rec" href="#oferta/combo" data-combo="${from}">
+    <span class="chip-o w cb-chip">${IC.spark}RECOMENDADO PRA VOCÊ</span>
+    <span class="cb-img"><img src="/assets/img/capa-combo-v6.webp" alt="" onerror="this.remove()"></span>
+    <div><h3>${CONFIG.products.combo.name}</h3>
+    <p>${todos ? 'Sob Medida, Barriga, Shot, Lisinho, Cadeira e Protocolo Véspera.' : `Os ${f.length} programas que faltam.`} Num pagamento só, libera na hora.</p></div>
+    <div class="cb-foot"><p class="cb-price"><s>De ${brl(somaIndividual(f)).replace('R$', 'R$ ')}</s> <b>${brl(precoDe('combo')).replace('R$', 'R$ ')}</b> <span class="cb-eco">economize ${brl(economia(f)).replace('R$', 'R$ ')}</span></p>
+    <span class="btn-white">Quero o kit completo ${IC.arrow}</span></div></a>`;
+}
 function feedProdutos() {
   const l = recomendado();
   if (!l.length) return '';

@@ -331,6 +331,14 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 .combo-orange { display: grid; grid-template-columns: 104px 1fr; gap: 16px; background: var(--grad-combo); color: #fff; border-radius: 28px; padding: 18px; margin: 4px 0 18px; box-shadow: 0 14px 28px -14px rgba(196, 102, 74, .7); }
 .combo-orange h3 { color: #fff; font: 900 22px/1.12 var(--font-h); margin: 10px 0 4px; }
 .combo-orange p { margin: 0 0 4px; font-size: 15px; }
+a.combo-orange { text-decoration: none; color: #fff; }
+a.combo-orange .btn-white { margin-top: 10px; }
+.cb-rec { align-items: center; row-gap: 12px; }
+.cb-rec .cb-chip, .cb-rec .cb-foot { grid-column: 1 / -1; }
+.cb-rec .cb-chip { justify-self: start; }
+.cb-rec h3 { margin-top: 0; }
+.cb-rec .cb-price { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.cb-rec .cb-eco { font: 800 14px var(--font-h); background: rgba(255,255,255,.18); border-radius: 99px; padding: 4px 10px; }
 .chip-o.w { border-color: rgba(255,255,255,.55); }
 .cb-price { margin-top: 8px !important; }
 .cb-price s { opacity: .85; font-weight: 700; margin-right: 8px; }
