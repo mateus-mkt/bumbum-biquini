@@ -11,6 +11,7 @@ import { decorate } from './attribution.js';
 import { brl, price } from './ab.js';
 import { LABELS } from './quiz-data.js';
 import { indice } from './indice.js';
+import { epoca, BONUS_EPOCA } from './epoca.js';
 import { $, $$, applyFlags, fillPrices, instMetade, footer, vagas, turmaFim, turmaLabel, countdown, answers, nome } from './ui.js';
 
 applyFlags();
@@ -55,6 +56,24 @@ const A = CONFIG.ancoragem;
 });
 if (CONFIG.satisfacao) { $('#satisf').textContent = `${CONFIG.satisfacao}% das alunas do beta sentiram o bumbum trabalhar na primeira semana`; $('#satisf').classList.remove('hidden'); }
 $('#foot').innerHTML = footer();
+
+/* época (Natal → Ano Novo → Carnaval → Verão): tema da copy, troca sozinho pela data (epoca.js). Não é prazo.
+   Fora de toda janela: copy padrão, sem bônus de época. */
+const EP = epoca();
+$('#ep-de').textContent = EP.precoDe;
+if (!EP.carnaval) $('#ep-carnaval').classList.add('hidden');
+if (EP.bonus) {
+  $('#ep-ico').textContent = EP.ico;
+  $('#ep-bonus-t').textContent = EP.bonusTitulo;
+  $('#ep-bonus-d').textContent = EP.bonusDesc;
+  $('#ep-bonus-v').textContent = brl(BONUS_EPOCA.value);
+  $('#ep-bonus').classList.remove('hidden');
+  $('#stack-h').innerHTML = `Seu ritual + 3 bônus + <mark>${EP.stackH}</mark>, tudo num app só`;
+  $('#pop-ep').classList.remove('hidden');
+  $('#ep-urg').textContent = EP.urg;
+  $('#ep-eyebrow').textContent = EP.eyebrow; $('#ep-h2').innerHTML = EP.h2; $('#ep-p').innerHTML = EP.p;
+  $('#ep-block').classList.remove('hidden');
+}
 
 /* urgência real: data da turma + vagas (config) */
 const v = vagas();
@@ -120,7 +139,7 @@ function fitPlayer() {
   const box = $('#pl .native-player, #pl .mock-player');
   if (!box) return;
   const top = $('#pl').getBoundingClientRect().top + scrollY;
-  const h = Math.max(300, Math.min(innerHeight * 0.68, innerHeight - top - 10));
+  const h = Math.max(220, Math.min(innerHeight * 0.68, innerHeight - top - 10));
   box.style.maxHeight = 'none';
   box.style.width = `min(100%, ${Math.round(h * 9 / 16)}px)`;
 }
@@ -147,8 +166,8 @@ const pop = $('#exit-pop');
 function openExitPop(kind) {
   shown = true;
   const value = finalPrice('front', C.code);
-  $('#pop-sub').textContent = 'Última chance';
-  $('#pop-lead').innerHTML = 'Vai a <b>metade do preço</b>. Só aqui, só agora: quando você fechar essa página, volta pro valor cheio.';
+  $('#pop-sub').textContent = EP.popSub;
+  $('#pop-lead').innerHTML = EP.popLead;
   $('#pop-half').textContent = brl(value);
   $('#pop-inst').textContent = instMetade(value);
   $('#exit-yes').textContent = 'QUERO 50% DE DESCONTO AGORA';
@@ -156,7 +175,22 @@ function openExitPop(kind) {
   pop.classList.remove('hidden');
   try { vsl.hold ? vsl.hold(true) : vsl.pause(); } catch (e) {}                 // só um vídeo: VSL 2 pausada e segurada enquanto o pop-up estiver aberto
   popPl = mountPlayer($('#pop-pl'), 'popup', { label: 'Vídeo do popup · 50%' });   // autoplay
+  fitPop();
+  setTimeout(fitPop, 400);
   track('exit_offer_view', { where: 'popup', kind, coupon: C.code, value });
+}
+/* o popup inteiro (até o "Não, prefiro…") cabe sem rolar. O vídeo tem prioridade: primeiro aperta o texto de baixo
+   (esconde a lista, fonte menor); só se ainda passar o vídeo encolhe, até 30% da tela. */
+function fitPop() {
+  const card = $('#exit-pop .card'), box = $('#pop-pl .native-player, #pop-pl .mock-player');
+  card.classList.remove('tight');
+  if (box) { box.style.maxHeight = 'none'; box.style.height = ''; box.style.width = ''; }
+  let over = card.scrollHeight - card.clientHeight;
+  if (over > 0) { card.classList.add('tight'); over = card.scrollHeight - card.clientHeight; }
+  if (over > 0 && box) {
+    const h = Math.max(innerHeight * 0.30, box.getBoundingClientRect().height - over - 4);
+    box.style.height = h + 'px'; box.style.width = Math.round(h * 9 / 16) + 'px';
+  }
 }
 const closePop = () => {
   popOpen = false; pop.classList.add('hidden');

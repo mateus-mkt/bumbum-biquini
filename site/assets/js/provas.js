@@ -34,3 +34,13 @@ export function provasStrip({ place, fill = 0, badge = false } = {}) {
 export function alunasLine() {
   return CONFIG.alunas ? `<p class="center social">⭐⭐⭐⭐⭐ <b>+${CONFIG.alunas.toLocaleString('pt-BR')} alunas</b></p>` : '';
 }
+
+/* Capa do quiz: a 1ª prova em zoom. Duas metades (ANTES | DEPOIS) cortadas com object-fit: cover, então a foto preenche
+   a caixa em qualquer altura (sem faixa branca); as etiquetas são HTML porque o zoom cortaria as que vêm na imagem.
+   Sem metades (p.capa) cai na faixa normal. */
+export function provaCapa() {
+  const p = provasDe('cover')[0];
+  if (!p || !p.capa) return provasStrip({ place: 'cover', badge: true });
+  const half = (src, lab, cls) => `<div class="pc-half"><img src="${src}" alt="" decoding="async"><span class="pc-lab ${cls}">${lab}</span></div>`;
+  return `<figure class="prova-capa sensitive" role="img" aria-label="${p.alt || 'Antes e depois de aluna'}">${half(p.capa[0], 'ANTES', 'a')}${half(p.capa[1], 'DEPOIS', 'd')}${stars()}</figure>`;
+}

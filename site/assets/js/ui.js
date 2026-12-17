@@ -1,4 +1,5 @@
 /* Helpers de UI compartilhados: pendências, countdown, vagas, preço, rodapé. */
+import { BONUS_EPOCA, epoca } from './epoca.js';
 import { CONFIG } from './config.js';
 import { brl, installment, price, getArm } from './ab.js';
 
@@ -25,7 +26,7 @@ export function instMetade(v) {
   const f = CONFIG.products.front, pm = f.parcelaMetade, real = pm && pm.valor[getArm()];
   return real ? `ou até ${pm.n}x de ${brl(real)}` : `ou ${f.installments}x de ${installment(v, f.installments)}`;
 }
-export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0); }
+export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0) + (epoca().bonus ? BONUS_EPOCA.value : 0); }
 
 export function vagas(now = new Date()) {
   const d = CONFIG.turma.vagasDia;

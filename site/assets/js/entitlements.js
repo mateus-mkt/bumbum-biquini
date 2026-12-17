@@ -7,6 +7,7 @@
    Sem n8n (CONFIG.n8n.acesso vazio): só localhost/mock entra (qualquer e-mail → libera o front) para teste. */
 import { CONFIG } from './config.js';
 import { store } from './attribution.js';
+import { epoca, BONUS_EPOCA } from './epoca.js';
 
 const KEY = 'eb_ent', SESSION = 'eb_session', SYNC_AT = 'eb_sync_at';
 export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
@@ -25,7 +26,18 @@ export function grant(product, info = {}) {
   store.set(KEY, e);
   return e;
 }
-export function has(product) { return !!entitlements().products[product]; }
+/* Bônus de época (Protocolo Véspera): é da compradora que comprou o ritual DENTRO de uma época (a oferta prometia o bônus).
+   Quem comprou fora de época não ganha; compra avulso ou no kit (vira produto normal em products). */
+export function ganhouBonusEpoca(e = entitlements()) {
+  if (!e.products.front || !e.startedAt) return false;
+  const d = new Date(e.startedAt);
+  return !isNaN(d) && epoca(d).bonus;
+}
+export function has(product) {
+  const e = entitlements();
+  if (e.products[product]) return true;
+  return product === BONUS_EPOCA.key && ganhouBonusEpoca(e);
+}
 export function hasAny() { return Object.keys(entitlements().products).length > 0; }
 
 /* ?unlock= (liberar aba de teste) só em localhost ou com tracking 'mock'. Em produção qualquer um poderia liberar o que não pagou. */

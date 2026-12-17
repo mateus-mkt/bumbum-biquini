@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="/assets/img/icon-192.png">
 </head>
 <body>
-  <div class="urgency" id="urg">🔥 Turma começa <b id="turma-d">HOJE</b> · restam <b id="vagas">--</b> vagas · fecha em <span class="cd" id="cd">--:--:--</span></div>
+  <div class="urgency" id="urg"><span id="ep-urg"></span> 🔥 Turma começa <b id="turma-d">HOJE</b> · restam <b id="vagas">--</b> vagas · fecha em <span class="cd" id="cd">--:--:--</span></div>
 
   <!-- ===== BLOCO 1: resultado + mini VSL 2 (resolve sozinho) ===== -->
   <section class="sec top">
@@ -114,7 +114,7 @@
           <li><b>Semana 2</b><span>A legging e o short <b>param de sobrar</b> atrás.</span></li>
           <li><b>Dia 21</b><span id="tl-21">Você <b>para de esconder o bumbum</b>: na praia, na academia e na frente dele.</span></li>
         </ol>
-        <p class="center carnaval">👙 Começando agora, os 21 dias terminam <b>antes do Carnaval</b>.</p>
+        <p class="center carnaval" id="ep-carnaval">👙 Começando agora, os 21 dias terminam <b>antes do Carnaval</b>.</p>
       </div>
     </section>
 
@@ -127,19 +127,28 @@
       </div>
     </section>
 
+    <section class="sec ep-block hidden" id="ep-block">
+      <div class="wrap center">
+        <div class="eyebrow" id="ep-eyebrow"></div>
+        <h2 id="ep-h2"></h2>
+        <p id="ep-p"></p>
+      </div>
+    </section>
+
     <section class="sec" id="oferta">
       <div class="wrap">
         <div class="eyebrow center">Tudo que você vai levar</div>
         <div id="pre-preco-provas" class="pre-preco-provas"></div>
-        <h2 class="center">Seu ritual + <mark>3 bônus</mark>, tudo num app só</h2>
+        <h2 class="center" id="stack-h">Seu ritual + <mark>3 bônus</mark>, tudo num app só</h2>
         <div class="stack card">
           <div class="item main"><span class="ico">📱</span><div><b>App Efeito Biquíni</b><p>O resultado do seu teste + o ritual de 7 minutos em vídeo, feito na cama, antes de levantar<span id="app-hora"></span>. O mesmo todo dia.</p></div><s class="val" id="val-app"></s></div>
           <div id="bonus-list"></div>
+          <div class="item ep-bonus hidden" id="ep-bonus"><span class="ico" id="ep-ico">🎁</span><div><b id="ep-bonus-t"></b><p id="ep-bonus-d"></p></div><span class="vals"><s id="ep-bonus-v"></s><em>GRÁTIS</em></span></div>
           <div class="item gift"><span class="ico">🔓</span><div><b>Abre na hora</b><p>Pagou, o app abre. Sem esperar e-mail, sem senha complicada.</p></div></div>
         </div>
 
         <div class="price card">
-          <p class="from">Tudo isso de <s data-anchor-total></s></p>
+          <p class="from"><span id="ep-de">Tudo isso de</span> <s data-anchor-total></s></p>
           <p class="por">por apenas</p>
           <p class="now" data-price="front"></p>
           <p class="inst">ou <span data-inst="front"></span></p>
@@ -208,11 +217,10 @@
       <p id="pop-lead"></p>
       <ul class="check" style="text-align:left">
         <li>App + ritual de 7 minutos na cama</li>
-        <li>Os 3 bônus: Pose de Biquíni, Bumbum na Rua, Biquíni Certo</li>
+        <li>Os 3 bônus: Pose de Biquíni, Bumbum na Rua, Biquíni Certo<span class="hidden" id="pop-ep"> + Protocolo Véspera</span></li>
         <li>Garantia incondicional de 7 dias</li>
       </ul>
-      <p class="pop-was">Antes: <s data-price="front"></s></p>
-      <p class="pop-now">Agora só: <b id="pop-half"></b></p>
+      <p class="pop-now"><span class="pop-de">de <s data-price="front"></s> por</span> <b id="pop-half"></b></p>
       <p class="pop-inst" id="pop-inst"></p>
       <button class="btn pulse" id="exit-yes"></button>
       <button class="btn ghost" id="exit-no">Não, prefiro pagar o preço cheio</button>
