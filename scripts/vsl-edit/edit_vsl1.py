@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Edita a Mini VSL 1 (o ritual) a partir dos clipes aprovados da Bia.
+"""Edita a Mini VSL 1 v5 (o mecanismo) a partir dos clipes aprovados da Bia.
 
 Entrada: pasta com cena-01-parte-NN.mp4 (os clipes do gerador, 720x1280).
 Saída: um mp4 vertical (720x1280, 30 fps) com
-  - corte do começo/fim ociosos de cada clipe (detecção de silêncio),
+  - corte do começo/fim ociosos de cada clipe (detecção de fala; a cauda depois da última palavra sai inteira:
+    o gerador põe ruído ou movimento aleatório ali),
   - punch-in alternado (1.00x / 1.07x) para dar ritmo nos cortes secos,
   - legenda queimada em blocos curtos (tempo ajustado às pausas da fala),
   - inserts: antes e depois reais (provas p1–p6), 4 formatos de bumbum, mockup do app,
@@ -11,7 +12,7 @@ Saída: um mp4 vertical (720x1280, 30 fps) com
 
 Uso:
   python3 scripts/vsl-edit/edit_vsl1.py --clips DIR --lead A --out OUT.mp4
-  (--lead A|B|C escolhe a abertura; o corpo T1..T8 é o mesmo)
+  (--lead A|B|C escolhe a abertura; o corpo T1..T11 é o mesmo)
 
 A legenda e os inserts são posicionados por fração da fala de cada clipe, então
 sempre vale assistir o resultado e ajustar `CLIPS` abaixo se algo cair fora do ponto.
@@ -29,66 +30,75 @@ IMG = REPO / 'site' / 'assets' / 'img'
 FONT_DIR = '/usr/share/fonts/opentype/inter'
 FONT_FILE = FONT_DIR + '/Inter-ExtraBold.otf'
 W, H, FPS = 720, 1280, 30
+TAIL = 0.15  # s depois da última palavra (antes era 0,28; ver PENDENCIAS/feedback de edição)
 
 # part = número da parte no gerador (cena-01-parte-NN). sentences = frases da fala, em ordem.
-# inserts: t0/t1 = fração da fala (0..1). kind: 'ba' (antes -> depois), 'img' (imagem única).
+# inserts: t0/t1 = fração da fala (0..1). kind: 'ba' (antes -> depois), 'img' (imagem única), 'vid', 'title', 'chip'.
+# v5 (docs/vsl/vsl1.md): projeto "Efeito Biquíni · VSL 1 v5 (mecanismo)", partes 1-3 = leads A/B/C, 4-14 = T1..T11.
 CLIPS = {
     'A': dict(part=1, sentences=[
-        'Quem te mandou agachar nunca falou que o seu bumbum tá dormindo.',
+        'Por que tem mulher que nunca pisou na academia e tem mais bumbum que você, que agacha três vezes por semana?'],
+        inserts=[]),
+    'B': dict(part=2, sentences=[
+        'Quem te mandou agachar nunca te contou que o seu bumbum tá dormindo.',
         'Por isso só a coxa cresce.',
-        'Fica um minuto.'], inserts=[]),
-    'B': dict(part=4, sentences=[
-        'Anos de academia e o bumbum continua reto.',
-        'A culpa não é sua.',
-        'Em um minuto eu te mostro de quem é.'], inserts=[
-        dict(kind='img', img='quiz/formato-achatado.webp', t0=0.05, t1=0.36, scale=0.92)]),
-    'C': dict(part=5, sentences=[
-        'Canga amarrada, luz apagada, risada fingida.',
-        'Chega.',
-        'Não é culpa sua.',
-        'Em um minuto eu te mostro por quê.'], inserts=[
-        dict(kind='img', img='quiz/canga.webp', t0=0.0, t1=0.34, scale=0.92)]),
-    'T1': dict(part=2, sentences=[
-        'Escuta: não é genética e não é preguiça.',
-        'Seu bumbum dormiu de tanto ficar sentada, e ninguém te avisou.'], inserts=[
-        dict(kind='grid4', t0=0.04, t1=0.44, title='NÃO É GENÉTICA.\\NELE DORMIU.')]),
-    'T2': dict(part=3, sentences=[
-        'Ele virou funcionário que dorme no expediente.',
-        'A coxa faz o trabalho dele, em dobro.',
-        'Por isso ela cresce e ele some.'], inserts=[]),
+        'Fica comigo.'], inserts=[]),
+    'C': dict(part=3, sentences=[
+        'Faz comigo agora: aperta só o bumbum, sem mexer a coxa.',
+        'A coxa apertou junto?',
+        'Fica até o fim que eu explico.'], inserts=[
+        dict(kind='chip', t0=0.0, t1=0.62, title='FAZ AGORA: APERTA SÓ O BUMBUM', fs=34)]),
+    'T1': dict(part=4, sentences=[
+        'Não é genética, nem preguiça.',
+        'Sentada o dia todo, o bumbum fica parado, e o cérebro para de chamar ele.'], inserts=[
+        dict(kind='grid4', t0=0.04, t1=0.44, title='NÃO É GENÉTICA.\\NELE DESLIGOU.')]),
+    'T2': dict(part=5, sentences=[
+        'Aí, quando você agacha, quem atende é a coxa.',
+        'O bumbum dorme no expediente, e a coxa faz o serviço dele.'], inserts=[
+        dict(kind='title', t0=0.45, t1=1.0, title='A COXA FAZ\\NO SERVIÇO DELE')]),
     'T3': dict(part=6, sentences=[
-        'E o treino que te passaram ignora isso.',
-        'Manda agachar pesado num bumbum dormindo.',
-        'Primeiro acorda, depois treina.',
-        'Nessa ordem.'], inserts=[
-        dict(kind='title', t0=0.62, t1=1.0, title='PRIMEIRO ACORDA.\\NDEPOIS TREINA.')]),
+        'Por isso, quanto mais você treinou, mais a coxa cresceu e mais ela roubou.',
+        'Não foi falta de esforço.',
+        'Foi o contrário.'], inserts=[
+        dict(kind='title', t0=0.0, t1=0.62, title='QUANTO MAIS TREINOU,\\NMAIS A COXA ROUBOU')]),
     'T4': dict(part=7, sentences=[
-        'São sete minutos, deitada na cama, antes de levantar.',
-        'Sem academia, sem peso, sem equipamento.',
-        'Cabe na sua manhã.'], inserts=[
-        dict(kind='img', src='scripts/vsl-edit/assets/mockup-app-v3.png', t0=0.04, t1=0.5, scale=0.88, title='7 MINUTOS NA CAMA')]),
+        'Treinar mais pesado não resolve.',
+        'É lâmpada com fio solto: trocar por uma mais forte não acende.',
+        'Tem que religar o fio.'], inserts=[
+        dict(kind='title', t0=0.72, t1=1.0, title='TEM QUE RELIGAR O FIO')]),
     'T5': dict(part=8, sentences=[
-        'Olha o primeiro movimento: deitada, joelhos dobrados, aperta o bumbum por três segundos e solta.',
-        'Só ele.',
-        'Coxa e barriga soltas.'], inserts=[]),
+        'Em pé, a coxa sempre ganha.',
+        'Deitada, de joelho dobrado, ela fica de fora, e o comando vai direto pro bumbum.'], inserts=[
+        dict(kind='title', t0=0.3, t1=1.0, title='DEITADA, A COXA\\NFICA DE FORA')]),
     'T6': dict(part=9, sentences=[
-        'Dia três: você sente o bumbum trabalhar na escada.',
-        'Primeira semana: a calça veste diferente atrás.',
-        'Esse é o plano.'], inserts=[
-        dict(kind='img', img='quiz/escada.webp', t0=0.04, t1=0.34, scale=0.92, title='DIA 3'),
-        dict(kind='ba', img='provas/p1.webp', t0=0.36, t1=0.66, title='MESMA MULHER.\\NBUMBUM ACORDADO.'),
-        dict(kind='ba', img='provas/p2.webp', t0=0.68, t1=0.94, title='MESMA MULHER.\\NBUMBUM ACORDADO.')]),
+        'Olha: deitada, joelhos dobrados, aperta o bumbum três segundos e solta.',
+        'Coxa e barriga soltas.',
+        'Sentiu? É ele acordando.'], inserts=[
+        dict(kind='vid', src='site/assets/video/ritual/costas.mp4', t0=0.04, t1=0.7, scale=0.9, title='APERTA 3 SEGUNDOS E SOLTA')]),
     'T7': dict(part=10, sentences=[
-        'Dia vinte e um: a meta é você parar de se esconder.',
-        'Cada corpo responde de um jeito.',
-        'Ninguém muda sem começar.'], inserts=[
-        dict(kind='ba', img='provas/p4.webp', t0=0.40, t1=0.80, title='ELAS ACORDARAM.')]),
+        'Por isso é antes de levantar.',
+        'O primeiro comando do dia é o caminho que o corpo repete até a noite.'], inserts=[
+        dict(kind='img', src='scripts/vsl-edit/assets/mockup-app-v3.png', t0=0.04, t1=0.5, scale=0.88, title='ANTES DE LEVANTAR')]),
     'T8': dict(part=11, sentences=[
+        'Ligado de manhã, ele trabalha em cada degrau, cada vez que você levanta da cadeira.',
+        'Os sete minutos são o despertador.'], inserts=[
+        dict(kind='img', img='quiz/escada.webp', t0=0.04, t1=0.6, scale=0.92, title='ELE TRABALHA O DIA TODO')]),
+    'T9': dict(part=12, sentences=[
+        'Quem treina é o seu dia.',
+        'E todo dia o caminho abre mais, como trilha no mato que vira estrada.'], inserts=[
+        dict(kind='title', t0=0.0, t1=0.45, title='QUEM TREINA\\NÉ O SEU DIA')]),
+    'T10': dict(part=13, sentences=[
+        'O sinal vem no dia três: você sente o bumbum trabalhar na escada.',
+        'É o fio religado.',
+        'Esse é o plano.'], inserts=[
+        dict(kind='ba', img='provas/p1.webp', t0=0.36, t1=0.66, title='MESMA MULHER.\\NBUMBUM ACORDADO.'),
+        dict(kind='ba', img='provas/p2.webp', t0=0.68, t1=0.96, title='MESMA MULHER.\\NBUMBUM ACORDADO.')]),
+    'T11': dict(part=14, sentences=[
         'As vagas dessa turma estão acabando.',
-        'Agora a decisão é sua: toca em continuar meu teste e acorda esse bumbum hoje.'], inserts=[
+        'Toca em continuar meu teste, e o seu ritual sai no seu nome.'], inserts=[
         dict(kind='chip', t0=0.0, t1=1.0, title='VAGAS ACABANDO')]),
 }
-BODY = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8']
+BODY = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11']
 
 
 def run(cmd, **kw):
@@ -103,7 +113,7 @@ def duration(path):
     return float(r.stdout.strip())
 
 
-def detect(path, loud_db):
+def detect(path, loud_db, max_speech=None):
     """Retorna (dur, fala_ini, fala_fim, pausas[(ini, fim)]), por energia RMS em janelas de 20 ms.
 
     Fala = trechos acima de `loud_db` (padrão -30 dB; a fala dos clipes fica entre -12 e -25 dB e o ruído
@@ -135,6 +145,18 @@ def detect(path, loud_db):
             i += 1
     if not runs:
         return dur, 0.0, dur, []
+    # Cauda: depois da última palavra o gerador às vezes solta um ruído/som solto ou a Bia mexe a boca.
+    # Um trecho curto (< 0,7 s) separado da fala por silêncio >= 0,35 s no fim do clipe não é fala: descarta.
+    # Com `max_speech` (duração esperada pela contagem de palavras), também descarta o que começa muito depois.
+    while len(runs) > 1:
+        a, b = runs[-1]
+        gap = a - runs[-2][1]
+        late = max_speech is not None and a > runs[0][0] + max_speech * 1.2
+        if (b - a < 0.7 and gap >= 0.35) or late:
+            print(f'   cauda descartada: {a:.2f}-{b:.2f}s (silêncio antes {gap:.2f}s)')
+            runs.pop()
+        else:
+            break
     ini, fim = runs[0][0], runs[-1][1]
     inner = [(runs[m][1], runs[m + 1][0]) for m in range(len(runs) - 1)
              if runs[m + 1][0] - runs[m][1] >= 0.10]
@@ -227,9 +249,11 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
              f'[0:v]setpts=PTS/{speed}[v];[0:a]atempo={speed}[a]', '-map', '[v]', '-map', '[a]',
              '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-c:a', 'aac', '-b:a', '192k', str(fast)])
         src = fast
-    dur, ini, fim, inner = detect(src, noise_db)
+    words = sum(len(x.split()) for x in spec['sentences'])
+    dur, ini, fim, inner = detect(src, noise_db, max_speech=words / 2.6 / speed)
     ss = max(0.0, ini - 0.12)
-    to = min(dur, fim + 0.28)
+    # Corta logo depois da última palavra (TAIL): no resto do clipe o gerador costuma pôr ruído ou movimento aleatório.
+    to = min(dur, fim + spec.get('tail', TAIL))
     ends = boundaries(spec['sentences'], ini, fim, inner)
     ass = work / f'{key}.ass'
     make_ass(ass, spec['sentences'], ini, ends, ss)
@@ -317,8 +341,8 @@ def edit_clip(key, spec, clips_dir, work, noise_db, zoom, out):
         if kind == 'title':
             pass  # o título é desenhado acima
     chain.append(f"[{cur}]subtitles={ass.name}:fontsdir={FONT_DIR}[vout]")
-    chain.append('[0:a]aresample=48000,afade=t=in:st=0:d=0.02,afade=t=out:st=%.3f:d=0.04[aout]'
-                 % max(0, clip_len - 0.04))
+    chain.append('[0:a]aresample=48000,afade=t=in:st=0:d=0.02,afade=t=out:st=%.3f:d=0.08[aout]'
+                 % max(0, clip_len - 0.08))
     cmd = ['ffmpeg', '-hide_banner', '-y'] + inputs + [
         '-filter_complex', ';'.join(chain), '-map', '[vout]', '-map', '[aout]',
         '-t', f'{clip_len:.3f}', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
