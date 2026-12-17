@@ -36,7 +36,7 @@ export const BONUS = {
   },
   /* Protocolo Véspera. Na página de oferta é o bônus de época (epoca.js muda só o nome lá). NO APP: só o nome do produto, sem citar época/data comemorativa (decisão do dono, 17/12).
      Também é produto (CONFIG.products.vespera, R$ 27, no kit): fica FORA da lista de bônus do ritual e aparece no catálogo.
-     Liberado por compra ou por ter comprado o ritual dentro de uma época (entitlements.has). Sem capa ainda: fundo .cover-vespera. */
+     Liberado por compra ou por ter comprado o ritual dentro de uma época (entitlements.has). Capa: capa-vespera-v1.webp (17/12). */
   vespera: {
     title: 'Protocolo Véspera',
     hook: 'Uma festa, uma viagem, um casamento, uma foto: a manhã de um dia importante tem roteiro. A peça que valoriza, 2 minutos de ativação antes de se vestir e a pose da foto.',
