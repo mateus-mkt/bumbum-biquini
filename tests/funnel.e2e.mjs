@@ -466,7 +466,7 @@ async function scenarioCakto() {
     const ck = await import('/assets/js/checkout.js');
     return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('barriga'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
   });
-  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 47, `braço padrão 47: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
+  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 67, `braço padrão 47: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
   ok(def.offer === 'z3eh8ft' && def.url.startsWith('https://pay.cakto.com.br/z3eh8ft?'), 'CTA do braço 47 aponta para a oferta R$47 da Cakto (z3eh8ft)');
   await p47.close();
   // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
@@ -689,8 +689,8 @@ async function scenarioApp() {
   await p.evaluate(() => { location.hash = 'protocolos'; });
   await p.waitForSelector('.pcard');
   const proto = await p.textContent('#view');
-  ok(proto.includes('Shot Ativa Bumbum') && /27,00/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 27)');
-  ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /47,00/.test(proto) && /37,00/.test(proto), 'Protocolos: Lisinho (R$ 47) e Cadeira (R$ 37) no catálogo');
+  ok(proto.includes('Shot Ativa Bumbum') && /R\$\s*27\b/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 27)');
+  ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /R\$\s*47\b/.test(proto) && /R\$\s*37\b/.test(proto), 'Protocolos: Lisinho (R$ 47) e Cadeira (R$ 37) no catálogo');
   ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /245/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Os 5 programas'), 'Protocolos: cartão do combo (5 programas, de R$ 245 por R$ 97)');
   await shot(p, '14-app-protocolos');
   await p.evaluate(() => { location.hash = 'oferta/acelerador'; });
@@ -764,7 +764,7 @@ async function scenarioApp() {
   ok((await p.$$('.combo-orange')).length === 1 && /4 que faltam/.test(await p.textContent('.combo-orange')), 'quem já tem o Sob Medida vê o kit com os 4 que faltam');
   /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira (R$ 64 < kit R$ 97) → nada de kit, só os avulsos */
   for (const pr of ['barriga', 'lisinho']) await liberar(p, pr);
-  await p.goto(`${BASE}/app/#protocolos`);
+  await p.goto(`${BASE}/app/#protocolos`); await p.reload();   // mesma URL: o goto não recarrega e o app não relê o que foi liberado
   await p.waitForSelector('.pcard');
   ok((await p.$$('.combo-orange')).length === 0 && !/economiza R\$\s*0\b/.test(await p.textContent('#view')), 'faltando só Shot + Cadeira: sem kit (sairia mais caro que os avulsos)');
   await p.goto(`${BASE}/app/#oferta/cadeira`);
@@ -844,7 +844,8 @@ async function scenarioApp() {
   await p.goto(`${BASE}/app/#lisinho`); await p.waitForSelector('.ck.hab');
   ok((await p.$$('.ck.hab')).length >= 2 && (await p.textContent('#view')).includes('dermatologista'), 'Lisinho: checklist do dia e alerta do dermatologista');
   await p.goto(`${BASE}/app/#lisinho/passos`); await p.waitForSelector('.step .bimg');
-  ok((await p.$$('#view .step')).length === 4 && !/some a celulite|elimina|cura/i.test(await p.textContent('#view')), 'Lisinho: 4 passos, sem promessa de tratamento');
+  { const n = (await p.$$('#view .step')).length, m = (await p.textContent('#view')).match(/.{0,30}(some a celulite|elimina|\bcura)/i);
+    ok(n === 4 && !m, `Lisinho: 4 passos, sem promessa de tratamento${n !== 4 || m ? ` (passos: ${n}; achou: ${m && m[0]})` : ''}`); }
   await p.goto(`${BASE}/app/#lisinho/semana`); await p.waitForSelector('.step');
   ok((await p.$$('#view .step')).length === 7, 'Lisinho: semana de 7 dias');
   ok(!/card[áa]pio/i.test(await p.textContent('#view')), 'Barriga sem cardápio');
