@@ -126,7 +126,7 @@ export const CONFIG = {
                lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 47 do Bumbum Lisinho (app)
                cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 37 do Bumbum na Cadeira (app)
                dupla:   { '37': '34bzue3', '67': '34bzue3', '47': '34bzue3' },   // oferta R$ 37 da Dupla (recuperação D1)
-               vespera: { '37': '', '67': '', '47': '' },   // PENDENTE: oferta R$ 27 do Protocolo Véspera (produto novo na Cakto). Vazio = botão avisa "checkout em configuração"
+               vespera: { '37': 'afz5hsu', '67': 'afz5hsu', '47': 'afz5hsu' },   // oferta R$ 27 do Protocolo Véspera (produto 2172f928, criado 17/12 duplicando o Shot)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
