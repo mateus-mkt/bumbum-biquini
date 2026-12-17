@@ -1,6 +1,6 @@
 /* Helpers de UI compartilhados: pendências, countdown, vagas, preço, rodapé. */
 import { CONFIG } from './config.js';
-import { brl, installment, price } from './ab.js';
+import { brl, installment, price, getArm } from './ab.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -13,7 +13,11 @@ export function applyFlags() {
 /* data-price="front" → R$37 | data-inst="front" → 6x de R$6,17 | data-price-from="front" (soma ancoragem) */
 export function fillPrices(root = document) {
   $$('[data-price]', root).forEach(el => { el.textContent = brl(price(el.dataset.price)); });
-  $$('[data-inst]', root).forEach(el => { const p = CONFIG.products[el.dataset.inst]; el.textContent = `${p.installments}x de ${installment(price(el.dataset.inst), p.installments)}`; });
+  $$('[data-inst]', root).forEach(el => {
+    const p = CONFIG.products[el.dataset.inst];
+    const real = p.parcela && p.parcela.valor[getArm()];   // parcela informada pela Cakto (com juros): mostra exatamente ela
+    el.textContent = real ? `até ${p.parcela.n}x de ${brl(real)}` : `${p.installments}x de ${installment(price(el.dataset.inst), p.installments)}`;
+  });
   $$('[data-anchor-total]', root).forEach(el => { el.textContent = brl(anchorTotal()); });
 }
 export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0); }

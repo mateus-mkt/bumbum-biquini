@@ -21,7 +21,7 @@ export const CONFIG = {
   },
 
   products: {
-    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6 },
+    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6, parcela: { n: 11, valor: { '47': 5.24 } } },   // parcela = valor real da Cakto com juros (dono, 17/12): "até 11x de R$5,24" na oferta. Braço sem valor = conta antiga (6x sem juros)
     /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 47, '67': 47, '47': 47 },  installments: 6 },

@@ -94,12 +94,18 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
   const paint = () => { bar.style.width = barPct(video.currentTime / dur()) + '%'; };
   const loop = () => { paint(); raf = !video.paused && !video.ended && box.isConnected ? requestAnimationFrame(loop) : 0; };
   video.addEventListener('playing', () => { if (!raf) raf = requestAnimationFrame(loop); });
-  video.addEventListener('play', () => { state.playing = true; box.classList.remove('paused'); emit('vsl_play'); onPlay && onPlay(); });
+  video.addEventListener('play', () => { state.playing = true; box.classList.remove('paused', 'tap'); emit('vsl_play'); onPlay && onPlay(); });
   video.addEventListener('pause', () => { paint(); if (video.ended) return; state.playing = false; box.classList.add('paused'); emit('vsl_pause'); onPause && onPause(); });
   video.addEventListener('timeupdate', () => { tick(video.currentTime, dur()); if (!raf) paint(); });
   video.addEventListener('ended', () => { bar.style.width = '100%'; state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
   video.addEventListener('error', () => { state.playing = false; emit('vsl_error', { code: video.error ? video.error.code : 0 }); onError && onError(); });
-  box.addEventListener('click', () => { if (el.querySelector('.snd-badge')) return; video.paused ? video.play().catch(() => {}) : video.pause(); });
+  box.addEventListener('click', () => {
+    if (el.querySelector('.snd-badge')) return;
+    box.classList.remove('tap');
+    if (!video.paused) return video.pause();
+    if (video.currentTime === 0) video.muted = false;   // nunca começou (autoplay barrado): o toque é gesto, então já começa com som
+    video.play().catch(() => {});
+  });
   const live = register(el, video);
   if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit, live);
   else box.classList.add('paused');
@@ -140,20 +146,42 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onE
 }
 
 /* Autoplay de TODO vídeo do funil (decisão do dono 14/12: sempre toca sozinho, com ou sem som):
-   1) tenta com som; 2) se o navegador recusar (iPhone/Chrome sem toque prévio), toca mudo e mostra o selo pra ligar o som;
-   3) se recusar até o mudo (iPhone em Modo de Pouca Energia, economia de dados), começa no 1º toque/rolagem/tecla
-      em qualquer lugar da página: com som se o toque permitir, senão mudo. Não reinicia vídeo que a pessoa pausou. */
+   0) página sem nenhum toque ainda (navigator.userActivation): já começa mudo, com o selo grande "Seu vídeo já começou";
+   1) senão tenta com som; 2) se o navegador recusar, toca mudo e mostra o selo. Tocar no selo liga o som e, se ela viu
+      menos de 20 s, volta pro começo (padrão VTurb);
+   3) se recusar até o mudo (iPhone em Modo de Pouca Energia, navegador do Instagram), começa no 1º toque/rolagem/tecla
+      em qualquer lugar da página; e em 2,5 s mostra o ▶ "Toque para assistir" (nunca fica só a capa parada).
+   Não reinicia vídeo que a pessoa pausou. */
 function autoplay(el, video, emit, live) {
-  const badge = () => {
+  /* selo de som. restart = veio do autoplay mudo: ao ligar o som, volta pro começo (se ela viu menos de 20 s) pra ouvir o gancho.
+     Sem restart = outro vídeo ganhou o som e este ficou mudo no meio: só religa. */
+  const badge = (restart = false) => {
     if (!video.muted || el.querySelector('.snd-badge')) return;
     el.style.position = 'relative';
     const b = document.createElement('button');
-    b.className = 'snd-badge'; b.type = 'button'; b.textContent = '🔊 Toque para ativar o som';
-    b.onclick = e => { e.stopPropagation(); video.muted = false; video.volume = 1; b.remove(); emit('vsl_unmute'); };
+    b.type = 'button';
+    b.className = 'snd-badge' + (restart ? ' big' : '');
+    b.innerHTML = restart ? '<b>🔊 Seu vídeo já começou</b><span>Toque aqui para ouvir</span>' : '🔊 Toque para ativar o som';
+    b.onclick = e => {
+      e.stopPropagation();
+      if (restart && video.currentTime < 20) video.currentTime = 0;
+      video.muted = false; video.volume = 1; b.remove();
+      if (video.paused) video.play().catch(() => {});
+      emit('vsl_unmute', { restart: restart && video.currentTime < 1 });
+    };
     el.appendChild(b);
   };
-  if (live) live.badge = badge;   // se outro vídeo ganhar o som, este fica mudo e mostra o selo
-  const muted = () => { video.muted = true; return video.play(); };
+  if (live) live.badge = () => badge(false);   // se outro vídeo ganhar o som, este fica mudo e mostra o selo
+  const muted = () => { video.muted = true; video.setAttribute('muted', ''); return video.play(); };
+  /* rede de segurança: se nada começou em 2,5 s (iPhone em modo economia, navegador do Instagram, play() que nunca responde),
+     mostra o ▶ com "Toque para assistir" em vez de deixar só a capa parada. O toque (gesto) começa com som. */
+  const box = el.querySelector('.native-player');
+  setTimeout(() => {
+    if (!el.isConnected || !video.paused || video.ended || video.currentTime > 0 || (live && live.blocked)) return;
+    if (box) box.classList.add('paused', 'tap');
+    el.querySelector('.snd-badge')?.remove();
+    emit('vsl_autoplay_stuck');
+  }, 2500);
   const retryOnInteraction = () => {
     const EVS = ['click', 'keydown', 'scroll'];   // bolha (não captura): o clique no próprio player é tratado por ele primeiro
     const off = () => EVS.forEach(ev => removeEventListener(ev, go));
@@ -163,16 +191,26 @@ function autoplay(el, video, emit, live) {
       const gesture = e.type !== 'scroll';                                                        // rolagem não libera som
       if (gesture) video.muted = false;
       const p = gesture ? video.play() : muted();
-      (p && p.then ? p : Promise.resolve()).then(() => { off(); badge(); emit('vsl_autoplay_retry', { via: e.type, muted: video.muted }); })
-        .catch(() => { if (gesture) muted().then(() => { off(); badge(); emit('vsl_autoplay_retry', { via: e.type, muted: true }); }).catch(() => {}); });
+      (p && p.then ? p : Promise.resolve()).then(() => { off(); badge(true); if (box) box.classList.remove('tap'); emit('vsl_autoplay_retry', { via: e.type, muted: video.muted }); })
+        .catch(() => { if (gesture) muted().then(() => { off(); badge(true); emit('vsl_autoplay_retry', { via: e.type, muted: true }); }).catch(() => {}); });
     }
     EVS.forEach(ev => addEventListener(ev, go, { passive: true }));
   };
+  const blocked = () => { if (live && live.blocked) return; emit('vsl_autoplay_blocked'); retryOnInteraction(); };
+  /* Página nova sem nenhum toque nela (ex.: /oferta/ logo depois do quiz): o navegador nunca deixa começar com som.
+     Tentar com som primeiro só atrasa e, no iPhone/Instagram, às vezes trava o plano B. Então já começa mudo. */
+  const ua = navigator.userActivation;
+  if (ua && !ua.hasBeenActive) {
+    emit('vsl_autoplay_muted', { direto: true });
+    const q = muted();
+    (q && q.then ? q : Promise.resolve()).then(() => badge(true)).catch(blocked);
+    return;
+  }
   const p = video.play();
   if (p && p.catch) p.catch(() => {
     if (live && live.blocked) return;   // foi segurado (pop-up abriu) antes de começar: não insiste
     emit('vsl_autoplay_muted');
     const q = muted();
-    (q && q.then ? q : Promise.resolve()).then(badge).catch(() => { if (live && live.blocked) return; emit('vsl_autoplay_blocked'); retryOnInteraction(); });
+    (q && q.then ? q : Promise.resolve()).then(() => badge(true)).catch(blocked);
   });
 }
