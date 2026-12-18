@@ -1366,6 +1366,7 @@ Não quer mais receber e-mails? Sair da lista → https://escoladobumbum.com.br/
 ```
 O link abre `/saiu/`; o descadastro só acontece no clique do botão (robô de e-mail não descadastra ninguém). Descadastrar o e-mail **não** desliga o WhatsApp, e vice-versa.
 - **Prévia:** `docs/emails-recuperacao.png` (galeria de todos os e-mails, versões A e B).
+- **Funil visual:** `docs/funil-recuperacao-1-nao-compradoras.png` e `docs/funil-recuperacao-2-compradoras.png`, gerados por `scripts/gerar-funil-recuperacao.py` (banco + `docs/wa-status-meta.json`; atualizar o status da Meta antes de gerar).
 
 ## Operação
 
