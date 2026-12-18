@@ -599,10 +599,8 @@ insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_jan
 on conflict (regua, passo) do nothing;
 
 -- ---------- Fase 3 (17/12): Bumbum Lisinho + Bumbum na Cadeira (order bumps) ----------
--- Templates novos (criar na Meta: marketing, pt_BR). Os passos/ofertas que usam estes textos nascem DESLIGADOS até o APPROVED:
---   ligar o D1 da Dupla:        update eb.wa_passos set ativo = true where regua = 'compra' and passo = 'b1b_bumps';
---   Kit com 5 programas no D10: update eb.wa_passos set template = 'eb_kit5' where regua = 'compra' and passo = 'b6_kit';
---   presente final = Lisinho:   update eb.config set valor = 'lisinho' where chave = 'wa_presente_final';
+-- Templates (marketing, pt_BR) APPROVED na Meta em 18/12. Os passos/ofertas nascem desligados aqui e são ligados UMA VEZ
+-- pelo bloco "Ligado em 18/12" logo depois do D5 (D1 da Dupla, Kit com 5 programas no D10, presente final = Lisinho).
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda) values
   ('eb_bumps', 'marketing', null, null,
    E'VOCÊ DEIXOU 2 COISAS NO CHECKOUT, {{1}}.\n\nO bumbum vai acordar. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.',
@@ -653,8 +651,8 @@ on conflict (regua, passo) do nothing;
 
 -- ---------- D5 da compradora (17/12): "5 erros" ----------
 -- Dia 5 é quando bate o "não está funcionando" e o pedido de reembolso (garantia de 7 dias). Conteúdo de apoio, sem oferta: o link leva ao app.
--- Templates eb_d5_erros / eb_d5_errosb criados na Meta em 17/12 (marketing). Até o APPROVED o passo sai só por e-mail (whatsapp = false). Ligar:
---   update eb.wa_passos set whatsapp = true where regua = 'compra' and passo = 'b4b_erros';   (o e-mail continua junto: é passo de apoio)
+-- Templates eb_d5_erros / eb_d5_errosb (marketing) APPROVED em 18/12. O passo nasce só por e-mail (whatsapp = false) e o bloco
+-- "Ligado em 18/12" abaixo liga o WhatsApp uma vez (o e-mail continua junto: é passo de apoio).
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta) values
   ('eb_d5_erros', 'marketing', null, null,
    E'DIA 5: ANTES DE ACHAR QUE NÃO ESTÁ FUNCIONANDO, LEIA ISTO, {{1}}.\n\nQuase nunca o problema é o ritual. É um destes 5 erros:\n\n1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o bumbum; o espelho vem com as semanas.\n2. Fazer rápido. Devagar, apertando o bumbum 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.\n3. Pular o dia da preguiça. São 7 minutos, na cama.\n4. Dormir pouco.\n5. Quase nada de proteína no prato.\n\nQual desses é o seu? Me conta aqui que eu te ajudo a ajustar.',
@@ -678,6 +676,19 @@ on conflict (chave) do update set categoria = excluded.categoria, corpo = exclud
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ativo, email, whatsapp) values
   ('compra', 'b4b_erros', 4, null, 5, '10:00', 'eb_d5_erros', 'sessao', false, null, null, true, true, false)
 on conflict (regua, passo) do nothing;
+
+-- ---------- Ligado em 18/12: os 8 templates de 17/12 foram APPROVED ----------
+-- Roda UMA VEZ (marca eb.config.fase3_ligada_em): se o dono desligar algo depois, reaplicar a migração não religa.
+do $$ begin
+  if not exists (select 1 from eb.config where chave = 'fase3_ligada_em') then
+    update eb.wa_passos set ativo = true where regua = 'compra' and passo = 'b1b_bumps';                              -- D1 da Dupla (R$ 37)
+    update eb.wa_passos set template = 'eb_kit5' where regua = 'compra' and passo = 'b6_kit' and template = 'eb_kit';  -- D10: kit com 5 programas
+    update eb.config set valor = 'lisinho' where chave = 'wa_presente_final' and valor = 'cha';                       -- D2 final: metade + Lisinho
+    update eb.wa_passos set whatsapp = true where regua = 'compra' and passo = 'b4b_erros';                            -- D5 também no WhatsApp
+    insert into eb.config (chave, valor, descricao) values ('fase3_ligada_em', now()::text,
+      'Fase 3 + D5 ligados uma vez (templates aprovados em 18/12); reaplicar a migração não religa');
+  end if;
+end $$;
 
 -- ---------- Fase 4 (17/12): templates de UTILIDADE em escada ----------
 -- Meta cobra menos por utilidade. Os templates eb_u_* têm o mesmo papel dos de marketing atuais, com menos cara de venda (degrau 1;

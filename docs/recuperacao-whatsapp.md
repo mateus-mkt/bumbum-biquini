@@ -90,11 +90,11 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 |---|---|---|---|---|---|---|
 | `b1_acesso` | +0 min | `eb_acesso` | utility | mensagem livre | não | app |
 | `b2_plano` | +30 min | `eb_falta_plano` | marketing | mensagem livre | não | upsell_chat |
-| `b1b_bumps` (desligado) | D1 19:00 | `eb_bumps` | marketing | mensagem livre | não | dupla · prazo 48h |
+| `b1b_bumps` | D1 19:00 | `eb_bumps` | marketing | mensagem livre | não | dupla · prazo 48h |
 | `b4_d4` | D3 19:00 | `eb_d4` | marketing | mensagem livre | não | sob_medida |
-| `b4b_erros` | D5 10:00 | `eb_d5_erros` (**só e-mail**) | — | — | — | app |
+| `b4b_erros` | D5 10:00 | `eb_d5_erros` | marketing | mensagem livre | não | — |
 | `b5_barriga` | D7 19:00 | `eb_barriga` | marketing | mensagem livre | não | barriga · prazo 48h |
-| `b6_kit` | D10 19:00 | `eb_kit` | marketing | mensagem livre | não | kit |
+| `b6_kit` | D10 19:00 | `eb_kit5` | marketing | mensagem livre | não | kit |
 | `b7_d21` | D21 10:00 | `eb_d21` | utility | mensagem livre | não | app |
 
 ### Recusou o Sob Medida no chat (`downsell`)
@@ -385,6 +385,66 @@ O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos 
 Não é preguiça. Nos primeiros dias o corpo ainda não mostrou nada, e a cabeça desiste antes.
 
 O Bumbum Sob Medida foi feito pra isso: plano ajustado ao seu corpo e 3 escudos extras pra um dia perdido não zerar a sua sequência. R$ 67.
+```
+
+### `eb_d5_erros` · marketing
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+DIA 5: ANTES DE ACHAR QUE NÃO ESTÁ FUNCIONANDO, LEIA ISTO, {{1}}.
+
+Quase nunca o problema é o ritual. É um destes 5 erros:
+
+1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o bumbum; o espelho vem com as semanas.
+2. Fazer rápido. Devagar, apertando o bumbum 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.
+3. Pular o dia da preguiça. São 7 minutos, na cama.
+4. Dormir pouco.
+5. Quase nada de proteína no prato.
+
+Qual desses é o seu? Me conta aqui que eu te ajudo a ajustar.
+```
+
+**Versão B** (`eb_d5_errosb`)
+
+```
+5 ERROS QUE APAGAM O SEU RESULTADO, {{1}}.
+
+Quase nunca o problema é o ritual. É um destes 5 erros:
+
+1. Esperar ver no espelho na 1ª semana. Ela é pra acordar o bumbum; o espelho vem com as semanas.
+2. Fazer rápido. Devagar, apertando o bumbum 2 segundos lá em cima. Dor de verdade não é sinal de resultado: pare e me chame.
+3. Pular o dia da preguiça. São 7 minutos, na cama.
+4. Dormir pouco.
+5. Quase nada de proteína no prato.
+
+Qual desses é o seu? Me conta aqui que eu te ajudo a ajustar.
+```
+
+**Botões:** [Abrir o ritual de hoje] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail** (assunto: 5 erros que apagam o resultado do ritual) · botão **Abrir o ritual de hoje** · link de ajuda: "Falar com a Bia no WhatsApp" · sem link no WhatsApp, o e-mail leva a oferta `app`
+
+- Versão A: **{{1}}, antes de achar que não está funcionando, leia isto**
+
+- Versão B: **5 erros que apagam o seu resultado, {{1}}**
+
+```
+Hoje é o seu 5º dia de ritual. É justo aqui que muita mulher desiste, e quase nunca o problema é o ritual: é um destes 5 erros. Todos têm conserto, e nenhum custa nada.
+
+1. Esperar ver no espelho na 1ª semana. A 1ª semana é para acordar o bumbum: você começa a sentir ele trabalhando. O espelho vem com as semanas. Tire uma foto hoje e outra no dia 21, e compare as duas.
+
+2. Fazer rápido. Rápido, o movimento vira exercício de coxa. Faça devagar, aperte o bumbum 2 segundos lá em cima e desça contando. Sentir o bumbum cansado é normal. Dor de verdade (fisgada, joelho, lombar) não é sinal de resultado: pare e me chame.
+
+3. Pular o dia da preguiça. São 7 minutos e dá pra fazer na cama. Metade feita vale mais que dia pulado. Marque no app: ver a sequência ajuda a não largar.
+
+4. Dormir pouco. O músculo se recupera enquanto você dorme. Noite curta, ritual rende menos.
+
+5. Comer quase nada de proteína. Não é dieta e não tem meta de grama: só coloque uma proteína em cada refeição (ovo, frango, carne, peixe, feijão ou iogurte).
+
+Qual desses é o seu? Me conta no WhatsApp que eu te ajudo a ajustar. E se ainda não fez o ritual de hoje, ele está aqui:
 ```
 
 ### `eb_downsell` · marketing
@@ -1239,26 +1299,6 @@ São 7 minutos na cama, antes de levantar, pra acordar o seu 🍑. Não deixa is
 ## E-mails sem WhatsApp
 
 Passos com `wa_passos.whatsapp = false`: saem **só por e-mail** (sem template na Meta, sem custo de WhatsApp, fora do teto e do espaçamento). O `regua_tick` devolve `so_email: true` e `mensagens: []`; o n8n manda só o e-mail. Pula: sem e-mail, e-mail descadastrado, reembolso pedido/feito e passo vencido há mais de 1 dia (compra antiga na 1ª ativação).
-
-### `eb_d5_erros`
-
-**Assunto:** 5 erros que apagam o resultado do ritual · **Título:** {{1}}, antes de achar que não está funcionando, leia isto · botão **Abrir o ritual de hoje** (oferta `app`) · link de ajuda: "Falar com a Bia no WhatsApp"
-
-```
-Hoje é o seu 5º dia de ritual. É justo aqui que muita mulher desiste, e quase nunca o problema é o ritual: é um destes 5 erros. Todos têm conserto, e nenhum custa nada.
-
-1. Esperar ver no espelho na 1ª semana. A 1ª semana é para acordar o bumbum: você começa a sentir ele trabalhando. O espelho vem com as semanas. Tire uma foto hoje e outra no dia 21, e compare as duas.
-
-2. Fazer rápido. Rápido, o movimento vira exercício de coxa. Faça devagar, aperte o bumbum 2 segundos lá em cima e desça contando. Sentir o bumbum cansado é normal. Dor de verdade (fisgada, joelho, lombar) não é sinal de resultado: pare e me chame.
-
-3. Pular o dia da preguiça. São 7 minutos e dá pra fazer na cama. Metade feita vale mais que dia pulado. Marque no app: ver a sequência ajuda a não largar.
-
-4. Dormir pouco. O músculo se recupera enquanto você dorme. Noite curta, ritual rende menos.
-
-5. Comer quase nada de proteína. Não é dieta e não tem meta de grama: só coloque uma proteína em cada refeição (ovo, frango, carne, peixe, feijão ou iogurte).
-
-Qual desses é o seu? Me conta no WhatsApp que eu te ajudo a ajustar. E se ainda não fez o ritual de hoje, ele está aqui:
-```
 
 ## Respostas automáticas (dentro da janela de 24 h)
 
