@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Gera o funil visual da recuperação em DUAS imagens (letra grande, fácil de ler no celular):
-  docs/funil-recuperacao-1-nao-compradoras.png  (Pix, cartão, abandono, lead, clique)
-  docs/funil-recuperacao-2-compradoras.png      (compra, downsell, reembolso, utilidade em escada, botões, regras)
+"""Gera o funil visual da recuperação em TRÊS imagens (letra grande, fácil de ler no celular):
+  docs/funil-recuperacao-1-nao-compradoras.png      (Pix, cartão, abandono, lead, clique)
+  docs/funil-recuperacao-2-compradoras.png          (compra em duas colunas, downsell, reembolso)
+  docs/funil-recuperacao-3-escada-botoes-regras.png (utilidade em escada, trocas/reservas, botões, regras)
 
 Copy, passos e ofertas vêm das sementes do banco (eb.wa_passos, eb.wa_textos, eb.wa_respostas, eb.config).
 Status/categoria na Meta vêm de docs/wa-status-meta.json (atualizar com whatsapp_biz_list_templates antes de gerar).
@@ -158,14 +159,19 @@ def card(p):
     h.append('</div>')
     return curto, ''.join(h)
 
-def coluna(r):
+def coluna(r, so=None, inicio=True, final=True, caixa=True):
+    """so = lista de passos (régua longa dividida em duas colunas); inicio/final = mostra cabeçalho/fim."""
     nome, quem, gat, fim = REGUAS[r]
-    ps = [p for p in passos if p['regua'] == r]
-    h = [f'<div class="col"><h2>{e(nome)}</h2><div class="quem"><b>Quem recebe:</b> {e(quem)}</div><div class="gat">GATILHO: {e(gat)}</div>']
+    ps = [p for p in passos if p['regua'] == r and (so is None or p['passo'] in so)]
+    h = ['<div class="col">' if caixa else '<div>']
+    if inicio: h.append(f'<h2>{e(nome)}</h2><div class="quem"><b>Quem recebe:</b> {e(quem)}</div><div class="gat">GATILHO: {e(gat)}</div>')
+    else: h.append(f'<h2>{e(nome)} (continuação)</h2>')
     for p in ps:
         curto, c = card(p)
         h.append(f'<div class="seta">↓ {e(curto)}</div>{c}')
-    h.append(f'<div class="seta">↓</div><div class="fim">{e(fim)}</div></div>')
+    if final: h.append(f'<div class="seta">↓</div><div class="fim">{e(fim)}</div>')
+    else: h.append('<div class="seta">↓ continua na próxima coluna →</div>')
+    h.append('</div>')
     return ''.join(h)
 
 def resp_card(g):
@@ -227,9 +233,9 @@ def pagina(titulo, corpo_html, ncols, largura):
 img1 = '<div class="cols">' + ''.join(coluna(r) for r in ['pix', 'cartao', 'abandono', 'lead', 'clique']) + '</div>'
 # -------- imagem 2: compradoras + escada + botões + regras --------
 # lado direito da imagem 2: downsell + reembolso, escada, trocas (ao lado da coluna longa de quem comprou)
-dir_ = '<div class="cols" style="grid-template-columns:1fr 1fr">' + coluna('downsell') + coluna('reembolso') + '</div>'
+dir_ = ''
 us = sorted(k for k in textos if k.startswith('eb_u_'))
-dir_ += ('<div class="sec" style="margin-top:28px"><h1>🪜 Utilidade em escada (mais barata): situação</h1>'
+dir_ += ('<div class="sec" style="margin-top:0"><h1>🪜 Utilidade em escada (mais barata): situação</h1>'
          '<div class="sub">Degrau 1 (17/12): tirou o gancho em caixa alta, "último" e a foto; manteve preço e oferta; "bumbum" virou 🍑. '
          '<b>Resultado: a Meta reclassificou todos como MARKETING.</b> Enquanto isso a régua usa os de marketing já aprovados (coluna "reserva em uso"). '
          'Próximo: degrau 2 (sem preço/desconto/prazo; a oferta vai depois do toque) ou degrau 3 (só status + ação). <b>Escolha do dono pendente.</b></div>'
@@ -244,15 +250,18 @@ trocas = [('eb_metade_lisinho', f'No D2 final (Pix, cartão, abandono, lead), no
           ('eb_link_novo', 'Reserva do D1 do Pix sem a foto de aluna (hoje o passo usa eb_link_novo_foto).'),
           ('eb_cartao_recusado', 'Reserva do cartão recusado (hoje o passo usa eb_cartao_recusado2, com "Me ajuda").'),
           ('eb_kit', 'Kit antigo, 3 programas (saiu do D10 em 18/12).')]
-dir_ += '<div class="sec" style="margin-top:28px"><h1>Entram por TROCA ou ficam de reserva</h1><div class="grid" style="grid-template-columns:1fr 1fr">'
+dir_ += '<div class="sec" style="margin-top:28px"><h1>Entram por TROCA ou ficam de reserva</h1><div class="grid" style="grid-template-columns:repeat(3,1fr)">'
 for k, d in trocas:
     t = textos[k]
     dir_ += f'<div class="card {"util" if MT.get(k,{}).get("categoria")=="UTILITY" else "mkt"}"><div class="tpl">{e(k)}</div><div>{selo_meta(k)}</div><div class="cond">{e(d)}</div><div class="bolha">{corpo(t)}</div><div class="bts">{botoes(t)}</div></div>'
 dir_ += '</div></div>'
-img2 = f'<div class="cols" style="grid-template-columns:1fr 2fr">{coluna("compra")}<div>{dir_}</div></div>'
+img2 = ('<div class="cols">' + coluna('compra', so=['b1_acesso', 'b2_plano', 'b1b_bumps', 'b4_d4'], final=False)
+        + coluna('compra', so=['b4b_erros', 'b5_barriga', 'b6_kit', 'b7_d21'], inicio=False)
+        + '<div>' + coluna('downsell') + '<div style="height:22px"></div>' + coluna('reembolso') + '</div></div>')
+img3 = dir_
 # botões
 ordem = ['falar', 'preco', 'funciona', 'confiavel', 'tempo', 'clique', 'cartao', 'pix2', 'pix2_novo', 'entrar', 'pago', 'explica_sob', 'sair']
-img2 += ('<div class="sec"><h1>Quando a pessoa TOCA num botão: a conversa automática (janela de 24 h, grátis)</h1><div class="grid">'
+img3 += ('<div class="sec"><h1>Quando a pessoa TOCA num botão: a conversa automática (janela de 24 h, grátis)</h1><div class="grid">'
          + ''.join(resp_card(g) for g in ordem) + '</div></div>')
 regras = [
   ('Horário', 'Agendados só das 08h às 22h (SP). A 1ª reação (Pix, cartão, abandono, lead, acesso, reembolso) e o downsell saem a qualquer hora.'),
@@ -264,10 +273,11 @@ regras = [
   ('Atendimento humano', 'Qualquer texto livre vai para o Chatwoot (caixa 2). O robô só cuida dos disparos e das respostas aos botões.'),
   ('Rastreio', 'Todo link passa por /r/<id> (conta o clique) e abre o checkout preenchido. /dash mostra entregues, lidas, respostas, cliques, vendas e objeções por template.'),
 ]
-img2 += '<div class="sec"><h1>Regras que valem para todas as réguas</h1><div class="grid">' + ''.join(f'<div class="regra"><b class="t">{e(a)}</b>{e(b)}</div>' for a, b in regras) + '</div></div>'
+img3 += '<div class="sec"><h1>Regras que valem para todas as réguas</h1><div class="grid">' + ''.join(f'<div class="regra"><b class="t">{e(a)}</b>{e(b)}</div>' for a, b in regras) + '</div></div>'
 
-saidas = [('funil-recuperacao-1-nao-compradoras.png', pagina('Recuperação · 1/2 · Quem NÃO comprou', img1, 5, 2400), 2400),
-          ('funil-recuperacao-2-compradoras.png', pagina('Recuperação · 2/2 · Quem comprou + botões + regras', img2, 3, 2400), 2400)]
+saidas = [('funil-recuperacao-1-nao-compradoras.png', pagina('Recuperação · 1/3 · Quem NÃO comprou', img1, 5, 2400), 2400),
+          ('funil-recuperacao-2-compradoras.png', pagina('Recuperação · 2/3 · Quem comprou', img2, 3, 2000), 2000),
+          ('funil-recuperacao-3-escada-botoes-regras.png', pagina('Recuperação · 3/3 · Utilidade em escada, reservas, botões e regras', img3, 3, 2000), 2000)]
 tmp = tempfile.mkdtemp()
 jobs = []
 for nome, doc, w in saidas:
