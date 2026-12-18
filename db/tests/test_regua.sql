@@ -24,6 +24,15 @@ create or replace function pg_temp.env(p_email text, p_passo text) returns eb.wa
 $$;
 create or replace function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
 begin if not coalesce(cond, false) then raise exception 'FALHOU: %', msg; end if; end $$;
+-- 18/12: a migração liga uma vez a fase 3 + D5 (templates aprovados). Confere e volta ao estado da semente p/ testar a mecânica passo a passo.
+select pg_temp.ok((select ativo from eb.wa_passos where regua = 'compra' and passo = 'b1b_bumps') and eb.cfg('wa_presente_final') = 'lisinho'
+                  and (select template from eb.wa_passos where regua = 'compra' and passo = 'b6_kit') = 'eb_kit5'
+                  and (select whatsapp from eb.wa_passos where regua = 'compra' and passo = 'b4b_erros') and eb.cfg('fase3_ligada_em') <> '',
+                  '0) migração ligou D1 da Dupla, Kit 5, presente Lisinho e WhatsApp do D5 (uma vez)');
+update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bumps';
+update eb.wa_passos set template = 'eb_kit' where regua = 'compra' and passo = 'b6_kit';
+update eb.config set valor = 'cha' where chave = 'wa_presente_final';
+update eb.wa_passos set whatsapp = false where regua = 'compra' and passo = 'b4b_erros';
 
 -- ---------- pessoas ----------
 -- Luana: fez o quiz (dor luz), viu o popup de 50%, deixou o WhatsApp no fim do quiz (braço A)
