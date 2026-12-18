@@ -1,0 +1,242 @@
+{
+ "lido_em": "2026-12-18",
+ "fonte": "whatsapp_biz_list_templates (conta do +55 31 93621-0426)",
+ "templates": {
+  "eb_acesso": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_barriga": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_barrigab": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_bumps": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_bumpsb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_cartao_recusado": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_cartao_recusado2": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_clique": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_cliqueb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_d21": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_d4": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_d4b": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_d5_erros": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_d5_errosb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_downsell": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_downsellb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_falta_plano": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_falta_planob": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_kit": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_kit5": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_kit5b": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_kit6": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_kit6b": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_kitb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_link_novo": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_link_novo_foto": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_link_novo_fotob": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_link_novob": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metade": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metade_lisinho": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metade_lisinhob": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metade_shot": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metade_shotb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_metadeb": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_pix_lembrete": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_pix_pendente": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_prova": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_provab": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_quebra_1": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_quebra_1b": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_quebra_2": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_quebra_2b": {
+   "categoria": "MARKETING",
+   "status": "APPROVED"
+  },
+  "eb_reembolso": {
+   "categoria": "UTILITY",
+   "status": "APPROVED"
+  },
+  "eb_u_barriga": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_bumps": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_clique": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_d21": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_d4": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_d5": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_downsell": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_kit": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_link_novo": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_metade": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_metade_lisinho": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_metade_shot": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_plano": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_prova": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_quebra_1": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  },
+  "eb_u_quebra_2": {
+   "categoria": "MARKETING",
+   "status": "PENDING"
+  }
+ }
+}
