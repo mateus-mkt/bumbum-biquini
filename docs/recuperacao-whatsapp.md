@@ -35,6 +35,13 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 - **Essenciais** (`essencial`): Pix pendente, lembrete do Pix, cartão recusado (2), acesso, reembolso. Saem mesmo depois de "Não quero receber" e não contam no teto. Todo o resto, inclusive utilidade de venda, respeita "Não quero receber", teto e espaçamento (`eb.wa_conta_teto`; o D21 fica fora do teto).
 - E-mail do passo: o mesmo do template de reserva (`email_de`, variáveis remapeadas por nome). Utilidade não tem teste A/B.
 
+### Recuperação v2 (19/12, decisão do dono)
+- Copy mais apelativa (dor, vergonha, lado sentimental) para a régua de quem **não comprou**: `eb_v2_<atual>` e `eb_v2_<atual>b` (16 templates de marketing, mesmas variáveis, botões e mídia). Urgência mantida.
+- Cada um tem `substitui = <template atual>`. A régua escolhe o template de sempre (1º contato, presente, gancho A/B) e, no fim, troca pelo v2 se ele estiver `liberado`. O grupo do A/B passa a ser o A do v2.
+- Nascem `liberado = false`. Quando estiverem APPROVED na Meta: `update eb.wa_textos set liberado = true where substitui is not null and chave in (…)`. Voltar: `liberado = false`. Reaplicar a migração não mexe em `liberado`.
+- E-mail: continua o do template atual (`email_de`). Utilidade/essenciais e a régua de compradoras não mudam.
+- Parada: nota do número amarela → `liberado = false` nos v2.
+
 ### Links
 Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; prévia do WhatsApp e robôs não contam) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio e marca `src` + `sck=<visitor_id>`.
 O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
@@ -1290,6 +1297,278 @@ Oi, {{1}}. Aqui é a Bia, do Efeito Biquíni. Seu pedido #{{2}} ({{3}}) ainda es
 {{4}}
 
 São 7 minutos na cama, antes de levantar, pra acordar o seu 🍑. Não deixa isso pra depois: posso te ajudar a concluir?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_clique` · marketing · **v2, substitui `eb_clique`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_clique`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+VOCÊ CHEGOU NA PORTA E VOLTOU, {{1}}.
+
+Aqui é a Bia. Eu sei o que passou na sua cabeça: "e se eu pagar e não funcionar comigo também?". Isso é a vergonha de quem já tentou de tudo falando por você.
+
+São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Se não for pra você, você pede o dinheiro de volta.
+
+Toca em Me ajuda que eu te explico.
+```
+
+**Versão B** (`eb_v2_cliqueb`)
+
+```
+O QUE TE FEZ DESISTIR NO ÚLTIMO SEGUNDO, {{1}}?
+
+Aqui é a Bia. Eu sei o que passou na sua cabeça: "e se eu pagar e não funcionar comigo também?". Isso é a vergonha de quem já tentou de tudo falando por você.
+
+São menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Se não for pra você, você pede o dinheiro de volta.
+
+Toca em Me ajuda que eu te explico.
+```
+
+**Botões:** [Voltar ao pagamento] (link) [Me ajuda] (resposta: `clique`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_link_novo_foto` · marketing · **v2, substitui `eb_link_novo_foto`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_link_novo_foto`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`
+
+**Versão A**
+
+```
+ELA TAMBÉM ACHAVA QUE NÃO TINHA JEITO, {{1}}.
+
+Essa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo, mas o dela só começou a mudar no dia em que ela parou de adiar.
+
+Seu Pix venceu. Gerei um link novo com os seus dados preenchidos: Pix ou cartão, leva 1 minuto.
+```
+
+**Versão B** (`eb_v2_link_novo_fotob`)
+
+```
+QUANTO TEMPO MAIS VOCÊ VAI SÓ OLHAR A FOTO DAS OUTRAS, {{1}}?
+
+Essa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo, mas o dela só começou a mudar no dia em que ela parou de adiar.
+
+Seu Pix venceu. Gerei um link novo com os seus dados preenchidos: Pix ou cartão, leva 1 minuto.
+```
+
+**Botões:** [Abrir meu link] (link) [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_metade` · marketing · **v2, substitui `eb_metade`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_metade`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+É A ÚLTIMA VEZ QUE EU TE CHAMO, {{1}}.
+
+{{2}}
+
+Eu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+
+Se mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Versão B** (`eb_v2_metadeb`)
+
+```
+VOCÊ VAI MESMO ESCOLHER CONTINUAR COM VERGONHA, {{1}}?
+
+{{2}}
+
+Eu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.
+
+Se mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Botões:** [Quero pela metade] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_metade_lisinho` · marketing · **v2, substitui `eb_metade_lisinho`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_metade_lisinho`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.
+
+Se deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Versão B** (`eb_v2_metade_lisinhob`)
+
+```
+VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.
+
+Se deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Botões:** [Quero com o presente] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_metade_shot` · marketing · **v2, substitui `eb_metade_shot`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_metade_shot`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `consequencia`, {{3}} = `prazo`
+
+**Versão A**
+
+```
+ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
+
+Se deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Versão B** (`eb_v2_metade_shotb`)
+
+```
+SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?
+
+{{2}}
+
+Efeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.
+
+Se deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.
+```
+
+**Botões:** [Quero com o presente] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_prova` · marketing · vídeo no topo · **v2, substitui `eb_prova`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_prova`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `cena`
+
+**Versão A**
+
+```
+ASSISTE ANTES DE ACEITAR QUE O SEU BUMBUM É ASSIM MESMO, {{1}}.
+
+Gravei esse vídeo pra você. {{2}}
+
+Ninguém te contou, mas não é genética e não é preguiça: o seu bumbum dormiu de tanto você ficar sentada. E cada mês que passa, você se acostuma um pouco mais a se esconder.
+
+Ainda dá pra acordar ele. 7 minutos na cama, antes de levantar. Seu acesso está separado no botão.
+```
+
+**Versão B** (`eb_v2_provab`)
+
+```
+ATÉ QUANDO VOCÊ VAI ACHAR QUE ISSO É NORMAL, {{1}}?
+
+Gravei esse vídeo pra você. {{2}}
+
+Ninguém te contou, mas não é genética e não é preguiça: o seu bumbum dormiu de tanto você ficar sentada. E cada mês que passa, você se acostuma um pouco mais a se esconder.
+
+Ainda dá pra acordar ele. 7 minutos na cama, antes de levantar. Seu acesso está separado no botão.
+```
+
+**Botões:** [Quero meu ritual] (link) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_quebra_1` · marketing · **v2, substitui `eb_quebra_1`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_quebra_1`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`, {{3}} = `cena`
+
+**Versão A**
+
+```
+ATÉ QUANDO VOCÊ VAI SE ESCONDER, {{1}}?
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+{{3}}
+
+Eu sei como é ter vergonha do próprio corpo e fingir que não liga. Você foi até o fim do teste porque, lá no fundo, cansou disso.
+
+A vaga na turma de hoje fica guardada até meia-noite. Não deixa a vergonha ganhar de novo hoje. Posso te falar uma coisa?
+```
+
+**Versão B** (`eb_v2_quebra_1b`)
+
+```
+VOCÊ NÃO MERECE MAIS UM VERÃO COM VERGONHA, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+{{3}}
+
+Eu sei como é ter vergonha do próprio corpo e fingir que não liga. Você foi até o fim do teste porque, lá no fundo, cansou disso.
+
+A vaga na turma de hoje fica guardada até meia-noite. Não deixa a vergonha ganhar de novo hoje. Posso te falar uma coisa?
+```
+
+**Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)
+
+**E-mail:** não sai por e-mail (o e-mail de acesso da compra já existe).
+
+### `eb_v2_quebra_2` · marketing · **v2, substitui `eb_quebra_2`** · **aguardando aprovação na Meta** (desligado)
+
+Versão nova (19/12, copy de dor/vergonha) de `eb_quebra_2`: entra no lugar dele quando `liberado` (o e-mail continua o dele).
+
+**Variáveis:** {{1}} = `nome`, {{2}} = `contexto`
+
+**Versão A**
+
+```
+VOCÊ PAROU A UM PASSO DE SE LIBERTAR DISSO, {{1}}.
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+Cada vez que você deixa pra depois é mais um dia puxando a blusa pra baixo, desviando do espelho, escolhendo roupa pelo que ela esconde.
+
+Me dá 1 minuto antes de desistir de você de novo?
+```
+
+**Versão B** (`eb_v2_quebra_2b`)
+
+```
+QUANTAS VEZES VOCÊ JÁ DESISTIU DE VOCÊ, {{1}}?
+
+Aqui é a Bia, do Efeito Biquíni. {{2}}
+
+Cada vez que você deixa pra depois é mais um dia puxando a blusa pra baixo, desviando do espelho, escolhendo roupa pelo que ela esconde.
+
+Me dá 1 minuto antes de desistir de você de novo?
 ```
 
 **Botões:** [Pode falar] (resposta: `falar`) [Não quero receber] (resposta: `sair`)

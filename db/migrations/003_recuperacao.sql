@@ -674,8 +674,10 @@ on conflict (chave) do update set categoria = excluded.categoria, corpo = exclud
   email_assunto = excluded.email_assunto, variante_de = excluded.variante_de, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,
   email_cta = excluded.email_cta, email_ajuda = excluded.email_ajuda, email_oferta = excluded.email_oferta;
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ativo, email, whatsapp) values
-  ('compra', 'b4b_erros', 4, null, 5, '10:00', 'eb_d5_erros', 'sessao', false, null, null, true, true, false)
+  ('compra', 'b4b_erros', 4, null, 5, '10:00', 'eb_d5_erros', 'sessao', false, 'app', null, true, true, false)
 on conflict (regua, passo) do nothing;
+-- (19/12) o template eb_d5_erros tem botão de link (/r/{{1}}): sem oferta o passo não gerava link e a Meta recusava o envio
+update eb.wa_passos set oferta = 'app' where regua = 'compra' and passo = 'b4b_erros' and oferta is null;
 
 -- ---------- Ligado em 18/12: os 8 templates de 17/12 foram APPROVED ----------
 -- Roda UMA VEZ (marca eb.config.fase3_ligada_em): se o dono desligar algo depois, reaplicar a migração não religa.
@@ -1246,7 +1248,7 @@ create or replace function eb.regua_tick(p_agora timestamptz default now(), p_li
 returns jsonb language plpgsql as $$
 declare
   v_modo text := eb.cfg('wa_modo');
-  i record; ps eb.wa_passos; t eb.wa_textos; nx eb.wa_passos;
+  i record; ps eb.wa_passos; t eb.wa_textos; t2 eb.wa_textos; nx eb.wa_passos;
   v_due timestamptz; v_due_nx timestamptz; v_var text; v_grupo text; v_motivo text; v_tipo text; v_status text; v_id bigint;
   v_oferta text; v_vence timestamptz; v_link text; v_vals text[]; v_msgs jsonb; v_ret jsonb := '[]'::jsonb;
   v_ph jsonb := '[]'::jsonb; ev jsonb; v_custo numeric; v_teto int; v_usados int; v_nome text; v_dor eb.dor_textos;
@@ -1456,6 +1458,15 @@ begin
       v_grupo := t.chave;
       v_var := eb.wa_bucket(i.contact_id);
       if v_var = 'B' then select * into t from eb.wa_textos where variante_de = v_grupo; end if;
+    end if;
+    -- recuperação v2 (19/12): troca o template escolhido acima pela versão nova que o substitui, se liberada.
+    -- O grupo do A/B passa a ser o A do v2 (o painel compara os ganchos do v2 entre si, separado do v1).
+    if v_motivo is null and t.chave is not null then
+      select * into t2 from eb.wa_textos x where x.substitui = t.chave and x.liberado;
+      if t2.chave is not null then
+        t := t2;
+        if v_grupo is not null then v_grupo := coalesce(t.variante_de, t.chave); end if;
+      end if;
     end if;
     v_vence := case ps.vence when '24h' then p_agora + interval '24 hours' when '48h' then p_agora + interval '48 hours'
                when 'meianoite' then ((eb.local(i.t0)::date + 1)::timestamp) at time zone 'America/Sao_Paulo' end;
@@ -2238,3 +2249,84 @@ begin
   end if;
   return jsonb_build_object('status', 200, 'body', eb.dash(v_q, v_de, v_ate, left(p->>'email', 120), coalesce(p->>'testes', '') = '1'));
 end $$;
+
+-- ============================================================================================================
+-- Recuperação v2 (19/12, aprovada pelo dono): copy mais apelativa (dor, vergonha, lado sentimental) para a régua de
+-- quem NÃO comprou. Nomes na Meta: eb_v2_<atual> e eb_v2_<atual>b (MARKETING, pt_BR). Mesmas variáveis, botões e mídia.
+--  · `substitui` = template atual que o v2 troca. A régua escolhe o template de sempre (1º contato, presente, A/B) e,
+--    no fim, troca pelo v2 que substitui o escolhido, SE ele estiver `liberado`.
+--  · Tudo nasce `liberado = false` (os templates ainda vão para a análise da Meta). Quando estiverem APPROVED:
+--      update eb.wa_textos set liberado = true where substitui is not null and chave in ('eb_v2_…', …);
+--    Voltar ao atual: liberado = false. Reaplicar a migração não mexe em `liberado`.
+--  · E-mail: continua o do template atual (`email_de`, variáveis remapeadas por nome).
+-- ============================================================================================================
+alter table eb.wa_textos add column if not exists substitui text;   -- null = template normal; 'eb_x' = versão nova que troca eb_x quando liberada
+
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_de, substitui, liberado) values
+  ('eb_v2_quebra_1', 'marketing', null, null,
+   E'ATÉ QUANDO VOCÊ VAI SE ESCONDER, {{1}}?\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nEu sei como é ter vergonha do próprio corpo e fingir que não liga. Você foi até o fim do teste porque, lá no fundo, cansou disso.\n\nA vaga na turma de hoje fica guardada até meia-noite. Não deixa a vergonha ganhar de novo hoje. Posso te falar uma coisa?',
+   '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu ritual ficou salvo', null, 'eb_quebra_1', 'eb_quebra_1', false),
+  ('eb_v2_quebra_1b', 'marketing', null, null,
+   E'VOCÊ NÃO MERECE MAIS UM VERÃO COM VERGONHA, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\n{{3}}\n\nEu sei como é ter vergonha do próprio corpo e fingir que não liga. Você foi até o fim do teste porque, lá no fundo, cansou disso.\n\nA vaga na turma de hoje fica guardada até meia-noite. Não deixa a vergonha ganhar de novo hoje. Posso te falar uma coisa?',
+   '{nome,contexto,cena}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu ritual ficou salvo', 'eb_v2_quebra_1', 'eb_quebra_1b', 'eb_quebra_1b', false),
+  ('eb_v2_quebra_2', 'marketing', null, null,
+   E'VOCÊ PAROU A UM PASSO DE SE LIBERTAR DISSO, {{1}}.\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\nCada vez que você deixa pra depois é mais um dia puxando a blusa pra baixo, desviando do espelho, escolhendo roupa pelo que ela esconde.\n\nMe dá 1 minuto antes de desistir de você de novo?',
+   '{nome,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu pedido ainda está separado', null, 'eb_quebra_2', 'eb_quebra_2', false),
+  ('eb_v2_quebra_2b', 'marketing', null, null,
+   E'QUANTAS VEZES VOCÊ JÁ DESISTIU DE VOCÊ, {{1}}?\n\nAqui é a Bia, do Efeito Biquíni. {{2}}\n\nCada vez que você deixa pra depois é mais um dia puxando a blusa pra baixo, desviando do espelho, escolhendo roupa pelo que ela esconde.\n\nMe dá 1 minuto antes de desistir de você de novo?',
+   '{nome,contexto}', '[{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu pedido ainda está separado', 'eb_v2_quebra_2', 'eb_quebra_2b', 'eb_quebra_2b', false),
+  ('eb_v2_prova', 'marketing', 'video', 'wa_video_prova',
+   E'ASSISTE ANTES DE ACEITAR QUE O SEU BUMBUM É ASSIM MESMO, {{1}}.\n\nGravei esse vídeo pra você. {{2}}\n\nNinguém te contou, mas não é genética e não é preguiça: o seu bumbum dormiu de tanto você ficar sentada. E cada mês que passa, você se acostuma um pouco mais a se esconder.\n\nAinda dá pra acordar ele. 7 minutos na cama, antes de levantar. Seu acesso está separado no botão.',
+   '{nome,cena}', '[{"tipo":"url","texto":"Quero meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Gravei isso pensando em você', null, 'eb_prova', 'eb_prova', false),
+  ('eb_v2_provab', 'marketing', 'video', 'wa_video_prova',
+   E'ATÉ QUANDO VOCÊ VAI ACHAR QUE ISSO É NORMAL, {{1}}?\n\nGravei esse vídeo pra você. {{2}}\n\nNinguém te contou, mas não é genética e não é preguiça: o seu bumbum dormiu de tanto você ficar sentada. E cada mês que passa, você se acostuma um pouco mais a se esconder.\n\nAinda dá pra acordar ele. 7 minutos na cama, antes de levantar. Seu acesso está separado no botão.',
+   '{nome,cena}', '[{"tipo":"url","texto":"Quero meu ritual"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Gravei isso pensando em você', 'eb_v2_prova', 'eb_provab', 'eb_provab', false),
+  ('eb_v2_link_novo_foto', 'marketing', 'image', 'wa_img_prova',
+   E'ELA TAMBÉM ACHAVA QUE NÃO TINHA JEITO, {{1}}.\n\nEssa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo, mas o dela só começou a mudar no dia em que ela parou de adiar.\n\nSeu Pix venceu. Gerei um link novo com os seus dados preenchidos: Pix ou cartão, leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo', null, 'eb_link_novo_foto', 'eb_link_novo_foto', false),
+  ('eb_v2_link_novo_fotob', 'marketing', 'image', 'wa_img_prova',
+   E'QUANTO TEMPO MAIS VOCÊ VAI SÓ OLHAR A FOTO DAS OUTRAS, {{1}}?\n\nEssa é uma aluna do ritual, na foto de cima. Cada corpo responde no seu tempo, mas o dela só começou a mudar no dia em que ela parou de adiar.\n\nSeu Pix venceu. Gerei um link novo com os seus dados preenchidos: Pix ou cartão, leva 1 minuto.',
+   '{nome}', '[{"tipo":"url","texto":"Abrir meu link"},{"tipo":"quick_reply","texto":"Pode falar","payload":"falar"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Seu Pix venceu: aqui está um link novo', 'eb_v2_link_novo_foto', 'eb_link_novo_fotob', 'eb_link_novo_fotob', false),
+  ('eb_v2_metade', 'marketing', null, null,
+   E'É A ÚLTIMA VEZ QUE EU TE CHAMO, {{1}}.\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã', null, 'eb_metade', 'eb_metade', false),
+  ('eb_v2_metadeb', 'marketing', null, null,
+   E'VOCÊ VAI MESMO ESCOLHER CONTINUAR COM VERGONHA, {{1}}?\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã', 'eb_v2_metade', 'eb_metadeb', 'eb_metadeb', false),
+  ('eb_v2_metade_lisinho', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', 'eb_metade_lisinho', false),
+  ('eb_v2_metade_lisinhob', 'marketing', null, null,
+   E'VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v2_metade_lisinho', 'eb_metade_lisinhob', 'eb_metade_lisinhob', false),
+  ('eb_v2_metade_shot', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', 'eb_metade_shot', false),
+  ('eb_v2_metade_shotb', 'marketing', null, null,
+   E'SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v2_metade_shot', 'eb_metade_shotb', 'eb_metade_shotb', false),
+  ('eb_v2_clique', 'marketing', null, null,
+   E'VOCÊ CHEGOU NA PORTA E VOLTOU, {{1}}.\n\nAqui é a Bia. Eu sei o que passou na sua cabeça: "e se eu pagar e não funcionar comigo também?". Isso é a vergonha de quem já tentou de tudo falando por você.\n\nSão menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Se não for pra você, você pede o dinheiro de volta.\n\nToca em Me ajuda que eu te explico.',
+   '{nome}', '[{"tipo":"url","texto":"Voltar ao pagamento"},{"tipo":"quick_reply","texto":"Me ajuda","payload":"clique"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você parou no pagamento', null, 'eb_clique', 'eb_clique', false),
+  ('eb_v2_cliqueb', 'marketing', null, null,
+   E'O QUE TE FEZ DESISTIR NO ÚLTIMO SEGUNDO, {{1}}?\n\nAqui é a Bia. Eu sei o que passou na sua cabeça: "e se eu pagar e não funcionar comigo também?". Isso é a vergonha de quem já tentou de tudo falando por você.\n\nSão menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Se não for pra você, você pede o dinheiro de volta.\n\nToca em Me ajuda que eu te explico.',
+   '{nome}', '[{"tipo":"url","texto":"Voltar ao pagamento"},{"tipo":"quick_reply","texto":"Me ajuda","payload":"clique"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você parou no pagamento', 'eb_v2_clique', 'eb_cliqueb', 'eb_cliqueb', false)
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto,
+  variante_de = excluded.variante_de, email_de = excluded.email_de, substitui = excluded.substitui;   -- `liberado` não volta a false numa reaplicação

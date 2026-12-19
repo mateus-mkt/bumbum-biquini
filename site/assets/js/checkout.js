@@ -6,8 +6,10 @@ import { decorate, visitorId, getAttribution } from './attribution.js';
 import { getArm, price } from './ab.js';
 import { track, isDebug } from './track.js';
 import { contato, precisaCapturar, abrirCaptura, digitos } from './captura.js';
+import { qaHost } from './qa.js';
 
 export function platform() {
+  if (!qaHost()) return CONFIG.checkout.platform;   // domínio de venda: ?ck= não vale (ver qa.js)
   const q = new URLSearchParams(location.search).get('ck');
   if (q) sessionStorage.setItem('eb_ck', q);
   return sessionStorage.getItem('eb_ck') || CONFIG.checkout.platform;
@@ -60,6 +62,13 @@ export function buildCheckoutUrl(product, { coupon = '', source = '', offer = ''
   return decorate(base, extra);
 }
 
+/* URL do checkout sem nome/e-mail/telefone: é o que vai para o rastreio (PostHog, GTM, log local). A URL de navegação continua completa. */
+function urlSemDados(url) {
+  if (!url) return null;
+  try { const u = new URL(url, location.href); ['name', 'email', 'phone'].forEach(k => u.searchParams.delete(k)); return u.toString(); }
+  catch { return null; }
+}
+
 /* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega (se houver checkout) */
 export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click', offer = '', email = '', value = null } = {}) {
   // braço 'compra' do A/B de captura: pede nome + WhatsApp + e-mail antes de abrir a Cakto (uma vez por aparelho)
@@ -69,7 +78,7 @@ export function goCheckout(product, { coupon = '', source = '', eventName = 'cta
     return '';
   }
   const url = buildCheckoutUrl(product, { coupon, source, offer, email });
-  const evt = track(eventName, { product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: url || null, platform: platform() });
+  const evt = track(eventName, { product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: urlSemDados(url), platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);
   if (url) {
     sessionStorage.setItem('eb_ck_out', JSON.stringify({ ts: Date.now(), product, coupon }));   // oferta.js: voltou do checkout sem comprar → pop-up 50%
