@@ -1,4 +1,4 @@
-/* SHOT ATIVA BUMBUM (7 chás) — order bump (R$ 14,90), R$ 27 no app e item do Kit. Posicionado como o shot da manhã do bumbum (17/12).
+/* SHOT ATIVA BUMBUM (7 chás) — order bump (R$ 9,90), R$ 19,90 no app e item do Kit. Posicionado como o shot da manhã do bumbum (17/12).
    Copy própria do Efeito Biquíni. Foco: rotina de bebida morna que acompanha o ritual.
    SEM promessa de emagrecimento ou de resultado: é hábito de bebida morna sem açúcar + informação prática.
    REGRA (dono, 17/12): só chás leves de uso comum (sem diurético forte, sem erva que mexa com pressão ou fígado)
