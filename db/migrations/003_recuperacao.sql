@@ -1354,7 +1354,8 @@ begin
              eb.is_test_email(f.email), null, null, null, null
       from eb.forms f where f.tipo = 'lead' and f.recebido_em > p_agora - interval '4 days'
     ),
-    a0 as (select distinct on (contact_id) * from a where contact_id is not null order by contact_id, t0 desc),
+    -- Pix pendente / cartão recusado têm prioridade sobre abandono e lead: a Cakto manda checkout_abandonment logo depois do Pix gerado
+    a0 as (select distinct on (contact_id) * from a where contact_id is not null order by contact_id, (regua in ('pix', 'cartao')) desc, t0 desc),
     -- mesma régua repetida em 24 h (2º Pix, abandono da Cakto depois da janela do site) continua a instância anterior:
     -- ref/t0 do 1º gatilho, dados (pedido, Pix, status) do mais novo
     a1 as (select a0.contact_id, a0.telefone, a0.email, a0.nome, a0.visitor_id, a0.regua, f.ref, f.t0, a0.is_test, a0.pedido, a0.produto, a0.pix_code, a0.status
