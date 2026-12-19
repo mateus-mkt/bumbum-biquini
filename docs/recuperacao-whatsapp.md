@@ -75,7 +75,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 |---|---|---|---|---|---|---|
 | `p1_quebra` | +15 min | `eb_quebra_1` | marketing | pula | não | — |
 | `p2_prova` | D1 10:00 | `eb_prova` | marketing | mensagem livre | sim | cheio |
-| `p3_final` | D2 19:00 | `eb_metade` (**só e-mail** até os `eb_v3_metade*` serem aprovados) | marketing | mensagem livre | não | final · prazo 24h |
+| `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
 ### Cartão recusado (`cartao`)
 
@@ -83,7 +83,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 |---|---|---|---|---|---|---|
 | `p1_recusado` | +5 min | `eb_cartao_recusado2` | utility | mensagem livre | não | cheio |
 | `p2_quebra` | +2 h | `eb_quebra_2` | marketing | pula | sim | — |
-| `p3_final` | D2 19:00 | `eb_metade` (**só e-mail** até os `eb_v3_metade*` serem aprovados) | marketing | mensagem livre | não | final · prazo 24h |
+| `p3_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
 ### Clicou no link de checkout e não comprou (passo extra) (`clique`)
 
@@ -115,7 +115,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 | Passo | Quando | Template (A) | Categoria | Se a janela estiver aberta | Só se não tocou | Oferta |
 |---|---|---|---|---|---|---|
 | `p1_quebra` | +20 min | `eb_quebra_1` | marketing | pula | não | — |
-| `p2_final` | D2 19:00 | `eb_metade` (**só e-mail** até os `eb_v3_metade*` serem aprovados) | marketing | mensagem livre | não | final · prazo 24h |
+| `p2_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | não | final · prazo 24h |
 
 ### Pix gerado e não pago (`pix`)
 
@@ -125,7 +125,7 @@ Os dois passos novos foram **ligados** em 16/12 (`wa_passos.ativo = true`, modo 
 | `p1b_lembrete` | +20 min | `eb_pix_lembrete` | utility | mensagem livre | não | cheio |
 | `p2_quebra` | +40 min | `eb_quebra_2` | marketing | pula | sim | — |
 | `p3_link_novo` | D1 19:00 | `eb_link_novo_foto` | marketing | mensagem livre | não | cheio |
-| `p4_final` | D2 19:00 | `eb_metade` (**só e-mail** até os `eb_v3_metade*` serem aprovados) | marketing | mensagem livre | sim | final · prazo 24h |
+| `p4_final` | D2 19:00 | `eb_metade` | marketing | mensagem livre | sim | final · prazo 24h |
 
 ### Pediu reembolso (`reembolso`)
 
@@ -137,7 +137,7 @@ Regras que o código aplica em cima da tabela: o 1º contato de cada pessoa usa 
 
 ## Templates da Meta
 
-> **Front a R$ 37 (19/12).** O preço do front não fica mais escrito no código: `eb.config` (`front_oferta`, `front_preco`, `front_metade`) alimenta o link, o `{preco}` da conversa, as variáveis `preco_cheio`/`preco_metade` e os marcadores `{preco_cheio}`/`{preco_metade}` do e-mail. Os templates de "metade" abaixo (`eb_metade*`, `eb_u_metade*`, `eb_v2_metade*`) têm **"R$ 47 por R$ 23,50" escrito** e não são mais usados. Os substitutos são os `eb_v3_metade*` (copy do v2, preço em variável), em análise na Meta; até serem aprovados, o passo final sai **só por e-mail**, já com R$ 37 → R$ 18,50. Ver PENDENCIAS #83.
+> **Front a R$ 37 (19/12).** O preço do front não fica mais escrito no código: `eb.config` (`front_oferta`, `front_preco`, `front_metade`) alimenta o link, o `{preco}` da conversa, as variáveis `preco_cheio`/`preco_metade` e os marcadores `{preco_cheio}`/`{preco_metade}` do e-mail. Os templates de "metade" abaixo (`eb_metade*`, `eb_u_metade*`, `eb_v2_metade*`) têm **"R$ 47 por R$ 23,50" escrito** e não são mais usados. Os substitutos são os `eb_v3_metade*` (copy do v2, preço em variável), em análise na Meta. Até serem aprovados, o passo final segue no WhatsApp com os `eb_metade*` (texto antigo; o link cobra R$ 18,50) e o e-mail já sai com R$ 37 → R$ 18,50. Ver PENDENCIAS #83.
 
 Na conta do número novo (93621-0426, conta de mensagens `1814913213566340`) os 33 foram recriados idênticos em 16/12. Na conta antiga, os 27 primeiros foram criados em 15/12, os 4 da Fase 2 (`eb_pix_lembrete`, `eb_cartao_recusado2`, `eb_clique`, `eb_cliqueb`) e os 2 com foto no cabeçalho (`eb_link_novo_foto`, `eb_link_novo_fotob`) em 16/12 (idioma `pt_BR`), todos **em revisão** (conferir com `whatsapp_biz_list_templates`). Variáveis `{{1}}`, `{{2}}`… na ordem; botão de link `https://escoladobumbum.com.br/r/{{N}}`. Nome na Meta = chave.
 
