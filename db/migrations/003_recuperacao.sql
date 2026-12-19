@@ -2364,10 +2364,10 @@ on conflict (chave) do update set categoria = excluded.categoria, header = exclu
 -- Os templates de "metade" aprovados (eb_metade*, eb_u_metade*) e os eb_v2_metade* (em análise) têm "R$ 47 por R$ 23,50" escrito.
 -- Os eb_v3_metade* têm a copy do v2 (dor/vergonha) com o preço em variável (preco_cheio / preco_metade, lidos de eb.config):
 -- a próxima troca de preço não volta pra análise da Meta. Mesmo mecanismo do v2: `substitui` = template atual, liberado = false até APPROVED.
--- Enquanto isso, o passo final sai SÓ POR E-MAIL (o e-mail não depende da Meta e já usa {preco_cheio} / {preco_metade}).
--- Quando os 6 eb_v3_metade* estiverem APPROVED (testar antes em wa_modo = teste):
+-- Enquanto isso (decisão do dono, 19/12): o passo final segue no WhatsApp com os eb_metade* aprovados, que dizem "R$ 47 por R$ 23,50"
+-- (o link cobra o preço atual, R$ 18,50); o e-mail já sai com {preco_cheio} / {preco_metade}.
+-- Quando os 6 eb_v3_metade* estiverem APPROVED (testar antes em wa_modo = teste), a régua troca sozinha:
 --   update eb.wa_textos set liberado = true where chave like 'eb_v3_metade%';
---   update eb.wa_passos set whatsapp = true where template = 'eb_metade' and not whatsapp;
 -- NÃO liberar eb_u_metade* nem eb_v2_metade*: o texto deles tem o preço antigo.
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_de, substitui, liberado) values
   ('eb_v3_metade', 'marketing', null, null,
@@ -2400,13 +2400,20 @@ on conflict (chave) do update set categoria = excluded.categoria, header = exclu
 
 -- Roda UMA VEZ (marca eb.config.front37_em): reaplicar a migração não desfaz o que o dono religar.
 --  · links de recuperação já enviados (WhatsApp e e-mail) apontavam pra oferta de R$ 47: passam pra oferta atual do front
---  · passo final ("metade") sai só por e-mail até os eb_v3_metade* serem aprovados
 do $$ begin
   if not exists (select 1 from eb.config where chave = 'front37_em') then
     update eb.wa_links set destino = replace(destino, 'https://pay.cakto.com.br/z3eh8ft', eb.front_link())
      where destino like 'https://pay.cakto.com.br/z3eh8ft%';
-    update eb.wa_passos set whatsapp = false where template in ('eb_metade', 'eb_u_metade') and whatsapp;
     insert into eb.config (chave, valor, descricao) values ('front37_em', now()::text,
-      'front a R$ 37 aplicado uma vez (links antigos → front_oferta; passo final só por e-mail até os eb_v3_metade* serem APPROVED)');
+      'front a R$ 37 aplicado uma vez (links antigos → front_oferta)');
+  end if;
+end $$;
+-- 19/12, mais tarde: o dono pediu o WhatsApp de volta no passo final (com os eb_metade* aprovados) até os eb_v3 serem aprovados.
+-- Desfaz UMA vez a pausa que o bloco acima fazia na 1ª versão (marca eb.config.front37_wa_em).
+do $$ begin
+  if not exists (select 1 from eb.config where chave = 'front37_wa_em') then
+    update eb.wa_passos set whatsapp = true where template in ('eb_metade', 'eb_u_metade') and not whatsapp;
+    insert into eb.config (chave, valor, descricao) values ('front37_wa_em', now()::text,
+      'passo final (metade) voltou ao WhatsApp uma vez, com os templates aprovados, até os eb_v3_metade* serem APPROVED');
   end if;
 end $$;

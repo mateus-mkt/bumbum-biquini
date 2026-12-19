@@ -33,12 +33,11 @@ update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bu
 update eb.wa_passos set template = 'eb_kit' where regua = 'compra' and passo = 'b6_kit';
 update eb.config set valor = 'cha' where chave = 'wa_presente_final';
 update eb.wa_passos set whatsapp = false where regua = 'compra' and passo = 'b4b_erros';
--- 19/12 (front a R$ 37): a migração tirou o WhatsApp do passo final ("metade") uma vez, até os eb_v3_metade* serem aprovados.
-select pg_temp.ok(eb.cfg('front37_em') <> '' and eb.cfg('front_oferta') = '6qqyuyb'
-                  and not exists (select 1 from eb.wa_passos where template = 'eb_metade' and (whatsapp or not ativo or not email))
+-- 19/12 (front a R$ 37): oferta do front em eb.config; o passo final ("metade") segue no WhatsApp e no e-mail.
+select pg_temp.ok(eb.cfg('front37_em') <> '' and eb.cfg('front37_wa_em') <> '' and eb.cfg('front_oferta') = '6qqyuyb'
+                  and not exists (select 1 from eb.wa_passos where template = 'eb_metade' and (not whatsapp or not ativo or not email))
                   and (select count(*) from eb.wa_passos where template = 'eb_metade') = 4,
-                  '0) front a R$ 37: os 4 passos finais seguem ativos, só por e-mail');
-update eb.wa_passos set whatsapp = true where template = 'eb_metade';   -- grupos 1-30 testam o WhatsApp do passo final (como depois da aprovação)
+                  '0) front a R$ 37: os 4 passos finais ativos, no WhatsApp e no e-mail');
 
 -- ---------- pessoas ----------
 -- Luana: fez o quiz (dor luz), viu o popup de 50%, deixou o WhatsApp no fim do quiz (braço A)
@@ -958,7 +957,7 @@ select pg_temp.ok(eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã
                   '31c) e-mail da metade com o preço novo (sem marcador sobrando)')
   from eb.wa_textos t where t.chave = 'eb_metadeb';
 select pg_temp.ok(not exists (select 1 from eb.wa_textos where email_corpo ~ 'R\$ 47 por|R\$ 23,50|Biquíni por R\$'), '31c) nenhum e-mail com o preço antigo do front');
--- passo final de novo só por e-mail (estado da migração): sai o e-mail com o preço novo, nenhum template
+-- passo final só por e-mail (whatsapp = false, se o dono pausar): sai o e-mail com o preço novo, nenhum template
 update eb.wa_textos set liberado = false where substitui is not null;
 update eb.wa_passos set whatsapp = false where template in ('eb_metade', 'eb_u_metade');
 select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-fr31', 'customer', jsonb_build_object('name', 'Fátima Front', 'email', 'front31@exemplo.com', 'phone', '5511987650098'),
