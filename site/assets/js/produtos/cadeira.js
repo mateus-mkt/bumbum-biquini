@@ -1,4 +1,4 @@
-/* BUMBUM NA CADEIRA — order bump do checkout (R$ 19,90), avulso no app (R$ 37) e item do Kit.
+/* BUMBUM NA CADEIRA — order bump do checkout (R$ 14,90), avulso no app (R$ 27) e item do Kit.
    Copy própria do Efeito Biquíni (17/12). 5 pausas de 1 minuto pra quem passa o dia sentada.
    SEM promessa de medida ou de resultado: são pausas de ativação simples, com alerta de segurança.
    REVISAR com profissional de educação física antes de escalar (PENDENCIAS #38). */

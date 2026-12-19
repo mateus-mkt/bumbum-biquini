@@ -78,10 +78,49 @@ $$;
 create or replace function eb.front_link(p_metade boolean default false) returns text language sql stable as $$
   select 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta'), ''), '6qqyuyb') || case when p_metade then '?coupon=METADE' else '' end
 $$;
--- marcadores do e-mail (o e-mail não passa pela Meta, então o preço entra direto no texto)
-create or replace function eb.precos_txt(p text) returns text language sql stable as $$
-  select replace(replace(p, '{preco_cheio}', eb.reais(eb.front_preco())), '{preco_metade}', eb.reais(eb.front_preco(true)))
+-- ---------- Preços dos bumps e do app (19/12: caíram junto com o front) ----------
+-- O preço de cada produto avulso no app (oferta da Cakto de mesmo id; site: site/assets/js/config.js). Alimenta os marcadores
+-- do e-mail e as variáveis dos templates novos (eb_v3_bumps, eb_v3_kit5, eb_v4_metade_*): trocar o preço = mudar a chave.
+-- dupla_de / kit5_de / kit6_de são somas calculadas (eb.preco_var). Até 19/12: Lisinho 47, Cadeira 37, Shot 27, Véspera 27, Dupla 37.
+insert into eb.config (chave, valor, descricao) values
+  ('preco_lisinho', '37', 'Bumbum Lisinho avulso no app, R$ (oferta d5ff54e)'),
+  ('preco_cadeira', '27', 'Bumbum na Cadeira avulso no app, R$ (oferta 382kqbj)'),
+  ('preco_shot', '19.90', 'Shot Ativa Bumbum avulso no app, R$ (oferta t4ueqns; o order bump é a 36otkm7)'),
+  ('preco_vespera', '19.90', 'Protocolo Véspera avulso no app, R$ (oferta afz5hsu)'),
+  ('preco_dupla', '27', 'Dupla (Lisinho + Cadeira) do D1 da compradora, R$ (oferta 34bzue3)'),
+  ('preco_sob_medida', '67', 'Bumbum Sob Medida no app, R$ (oferta 46iuyhf)'),
+  ('preco_barriga', '67', 'Barriga de Biquíni no app, R$ (oferta 35jo33w; o D7 usa a 34vuznk, R$ 47)'),
+  ('preco_kit', '97', 'Kit Biquíni Completo, R$ (oferta e4ht2y3)')
+on conflict (chave) do nothing;
+
+create or replace function eb.preco(p_produto text) returns numeric language sql stable as $$
+  select coalesce(nullif(eb.cfg('preco_' || p_produto), '')::numeric,
+                  case p_produto when 'lisinho' then 37 when 'cadeira' then 27 when 'shot' then 19.9 when 'vespera' then 19.9
+                                 when 'dupla' then 27 when 'sob_medida' then 67 when 'barriga' then 67 when 'kit' then 97 end)
 $$;
+-- valor (texto) de uma variável de preço: preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de, kit6_de. null = não é de preço.
+create or replace function eb.preco_var(p_nome text) returns text language sql stable as $$
+  select case p_nome
+    when 'preco_cheio' then eb.reais(eb.front_preco())
+    when 'preco_metade' then eb.reais(eb.front_preco(true))
+    when 'dupla_de' then eb.reais(eb.preco('lisinho') + eb.preco('cadeira'))
+    when 'kit5_de' then eb.reais(eb.preco('sob_medida') + eb.preco('barriga') + eb.preco('shot') + eb.preco('cadeira') + eb.preco('lisinho'))
+    when 'kit6_de' then eb.reais(eb.preco('sob_medida') + eb.preco('barriga') + eb.preco('shot') + eb.preco('cadeira') + eb.preco('lisinho') + eb.preco('vespera'))
+    else case when p_nome in ('preco_lisinho', 'preco_cadeira', 'preco_shot', 'preco_vespera', 'preco_dupla', 'preco_sob_medida', 'preco_barriga', 'preco_kit')
+              then eb.reais(eb.preco(substr(p_nome, 7))) end
+  end
+$$;
+-- marcadores do e-mail (o e-mail não passa pela Meta, então o preço entra direto no texto): {preco_cheio}, {preco_lisinho}, {kit5_de}…
+create or replace function eb.precos_txt(p text) returns text language plpgsql stable as $$
+declare r text := p; x text;
+begin
+  if r is null or position('{' in r) = 0 then return r; end if;
+  foreach x in array array['preco_cheio', 'preco_metade', 'preco_lisinho', 'preco_cadeira', 'preco_shot', 'preco_vespera', 'preco_dupla',
+                           'preco_sob_medida', 'preco_barriga', 'preco_kit', 'dupla_de', 'kit5_de', 'kit6_de'] loop
+    if position('{' || x || '}' in r) > 0 then r := replace(r, '{' || x || '}', eb.preco_var(x)); end if;
+  end loop;
+  return r;
+end $$;
 -- 17/12: teto da compradora 4 → 5 (entrou o D1 da Dupla). Só troca se ainda estiver no valor antigo (ajuste manual é respeitado).
 update eb.config set valor = '5', descricao = 'máx. templates de marketing por compradora em 21 dias (5 desde 17/12: entrou o D1 da Dupla)' where chave = 'wa_teto_b' and valor = '4';
 
@@ -547,7 +586,7 @@ from (values
   (E'eb_link_novo_fotob', E'Não deixa um Pix vencido te parar, {{1}}.', null, null, null, null),
   (E'eb_metade', E'Última mensagem: metade do preço, {{1}}.', E'{{2}}\n\nLiberei o Efeito Biquíni de {preco_cheio} por {preco_metade}. Vale até {{3}}. Depois disso o link para de funcionar.', E'Quero pela metade', null, null),
   (E'eb_metadeb', E'Vai deixar o espelho decidir por você de novo, {{1}}?', null, null, null, null),
-  (E'eb_metade_shot', E'Metade do preço + um presente, {{1}}.', E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.', E'Quero com o presente', null, null),
+  (E'eb_metade_shot', E'Metade do preço + um presente, {{1}}.', E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Shot Ativa Bumbum de presente (no app ele custa {preco_shot}). Depois disso o link para de funcionar.', E'Quero com o presente', null, null),
   (E'eb_metade_shotb', E'Seu presente está guardado, {{1}}.', null, null, null, null),
   (E'eb_acesso', E'Seu acesso está liberado, {{1}}.', E'Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).', E'Abrir o app', null, null),
   (E'eb_falta_plano', E'Falta uma escolha antes do dia 1, {{1}}.', E'Seu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva 1 minuto.', E'Montar meu plano', null, null),
@@ -634,8 +673,8 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    '{nome,prazo}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Você deixou 2 coisas no checkout', null,
    E'Você deixou 2 coisas no checkout, {{1}}.',
-   E'O ritual vai acordar o seu bumbum. Mas ele precisa de mais duas coisas pra aparecer no biquíni:\n\nFicar ligado o dia todo. Cada hora sentada, ele volta a dormir e a coxa assume. O Bumbum na Cadeira são 5 pausas de 1 minuto que você faz sentada, sem ninguém perceber.\n\nChegar lisinho na praia. Bolinha, manchinha e pele de lixa fazem você puxar a canga mesmo com o bumbum bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele dele ficar lisinha e macia.\n\nNo app, os dois custam R$ 84. Até {{2}}, você leva os dois por R$ 37, liberados no mesmo app, na hora.',
-   E'Quero os dois por R$ 37', null),
+   E'O ritual vai acordar o seu bumbum. Mas ele precisa de mais duas coisas pra aparecer no biquíni:\n\nFicar ligado o dia todo. Cada hora sentada, ele volta a dormir e a coxa assume. O Bumbum na Cadeira são 5 pausas de 1 minuto que você faz sentada, sem ninguém perceber.\n\nChegar lisinho na praia. Bolinha, manchinha e pele de lixa fazem você puxar a canga mesmo com o bumbum bonito. O Bumbum Lisinho é a rotina de 5 minutos no banho pra pele dele ficar lisinha e macia.\n\nNo app, os dois custam {dupla_de}. Até {{2}}, você leva os dois por {preco_dupla}, liberados no mesmo app, na hora.',
+   E'Quero os dois por {preco_dupla}', null),
   ('eb_bumpsb', 'marketing', null, null,
    E'SEU BUMBUM AINDA DORME 8 HORAS POR DIA, {{1}}.\n\nO ritual acorda ele de manhã. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam R$ 84. Até {{2}}, os dois por R$ 37.',
    '{nome,prazo}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
@@ -645,20 +684,20 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    E'METADE DO PREÇO + UM PRESENTE DE R$ 47, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Última mensagem: metade do preço + presente', null,
-   E'Metade do preço + um presente de R$ 47, {{1}}.',
-   E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa R$ 47). Depois disso o link para de funcionar.',
+   E'Metade do preço + um presente de {preco_lisinho}, {{1}}.',
+   E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa {preco_lisinho}). Depois disso o link para de funcionar.',
    E'Quero com o presente', null),
   ('eb_metade_lisinhob', 'marketing', null, null,
    E'TEM UM PRESENTE DE R$ 47 COM O SEU NOME, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Última mensagem: metade do preço + presente', 'eb_metade_lisinho',
-   E'Tem um presente de R$ 47 com o seu nome, {{1}}.', null, null, null),
+   E'Tem um presente de {preco_lisinho} com o seu nome, {{1}}.', null, null, null),
   ('eb_kit5', 'marketing', null, null,
    E'5 PROGRAMAS. R$ 245 SEPARADOS. R$ 97 NO KIT, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho, tudo liberado no mesmo app, na hora.',
    '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Dia 10: o kit completo', null,
-   E'5 programas. R$ 245 separados. R$ 97 no kit, {{1}}.',
-   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\n\nSeparados, R$ 245. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.',
+   E'5 programas. {kit5_de} separados. {preco_kit} no kit, {{1}}.',
+   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\n\nSeparados, {kit5_de}. No kit, {preco_kit}. Libera tudo na hora, com 7 dias de garantia.',
    E'Quero o kit completo', null),
   ('eb_kit5b', 'marketing', null, null,
    E'O CORPO TODO PELO PREÇO DE 1 E MEIO, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho. Separados dão R$ 245. No kit, R$ 97, tudo liberado no mesmo app, na hora.',
@@ -814,14 +853,14 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    E'6 PROGRAMAS. R$ 272 SEPARADOS. R$ 97 NO KIT, {{1}}.\n\n🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera, tudo liberado no mesmo app, na hora.',
    '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Dia 10: o kit completo', null,
-   E'6 programas. R$ 272 separados. R$ 97 no kit, {{1}}.',
-   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\nProtocolo Véspera: o roteiro da manhã de um dia importante, da roupa à pose da foto.\n\nSeparados, R$ 272. No kit, R$ 97. Libera tudo na hora, com 7 dias de garantia.',
+   E'6 programas. {kit6_de} separados. {preco_kit} no kit, {{1}}.',
+   E'Você já está no ritual. O kit junta tudo que vem depois dele, no mesmo app:\n\nBumbum Sob Medida: o seu plano, o diário de evolução e a lupa dos movimentos.\nBarriga de Biquíni: 14 dias de hábitos e o Termômetro do Inchaço.\nShot Ativa Bumbum: o hábito da manhã que fecha o ritual.\nBumbum na Cadeira: 5 pausas de 1 minuto pra ele não dormir de novo no trabalho.\nBumbum Lisinho: a pele do bumbum lisinha pro biquíni.\nProtocolo Véspera: o roteiro da manhã de um dia importante, da roupa à pose da foto.\n\nSeparados, {kit6_de}. No kit, {preco_kit}. Libera tudo na hora, com 7 dias de garantia.',
    E'Quero o kit completo', null),
   ('eb_kit6b', 'marketing', null, null,
    E'O CORPO TODO, 6 PROGRAMAS, POR R$ 97, {{1}}.\n\n🍑 Sob Medida + Barriga de Biquíni + Shot Ativa 🍑 + 🍑 na Cadeira + 🍑 Lisinho + Protocolo Véspera. Separados dão R$ 272. No kit, R$ 97, tudo liberado no mesmo app, na hora.',
    '{nome}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Dia 10: o kit completo', 'eb_kit6',
-   E'O corpo todo, 6 programas, por R$ 97, {{1}}.', null, null, null)
+   E'O corpo todo, 6 programas, por {preco_kit}, {{1}}.', null, null, null)
 on conflict (chave) do update set categoria = excluded.categoria, corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes,
   email_assunto = excluded.email_assunto, variante_de = excluded.variante_de, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,
   email_cta = excluded.email_cta, email_ajuda = excluded.email_ajuda;
@@ -1023,7 +1062,7 @@ begin
   v_cta := coalesce(t.email_cta, a.email_cta);
   v_ajuda := coalesce(t.email_ajuda, a.email_ajuda);
   v_tit := t.email_titulo;
-  v_corpo := eb.precos_txt(v_corpo); v_tit := eb.precos_txt(v_tit);   -- {preco_cheio} / {preco_metade} (19/12)
+  v_corpo := eb.precos_txt(v_corpo); v_tit := eb.precos_txt(v_tit); v_cta := eb.precos_txt(v_cta);   -- {preco_cheio}, {preco_lisinho}, {kit5_de}… (19/12)
   if v_corpo is null then   -- sem copy de e-mail: cai no texto do WhatsApp (o teste garante que nenhum template chega aqui)
     v_primeira := split_part(t.corpo, E'\n', 1);
     v_tit := coalesce(v_tit, v_primeira);
@@ -1543,7 +1582,7 @@ begin
         when 'nome' then v_nome when 'pedido' then coalesce(i.pedido, i.ref) when 'produto' then coalesce(i.produto, 'Efeito Biquíni')
         when 'pix' then coalesce(i.pix_code, '') when 'contexto' then v_ctx when 'cena' then v_dor.cena
         when 'consequencia' then v_dor.consequencia when 'prazo' then eb.quando_txt(v_vence)
-        when 'preco_cheio' then eb.reais(eb.front_preco()) when 'preco_metade' then eb.reais(eb.front_preco(true)) else '' end order by n)
+        else coalesce(eb.preco_var(x), '') end order by n)   -- preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de… (eb.config)
       into v_vals from unnest(t.vars) with ordinality u(x, n);
 
     if not v_wa then
@@ -2366,8 +2405,10 @@ on conflict (chave) do update set categoria = excluded.categoria, header = exclu
 -- a próxima troca de preço não volta pra análise da Meta. Mesmo mecanismo do v2: `substitui` = template atual, liberado = false até APPROVED.
 -- Enquanto isso (decisão do dono, 19/12): o passo final segue no WhatsApp com os eb_metade* aprovados, que dizem "R$ 47 por R$ 23,50"
 -- (o link cobra o preço atual, R$ 18,50); o e-mail já sai com {preco_cheio} / {preco_metade}.
--- Quando os 6 eb_v3_metade* estiverem APPROVED (testar antes em wa_modo = teste), a régua troca sozinha:
---   update eb.wa_textos set liberado = true where chave like 'eb_v3_metade%';
+-- Quando os eb_v3_metade / eb_v3_metadeb estiverem APPROVED (testar antes em wa_modo = teste), a régua troca sozinha:
+--   update eb.wa_textos set liberado = true where chave in ('eb_v3_metade', 'eb_v3_metadeb');
+-- Os eb_v3_metade_lisinho* e eb_v3_metade_shot* (de presente) têm o preço do presente fixo (Lisinho R$ 47 / Shot R$ 14,90), que caiu
+-- em 19/12 (bumps e app mais baratos): não substituem nada (substitui = null). Quem troca os de presente são os eb_v4_* (seção abaixo).
 -- NÃO liberar eb_u_metade* nem eb_v2_metade*: o texto deles tem o preço antigo.
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_de, substitui, liberado) values
   ('eb_v3_metade', 'marketing', null, null,
@@ -2381,19 +2422,66 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
   ('eb_v3_metade_lisinho', 'marketing', null, null,
    E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', 'eb_metade_lisinho', false),
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', null, false),
   ('eb_v3_metade_lisinhob', 'marketing', null, null,
    E'VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', 'eb_v3_metade_lisinho', 'eb_metade_lisinhob', 'eb_metade_lisinhob', false),
+   'Última mensagem: metade do preço + presente', 'eb_v3_metade_lisinho', 'eb_metade_lisinhob', null, false),
   ('eb_v3_metade_shot', 'marketing', null, null,
    E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', 'eb_metade_shot', false),
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', null, false),
   ('eb_v3_metade_shotb', 'marketing', null, null,
    E'SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', 'eb_v3_metade_shot', 'eb_metade_shotb', 'eb_metade_shotb', false)
+   'Última mensagem: metade do preço + presente', 'eb_v3_metade_shot', 'eb_metade_shotb', null, false)
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto,
+  variante_de = excluded.variante_de, email_de = excluded.email_de, substitui = excluded.substitui;   -- `liberado` não volta a false numa reaplicação
+
+-- ---------- Bumps e app mais baratos (19/12): templates com o preço do produto em variável ----------
+-- Preços novos: Lisinho R$ 37, Cadeira R$ 27, Shot R$ 19,90, Véspera R$ 19,90, Dupla R$ 27 (chaves preco_* em eb.config, acima).
+-- Os templates aprovados em uso dizem os preços antigos: eb_bumps(b) "R$ 84 / R$ 37", eb_kit5(b) "R$ 245", eb_metade_lisinho(b)
+-- "presente de R$ 47". Decisão do dono (19/12): eles seguem no WhatsApp como estão até os novos serem aprovados e trocam
+-- junto com os eb_v3_metade. O e-mail desses passos já sai com o preço atual (marcadores {dupla_de}, {preco_dupla}, {kit5_de}…).
+-- Os novos (MARKETING, pt_BR) usam variáveis de preço lidas de eb.config: a próxima troca de preço não volta pra análise da Meta.
+-- Quando estiverem APPROVED (testar antes em wa_modo = teste):
+--   update eb.wa_textos set liberado = true where chave in ('eb_v3_metade', 'eb_v3_metadeb', 'eb_v3_bumps', 'eb_v3_bumpsb',
+--     'eb_v3_kit5', 'eb_v3_kit5b', 'eb_v4_metade_lisinho', 'eb_v4_metade_lisinhob', 'eb_v4_metade_shot', 'eb_v4_metade_shotb');
+-- NÃO liberar eb_u_bumps / eb_u_kit (utilidade): o texto deles tem o preço antigo. eb_kit6(b) (sem passo) também: refazer com variável antes de usar.
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_de, substitui, liberado) values
+  ('eb_v3_bumps', 'marketing', null, null,
+   E'VOCÊ DEIXOU 2 COISAS NO CHECKOUT, {{1}}.\n\nO bumbum vai acordar. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam {{2}}. Até {{3}}, você leva os dois por {{4}}, liberados no mesmo app.',
+   '{nome,dupla_de,prazo,preco_dupla}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você deixou 2 coisas no checkout', null, 'eb_bumps', 'eb_bumps', false),
+  ('eb_v3_bumpsb', 'marketing', null, null,
+   E'SEU BUMBUM AINDA DORME 8 HORAS POR DIA, {{1}}.\n\nO ritual acorda ele de manhã. Mas ele precisa ficar ligado o dia todo (Bumbum na Cadeira) e chegar lisinho no biquíni (Bumbum Lisinho).\n\nNo app os dois custam {{2}}. Até {{3}}, você leva os dois por {{4}}, liberados no mesmo app.',
+   '{nome,dupla_de,prazo,preco_dupla}', '[{"tipo":"url","texto":"Quero os dois"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Você deixou 2 coisas no checkout', 'eb_v3_bumps', 'eb_bumpsb', 'eb_bumpsb', false),
+  ('eb_v3_kit5', 'marketing', null, null,
+   E'5 PROGRAMAS NO MESMO APP, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho. Separados, {{2}}. No kit, {{3}}, tudo liberado na hora.',
+   '{nome,kit5_de,preco_kit}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', null, 'eb_kit5', 'eb_kit5', false),
+  ('eb_v3_kit5b', 'marketing', null, null,
+   E'O CORPO TODO PELO PREÇO DE 1 E MEIO, {{1}}.\n\nSob Medida + Barriga de Biquíni + Shot Ativa Bumbum + Bumbum na Cadeira + Bumbum Lisinho. Separados dão {{2}}. No kit, {{3}}, tudo liberado no mesmo app, na hora.',
+   '{nome,kit5_de,preco_kit}', '[{"tipo":"url","texto":"Quero o kit"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Dia 10: o kit completo', 'eb_v3_kit5', 'eb_kit5b', 'eb_kit5b', false),
+  ('eb_v4_metade_lisinho', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa {{5}}): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo,preco_lisinho}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', 'eb_metade_lisinho', false),
+  ('eb_v4_metade_lisinhob', 'marketing', null, null,
+   E'VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa {{5}}): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo,preco_lisinho}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v4_metade_lisinho', 'eb_metade_lisinhob', 'eb_metade_lisinhob', false),
+  ('eb_v4_metade_shot', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (no app ele custa {{5}}). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo,preco_shot}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', 'eb_metade_shot', false),
+  ('eb_v4_metade_shotb', 'marketing', null, null,
+   E'SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (no app ele custa {{5}}). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo,preco_shot}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v4_metade_shot', 'eb_metade_shotb', 'eb_metade_shotb', false)
 on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
   corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto,
   variante_de = excluded.variante_de, email_de = excluded.email_de, substitui = excluded.substitui;   -- `liberado` não volta a false numa reaplicação

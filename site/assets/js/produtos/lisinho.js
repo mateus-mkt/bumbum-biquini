@@ -1,4 +1,4 @@
-/* BUMBUM LISINHO — order bump do checkout (R$ 24,90), avulso no app (R$ 47), item do Kit e presente da oferta final da recuperação.
+/* BUMBUM LISINHO — order bump do checkout (R$ 19,90), avulso no app (R$ 37), item do Kit e presente da oferta final da recuperação.
    Copy própria do Efeito Biquíni (17/12). Rotina de cuidado GENTIL da pele do bumbum: banho morno, hidratação, máscara de aveia e hábitos.
    REGRA (dono, 17/12): nada que agrida a pele. Sem esfoliante, sem escova seca, sem bucha, sem ácido, sem receita caseira irritante.
    SEM promessa de tratamento: "celulite" só como aparência, nada some. Ferida, foliculite ou mancha que muda → dermatologista. */

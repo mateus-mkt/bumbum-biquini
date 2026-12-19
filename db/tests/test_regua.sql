@@ -701,14 +701,14 @@ select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-hel-1', '
   'offer', jsonb_build_object('id', '6qqyuyb', 'price', 37), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
   'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 37.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
 select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-hel-2', 'customer', jsonb_build_object('name', 'Helena Dias', 'email', 'helena@exemplo.com', 'phone', '5511987650042'),
-  'offer', jsonb_build_object('id', 'bumpLIS', 'price', 24.9), 'offer_type', 'orderbump', 'parent_order', 'rt-hel-1', 'product', jsonb_build_object('id', 'novo-lisinho', 'name', 'Bumbum Lisinho'),
-  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 24.9, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
-select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-hel-3', 'customer', jsonb_build_object('name', 'Helena Dias', 'email', 'helena@exemplo.com', 'phone', '5511987650042'),
-  'offer', jsonb_build_object('id', 'bumpCAD', 'price', 19.9), 'offer_type', 'orderbump', 'parent_order', 'rt-hel-1', 'product', jsonb_build_object('id', 'novo-cadeira', 'name', 'Bumbum na Cadeira'),
+  'offer', jsonb_build_object('id', 'bumpLIS', 'price', 19.9), 'offer_type', 'orderbump', 'parent_order', 'rt-hel-1', 'product', jsonb_build_object('id', 'novo-lisinho', 'name', 'Bumbum Lisinho'),
   'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 19.9, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-hel-3', 'customer', jsonb_build_object('name', 'Helena Dias', 'email', 'helena@exemplo.com', 'phone', '5511987650042'),
+  'offer', jsonb_build_object('id', 'bumpCAD', 'price', 14.9), 'offer_type', 'orderbump', 'parent_order', 'rt-hel-1', 'product', jsonb_build_object('id', 'novo-cadeira', 'name', 'Bumbum na Cadeira'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 14.9, 'createdAt', pg_temp.iso('6 days'), 'paidAt', pg_temp.iso('6 days')));
 select pg_temp.ok((select produto from eb.orders where order_id = 'rt-hel-2') = 'lisinho' and (select produto from eb.orders where order_id = 'rt-hel-3') = 'cadeira', '26) produto novo sem id: o nome resolve o slug');
 select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-dupla-x', 'customer', jsonb_build_object('email', 'x@teste.invalid'),
-  'offer', jsonb_build_object('id', 'dup', 'price', 37), 'product', jsonb_build_object('id', 'novo-dupla', 'name', 'Bumbum Lisinho + Bumbum na Cadeira'), 'status', 'paid', 'amount', 37));
+  'offer', jsonb_build_object('id', 'dup', 'price', 27), 'product', jsonb_build_object('id', 'novo-dupla', 'name', 'Bumbum Lisinho + Bumbum na Cadeira'), 'status', 'paid', 'amount', 27));
 select pg_temp.ok((select produto from eb.orders where order_id = 'rt-dupla-x') = 'dupla', '26) a Dupla (nome com os dois) vira "dupla"');
 select eb.regua_tick(pg_temp.at('6 days 5 min'));     -- acesso
 select eb.regua_tick(pg_temp.at('6 days 40 min'));    -- b2_plano: cartão, pula
@@ -915,12 +915,16 @@ select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_v2\_%
                                   where v.chave like 'eb\_v2\_%' and (v.liberado or v.categoria <> 'marketing' or v.vars <> o.vars or v.botoes <> o.botoes
                                      or v.header is distinct from o.header or v.header_cfg is distinct from o.header_cfg)),
                   '30a) 16 eb_v2_* desligados; os 10 sem preço substituem com as mesmas variáveis, botões e mídia; os 6 de "metade" (R$ 47 escrito) não substituem nada');
-select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_v3\_metade%' and substitui is not null and not liberado and categoria = 'marketing') = 6
+select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_v3\_metade%' and substitui is not null) = 2
+                  and (select count(*) from eb.wa_textos where chave like 'eb\_v3\_metade%' and substitui is null) = 4
+                  and (select count(*) from eb.wa_textos where (chave like 'eb\_v3\_%' or chave like 'eb\_v4\_%') and substitui is not null and not liberado and categoria = 'marketing') = 10
+                  and (select count(distinct substitui) from eb.wa_textos where substitui is not null) = (select count(*) from eb.wa_textos where substitui is not null)
                   and not exists (select 1 from eb.wa_textos v join eb.wa_textos o on o.chave = v.substitui
-                                  where v.chave like 'eb\_v3\_%' and (v.botoes <> o.botoes or v.header is distinct from o.header
-                                     or not (v.vars @> o.vars) or not (v.vars <@ (o.vars || '{preco_cheio,preco_metade}'::text[]))
-                                     or v.corpo ~ '23,50|R\$ 37|R\$ 18' or v.email_de is distinct from o.chave)),
-                  '30a) 6 eb_v3_metade* desligados: mesmas variáveis + preço em variável (nada de preço do front escrito), mesmos botões, e-mail do atual');
+                                  where (v.chave like 'eb\_v3\_%' or v.chave like 'eb\_v4\_%') and (v.botoes <> o.botoes or v.header is distinct from o.header
+                                     or not (v.vars @> o.vars)
+                                     or not (v.vars <@ (o.vars || '{preco_cheio,preco_metade,preco_lisinho,preco_shot,preco_dupla,preco_kit,dupla_de,kit5_de}'::text[]))
+                                     or v.corpo ~ 'R\$ ?[0-9]' or v.email_de is distinct from o.chave)),
+                  '30a) 10 templates de preço em variável (eb_v3_metade/b, eb_v3_bumps/b, eb_v3_kit5/b, eb_v4_metade_*) desligados: mesmas variáveis + preço, nenhum R$ escrito, mesmos botões, e-mail do atual; os v3 de presente não substituem; nunca 2 versões pro mesmo template');
 select pg_temp.ok(not exists (select 1 from eb.wa_envios where template like 'eb\_v2\_%'), '30a) desligados, nenhum envio usou v2');
 update eb.wa_textos set liberado = false where chave like 'eb\_u\_%';   -- volta a utilidade p/ a reserva de marketing (o v2 troca o de marketing)
 update eb.wa_textos set liberado = true where substitui is not null;
@@ -937,10 +941,10 @@ select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).template 
 select pg_temp.ok((select e->'mensagens'->0->'template'->>'name' like 'eb\_v2\_quebra\_2%' from t30q, jsonb_array_elements(r->'envios') e where e->>'telefone' = '5511987650097'),
                   '30b) a mensagem para a Meta leva o nome do template v2');
 select eb.regua_tick(pg_temp.at('92 days 9 hours 5 min'));
-select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template like 'eb\_v3\_metade%'
-                  and (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template = 'eb_v3_' || (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta
+select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template
+                       = case when (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta = 'metade' then 'eb_v3_' else 'eb_v4_' end || (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta
                        || case (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).variante when 'B' then 'b' else '' end,
-                  '30c) oferta final: v3 (preço em variável) da oferta escolhida (presente e gancho): ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template, 'nada') || ' / ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta, ''));
+                  '30c) oferta final: v3/v4 (preço em variável) da oferta escolhida (presente e gancho): ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template, 'nada') || ' / ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta, ''));
 select pg_temp.ok(eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã'], 'https://escoladobumbum.com.br/r/x', 1)->>'html' like '%Depois disso o link para de funcionar%'
                   and eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã'], 'https://escoladobumbum.com.br/r/x', 1)->>'html' not like '%ninguém te deu a chance%', '30d) e-mail do v2 = copy de e-mail do template atual')
   from eb.wa_textos t where t.chave = 'eb_v2_metade_lisinhob';
@@ -975,7 +979,7 @@ select pg_temp.ok((select e->'email'->>'html' like '%R$ 18,50%' and e->'email'->
                      from t31, jsonb_array_elements(r->'envios') e where e->>'envio_id' = (pg_temp.env('front31@exemplo.com', 'p3_final')).id::text),
                   '31d) e-mail com R$ 18,50 e nenhuma mensagem de WhatsApp');
 -- depois da aprovação: liberado + WhatsApp religado → template v3 com o preço nas variáveis
-update eb.wa_textos set liberado = true where chave like 'eb\_v3\_metade%';
+update eb.wa_textos set liberado = true where substitui is not null and (chave like 'eb\_v3\_metade%' or chave like 'eb\_v4\_metade%');
 update eb.wa_passos set whatsapp = true where template in ('eb_metade', 'eb_u_metade');
 select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-fr31b', 'customer', jsonb_build_object('name', 'Flávia Front', 'email', 'front31b@exemplo.com', 'phone', '5511987650099'),
   'offer', jsonb_build_object('id', '6qqyuyb', 'price', 37), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
@@ -983,14 +987,47 @@ select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-fr31b', 'c
 select eb.regua_tick(pg_temp.at('130 days 5 min'));
 select eb.regua_tick(pg_temp.at('130 days 2 hours 5 min'));
 create temp table t31b as select eb.regua_tick(pg_temp.at('132 days 9 hours 5 min')) r;
-select pg_temp.ok((pg_temp.env('front31b@exemplo.com', 'p3_final')).template like 'eb\_v3\_metade%',
-                  '31e) aprovado: passo final usa o v3: ' || coalesce((pg_temp.env('front31b@exemplo.com', 'p3_final')).template, 'nada'));
-select pg_temp.ok((select (e->'mensagens'->0->'template'->>'name') like 'eb\_v3\_metade%'
+select pg_temp.ok((pg_temp.env('front31b@exemplo.com', 'p3_final')).template ~ '^eb_v[34]_metade',
+                  '31e) aprovado: passo final usa o v3/v4: ' || coalesce((pg_temp.env('front31b@exemplo.com', 'p3_final')).template, 'nada'));
+select pg_temp.ok((select (e->'mensagens'->0->'template'->>'name') ~ '^eb_v[34]_metade'
                           and (e->'mensagens'->0->'template'->'components')::text like '%R$ 18,50%'
                           and (e->'mensagens'->0->'template'->'components')::text not like '%23,50%'
                      from t31b, jsonb_array_elements(r->'envios') e where e->>'envio_id' = (pg_temp.env('front31b@exemplo.com', 'p3_final')).id::text),
-                  '31e) mensagem pra Meta: template v3 com R$ 18,50 nas variáveis');
+                  '31e) mensagem pra Meta: template v3/v4 com R$ 18,50 nas variáveis');
 update eb.wa_textos set liberado = false where substitui is not null;
+
+-- 32) BUMPS E APP MAIS BARATOS (19/12): preços em eb.config; e-mails já com o preço novo; templates novos com o preço nas variáveis
+select pg_temp.ok(eb.preco_var('dupla_de') = 'R$ 64' and eb.preco_var('preco_dupla') = 'R$ 27' and eb.preco_var('preco_lisinho') = 'R$ 37'
+                  and eb.preco_var('preco_shot') = 'R$ 19,90' and eb.preco_var('kit5_de') = 'R$ 217,90' and eb.preco_var('kit6_de') = 'R$ 237,80'
+                  and eb.preco_var('preco_kit') = 'R$ 97' and eb.preco_var('nome') is null,
+                  '32a) preços de eb.config: Dupla de R$ 64 por R$ 27, Lisinho R$ 37, Shot R$ 19,90, kit de R$ 217,90 (5) / R$ 237,80 (6)');
+select pg_temp.ok(not exists (select 1 from eb.wa_textos where coalesce(email_corpo, '') || coalesce(email_titulo, '') || coalesce(email_cta, '')
+                              ~ 'R\$ 84|R\$ 245|R\$ 272|R\$ 14,90|R\$ 24,90|custa R\$ 47|presente de R\$ 47|os dois por R\$ 37'),
+                  '32b) nenhum e-mail com o preço antigo de bump ou do app');
+select pg_temp.ok(j::text like '%R$ 64%' and j::text like '%os dois por R$ 27%' and j::text not like '%R$ 84%' and j::text not like '%{%_de}%' and j::text not like '%{preco%',
+                  '32b) e-mail da Dupla: de R$ 64 por R$ 27 (corpo e botão)')
+  from (select eb.wa_email_json(t, array['Vera', 'amanhã às 19h'], 'https://escoladobumbum.com.br/r/x', 1) j from eb.wa_textos t where t.chave = 'eb_bumps') x;
+select pg_temp.ok(j::text like '%R$ 217,90%' and j::text like '%R$ 97%' and j::text not like '%R$ 245%', '32b) e-mail do kit: R$ 217,90 separados')
+  from (select eb.wa_email_json(t, array['Vera'], 'https://escoladobumbum.com.br/r/x', 1) j from eb.wa_textos t where t.chave = 'eb_kit5') x;
+select pg_temp.ok(j::text like '%presente de R$ 37%' and j::text like '%custa R$ 37%' and j::text not like '%R$ 47%', '32b) e-mail do presente Lisinho: R$ 37')
+  from (select eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã às 19h'], 'https://escoladobumbum.com.br/r/x', 1) j from eb.wa_textos t where t.chave = 'eb_metade_lisinho') x;
+-- compradora sem os bumps: com o eb_v3_bumps liberado, o D1 sai com "R$ 64" e "R$ 27" nas variáveis
+update eb.wa_passos set ativo = true where regua = 'compra' and passo = 'b1b_bumps';
+update eb.wa_textos set liberado = true where chave in ('eb_v3_bumps', 'eb_v3_bumpsb');
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-du32', 'customer', jsonb_build_object('name', 'Duda Dupla', 'email', 'dupla32@exemplo.com', 'phone', '5511987650096'),
+  'offer', jsonb_build_object('id', '6qqyuyb', 'price', 37), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'credit_card', 'amount', 37.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('140 days'), 'paidAt', pg_temp.iso('140 days')));
+select eb.regua_tick(pg_temp.at('140 days 5 min'));
+select eb.regua_tick(pg_temp.at('140 days 40 min'));
+create temp table t32 as select eb.regua_tick(pg_temp.at('141 days 9 hours 5 min')) r;
+select pg_temp.ok((pg_temp.env('dupla32@exemplo.com', 'b1b_bumps')).template in ('eb_v3_bumps', 'eb_v3_bumpsb'),
+                  '32c) D1 da Dupla com o v3 liberado: ' || coalesce((pg_temp.env('dupla32@exemplo.com', 'b1b_bumps')).template, 'nada'));
+select pg_temp.ok((select (e->'mensagens'->0->'template'->'components')::text like '%R$ 64%'
+                          and (e->'mensagens'->0->'template'->'components')::text like '%R$ 27%'
+                     from t32, jsonb_array_elements(r->'envios') e where e->>'envio_id' = (pg_temp.env('dupla32@exemplo.com', 'b1b_bumps')).id::text),
+                  '32c) mensagem pra Meta: R$ 64 e R$ 27 nas variáveis');
+update eb.wa_textos set liberado = false where substitui is not null;
+update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bumps';
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

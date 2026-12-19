@@ -27,18 +27,20 @@ export const CONFIG = {
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 67, '67': 67, '47': 67 },  installments: 6 },
-    /* Shot Ativa Bumbum (7 chás): order bump do checkout (R$ 14,90, oferta própria do bump) e R$ 27 no app */
-    cha:       { name: 'Shot Ativa Bumbum', price: { '37': 27, '67': 27, '47': 27 }, installments: 3 },
-    /* Produtos novos (17/12): order bumps do checkout (Lisinho R$ 24,90 · Cadeira R$ 19,90) e avulsos no app */
-    lisinho:   { name: 'Bumbum Lisinho',     price: { '37': 47, '67': 47, '47': 47 }, installments: 6 },
-    cadeira:   { name: 'Bumbum na Cadeira',  price: { '37': 37, '67': 37, '47': 37 }, installments: 6 },
-    /* Dupla = Lisinho + Cadeira por R$ 37: só no D1 da recuperação da compradora (não aparece no catálogo) */
-    dupla:     { name: 'Bumbum Lisinho + Bumbum na Cadeira', price: { '37': 37, '67': 37, '47': 37 }, installments: 6, libera: ['lisinho', 'cadeira'] },
+    /* Preços de 19/12 (o front caiu pra R$ 37, os bumps e os avulsos do app caíram junto). Na Cakto o preço é o da oferta
+       (mesmo id); na recuperação, as chaves preco_* de eb.config (db/migrations/003_recuperacao.sql). Trocar os três juntos. */
+    /* Shot Ativa Bumbum (7 chás): order bump do checkout (R$ 9,90, oferta própria do bump) e R$ 19,90 no app (até 19/12: R$ 14,90 e R$ 27) */
+    cha:       { name: 'Shot Ativa Bumbum', price: { '37': 19.9, '67': 19.9, '47': 19.9 }, installments: 3 },
+    /* Produtos novos (17/12): order bumps do checkout (Lisinho R$ 19,90 · Cadeira R$ 14,90) e avulsos no app (até 19/12: bumps R$ 24,90 / R$ 19,90, app R$ 47 / R$ 37) */
+    lisinho:   { name: 'Bumbum Lisinho',     price: { '37': 37, '67': 37, '47': 37 }, installments: 6 },
+    cadeira:   { name: 'Bumbum na Cadeira',  price: { '37': 27, '67': 27, '47': 27 }, installments: 6 },
+    /* Dupla = Lisinho + Cadeira por R$ 27 (até 19/12: R$ 37): só no D1 da recuperação da compradora (não aparece no catálogo) */
+    dupla:     { name: 'Bumbum Lisinho + Bumbum na Cadeira', price: { '37': 27, '67': 27, '47': 27 }, installments: 6, libera: ['lisinho', 'cadeira'] },
     /* Protocolo Véspera (17/12): bônus de época da oferta (epoca.js). Quem comprou o ritual DENTRO de uma época ganha (entitlements.has);
-       quem não ganhou compra avulso por R$ 27 no app. Entra no Kit Biquíni Completo. */
-    vespera:   { name: 'Protocolo Véspera', price: { '37': 27, '67': 27, '47': 27 }, installments: 3 },
-    /* Combo "leve todos": libera os 6 programas. Preço fixo R$ 97; `de` = soma dos avulsos (67 + 67 + 27 + 47 + 37 + 27). */
-    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 272, libera: ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira', 'vespera'] },
+       quem não ganhou compra avulso por R$ 19,90 no app (até 19/12: R$ 27). Entra no Kit Biquíni Completo. */
+    vespera:   { name: 'Protocolo Véspera', price: { '37': 19.9, '67': 19.9, '47': 19.9 }, installments: 3 },
+    /* Combo "leve todos": libera os 6 programas. Preço fixo R$ 97; `de` = soma dos avulsos (67 + 67 + 19,90 + 37 + 27 + 19,90; até 19/12: 272). */
+    combo:     { name: 'Kit Biquíni Completo', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, de: 237.8, libera: ['acelerador', 'barriga', 'cha', 'lisinho', 'cadeira', 'vespera'] },
   },
 
   /* Aba "Ofertas" do app (acessórios/produtos de afiliado, como no app irmão). Vazia = a aba some.
@@ -123,11 +125,11 @@ export const CONFIG = {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
       cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '35jo33w', '67': '35jo33w', '47': '35jo33w' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
-               cha:   { '37': 't4ueqns', '67': 't4ueqns', '47': 't4ueqns' },     // oferta R$ 27 do Shot (app). A 36otkm7 (R$ 14,90) segue só como order bump do front (bump B45yTT3)
-               lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 47 do Bumbum Lisinho (app)
-               cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 37 do Bumbum na Cadeira (app)
-               dupla:   { '37': '34bzue3', '67': '34bzue3', '47': '34bzue3' },   // oferta R$ 37 da Dupla (recuperação D1)
-               vespera: { '37': 'afz5hsu', '67': 'afz5hsu', '47': 'afz5hsu' },   // oferta R$ 27 do Protocolo Véspera (produto 2172f928, criado 17/12 duplicando o Shot)
+               cha:   { '37': 't4ueqns', '67': 't4ueqns', '47': 't4ueqns' },     // oferta R$ 19,90 do Shot (app; R$ 27 até 19/12). A 36otkm7 (R$ 9,90; R$ 14,90 até 19/12) segue só como order bump do front (bump B45yTT3)
+               lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 37 do Bumbum Lisinho (app; R$ 47 até 19/12)
+               cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 27 do Bumbum na Cadeira (app; R$ 37 até 19/12)
+               dupla:   { '37': '34bzue3', '67': '34bzue3', '47': '34bzue3' },   // oferta R$ 27 da Dupla (recuperação D1; R$ 37 até 19/12)
+               vespera: { '37': 'afz5hsu', '67': 'afz5hsu', '47': 'afz5hsu' },   // oferta R$ 19,90 do Protocolo Véspera (R$ 27 até 19/12; produto 2172f928, criado 17/12 duplicando o Shot)
                combo: { '37': 'e4ht2y3', '67': 'e4ht2y3', '47': 'e4ht2y3' } },   // produto Kit Biquíni Completo (R$ 97)
       hotmart: { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },
       kiwify:  { front: { '37': '', '67': '' }, acelerador: { '37': '', '67': '' }, barriga: { '37': '', '67': '' } },

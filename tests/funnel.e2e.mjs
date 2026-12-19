@@ -710,14 +710,14 @@ async function scenarioApp() {
   await p.evaluate(() => { location.hash = 'protocolos'; });
   await p.waitForSelector('.pcard');
   const proto = await p.textContent('#view');
-  ok(proto.includes('Shot Ativa Bumbum') && /R\$\s*27\b/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 27)');
-  ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /R\$\s*47\b/.test(proto) && /R\$\s*37\b/.test(proto), 'Protocolos: Lisinho (R$ 47) e Cadeira (R$ 37) no catálogo');
-  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /272/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Sob Medida, Barriga, Shot, Lisinho, Cadeira e Protocolo Véspera'), 'Protocolos: cartão do combo (6 programas, de R$ 272 por R$ 97)');
+  ok(proto.includes('Shot Ativa Bumbum') && /R\$\s*19,90\b/.test(proto) && proto.includes('Bloqueado'.toUpperCase()), 'Protocolos: não comprou → bloqueado com preço (Shot R$ 19,90)');
+  ok(proto.includes('Bumbum Lisinho') && proto.includes('Bumbum na Cadeira') && /R\$\s*37\b/.test(proto) && /R\$\s*27\b/.test(proto) && !/R\$\s*47\b/.test(proto), 'Protocolos: Lisinho (R$ 37) e Cadeira (R$ 27) no catálogo, sem o preço antigo');
+  ok((await p.$$('.combo-orange')).length === 1 && /97/.test(proto) && /237,80/.test(await p.textContent('.combo-orange')) && (await p.textContent('.combo-orange')).includes('Sob Medida, Barriga, Shot, Lisinho, Cadeira e Protocolo Véspera'), 'Protocolos: cartão do combo (6 programas, de R$ 237,80 por R$ 97)');
   ok(await p.evaluate(() => { const c = document.querySelector('#view .combo-orange'), f = document.querySelector('#view .pcard'); return !!c && !!f && !!(c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'Protocolos: kit "recomendado pra você" vem antes dos protocolos');
-  ok(/Protocolo Véspera/.test(proto) && (await p.$$('a.pcard[href="#oferta/vespera"] .st.lock')).length === 1 && (await p.$$('a[href="#bonus/vespera"]')).length === 0, 'comprou fora de época: Protocolo Véspera bloqueado no catálogo (R$ 27), fora dos bônus do ritual');
+  ok(/Protocolo Véspera/.test(proto) && (await p.$$('a.pcard[href="#oferta/vespera"] .st.lock')).length === 1 && (await p.$$('a[href="#bonus/vespera"]')).length === 0, 'comprou fora de época: Protocolo Véspera bloqueado no catálogo (R$ 19,90), fora dos bônus do ritual');
   await p.evaluate(() => { location.hash = 'vespera'; });
   await p.waitForSelector('[data-checkout="vespera"]', { state: 'attached' });
-  ok(/R\$\s*27\b/.test(await p.textContent('#view')) && (await p.$$('.card.step')).length === 0, '#vespera sem o bônus: vira oferta de R$ 27 (conteúdo fechado)');
+  ok(/R\$\s*19,90\b/.test(await p.textContent('#view')) && (await p.$$('.card.step')).length === 0, '#vespera sem o bônus: vira oferta de R$ 19,90 (conteúdo fechado)');
   await p.evaluate(() => { location.hash = 'bonus'; });
   await p.waitForSelector('.tile');
   ok(!(await p.textContent('#view')).includes('Véspera'), 'aba Bônus do ritual não lista o Protocolo Véspera');
@@ -788,12 +788,12 @@ async function scenarioApp() {
   await p.reload(); await p.waitForSelector('#start');
   ok((await p.$$('.ficha-card')).length === 0, 'depois de enviada a ficha não volta');
 
-  /* só o Sob Medida liberado: faltam 5 (R$ 205 > kit R$ 97) → o kit aparece */
+  /* só o Sob Medida liberado: faltam 5 (R$ 170,80 > kit R$ 97) → o kit aparece */
   await liberar(p, 'acelerador');
   await p.goto(`${BASE}/app/#protocolos`);
   await p.waitForSelector('.pcard');
   ok((await p.$$('.combo-orange')).length === 1 && /5 programas que faltam/.test(await p.textContent('.combo-orange')), 'quem já tem o Sob Medida vê o kit com os 5 que faltam');
-  /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira + Véspera (R$ 91 < kit R$ 97) → nada de kit, só os avulsos */
+  /* Sob Medida + Barriga + Lisinho: faltam Shot + Cadeira + Véspera (R$ 66,80 < kit R$ 97) → nada de kit, só os avulsos */
   for (const pr of ['barriga', 'lisinho']) await liberar(p, pr);
   await p.goto(`${BASE}/app/#protocolos`); await p.reload();   // mesma URL: o goto não recarrega e o app não relê o que foi liberado
   await p.waitForSelector('.pcard');
