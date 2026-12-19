@@ -274,4 +274,48 @@ begin
   assert eb.is_bot('1.1.1.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)') and eb.is_bot('1.1.1.1', 'bingbot/2.0') and not eb.is_bot('1.1.1.1', 'Mozilla/5.0 (iPhone) Safari'), 'is_bot reconhece Googlebot/bingbot e não pega navegador';
   raise notice 'CAPTURA A/B + DASH RECUPERAÇÃO OK';
 end $$;
+-- 19/12) produtos e status: Véspera pelo id; produto de outro negócio da mesma conta Cakto; webhook repetido; precedência de status
+do $$ declare x jsonb; c jsonb := '{"name":"Ana Ordem","email":"ana.ordem@exemplo.com","phone":"5511987650301"}'; begin
+  -- Véspera comprada no app (id em eb.produtos) = 'vespera', nunca 'front'
+  perform eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'purchase_approved', 'data', jsonb_build_object('id', 'ord-vesp',
+    'customer', c, 'offer', '{"id":"afz5hsu","price":27}'::jsonb, 'offer_type', 'main', 'product', '{"id":"2172f928-118f-4c9a-ac22-19591653fa60","name":"Protocolo Véspera"}'::jsonb,
+    'status', 'paid', 'paymentMethod', 'pix', 'amount', 27.99, 'charged_fees', '0.99', 'createdAt', '2026-12-16T10:00:00-03:00', 'paidAt', '2026-12-16T10:01:00-03:00')));
+  assert (select produto from eb.orders where order_id = 'ord-vesp') = 'vespera', 'Véspera vira vespera';
+  -- produto novo ainda sem id: o nome resolve (sem cair em front)
+  assert eb.produto_slug('{"id":"x-novo","name":"Protocolo Véspera 2"}') = 'vespera' and eb.produto_slug('{"id":"x","name":"Dupla Bumbum Lisinho + Cadeira"}') = 'dupla', 'slug pelo nome';
+  -- outro negócio na mesma conta: não é da Escola
+  assert eb.produto_slug('{"id":"c0cd7e56-c65f-4c61-b2e2-ef186efe7bd7","name":"Palavras Certas · Essencial (10 conversas)"}') is null, 'outro negócio = null';
+  x := eb.conciliar(jsonb_build_object('results', jsonb_build_array(jsonb_build_object('id', 'ord-outro', 'customer', c, 'offer', '{"id":"zz","price":97}'::jsonb,
+    'product', '{"id":"c0cd7e56-c65f-4c61-b2e2-ef186efe7bd7","name":"Palavras Certas · Essencial (10 conversas)"}'::jsonb, 'status', 'paid', 'baseAmount', 97, 'paidAt', now()))));
+  assert not exists (select 1 from eb.orders where order_id = 'ord-outro') and jsonb_array_length(x->'itens') = 0, 'conciliação ignora produto de outro negócio ' || x::text;
+  x := eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'purchase_approved', 'data', jsonb_build_object('id', 'ord-outro2', 'customer', c,
+    'offer', '{"id":"zz","price":97}'::jsonb, 'product', '{"id":"c0cd7e56-c65f-4c61-b2e2-ef186efe7bd7","name":"Palavras Certas"}'::jsonb, 'status', 'paid', 'amount', 97, 'paidAt', now())));
+  assert (select produto from eb.orders where order_id = 'ord-outro2') = 'desconhecido' and not (x->'itens'->0->>'enviar_capi')::boolean and not (x->'itens'->0->>'enviar_acesso')::boolean,
+    'webhook de produto desconhecido: grava, sem Purchase e sem acesso ' || x::text;
+  -- pago não volta a aguardando: pix_gerado repetido (mesmo corpo) e pix_gerado diferente chegando depois do purchase_approved
+  perform eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'pix_gerado', 'data', jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'offer', '{"id":"z3eh8ft","price":47}'::jsonb, 'offer_type', 'main', 'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb,
+    'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', '2026-12-16T11:00:00-03:00')));
+  perform eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'purchase_approved', 'data', jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'offer', '{"id":"z3eh8ft","price":47}'::jsonb, 'offer_type', 'main', 'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb,
+    'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', '2026-12-16T11:00:00-03:00', 'paidAt', '2026-12-16T11:02:00-03:00')));
+  x := eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'pix_gerado', 'data', jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'offer', '{"id":"z3eh8ft","price":47}'::jsonb, 'offer_type', 'main', 'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb,
+    'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', '2026-12-16T11:00:00-03:00')));
+  assert (x->'itens'->0->>'duplicado')::boolean and (select status from eb.orders where order_id = 'ord-prec') = 'paid', 'webhook repetido não reaplica ' || x::text;
+  perform eb.ingest_order(jsonb_build_object('id', 'ord-prec', 'customer', c, 'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c"}'::jsonb,
+    'status', 'waiting_payment', 'paymentMethod', 'pix', 'pix', '{"qrCode":"novo"}'::jsonb), 'pix_gerado', 'webhook');
+  assert (select status from eb.orders where order_id = 'ord-prec') = 'paid', 'pix_gerado depois do pago não rebaixa';
+  -- conciliação: retrato antigo não desfaz o webhook recente; e não troca o valor do webhook (sem a taxa do comprador)
+  perform eb.conciliar(jsonb_build_object('results', jsonb_build_array(jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb, 'status', 'refused', 'baseAmount', 47, 'discount', 0))));
+  assert (select status from eb.orders where order_id = 'ord-prec') = 'paid', 'conciliação não rebaixa pago';
+  perform eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', 'refund', 'data', jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb, 'status', 'refunded', 'refundedAt', '2026-12-17T10:00:00-03:00')));
+  perform eb.conciliar(jsonb_build_object('results', jsonb_build_array(jsonb_build_object('id', 'ord-prec', 'customer', c,
+    'product', '{"id":"307c4f62-5de7-4575-b01e-a0a437c0dc6c","name":"Efeito Biquíni"}'::jsonb, 'status', 'paid', 'baseAmount', 47, 'discount', 0))));
+  assert (select status from eb.orders where order_id = 'ord-prec') = 'refunded', 'conciliação não desfaz reembolso recente do webhook';
+  assert (select valor_venda from eb.orders where order_id = 'ord-prec') = 47, 'valor do webhook mantido';
+  raise notice 'PRODUTOS E STATUS OK';
+end $$;
 rollback;

@@ -26,7 +26,7 @@ Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payl
 | tabela | o que guarda |
 |---|---|
 | `config` | `cakto_secret`, `pixel_id`, `test_event_code`, `graph_version` (v27.0), `dash_token`, `emails_teste`, `site_url`, `app_url` |
-| `produtos` | id do produto na Cakto → slug do funil (front, acelerador, lista, barriga, cha, combo) |
+| `produtos` | id do produto na Cakto → slug do funil (front, acelerador, lista, barriga, cha, combo, lisinho, cadeira, dupla, vespera). `eb.produto_slug(produto)` resolve pelo id ou pelo nome; **null = não é da Escola** (a conta da Cakto tem produtos de outro negócio): a conciliação ignora e o webhook grava `desconhecido`, sem Purchase e sem e-mail de acesso |
 | `visitors` | 1 linha por `visitor_id` (cookie `eb_vid`). **First-touch imutável** (`ft_*`: utm, fbclid, campanha/conjunto/anúncio, landing, referrer) e last-touch (`lt_*`, vazio nunca apaga). fbp/fbc, IP, UA, braço, ângulo, `is_bot`, `contact_id` |
 | `events` | **todo** evento do site, append-only (dedupe por `event_id`), com props em jsonb |
 | `quiz` | 1 linha por visitante: respostas, `nome` (só aqui), `dor_principal`, `dores[]`, última etapa, completou |

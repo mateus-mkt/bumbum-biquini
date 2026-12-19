@@ -10,7 +10,7 @@ def q(sql):
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 passos = q("select regua, passo, ordem, apos::text apos, dia, to_char(hora,'HH24:MI') hora, template, se_janela, so_sem_toque, oferta, vence, ativo, whatsapp from eb.wa_passos order by regua, ordem, dia nulls first")
-textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta, email_de, liberado, essencial from eb.wa_textos order by chave")}
+textos = {t['chave']: t for t in q("select chave, categoria, header, corpo, vars, botoes, email_assunto, variante_de, email_titulo, email_corpo, email_cta, email_ajuda, email_oferta, email_de, liberado, essencial, substitui from eb.wa_textos order by chave")}
 # textos usados só por passos sem WhatsApp (só e-mail): não são templates da Meta
 so_email = {p['template'] for p in passos if not p['whatsapp']} - {p['template'] for p in passos if p['whatsapp']}
 respostas = q("select gatilho, audio_cfg, texto, oferta, lista, objecao, espera from eb.wa_respostas order by gatilho")
@@ -77,6 +77,13 @@ Régua **automática**, sem atendimento humano para quem não comprou.
 - **Essenciais** (`essencial`): Pix pendente, lembrete do Pix, cartão recusado (2), acesso, reembolso. Saem mesmo depois de "Não quero receber" e não contam no teto. Todo o resto, inclusive utilidade de venda, respeita "Não quero receber", teto e espaçamento (`eb.wa_conta_teto`; o D21 fica fora do teto).
 - E-mail do passo: o mesmo do template de reserva (`email_de`, variáveis remapeadas por nome). Utilidade não tem teste A/B.
 
+### Recuperação v2 (19/12, decisão do dono)
+- Copy mais apelativa (dor, vergonha, lado sentimental) para a régua de quem **não comprou**: `eb_v2_<atual>` e `eb_v2_<atual>b` (16 templates de marketing, mesmas variáveis, botões e mídia). Urgência mantida.
+- Cada um tem `substitui = <template atual>`. A régua escolhe o template de sempre (1º contato, presente, gancho A/B) e, no fim, troca pelo v2 se ele estiver `liberado`. O grupo do A/B passa a ser o A do v2.
+- Nascem `liberado = false`. Quando estiverem APPROVED na Meta: `update eb.wa_textos set liberado = true where substitui is not null and chave in (…)`. Voltar: `liberado = false`. Reaplicar a migração não mexe em `liberado`.
+- E-mail: continua o do template atual (`email_de`). Utilidade/essenciais e a régua de compradoras não mudam.
+- Parada: nota do número amarela → `liberado = false` nos v2.
+
 ### Links
 Todo botão de link passa por `escoladobumbum.com.br/r/<id>` (conta o clique; prévia do WhatsApp e robôs não contam) e leva ao checkout da Cakto **com nome, e-mail e telefone preenchidos**. Mantém as UTMs do anúncio e marca `src` + `sck=<visitor_id>`.
 O link **não bloqueia** quem clica depois do prazo: abre a mesma oferta. O prazo citado na copy é **narrativo** (decisão do dono, 15/12; risco de CDC/Meta aceito).
@@ -125,8 +132,12 @@ Na conta do número novo (93621-0426, conta de mensagens `1814913213566340`) os 
 A = [t for t in textos.values() if not t['variante_de'] and t['chave'] not in so_email]
 for t in A:
     w(f"\n### `{t['chave']}` · {t['categoria']}" + (" · vídeo no topo" if t['header'] == 'video' else '')
-      + (" · essencial" if t['essencial'] else '') + ("" if t['liberado'] else " · **aguardando aprovação como UTILITY** (desligado)"))
-    if t['email_de']:
+      + (" · essencial" if t['essencial'] else '')
+      + (f" · **v2, substitui `{t['substitui']}`**" if t['substitui'] else '')
+      + ("" if t['liberado'] else (" · **aguardando aprovação na Meta** (desligado)" if t['substitui'] else " · **aguardando aprovação como UTILITY** (desligado)")))
+    if t['substitui']:
+        w(f"\nVersão nova (19/12, copy de dor/vergonha) de `{t['substitui']}`: entra no lugar dele quando `liberado` (o e-mail continua o dele).")
+    elif t['email_de']:
         w(f"\nVersão de utilidade de `{t['email_de']}` (o e-mail é o dele).")
     w(f"\n**Variáveis:** " + ', '.join(f"{{{{{i+1}}}}} = `{v}`" for i, v in enumerate(t['vars'])))
     w("\n" + ("**Versão A**\n\n" if any(x['variante_de'] == t['chave'] for x in textos.values()) else "") + "```\n" + t['corpo'] + "\n```")

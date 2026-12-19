@@ -43,9 +43,14 @@ insert into eb.produtos values
   ('cce22fa8-a216-48a3-b8f7-3fdc35ff4640', 'lista',      'Mercado do Bumbum'),
   ('149d8c75-571d-4fd7-b10f-57ff31d59f8f', 'barriga',    'Barriga de Biquíni'),
   ('85e53768-fc1b-43eb-8e1c-2910746b0d71', 'cha',        'Shot Ativa Bumbum'),
-  ('3e916d27-e108-49c3-9e29-e1d5ce2273b6', 'combo',      'Kit Biquíni Completo')
-  -- (17/12) Bumbum Lisinho, Bumbum na Cadeira e a Dupla (os dois) entram aqui com o id da Cakto assim que os produtos forem criados.
-  -- Até lá o nome do produto resolve o slug (ingest_cakto, abaixo), com alerta de produto desconhecido.
+  ('3e916d27-e108-49c3-9e29-e1d5ce2273b6', 'combo',      'Kit Biquíni Completo'),
+  ('4d9eed01-df66-46c6-a1ac-937a06cd16cf', 'lisinho',    'Bumbum Lisinho'),
+  ('9d8cd5cf-af17-4999-8c0e-891f71d0b2ca', 'cadeira',    'Bumbum na Cadeira'),
+  ('843928ff-7211-4c2a-8075-64f18a14ef5e', 'dupla',      'Dupla Bumbum Lisinho + Cadeira'),
+  ('2172f928-118f-4c9a-ac22-19591653fa60', 'vespera',    'Protocolo Véspera')
+  -- (19/12) A conta da Cakto também tem produtos de OUTRO negócio (Palavras Certas, Preparada para o Sim, Filtro do Sim).
+  -- Produto fora desta tabela e sem nome reconhecível (eb.produto_slug) não é venda da Escola: a conciliação ignora,
+  -- e o webhook grava como 'desconhecido', sem Purchase, sem e-mail de acesso e sem régua.
 on conflict (produto_cakto) do update set slug = excluded.slug, nome = excluded.nome;
 
 -- ---------- Utilitários ----------
@@ -310,6 +315,9 @@ create index if not exists orders_email on eb.orders (email);
 create index if not exists orders_visitor on eb.orders (visitor_id);
 create index if not exists orders_status on eb.orders (status, criado_em);
 create index if not exists orders_parent on eb.orders (parent_order);
+create index if not exists orders_contact on eb.orders (contact_id);
+-- hora do último webhook que mexeu no pedido: a conciliação não desfaz uma mudança recente do webhook (19/12)
+alter table eb.orders add column if not exists ultimo_evento_em timestamptz;
 
 create table if not exists eb.order_events (
   id          bigserial primary key,
@@ -542,6 +550,24 @@ create or replace function eb.evento_do_status(p_status text) returns text langu
     else coalesce(p_status, 'desconhecido') end
 $$;
 
+-- slug do funil pelo produto da Cakto: id em eb.produtos; senão o nome (produto novo ainda sem id); null = não é da Escola
+create or replace function eb.produto_slug(p jsonb) returns text language sql stable as $$
+  select coalesce((select slug from eb.produtos where produto_cakto = eb.txt(p->'id', 80)),
+    case
+      when n like '%lisinho%' and n like '%cadeira%' then 'dupla'
+      when n ~ '(combo|kit biqu)' then 'combo'
+      when n like '%lisinho%' then 'lisinho'
+      when n like '%cadeira%' then 'cadeira'
+      when n ~ 'v[eé]spera' then 'vespera'
+      when n ~ '(chá|chas|shot ativa)' then 'cha'
+      when n ~ '(acelerador|sob medida)' then 'acelerador'
+      when n like '%barriga%' then 'barriga'
+      when n ~ '(mercado do bumbum)' then 'lista'
+      when n ~ 'efeito biqu' then 'front'
+    end)
+  from (select lower(coalesce(p->>'name', '')) n) x
+$$;
+
 -- grava/atualiza 1 pedido. Devolve a linha nova + flags do que fazer (CAPI, e-mail de acesso).
 create or replace function eb.ingest_order(d jsonb, p_evento text, p_origem text default 'webhook')
 returns jsonb language plpgsql as $$
@@ -560,20 +586,19 @@ begin
   insert into eb.order_events (order_id, evento, origem, payload, payload_md5)
   values (v_id, p_evento, p_origem, d, md5(d::text)) on conflict do nothing;
   get diagnostics v_ins_ev = row_count;
+  -- webhook repetido (a Cakto reenvia em timeout; o mesmo corpo de novo): não reaplica nada. Sem isso um pix_gerado
+  -- reenviado depois do purchase_approved voltava o pedido a "aguardando" e a régua do Pix mandava "seu Pix está esperando".
+  if v_ins_ev = 0 and p_origem = 'webhook' and exists (select 1 from eb.orders where order_id = v_id) then
+    return jsonb_build_object('ok', true, 'order_id', v_id, 'evento', p_evento, 'duplicado', true, 'novo_evento', false,
+      'existia', true, 'enviar_capi', false, 'enviar_acesso', false);
+  end if;
 
-  select slug, nome into v_slug, v_nome_prod from eb.produtos where produto_cakto = eb.txt(v_prod->'id', 80);
-  if v_slug is null then
-    v_slug := case
-      when lower(coalesce(v_prod->>'name', '')) like '%combo%' or lower(coalesce(v_prod->>'name','')) like '%kit%' then 'combo'
-      when lower(coalesce(v_prod->>'name', '')) like '%lisinho%' and lower(coalesce(v_prod->>'name', '')) like '%cadeira%' then 'dupla'
-      when lower(coalesce(v_prod->>'name', '')) like '%lisinho%' then 'lisinho'
-      when lower(coalesce(v_prod->>'name', '')) like '%cadeira%' then 'cadeira'
-      when lower(coalesce(v_prod->>'name', '')) ~ '(chá|chas|shot ativa)' then 'cha'
-      when lower(coalesce(v_prod->>'name', '')) ~ '(acelerador|sob medida)' then 'acelerador'
-      when lower(coalesce(v_prod->>'name', '')) like '%barriga%' then 'barriga'
-      when lower(coalesce(v_prod->>'name', '')) ~ '(lista|mercado)' then 'lista'
-      else 'front' end;
-    perform eb.alerta('cakto', 'produto_desconhecido', 'produto ' || coalesce(v_prod->>'id', '?') || ' (' || coalesce(v_prod->>'name', '?') || ') mapeado como ' || v_slug, 'aviso');
+  v_slug := eb.produto_slug(v_prod);
+  select nome into v_nome_prod from eb.produtos where produto_cakto = eb.txt(v_prod->'id', 80);
+  if v_nome_prod is null then
+    perform eb.alerta('cakto', 'produto_desconhecido', 'produto ' || coalesce(v_prod->>'id', '?') || ' (' || coalesce(v_prod->>'name', '?') || ') mapeado como '
+      || coalesce(v_slug, 'desconhecido (sem Purchase, sem acesso): cadastrar em eb.produtos'), case when v_slug is null then 'critico' else 'aviso' end);
+    v_slug := coalesce(v_slug, 'desconhecido');
   end if;
 
   v_email := lower(eb.txt(v_cust->'email', 120));
@@ -603,7 +628,7 @@ begin
     recusa_motivo, recusa_categoria, refund_reason, refund_request, pix_code, pix_expira, cartao_bandeira, cartao_final,
     utm_source, utm_medium, utm_campaign, utm_content, utm_term, src, sck, visitor_id, fbc, fbp, checkout_url,
     contact_id, email, telefone, nome, criado_em, pago_em, reembolsado_em, chargeback_em, cancelado_em,
-    ultimo_evento, origem, is_test)
+    ultimo_evento, origem, is_test, ultimo_evento_em)
   values (v_id, eb.txt(d->'refId', 40), eb.txt(d->'parent_order', 80), eb.txt(d->'offer_type', 20), v_slug,
     eb.txt(v_prod->'id', 80), coalesce(eb.txt(v_prod->'name', 200), v_nome_prod), eb.txt(v_off->'id', 40), eb.txt(v_off->'name', 200),
     eb.txt(d->'status', 40), eb.txt(d->'paymentMethod', 40), v_base, v_disc, v_amount, coalesce(v_cf, 0), eb.num(d->'fees'), v_venda, v_net,
@@ -616,14 +641,26 @@ begin
     eb.txt(d->'utm_term', 250), eb.txt(d->'src', 150), eb.txt(d->'sck', 80), v_vid, eb.txt(d->'fbc', 400), eb.txt(d->'fbp', 200),
     eb.txt(d->'checkoutUrl', 2000), v_cid, v_email, v_tel, eb.txt(v_cust->'name', 120),
     eb.ts(d->'createdAt'), eb.ts(d->'paidAt'), eb.ts(d->'refundedAt'), eb.ts(d->'chargedbackAt'), eb.ts(d->'canceledAt'),
-    p_evento, p_origem, eb.is_test_email(v_email))
+    p_evento, p_origem, eb.is_test_email(v_email), case when p_origem = 'webhook' then clock_timestamp() end)
   on conflict (order_id) do update set
     ref_id = coalesce(excluded.ref_id, oo.ref_id), parent_order = coalesce(excluded.parent_order, oo.parent_order),
     offer_type = coalesce(excluded.offer_type, oo.offer_type),
-    status = coalesce(excluded.status, oo.status), metodo = coalesce(excluded.metodo, oo.metodo),
+    produto = case when excluded.produto <> 'desconhecido' then excluded.produto else oo.produto end,
+    produto_cakto = coalesce(excluded.produto_cakto, oo.produto_cakto),
+    -- precedência: pago não volta a aguardando/expirado/recusado; reembolsado/chargeback não voltam a aguardando;
+    -- a conciliação (retrato de até 30 min atrás) não desfaz o que o webhook mudou nos últimos 40 min
+    status = case
+      when excluded.status is null then oo.status
+      when oo.status in ('paid', 'authorized') and excluded.status in ('waiting_payment', 'canceled', 'expired', 'refused') then oo.status
+      when oo.status in ('refunded', 'chargedback') and excluded.status in ('waiting_payment', 'canceled', 'expired', 'refused', 'refund_requested') then oo.status
+      when excluded.origem = 'conciliacao' and oo.status is distinct from excluded.status and oo.ultimo_evento_em > clock_timestamp() - interval '40 minutes' then oo.status
+      else excluded.status end,
+    metodo = coalesce(excluded.metodo, oo.metodo),
     base_amount = coalesce(excluded.base_amount, oo.base_amount), discount = coalesce(excluded.discount, oo.discount),
     amount = coalesce(excluded.amount, oo.amount), charged_fees = coalesce(excluded.charged_fees, oo.charged_fees),
-    fees = coalesce(excluded.fees, oo.fees), valor_venda = coalesce(excluded.valor_venda, oo.valor_venda),
+    fees = coalesce(excluded.fees, oo.fees),
+    -- a API de pedidos (conciliação) não traz a taxa do comprador: não sobrescreve o valor que o webhook já calculou
+    valor_venda = case when excluded.origem = 'conciliacao' and oo.valor_venda is not null then oo.valor_venda else coalesce(excluded.valor_venda, oo.valor_venda) end,
     net = coalesce(excluded.net, oo.net), installments = coalesce(excluded.installments, oo.installments),
     cupom = coalesce(excluded.cupom, oo.cupom), recusa_motivo = coalesce(excluded.recusa_motivo, oo.recusa_motivo),
     recusa_categoria = coalesce(excluded.recusa_categoria, oo.recusa_categoria),
@@ -643,6 +680,7 @@ begin
     -- conciliação nunca rebaixa o último evento de um pedido que o webhook já atualizou
     ultimo_evento = case when excluded.origem = 'conciliacao' and oo.status = excluded.status then oo.ultimo_evento else excluded.ultimo_evento end,
     is_test = oo.is_test or excluded.is_test,
+    ultimo_evento_em = case when excluded.origem = 'webhook' then clock_timestamp() else oo.ultimo_evento_em end,
     atualizado_em = now()
   returning * into o;
 
@@ -655,10 +693,11 @@ begin
   end if;
 
   -- Purchase: só pago, com valor, sem CAPI ok anterior
-  v_capi := o.status = 'paid' and coalesce(o.valor_venda, 0) > 0 and eb.cfg('pixel_id') <> ''
+  v_capi := o.status = 'paid' and coalesce(o.valor_venda, 0) > 0 and eb.cfg('pixel_id') <> '' and o.produto <> 'desconhecido'
+            and coalesce(o.pago_em, now()) > now() - interval '7 days'   -- a Meta recusa evento com mais de 7 dias (conciliação manual de 90 dias)
             and not exists (select 1 from eb.capi_log where event_id = 'purchase_' || o.order_id and ok);
   -- e-mail de acesso: 1x por pedido pago (marca antes de mandar; eb.acesso_falhou desfaz)
-  if o.status = 'paid' and o.email is not null and o.acesso_enviado_em is null then
+  if o.status = 'paid' and o.email is not null and o.acesso_enviado_em is null and o.produto <> 'desconhecido' then
     update eb.orders set acesso_enviado_em = now() where order_id = o.order_id;
     v_acesso := true;
   end if;
@@ -715,7 +754,7 @@ begin
       v_cid := eb.link_contact(v_email, d->>'customerCellphone', d->>'customerName', v_vid, 'cakto:abandono');
       insert into eb.checkout_abandonments (id, nome, email, telefone, oferta_id, oferta_nome, produto, valor, checkout_url, sck, visitor_id, contact_id, criado_em, is_test)
       values (v_ab, eb.txt(d->'customerName', 120), v_email, eb.fone(d->>'customerCellphone'), eb.txt(d->'offer'->'id', 40),
-              eb.txt(d->'offer'->'name', 200), coalesce((select slug from eb.produtos where produto_cakto = d->'product'->>'id'), 'front'),
+              eb.txt(d->'offer'->'name', 200), coalesce(eb.produto_slug(d->'product'), 'desconhecido'),
               eb.num(d->'offer'->'price'), eb.txt(d->'checkoutUrl', 2000), v_vid, v_vid, v_cid, coalesce(eb.ts(d->'createdAt'), now()),
               eb.is_test_email(v_email))
       on conflict (id) do nothing;
@@ -788,6 +827,8 @@ begin
     n := n + 1;
     -- só reprocessa o que falta ou mudou de status (não reescreve o que o webhook já trouxe igual)
     if exists (select 1 from eb.orders where order_id = d->>'id' and status = d->>'status') then continue; end if;
+    -- a conta da Cakto tem produtos de outro negócio: pedido de produto que não é da Escola não entra (nem Purchase, nem e-mail)
+    if eb.produto_slug(d->'product') is null then continue; end if;
     r := eb.ingest_order(d, eb.evento_do_status(d->>'status'), 'conciliacao');
     if (r->>'existia')::boolean then upd := upd + 1; else ins := ins + 1; end if;
     if (r->>'enviar_capi')::boolean or (r->>'enviar_acesso')::boolean then acoes := acoes || r; end if;
@@ -940,6 +981,9 @@ create or replace view eb.seg_reembolsou as
 select o.order_id, o.nome, o.email, o.telefone, o.produto, o.valor_venda, o.refund_reason, o.pago_em, o.reembolsado_em,
   eb.dor_de(o.visitor_id, o.contact_id) dor_principal
 from eb.orders o where o.status in ('refunded', 'chargedback') and not o.is_test;
+
+-- ---------- Produto pelo id (19/12): Lisinho/Cadeira/Dupla/Véspera gravados antes do id entrar em eb.produtos ----------
+update eb.orders o set produto = p.slug from eb.produtos p where p.produto_cakto = o.produto_cakto and o.produto is distinct from p.slug;
 
 -- ---------- Reclassificação (roda a cada migração): e-mails de teste mudaram → marca pedidos e resolve avisos ----------
 update eb.orders set is_test = true where not is_test and eb.is_test_email(email);
