@@ -55,6 +55,33 @@ insert into eb.config (chave, valor, descricao) values
   ('wa_app_secret', '', 'App Secret do app da Meta: o n8n confere X-Hub-Signature-256 com ele; VAZIO = o n8n ignora o webhook (preencher antes de apontar o número p/ o n8n)'),
   ('chatwoot_webhook', 'https://crm.automato.pro/webhooks/whatsapp/+5531936210426', 'webhook da inbox no Chatwoot (o n8n repassa o webhook da Meta p/ lá, se o envio for pela Graph)')
 on conflict (chave) do nothing;
+
+-- ---------- Preço do front (19/12: R$ 47 → R$ 37) ----------
+-- Oferta e preços do front ficam AQUI, não no código: o link da recuperação (eb.wa_destino), o {preco} da conversa,
+-- as variáveis preco_cheio / preco_metade dos templates eb_v3_* e os marcadores {preco_cheio} / {preco_metade} do e-mail.
+-- Trocar o preço = mudar estas 3 chaves (o template da Meta não volta pra análise). Site: site/assets/js/config.js.
+insert into eb.config (chave, valor, descricao) values
+  ('front_oferta', '6qqyuyb', 'oferta da Cakto do front (pay.cakto.com.br/<id>), cheia e com o cupom METADE, na recuperação. Até 19/12: z3eh8ft (R$ 47)'),
+  ('front_preco', '37', 'preço do front em R$ (sem o cupom)'),
+  ('front_metade', '18.50', 'preço do front com o cupom METADE (50%)')
+on conflict (chave) do nothing;
+
+-- R$ 37 · R$ 18,50 (inteiro sem centavos; o resto com vírgula)
+create or replace function eb.reais(p numeric) returns text language sql immutable as $$
+  select case when p is null then null when p = trunc(p) then 'R$ ' || trunc(p)::bigint
+              else 'R$ ' || replace(to_char(p, 'FM999990.00'), '.', ',') end
+$$;
+create or replace function eb.front_preco(p_metade boolean default false) returns numeric language sql stable as $$
+  select coalesce(nullif(eb.cfg(case when p_metade then 'front_metade' else 'front_preco' end), '')::numeric,
+                  case when p_metade then 18.5 else 37 end)
+$$;
+create or replace function eb.front_link(p_metade boolean default false) returns text language sql stable as $$
+  select 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta'), ''), '6qqyuyb') || case when p_metade then '?coupon=METADE' else '' end
+$$;
+-- marcadores do e-mail (o e-mail não passa pela Meta, então o preço entra direto no texto)
+create or replace function eb.precos_txt(p text) returns text language sql stable as $$
+  select replace(replace(p, '{preco_cheio}', eb.reais(eb.front_preco())), '{preco_metade}', eb.reais(eb.front_preco(true)))
+$$;
 -- 17/12: teto da compradora 4 → 5 (entrou o D1 da Dupla). Só troca se ainda estiver no valor antigo (ajuste manual é respeitado).
 update eb.config set valor = '5', descricao = 'máx. templates de marketing por compradora em 21 dias (5 desde 17/12: entrou o D1 da Dupla)' where chave = 'wa_teto_b' and valor = '4';
 
@@ -518,9 +545,9 @@ from (values
   (E'eb_link_novob', E'Não joga fora o que você já começou, {{1}}.', null, null, null, null),
   (E'eb_link_novo_foto', E'O seu Pix venceu, {{1}}. O ritual não.', E'Essa é uma aluna do ritual, na foto acima. Cada corpo responde no seu tempo.\n\nGerei um link novo. Seus dados já vão preenchidos: é só escolher Pix ou cartão. Leva 1 minuto.', E'Abrir meu link', E'Ficou com alguma dúvida? Fale com a Bia no WhatsApp', null),
   (E'eb_link_novo_fotob', E'Não deixa um Pix vencido te parar, {{1}}.', null, null, null, null),
-  (E'eb_metade', E'Última mensagem: metade do preço, {{1}}.', E'{{2}}\n\nLiberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.', E'Quero pela metade', null, null),
+  (E'eb_metade', E'Última mensagem: metade do preço, {{1}}.', E'{{2}}\n\nLiberei o Efeito Biquíni de {preco_cheio} por {preco_metade}. Vale até {{3}}. Depois disso o link para de funcionar.', E'Quero pela metade', null, null),
   (E'eb_metadeb', E'Vai deixar o espelho decidir por você de novo, {{1}}?', null, null, null, null),
-  (E'eb_metade_shot', E'Metade do preço + um presente, {{1}}.', E'{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.', E'Quero com o presente', null, null),
+  (E'eb_metade_shot', E'Metade do preço + um presente, {{1}}.', E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Shot Ativa Bumbum de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.', E'Quero com o presente', null, null),
   (E'eb_metade_shotb', E'Seu presente está guardado, {{1}}.', null, null, null, null),
   (E'eb_acesso', E'Seu acesso está liberado, {{1}}.', E'Seu acesso ao Efeito Biquíni está liberado (pedido #{{2}}).', E'Abrir o app', null, null),
   (E'eb_falta_plano', E'Falta uma escolha antes do dia 1, {{1}}.', E'Seu acesso está liberado. Responder umas perguntinhas e montar o seu plano leva 1 minuto.', E'Montar meu plano', null, null),
@@ -619,7 +646,7 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Última mensagem: metade do preço + presente', null,
    E'Metade do preço + um presente de R$ 47, {{1}}.',
-   E'{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa R$ 47). Depois disso o link para de funcionar.',
+   E'{{2}}\n\nEfeito Biquíni por {preco_metade} e, entrando até {{3}}, o Bumbum Lisinho vai de presente: a rotina de 5 minutos no banho pra pele do bumbum chegar lisinha no biquíni (no app ele custa R$ 47). Depois disso o link para de funcionar.',
    E'Quero com o presente', null),
   ('eb_metade_lisinhob', 'marketing', null, null,
    E'TEM UM PRESENTE DE R$ 47 COM O SEU NOME, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47). Depois disso o link para de funcionar.',
@@ -887,10 +914,10 @@ begin
   select ps.template || case when p_variante = 'B' then 'b' else '' end into v_tpl from eb.wa_passos ps where ps.regua = p_regua and ps.passo = p_passo;
   v_tpl := coalesce(v_tpl, p_passo);
   base := case p_oferta
-    when 'cheio'      then 'https://pay.cakto.com.br/z3eh8ft'
-    when 'metade'     then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
-    when 'metade_shot'then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
-    when 'metade_lisinho' then 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE'
+    when 'cheio'      then eb.front_link()        -- oferta do front em eb.config (front_oferta)
+    when 'metade'     then eb.front_link(true)
+    when 'metade_shot'then eb.front_link(true)
+    when 'metade_lisinho' then eb.front_link(true)
     when 'dupla'      then 'https://pay.cakto.com.br/34bzue3'
     when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
     when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
@@ -996,6 +1023,7 @@ begin
   v_cta := coalesce(t.email_cta, a.email_cta);
   v_ajuda := coalesce(t.email_ajuda, a.email_ajuda);
   v_tit := t.email_titulo;
+  v_corpo := eb.precos_txt(v_corpo); v_tit := eb.precos_txt(v_tit);   -- {preco_cheio} / {preco_metade} (19/12)
   if v_corpo is null then   -- sem copy de e-mail: cai no texto do WhatsApp (o teste garante que nenhum template chega aqui)
     v_primeira := split_part(t.corpo, E'\n', 1);
     v_tit := coalesce(v_tit, v_primeira);
@@ -1514,7 +1542,8 @@ begin
     select array_agg(case x
         when 'nome' then v_nome when 'pedido' then coalesce(i.pedido, i.ref) when 'produto' then coalesce(i.produto, 'Efeito Biquíni')
         when 'pix' then coalesce(i.pix_code, '') when 'contexto' then v_ctx when 'cena' then v_dor.cena
-        when 'consequencia' then v_dor.consequencia when 'prazo' then eb.quando_txt(v_vence) else '' end order by n)
+        when 'consequencia' then v_dor.consequencia when 'prazo' then eb.quando_txt(v_vence)
+        when 'preco_cheio' then eb.reais(eb.front_preco()) when 'preco_metade' then eb.reais(eb.front_preco(true)) else '' end order by n)
       into v_vals from unnest(t.vars) with ordinality u(x, n);
 
     if not v_wa then
@@ -1824,7 +1853,7 @@ begin
       v_vence := (select max(l.vence_em) from eb.wa_links l where l.contact_id = v_cid and l.oferta = v_oferta and l.vence_em > now());
     end if;
   end if;
-  v_preco := case v_oferta when 'cheio' then 47 when 'metade' then 23.5 when 'metade_shot' then 23.5 when 'metade_lisinho' then 23.5 end;
+  v_preco := case when v_oferta = 'cheio' then eb.front_preco() when v_oferta in ('metade', 'metade_shot', 'metade_lisinho') then eb.front_preco(true) end;
 
   v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
   v_grp := (select w.grupo from eb.wa_envios w where w.contact_id = v_cid and w.grupo is not null and w.status <> 'pulado' order by w.id desc limit 1);   -- e o par A/B (receita das quebras passa pela conversa)
@@ -1859,7 +1888,7 @@ begin
                                                            where cv.contact_id = v_cid and q.nome is not null limit 1))));
   v_body := replace(v_body, '{link}', coalesce(v_url, ''));
   v_body := replace(v_body, '{pix}', coalesce(v_pix, ''));
-  v_body := replace(v_body, '{preco}', coalesce('R$ ' || replace(to_char(v_preco, 'FM990.00'), '.', ','), ''));
+  v_body := replace(v_body, '{preco}', coalesce(eb.reais(v_preco), ''));
   v_body := replace(v_body, '{preco_dia}', coalesce('R$ ' || replace(to_char(round(v_preco / 21, 2), 'FM990.00'), '.', ','), 'pouco'));
   v_body := replace(v_body, '{cena}', coalesce(v_dor.cena, ''));
   v_body := replace(v_body, '{desejo}', coalesce(v_dor.desejo, ''));
@@ -2298,27 +2327,27 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
   ('eb_v2_metade', 'marketing', null, null,
    E'É A ÚLTIMA VEZ QUE EU TE CHAMO, {{1}}.\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: pela metade até amanhã', null, 'eb_metade', 'eb_metade', false),
+   'Última mensagem: pela metade até amanhã', null, 'eb_metade', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_metadeb', 'marketing', null, null,
    E'VOCÊ VAI MESMO ESCOLHER CONTINUAR COM VERGONHA, {{1}}?\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de R$ 47 por R$ 23,50. Vale até {{3}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: pela metade até amanhã', 'eb_v2_metade', 'eb_metadeb', 'eb_metadeb', false),
+   'Última mensagem: pela metade até amanhã', 'eb_v2_metade', 'eb_metadeb', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_metade_lisinho', 'marketing', null, null,
    E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', 'eb_metade_lisinho', false),
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_metade_lisinhob', 'marketing', null, null,
    E'VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', 'eb_v2_metade_lisinho', 'eb_metade_lisinhob', 'eb_metade_lisinhob', false),
+   'Última mensagem: metade do preço + presente', 'eb_v2_metade_lisinho', 'eb_metade_lisinhob', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_metade_shot', 'marketing', null, null,
    E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', 'eb_metade_shot', false),
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_metade_shotb', 'marketing', null, null,
    E'SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?\n\n{{2}}\n\nEfeito Biquíni por R$ 23,50 e, entrando até {{3}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
    '{nome,consequencia,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
-   'Última mensagem: metade do preço + presente', 'eb_v2_metade_shot', 'eb_metade_shotb', 'eb_metade_shotb', false),
+   'Última mensagem: metade do preço + presente', 'eb_v2_metade_shot', 'eb_metade_shotb', null, false),   -- R$ 47 fixo (preço antigo): não usar; ver eb_v3_*
   ('eb_v2_clique', 'marketing', null, null,
    E'VOCÊ CHEGOU NA PORTA E VOLTOU, {{1}}.\n\nAqui é a Bia. Eu sei o que passou na sua cabeça: "e se eu pagar e não funcionar comigo também?". Isso é a vergonha de quem já tentou de tudo falando por você.\n\nSão menos de R$ 3 por dia, 7 dias de garantia e 7 minutos na cama. Se não for pra você, você pede o dinheiro de volta.\n\nToca em Me ajuda que eu te explico.',
    '{nome}', '[{"tipo":"url","texto":"Voltar ao pagamento"},{"tipo":"quick_reply","texto":"Me ajuda","payload":"clique"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
@@ -2330,3 +2359,54 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
 on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
   corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto,
   variante_de = excluded.variante_de, email_de = excluded.email_de, substitui = excluded.substitui;   -- `liberado` não volta a false numa reaplicação
+
+-- ---------- Front a R$ 37 (19/12): "metade" com o preço como variável ----------
+-- Os templates de "metade" aprovados (eb_metade*, eb_u_metade*) e os eb_v2_metade* (em análise) têm "R$ 47 por R$ 23,50" escrito.
+-- Os eb_v3_metade* têm a copy do v2 (dor/vergonha) com o preço em variável (preco_cheio / preco_metade, lidos de eb.config):
+-- a próxima troca de preço não volta pra análise da Meta. Mesmo mecanismo do v2: `substitui` = template atual, liberado = false até APPROVED.
+-- Enquanto isso, o passo final sai SÓ POR E-MAIL (o e-mail não depende da Meta e já usa {preco_cheio} / {preco_metade}).
+-- Quando os 6 eb_v3_metade* estiverem APPROVED (testar antes em wa_modo = teste):
+--   update eb.wa_textos set liberado = true where chave like 'eb_v3_metade%';
+--   update eb.wa_passos set whatsapp = true where template = 'eb_metade' and not whatsapp;
+-- NÃO liberar eb_u_metade* nem eb_v2_metade*: o texto deles tem o preço antigo.
+insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, variante_de, email_de, substitui, liberado) values
+  ('eb_v3_metade', 'marketing', null, null,
+   E'É A ÚLTIMA VEZ QUE EU TE CHAMO, {{1}}.\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de {{3}} por {{4}}. Vale até {{5}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_cheio,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã', null, 'eb_metade', 'eb_metade', false),
+  ('eb_v3_metadeb', 'marketing', null, null,
+   E'VOCÊ VAI MESMO ESCOLHER CONTINUAR COM VERGONHA, {{1}}?\n\n{{2}}\n\nEu não quero ver você se escondendo de novo. Por isso liberei o Efeito Biquíni de {{3}} por {{4}}. Vale até {{5}}. Depois disso o link para de funcionar.\n\nSe mesmo assim você deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_cheio,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero pela metade"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: pela metade até amanhã', 'eb_v3_metade', 'eb_metadeb', 'eb_metadeb', false),
+  ('eb_v3_metade_lisinho', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_lisinho', 'eb_metade_lisinho', false),
+  ('eb_v3_metade_lisinhob', 'marketing', null, null,
+   E'VOCÊ MERECE MAIS DO QUE UMA CANGA AMARRADA, {{1}}.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Bumbum Lisinho vai de presente (no app ele custa R$ 47): 5 minutos no banho pra você parar de puxar a canga por causa da pele. Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v3_metade_lisinho', 'eb_metade_lisinhob', 'eb_metade_lisinhob', false),
+  ('eb_v3_metade_shot', 'marketing', null, null,
+   E'ÚLTIMA CHANCE DE PARAR DE SE ESCONDER, {{1}}. E COM PRESENTE.\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', null, 'eb_metade_shot', 'eb_metade_shot', false),
+  ('eb_v3_metade_shotb', 'marketing', null, null,
+   E'SEU PRESENTE ESTÁ GUARDADO. VOCÊ NÃO, {{1}}?\n\n{{2}}\n\nEfeito Biquíni por {{3}} e, entrando até {{4}}, o Shot Ativa Bumbum vai de presente (ele custa R$ 14,90). Depois disso o link para de funcionar.\n\nSe deixar passar, tudo bem. Mas não diz que ninguém te deu a chance.',
+   '{nome,consequencia,preco_metade,prazo}', '[{"tipo":"url","texto":"Quero com o presente"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
+   'Última mensagem: metade do preço + presente', 'eb_v3_metade_shot', 'eb_metade_shotb', 'eb_metade_shotb', false)
+on conflict (chave) do update set categoria = excluded.categoria, header = excluded.header, header_cfg = excluded.header_cfg,
+  corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes, email_assunto = excluded.email_assunto,
+  variante_de = excluded.variante_de, email_de = excluded.email_de, substitui = excluded.substitui;   -- `liberado` não volta a false numa reaplicação
+
+-- Roda UMA VEZ (marca eb.config.front37_em): reaplicar a migração não desfaz o que o dono religar.
+--  · links de recuperação já enviados (WhatsApp e e-mail) apontavam pra oferta de R$ 47: passam pra oferta atual do front
+--  · passo final ("metade") sai só por e-mail até os eb_v3_metade* serem aprovados
+do $$ begin
+  if not exists (select 1 from eb.config where chave = 'front37_em') then
+    update eb.wa_links set destino = replace(destino, 'https://pay.cakto.com.br/z3eh8ft', eb.front_link())
+     where destino like 'https://pay.cakto.com.br/z3eh8ft%';
+    update eb.wa_passos set whatsapp = false where template in ('eb_metade', 'eb_u_metade') and whatsapp;
+    insert into eb.config (chave, valor, descricao) values ('front37_em', now()::text,
+      'front a R$ 37 aplicado uma vez (links antigos → front_oferta; passo final só por e-mail até os eb_v3_metade* serem APPROVED)');
+  end if;
+end $$;

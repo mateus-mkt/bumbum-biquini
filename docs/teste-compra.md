@@ -11,14 +11,14 @@ Quem paga é o dono (Pix). Quem confere é o Claude, no n8n e na Cakto.
 5. Cadastro/verificação da aba Financeiro da conta Cakto concluído (senão o checkout responde "produto ainda não está disponível para venda").
 
 ## O teste
-Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 47**.
-Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/z3eh8ft?sck=teste-compra-001&utm_source=teste`.
+Fluxo completo (recomendado): abrir `https://escoladobumbum.com.br/` no celular, fazer o quiz até a oferta, tocar no botão de compra e pagar o Pix da oferta **R$ 37** (`6qqyuyb`; R$ 37,99 com a taxa da Cakto).
+Atalho (só webhook/e-mail/app): `https://pay.cakto.com.br/6qqyuyb?sck=teste-compra-001&utm_source=teste`.
 
 Depois de pagar: aceitar ou recusar o upsell, ver o downsell e a página de obrigado. Abrir o link do e-mail no celular.
 Para testar o 1-clique do upsell e do downsell é preciso pagar de verdade (cupom 100% não guarda meio de pagamento).
 
 Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar depois):
-1. **Pix:** front no Pix (com `METADE` = R$ 23,50) → no upsell deve aparecer o **nosso** cartão com QR Code (R$ 67) e, no n8n, uma execução de `eb-pix-info`. Não pague; toque em "Agora não" → QR do downsell (R$ 33,50) → pague → `/obrigado/`.
+1. **Pix:** front no Pix (com `METADE` = R$ 18,50) → no upsell deve aparecer o **nosso** cartão com QR Code (R$ 67) e, no n8n, uma execução de `eb-pix-info`. Não pague; toque em "Agora não" → QR do downsell (R$ 33,50) → pague → `/obrigado/`.
 2. **Cartão:** front no cartão → upsell com o botão 1-clique da Cakto; ao voltar do checkout pelo "Voltar" o botão não pode ficar em "processando".
 
 ## O que o Claude confere
@@ -46,7 +46,8 @@ Roteiro sugerido (use e-mails diferentes, ex. `+pix` e `+cartao`; reembolsar dep
 A Cakto soma ao comprador a **Taxa de serviço de R$ 0,99** em cada venda (conta, `fees_retrieve` → `customerFees`; reembolsável). Por isso o webhook traz `amount` e `valor` com R$ 0,99 a mais que a oferta:
 | Oferta | Preço da oferta | Pix cobrado |
 |---|---|---|
-| Front com cupom `METADE` (`z3eh8ft`) | R$ 23,50 | R$ 24,49 |
+| Front com cupom `METADE` (`6qqyuyb`, desde 19/12) | R$ 18,50 | R$ 19,49 |
+| Front (`6qqyuyb`, desde 19/12) | R$ 37 | R$ 37,99 |
 | Sob Medida (`46iuyhf`) | R$ 67,00 | R$ 67,99 |
 | Sob Medida downsell (`p6iomc3`) | R$ 33,50 | R$ 34,49 |
 

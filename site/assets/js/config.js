@@ -14,7 +14,7 @@ export const CONFIG = {
   compliance: { strict: false },
 
   /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 19/12: vender só a R$37 (braço '37', oferta Cakto 6qqyuyb).
-     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). Os braços '47' e '67' ficam com peso 0: ?arm=47 / ?arm=67 ainda os forçam (QA).
+     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). Os braços '47' e '67' ficam com peso 0: ?arm=47 / ?arm=67 ainda os forçam, só em QA (qa.js).
      Quem tem o '47' gravado no aparelho é sorteado de novo (ab.js descarta braço com peso 0) e cai no '37'. ---------- */
   ab: {
     arms: { '37': 100, '67': 0, '47': 0 },   // peso de cada braço
