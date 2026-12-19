@@ -17,7 +17,7 @@ cd site && python3 -m http.server 8765
 # abrir http://localhost:8765/?debug=1  (painel de eventos + atalhos para todas as páginas)
 ```
 
-Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|67` · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,barriga,cha` (app) · `?speed=N` (player do ritual).
+Parâmetros úteis: `?debug=1` · `?fast=1` (vídeos mock 20x) · `?arm=37|47|67` (padrão 37) · `?ck=none|mock` · `?dia=N` (app) · `?unlock=acelerador,barriga,cha` (app) · `?speed=N` (player do ritual).
 Recuperação e pós-venda (WhatsApp + e-mail espelho): `docs/recuperacao-whatsapp.md`.
 
 ## Testar

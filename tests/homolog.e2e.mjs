@@ -41,8 +41,8 @@ const iso = min => new Date(B0.getTime() + min * 60000).toISOString().replace(/\
 /* webhook da Cakto no formato dos payloads reais (mesmos campos de test_regua/ingest_cakto) */
 const cakto = (ev, d, secret = SEGREDO_CAKTO) => post('/webhook/eb-cakto', { secret, event: ev, data: d });
 const cliente = (nome, email, phone) => ({ name: nome, email, phone });
-const pedido = (id, c, extra = {}) => Object.assign({ id, customer: c, offer: { id: 'z3eh8ft', price: 47 }, offer_type: 'main', product: { id: FRONT, name: 'Efeito Biquíni' },
-  amount: 47.99, charged_fees: '0.99' }, extra);
+const pedido = (id, c, extra = {}) => Object.assign({ id, customer: c, offer: { id: '6qqyuyb', price: 37 }, offer_type: 'main', product: { id: FRONT, name: 'Efeito Biquíni' },
+  amount: 37.99, charged_fees: '0.99' }, extra);
 
 /* imita o workflow `Escola · Régua WhatsApp`: tick → Graph (1ª mensagem do envio) → wa_resultado */
 async function regua(minuto) {
@@ -326,7 +326,7 @@ console.log('\n— 7) entrada do WhatsApp (assinatura, botões, objeções, opt-
 console.log('\n— 8) falhas da Graph (429, número sem WhatsApp) e supressão');
 {
   sql(`delete from eb.wa_supressao where chave = '${TESTE}'`);
-  await cakto('purchase_refused', pedido('hm-rec-1', cliente('Paula Souza', 'paula@exemplo.com', TESTE), { status: 'refused', paymentMethod: 'credit_card', createdAt: iso(60), amount: 47 }));
+  await cakto('purchase_refused', pedido('hm-rec-1', cliente('Paula Souza', 'paula@exemplo.com', TESTE), { status: 'refused', paymentMethod: 'credit_card', createdAt: iso(60), amount: 37 }));
   await fetch(STUB + '/_graph/falhar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: 429, vezes: 1 }) });
   const t = await regua(70);
   const e = t.saida.find(x => x.regua === 'cartao');
