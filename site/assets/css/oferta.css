@@ -91,7 +91,7 @@
 .idx-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--hl), var(--terra), var(--red)); transition: width 1.2s ease-out; }
 
 #exit-pop .card.tight .check { display: none; }
-/* popup: texto curto embaixo do vídeo (lead + "de R$ 47 por R$ 23,50" numa linha); apertado = sem lista, fonte menor */
+/* popup: texto curto embaixo do vídeo (lead + "de R$ 37 por R$ 18,50" numa linha); apertado = sem lista, fonte menor */
 #exit-pop #pop-lead { font-size: 15px; line-height: 1.35; margin: 0 0 6px; }
 .pop-now { margin: 2px 0 4px; line-height: 1.1; }
 .pop-de { font: 700 16px var(--font-b, Inter, sans-serif); color: var(--ink-2); }

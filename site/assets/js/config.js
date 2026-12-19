@@ -13,15 +13,16 @@ export const CONFIG = {
   /* strict = esconde slots sensíveis p/ revisão da Meta (antes/depois, fotos de corpo). */
   compliance: { strict: false },
 
-  /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 13/12: vender só a R$47 (braço '47').
-     Os braços '37' e '67' ficam com peso 0: ?arm=37 / ?arm=67 ainda os forçam (QA). Para voltar ao A/B: { '37': 50, '67': 50, '47': 0 }. ---------- */
+  /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 19/12: vender só a R$37 (braço '37', oferta Cakto 6qqyuyb).
+     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). Os braços '47' e '67' ficam com peso 0: ?arm=47 / ?arm=67 ainda os forçam, só em QA (qa.js).
+     Quem tem o '47' gravado no aparelho é sorteado de novo (ab.js descarta braço com peso 0) e cai no '37'. ---------- */
   ab: {
-    arms: { '37': 0, '67': 0, '47': 100 },   // peso de cada braço
-    defaultArm: '47',
+    arms: { '37': 100, '67': 0, '47': 0 },   // peso de cada braço
+    defaultArm: '37',
   },
 
   products: {
-    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6, parcela: { n: 11, valor: { '47': 5.24 } }, parcelaMetade: { n: 5, valor: { '47': 5.41 } } },   // parcela = valor real da Cakto com juros (dono, 17/12): "até 11x de R$5,24" na oferta; parcelaMetade = R$ 23,50 com o cupom METADE (popup e /saida): "até 5x de R$ 5,41". Braço sem valor = conta antiga (6x sem juros)
+    front:     { name: 'Efeito Biquíni',          price: { '37': 37, '67': 67, '47': 47 }, installments: 6, parcela: { '37': { n: 8, valor: 5.47 }, '47': { n: 11, valor: 5.24 } }, parcelaMetade: { '37': { n: 4, valor: 5.23 }, '47': { n: 5, valor: 5.41 } } },   // parcela = valor real da Cakto com juros, por braço (lido no checkout em 19/12): R$ 37 → "até 8x de R$ 5,47"; parcelaMetade = com o cupom METADE (popup e /saida): R$ 18,50 → "até 4x de R$ 5,23". (R$ 47: 11x de 5,24; R$ 23,50: 5x de 5,41.) Braço sem valor = conta antiga (6x sem juros)
     /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */

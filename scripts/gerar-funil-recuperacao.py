@@ -25,7 +25,7 @@ MT = meta['templates']
 
 # ---------------- texto fixo (o que o banco não guarda) ----------------
 REGUAS = {
-  'pix':      ('Pix gerado e não pago', 'Gerou Pix no checkout do Efeito Biquíni (R$ 47) e não pagou, até 4 dias atrás.', 'Pix gerado e não pago', 'Sai da régua: pagou · "Não quero receber" · sem WhatsApp'),
+  'pix':      ('Pix gerado e não pago', 'Gerou Pix no checkout do Efeito Biquíni (R$ 37) e não pagou, até 4 dias atrás.', 'Pix gerado e não pago', 'Sai da régua: pagou · "Não quero receber" · sem WhatsApp'),
   'cartao':   ('Cartão recusado', 'O cartão foi recusado no checkout e ela não pagou depois.', 'Cartão recusado', 'Sai da régua: pagou · "Não quero receber"'),
   'abandono': ('Checkout abandonado', 'Abriu o checkout da Cakto (ou o formulário) e saiu sem gerar pagamento.', 'Abandonou o checkout', 'Sai da régua: comprou · "Não quero receber"'),
   'lead':     ('Lead do quiz sem checkout', 'Deixou o WhatsApp no quiz e não chegou ao checkout.', 'Deixou o WhatsApp no quiz', 'Sai da régua: comprou · "Não quero receber"'),
@@ -61,7 +61,7 @@ COND = {
   ('reembolso','r1_ajuda'): 'Sai a qualquer hora. Link leva ao app.',
 }
 OFERTA = {
-  'cheio': 'checkout R$ 47 (quem já viu o popup de 50% → METADE R$ 23,50)',
+  'cheio': 'checkout R$ 37 (quem já viu o popup de 50% → METADE R$ 18,50)',
   'final': None,  # montado abaixo com o presente da config
   'app': 'app (sem venda)',
   'upsell_chat': 'página do upsell (chat do Sob Medida)',
@@ -73,7 +73,7 @@ OFERTA = {
 }
 PRESENTE = {'lisinho': ('🍑 Lisinho', 'eb_metade_lisinho'), 'cha': ('Shot Ativa 🍑', 'eb_metade_shot')}
 pres_nome, pres_tpl = PRESENTE.get(cfg.get('wa_presente_final', 'cha'), PRESENTE['cha'])
-OFERTA['final'] = f'METADE R$ 23,50 · quem já viu o 50% → METADE + {pres_nome} de presente (troca para {pres_tpl})'
+OFERTA['final'] = f'METADE R$ 18,50 · quem já viu o 50% → METADE + {pres_nome} de presente (troca para {pres_tpl})'
 # versão de utilidade de cada passo (eb.wa_ligar_utilidade)
 UTIL = {('abandono','p1_quebra'):'eb_u_quebra_1', ('lead','p1_quebra'):'eb_u_quebra_1', ('pix','p2_quebra'):'eb_u_quebra_2', ('cartao','p2_quebra'):'eb_u_quebra_2',
         ('abandono','p2_prova'):'eb_u_prova', ('pix','p3_link_novo'):'eb_u_link_novo', ('pix','p4_final'):'eb_u_metade', ('cartao','p3_final'):'eb_u_metade',

@@ -16,15 +16,15 @@ export function fillPrices(root = document) {
   $$('[data-price]', root).forEach(el => { el.textContent = brl(price(el.dataset.price)); });
   $$('[data-inst]', root).forEach(el => {
     const p = CONFIG.products[el.dataset.inst];
-    const real = p.parcela && p.parcela.valor[getArm()];   // parcela informada pela Cakto (com juros): mostra exatamente ela
-    el.textContent = real ? `até ${p.parcela.n}x de ${brl(real)}` : `${p.installments}x de ${installment(price(el.dataset.inst), p.installments)}`;
+    const real = p.parcela && p.parcela[getArm()];   // parcela informada pela Cakto (com juros), por braço: mostra exatamente ela
+    el.textContent = real ? `até ${real.n}x de ${brl(real.valor)}` : `${p.installments}x de ${installment(price(el.dataset.inst), p.installments)}`;
   });
   $$('[data-anchor-total]', root).forEach(el => { el.textContent = brl(anchorTotal()); });
 }
-/* parcela do front com o cupom METADE (R$ 23,50): valor real da Cakto ("até 5x de R$ 5,41"); sem valor no braço = conta sem juros */
+/* parcela do front com o cupom METADE (R$ 18,50 no braço 37): valor real da Cakto ("até 4x de R$ 5,23"); sem valor no braço = conta sem juros */
 export function instMetade(v) {
-  const f = CONFIG.products.front, pm = f.parcelaMetade, real = pm && pm.valor[getArm()];
-  return real ? `ou até ${pm.n}x de ${brl(real)}` : `ou ${f.installments}x de ${installment(v, f.installments)}`;
+  const f = CONFIG.products.front, real = f.parcelaMetade && f.parcelaMetade[getArm()];
+  return real ? `ou até ${real.n}x de ${brl(real.valor)}` : `ou ${f.installments}x de ${installment(v, f.installments)}`;
 }
 export function anchorTotal() { return CONFIG.appValue + CONFIG.bonus.reduce((s, b) => s + b.value, 0) + (epoca().bonus ? BONUS_EPOCA.value : 0); }
 

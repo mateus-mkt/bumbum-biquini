@@ -325,7 +325,8 @@ async function scenarioQuiz() {
   ok(await popOn() && (await p.textContent('#exit-yes')).includes('50%') && !(await p.textContent('#exit-pop')).includes('20%'), '1º voltar → popup de 50% (sem 20%), sem precisar assistir o vídeo');
   ok(await p.$eval('#pl .mock-player', e => !e.classList.contains('playing')), 'popup aberto → VSL 2 parada');
   ok((await p.textContent('#pop-half')).length > 2, 'popup 50% mostra o preço com desconto');
-  ok(/até 5x de R\$\s*5,41/.test(await p.textContent('#pop-inst')), 'popup 50%: "até 5x de R$ 5,41"');
+  ok(/até 4x de R\$\s*5,23/.test(await p.textContent('#pop-inst')), 'popup 50%: "até 4x de R$ 5,23" (R$ 18,50 na Cakto)');
+  ok(/R\$\s*18,50/.test(await p.textContent('#pop-half')) && /R\$\s*37(,00)?\b/.test(await p.textContent('#exit-pop .pop-de')), 'popup 50%: de R$ 37 por R$ 18,50');
   await p.waitForTimeout(700);
   ok(await p.$('#pop-pl .mock-player') !== null && (await events(p)).some(e => e.name === 'vsl_play' && e.props.vsl === 'popup'), 'popup tem vídeo e ele toca sozinho (vsl popup)');
   ok(await p.$eval('#exit-yes', e => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; }), 'botão do popup liberado de cara');
@@ -336,7 +337,7 @@ async function scenarioQuiz() {
   await p.waitForURL(/\/saida\//, { timeout: 5000 }).catch(() => {});
   ok(p.url().includes('/saida/'), 'voltar com o 50% já visto → /saida/');
   await p.waitForFunction(() => document.querySelector('#half-inst')?.textContent.length > 3).catch(() => {});
-  ok(/até 5x de R\$\s*5,41/.test(await p.textContent('#half-inst')), '/saida: "até 5x de R$ 5,41"');
+  ok(/até 4x de R\$\s*5,23/.test(await p.textContent('#half-inst')), '/saida: "até 4x de R$ 5,23"');
   ok((await p.textContent('#half')).length > 2, 'saída mostra preço com 50%');
   await shot(p, '04-saida');
   ok(p.errors.length === 0, 'sem erro de JS no cenário 1' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
@@ -465,7 +466,7 @@ async function scenarioCakto() {
   ok(u.searchParams.get('sck') === JSON.parse(url.vid), 'sck = visitor_id (n8n liga venda ao clique)');
   ok(!u.searchParams.has('callback'), 'não manda callback (precisa de liberação do Compliance)');
   ok(!new URL(url.plain).searchParams.has('coupon'), 'sem cupom quando não pedido');
-  // preço de lançamento (13/12): sem ?arm= o visitante cai no braço 47 → oferta nova da Cakto (R$47), Acelerador R$67 (decisão 14/12)
+  // preço do front (19/12): sem ?arm= o visitante cai no braço 37 → oferta R$37 da Cakto (6qqyuyb), Sob Medida R$67 (decisão 14/12)
   const p47 = await newPage();
   await p47.goto(`${BASE}/oferta/?${UTM}`);
   await p47.waitForSelector('.price .cta');
@@ -474,10 +475,20 @@ async function scenarioCakto() {
     const cfg = await import('/assets/js/config.js');
     const ab = await import('/assets/js/ab.js');
     const ck = await import('/assets/js/checkout.js');
-    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('barriga'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['47'] };
+    return { arm: ab.getArm(), front: ab.price('front'), up: ab.price('acelerador'), down: ab.price('barriga'), url: ck.buildCheckoutUrl('front', {}), offer: cfg.CONFIG.checkout.links.cakto.front['37'],
+      inst: document.querySelector('.price [data-inst="front"]')?.textContent, now: document.querySelector('.price .now')?.textContent };
   });
-  ok(def.arm === '47' && def.front === 47 && def.up === 67 && def.down === 67, `braço padrão 47: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
-  ok(def.offer === 'z3eh8ft' && def.url.startsWith('https://pay.cakto.com.br/z3eh8ft?'), 'CTA do braço 47 aponta para a oferta R$47 da Cakto (z3eh8ft)');
+  ok(def.arm === '37' && def.front === 37 && def.up === 67 && def.down === 67, `braço padrão 37: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
+  ok(def.offer === '6qqyuyb' && def.url.startsWith('https://pay.cakto.com.br/6qqyuyb?'), 'CTA do braço 37 aponta para a oferta R$37 da Cakto (6qqyuyb)');
+  ok(/R\$\s*37(,00)?\b/.test(def.now) && /até 8x de R\$\s*5,47/.test(def.inst), `bloco de preço: R$ 37,00 e "até 8x de R$ 5,47" (${def.now} · ${def.inst})`);
+  // quem visitou com o braço 47 gravado (antes de 19/12) é sorteado de novo e cai no 37
+  const ctx47 = p47.context();
+  await ctx47.addInitScript(() => { try { localStorage.setItem('eb_arm', JSON.stringify('47')); } catch (e) {} });
+  const p47b = await ctx47.newPage();
+  await p47b.goto(`${BASE}/oferta/?${UTM}`);
+  await p47b.waitForSelector('.price .cta');
+  ok(await p47b.evaluate(async () => (await import('/assets/js/ab.js')).getArm()) === '37', 'braço 47 gravado no aparelho (peso 0) → volta pro 37');
+  await p47b.close();
   await p47.close();
   // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
   await p.evaluate(async () => {
@@ -1040,7 +1051,7 @@ async function scenarioOfertaBotoes() {
   await p.waitForSelector('#cta-top:not(.wait)', { timeout: 6000 }).catch(() => {});
   ok(await p.$eval('#cta-top', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
   await p.context().close();
-  // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$47) → botões aparecem; o fixo ainda rola até o bloco de preço
+  // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$37) → botões aparecem; o fixo ainda rola até o bloco de preço
   p = await newPage();
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
   await p.waitForTimeout(1500);
@@ -1053,7 +1064,7 @@ async function scenarioOfertaBotoes() {
   await p.waitForSelector('#sticky:not(.wait)', { timeout: 3000 }).catch(() => {});
   ok(Math.abs(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top) - y0) < 1, 'botões aparecem sem mover a página (retângulo verde no mesmo lugar)');
   ok(await p.$eval('#cta-hint', e => e.classList.contains('off')), 'botão surgiu → aviso sai');
-  ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do R$47 na tela → botão fixo aparece (reason scroll)');
+  ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do preço na tela → botão fixo aparece (reason scroll)');
   await p.click('#sticky .cta');
   await p.waitForTimeout(900);
   { const e1 = await events(p); ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'sticky') && !e1.some(e => e.name === 'cta_click'), 'fixo antes de ver o bloco de preço → rola até ele, sem InitiateCheckout'); }
