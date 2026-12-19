@@ -1,9 +1,10 @@
 /* Braço de preço (sticky por visitante) e ângulo do anúncio de origem. */
 import { CONFIG, ANGLES } from './config.js';
 import { store } from './attribution.js';
+import { qaHost } from './qa.js';
 
 export function getArm() {
-  const q = new URLSearchParams(location.search).get('arm');
+  const q = qaHost() ? new URLSearchParams(location.search).get('arm') : null;   // ?arm= só em QA (ver qa.js)
   const arms = Object.keys(CONFIG.ab.arms);
   if (q && arms.includes(q)) { store.set('eb_arm', q); return q; }
   let a = store.get('eb_arm');

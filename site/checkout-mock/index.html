@@ -53,6 +53,8 @@
     import { approve, platformPostback } from '/assets/js/purchase.js';
     import { armBackRedirect, disarmBackRedirect } from '/assets/js/backredirect.js';
     import { $, $$ } from '/assets/js/ui.js';
+    import { qaHost } from '/assets/js/qa.js';
+    if (!qaHost()) { location.replace('/oferta/'); throw new Error('checkout simulado só em QA'); }   // domínio de venda: nada de compra simulada
 
     const q = new URLSearchParams(location.search);
     const product = q.get('p') || 'front';

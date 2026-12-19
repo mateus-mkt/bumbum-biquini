@@ -610,7 +610,7 @@ select t.chave, t.variante_de, j
 from eb.wa_textos t, lateral eb.wa_email_json(t, array_fill('Valor'::text, array[greatest(coalesce(array_length(t.vars, 1), 0), 1)]), 'https://escoladobumbum.com.br/r/abc123', 1) j
 where t.chave <> 'eb_acesso';
 select pg_temp.ok((select count(*) from t24v) >= 30, '24a) todos os templates geram e-mail (' || (select count(*) from t24v) || ')');
-select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select a.email_corpo from eb.wa_textos a where a.chave = coalesce(t.variante_de, t.email_de))) is null),
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select coalesce(a.email_corpo, (select r.email_corpo from eb.wa_textos r where r.chave = a.variante_de)) from eb.wa_textos a where a.chave = coalesce(t.email_de, t.variante_de))) is null),
   '24a) todo template tem copy de e-mail própria (B herda do A; utilidade usa a do template de reserva)');
 select pg_temp.ok(not exists (select 1 from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'),
   '24a) nenhum e-mail fala em botão/chat do WhatsApp: ' || coalesce((select string_agg(chave, ',') from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'), ''));
@@ -619,7 +619,7 @@ select pg_temp.ok(not exists (select 1 from t24v where j->'cta'->>'url' is disti
 select pg_temp.ok(not exists (select 1 from t24v where j->>'html' like '%{{%' or j->>'html' like '%}}%'), '24a) nenhuma variável {{n}} sobra no e-mail');
 -- B: mesmo corpo/botão (herdados), título próprio (é o gancho do teste A/B)
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
-                              where b.email_titulo is null or b.email_titulo = a.email_titulo or b.email_corpo is not null), '24a) versão B: título próprio e corpo herdado do A');
+                              where b.email_de is null and (b.email_titulo is null or b.email_titulo = a.email_titulo or b.email_corpo is not null)), '24a) versão B: título próprio e corpo herdado do A');
 -- ajuda = link wa.me com "Me ajuda" já digitado; só nos templates que têm esse link
 select pg_temp.ok((select j->>'html' like '%href="https://wa.me/5531936210426?text=Me%20ajuda"%' from t24v where chave = 'eb_clique'), '24a) link de ajuda: wa.me do número da Bia com "Me ajuda" digitado');
 select pg_temp.ok((select j->>'html' not like '%wa.me%' from t24v where chave = 'eb_metade'), '24a) e-mail sem link de ajuda não tem wa.me');
@@ -895,6 +895,43 @@ select pg_temp.ok((pg_temp.env('cora@exemplo.com', 'p3_final')).template = 'eb_u
                   and (pg_temp.env('cora@exemplo.com', 'p3_final')).variante is null, '29b) presente Lisinho liberado: eb_u_metade_lisinho (utilidade, sem A/B): ' || coalesce((pg_temp.env('cora@exemplo.com', 'p3_final')).template, 'nada'));
 select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'cora@exemplo.com' and w.status = 'dry_run'
                    and eb.wa_conta_teto(w.template, w.categoria)) = 2, '29b) teto da Cora conta 2ª quebra e final de utilidade (não o aviso do cartão)');
+
+-- 31) todo passo cujo template tem botão de link precisa de oferta (senão a Meta recusa: falta o parâmetro do botão). Era o D5.
+select pg_temp.ok(not exists (select 1 from eb.wa_passos p join eb.wa_textos t on t.chave = p.template
+                              where p.oferta is null and exists (select 1 from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url')),
+  '31) passo com botão de link sem oferta: ' || coalesce((select string_agg(p.regua || '/' || p.passo, ', ') from eb.wa_passos p join eb.wa_textos t on t.chave = p.template
+                              where p.oferta is null and exists (select 1 from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url')), ''));
+
+-- 30) RECUPERAÇÃO v2 (19/12): templates novos nascem desligados; liberados, trocam o template escolhido (A/B e presente incluídos); e-mail continua o atual
+select pg_temp.ok((select count(*) from eb.wa_textos where substitui is not null) = 16
+                  and not exists (select 1 from eb.wa_textos v join eb.wa_textos o on o.chave = v.substitui
+                                  where v.liberado or v.categoria <> 'marketing' or v.vars <> o.vars or v.botoes <> o.botoes
+                                     or v.header is distinct from o.header or v.header_cfg is distinct from o.header_cfg or v.chave not like 'eb\_v2\_%'),
+                  '30a) 16 eb_v2_* desligados, com as mesmas variáveis, botões e mídia do template que substituem');
+select pg_temp.ok(not exists (select 1 from eb.wa_envios where template like 'eb\_v2\_%'), '30a) desligados, nenhum envio usou v2');
+update eb.wa_textos set liberado = false where chave like 'eb\_u\_%';   -- volta a utilidade p/ a reserva de marketing (o v2 troca o de marketing)
+update eb.wa_textos set liberado = true where substitui is not null;
+select pg_temp.cakto('purchase_refused', jsonb_build_object('id', 'rt-vg30', 'customer', jsonb_build_object('name', 'Vânia Vergonha', 'email', 'vergonha30@exemplo.com', 'phone', '5511987650097'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'refused', 'paymentMethod', 'credit_card', 'amount', 47, 'createdAt', pg_temp.iso('90 days')));
+select eb.regua_tick(pg_temp.at('90 days 5 min'));
+create temp table t30q as select eb.regua_tick(pg_temp.at('90 days 2 hours 5 min')) r;
+select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p1_recusado')).template = 'eb_cartao_recusado2', '30b) utilidade (cartão recusado) não muda: ' || coalesce((select string_agg(passo||'='||template||'/'||status||'/'||coalesce(motivo,''), ', ') from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'vergonha30@exemplo.com'), 'nada'));
+select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).template in ('eb_v2_quebra_2', 'eb_v2_quebra_2b')
+                  and (pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).grupo = 'eb_v2_quebra_2'
+                  and (pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).template = case (pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).variante when 'B' then 'eb_v2_quebra_2b' else 'eb_v2_quebra_2' end,
+                  '30b) 2ª quebra liberada: v2 do mesmo gancho (A/B), grupo = A do v2: ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p2_quebra')).template, 'nada'));
+select pg_temp.ok((select e->'mensagens'->0->'template'->>'name' like 'eb\_v2\_quebra\_2%' from t30q, jsonb_array_elements(r->'envios') e where e->>'telefone' = '5511987650097'),
+                  '30b) a mensagem para a Meta leva o nome do template v2');
+select eb.regua_tick(pg_temp.at('92 days 9 hours 5 min'));
+select pg_temp.ok((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template like 'eb\_v2\_metade%'
+                  and (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template = 'eb_v2_' || (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta
+                       || case (pg_temp.env('vergonha30@exemplo.com', 'p3_final')).variante when 'B' then 'b' else '' end,
+                  '30c) oferta final: v2 da oferta escolhida (presente e gancho): ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).template, 'nada') || ' / ' || coalesce((pg_temp.env('vergonha30@exemplo.com', 'p3_final')).oferta, ''));
+select pg_temp.ok(eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã'], 'https://escoladobumbum.com.br/r/x', 1)->>'html' like '%Depois disso o link para de funcionar%'
+                  and eb.wa_email_json(t, array['Vera', 'Se nada mudar…', 'amanhã'], 'https://escoladobumbum.com.br/r/x', 1)->>'html' not like '%ninguém te deu a chance%', '30d) e-mail do v2 = copy de e-mail do template atual')
+  from eb.wa_textos t where t.chave = 'eb_v2_metade_lisinhob';
+update eb.wa_textos set liberado = false where substitui is not null;
 
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

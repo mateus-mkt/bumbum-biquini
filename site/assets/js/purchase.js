@@ -30,7 +30,8 @@ export function approve({ product, value, coupon, method, customer }) {
   const order = { order_id: 'MOCK-' + Math.random().toString(36).slice(2, 8).toUpperCase(), event_id: uuid(), product, value, coupon, method, customer, browserFired: false };
   platformPostback('purchase_approved', order);
   // lado servidor: n8n manda Purchase p/ CAPI com este event_id
-  track('purchase', { product, value, coupon, method, order_id: order.order_id, side: 'server' }, { eventId: order.event_id, only: ['capi'] });
+  // venda SIMULADA: com tracking 'live' não vai a destino nenhum (antes um ?ck=mock em produção virava Purchase falso no Pixel/CAPI)
+  track('purchase', { product, value, coupon, method, order_id: order.order_id, side: 'server' }, { eventId: order.event_id, only: CONFIG.tracking.mode === 'live' ? [] : ['capi'] });
   grant(product, { order_id: order.order_id, method });
   const list = orders(); list.push(order); saveOrders(list);
   return order;
@@ -41,7 +42,7 @@ export function fireBrowserPurchases() {
   const list = orders();
   list.filter(o => !o.browserFired).forEach(o => {
     track('purchase', { product: o.product, value: o.value, coupon: o.coupon, method: o.method, order_id: o.order_id, side: 'browser' },
-      { eventId: o.event_id, only: ['meta', 'gtm', 'posthog', 'clarity'] });
+      { eventId: o.event_id, only: CONFIG.tracking.mode === 'live' ? [] : ['meta', 'gtm', 'posthog', 'clarity'] });   // pedidos daqui são sempre do checkout simulado
     o.browserFired = true;
   });
   saveOrders(list);
