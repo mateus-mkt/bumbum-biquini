@@ -214,11 +214,12 @@ const RENDER = {
   /* braço 'quiz' do A/B de captura: nome (se ainda não deu) + WhatsApp, obrigatórios. Validação básica: só dígitos, 10–11 com DDD. */
   whatsapp() {
     const pedeNome = !S.nome;
-    root.innerHTML = `<div class="info"><div class="info-ico">📲</div><h2>${pedeNome ? 'Qual' : '{nome}, qual'} o seu WhatsApp?</h2><p>Digite com DDD.</p></div>
+    root.innerHTML = `<div class="info"><div class="info-ico">📲</div><h2>${pedeNome ? 'Seu resultado está pronto!' : '{nome}, seu resultado está pronto!'}</h2>
+      <p>Vou te mandar <b>o seu resultado e o seu ritual pelo WhatsApp</b>, pra você não perder. Qual o seu número com DDD?</p></div>
       ${pedeNome ? '<input id="wa-nome" class="inp" autocomplete="given-name" placeholder="Seu primeiro nome" maxlength="40">' : ''}
       <input id="wa" class="inp" inputmode="tel" autocomplete="tel-national" placeholder="(11) 91234-5678" maxlength="22">
       <p class="cap-err" id="wa-err" aria-live="polite"></p>
-      <button class="btn" id="cont">Continuar</button>`.replace(/\{nome\}/g, esc(pedeNome ? 'linda' : nm()));
+      <button class="btn" id="cont">Ver o meu resultado →</button>`.replace(/\{nome\}/g, esc(pedeNome ? 'linda' : nm()));
     const i = $('#wa'), c = $('#cont'), err = $('#wa-err'), n = $('#wa-nome');
     mascara(i);
     track('capture_view', { where: 'quiz', pede_nome: pedeNome });

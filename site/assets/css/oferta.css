@@ -29,6 +29,13 @@
 .tl li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: start; font-size: 15.5px; }
 .tl li b:first-child { font: 900 13px/1.6 var(--font-h); color: var(--ink); background: var(--hl); border-radius: 8px; text-align: center; padding: 3px 0; }
 .tl li:last-child b:first-child { background: #7FD49A; }
+/* seções azuis: o amarelo cobre a palavra inteira (o meio-grifo de base.css some no azul e parece letra cortada).
+   As frases da linha do tempo pegavam sem querer o estilo da etiqueta (b:first-child dentro do span): agora são grifo no tamanho do texto. */
+.sec.dark mark { background: var(--hl); color: #1B1B1B !important; padding: .04em .22em; border-radius: 6px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; line-height: 1.5; }
+.sec.dark .tl li span b:first-child { font: inherit; font-weight: 800; color: #1B1B1B; background: var(--hl); border-radius: 5px;
+  padding: .06em .28em; text-align: left; -webkit-box-decoration-break: clone; box-decoration-break: clone; line-height: 1.7; }
+.sec.dark .tl li:last-child span b:first-child { background: #7FD49A; }
 .tl.how li { grid-template-columns: 34px 1fr; }
 .tl.how li span b, .tl.how li:last-child span b { font: inherit; font-weight: 800; background: none; color: inherit; padding: 0; border-radius: 0; text-align: left; }
 .tl.how li > b:first-child, .tl.how li:last-child > b:first-child { background: var(--terra); color: #fff; font-size: 15px; border-radius: 50%; width: 30px; height: 30px; line-height: 30px; padding: 0; }

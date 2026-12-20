@@ -5,7 +5,7 @@
    Cenário 2 (?ck=mock): oferta → checkout simulado → chat de upsell (R$ 67, recusa) → downsell R$ 33,50 (aceita) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
    Cenário 5: app — login por e-mail, boas-vindas, 5 abas, catálogo/combo, ritual guiado (?speed), comemoração, produtos liberados.
-   Cenário 13: captura (quiz × compra; no ar só 'compra' desde 17/12) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
+   Cenário 13: captura (quiz × compra; no ar só 'quiz' desde 20/12) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
    Cenário 14: copy de época por data (?hoje=) e fallback pra copy padrão. Cenário 15: quiz, 1ª dobra e popup cabem no celular sem rolar.
    Os outros cenários rodam no braço 'quiz' da captura (fixado no aparelho), salvo quando dizem outro. */
 import { createRequire } from 'module';
@@ -46,11 +46,11 @@ delete ctxOpts.defaultBrowserType;
 
 async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } = {}) {
   const ctx = await browser.newContext(opts);
-  /* Produção usa só o braço 'compra' da captura (17/12, quiz = 0). O código dos 2 braços continua e o teste cobre os dois:
+  /* Produção usa só o braço 'quiz' da captura (20/12, compra = 0). O código dos 2 braços continua e o teste cobre os dois:
      aqui o peso do 'quiz' volta a valer, e cada cenário fixa o seu braço. configReal = config como está no ar. */
   if (!configReal) await ctx.route(/\/assets\/js\/config\.js(\?|$)/, async r => {
     const res = await r.fetch();
-    const body = (await res.text()).replace(/arms: \{ quiz: 0, compra: 100 \}/, 'arms: { quiz: 50, compra: 50 }');
+    const body = (await res.text()).replace(/arms: \{ quiz: 100, compra: 0 \}/, 'arms: { quiz: 50, compra: 50 }');
     return r.fulfill({ response: res, body });
   });
   // sendBeacon não passa pelo ctx.route: desliga p/ o postJSON cair no fetch (interceptado) e nada de teste vazar pro n8n real
@@ -1144,11 +1144,12 @@ async function scenarioEpoca() {
     ok(p.errors.length === 0, `${nome}: sem erro de JS` + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
     await p.context().close();
   }
-  /* config real (como está no ar): captura só na compra, sem tela de WhatsApp no quiz */
-  const r = await newPage(ctxOpts, { captura: 'quiz', configReal: true });
+  /* config real (como está no ar desde 20/12): captura só no quiz, sem janela antes do checkout */
+  const r = await newPage(ctxOpts, { captura: 'compra', configReal: true });
   await r.goto(`${BASE}/?fast=1&idle=600000&ck=none`);
   await r.waitForLoadState('load');
-  ok(await r.evaluate(async () => (await import('/assets/js/ab.js')).getCaptura()) === 'compra', 'config no ar: captura só na compra (braço quiz com peso 0 é ignorado mesmo se gravado no aparelho)');
+  ok(await r.evaluate(async () => (await import('/assets/js/ab.js')).getCaptura()) === 'quiz', 'config no ar: captura só no quiz (braço compra com peso 0 é ignorado mesmo se gravado no aparelho)');
+  ok(await r.evaluate(async () => (await import('/assets/js/captura.js')).precisaCapturar('front')) === false, 'config no ar: comprar não abre a janela de contato antes da Cakto');
   await r.context().close();
 }
 

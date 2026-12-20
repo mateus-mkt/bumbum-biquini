@@ -137,7 +137,7 @@ export const SCREENS = [
   { id: 'topa', type: 'single', q: '{nome}, você topa <mark>7 minutos na cama</mark>, antes de levantar?', sub: 'Antes de ver o seu resultado, preciso saber:', lock: '✅ Seu resultado está quase pronto!',
     options: [['amanha', '😍', 'Topo! Começo amanhã cedo'], ['hoje', '🤩', 'Topo, quero começar hoje'], ['duvida', '🙂', 'Topo, mas ainda tenho dúvidas']] },
 
-  /* ---------- Captura (braço 'quiz' do A/B): nome + WhatsApp obrigatórios antes do resultado ---------- */
+  /* ---------- Captura (braço 'quiz', o único no ar desde 20/12): nome + WhatsApp obrigatórios antes do resultado ---------- */
   { id: 'whatsapp', type: 'whatsapp', cond: () => getCaptura() === 'quiz' && !contato().phone },
 
   /* ---------- 12. MONTANDO O RITUAL ---------- */
