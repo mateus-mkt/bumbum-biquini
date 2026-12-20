@@ -188,11 +188,12 @@ export const CONFIG = {
   /* ---------- Captura de contato p/ a recuperação ----------
      quiz   = nome + WhatsApp obrigatórios no fim do quiz, antes do resultado
      compra = nome + WhatsApp + e-mail numa janela ao clicar em comprar (preenche o checkout)
-     17/12: A/B removido (verba de até R$ 300/dia não dá leitura estatística). Fica só 'compra': checkout pré-preenchido
-     e sem etapa de contato no quiz (Ouro VTurb: etapa de e-mail no quiz custa 15-20% de retenção).
+     17/12: A/B removido (verba de até R$ 300/dia não dá leitura estatística). Ficou só 'compra'.
+     20/12: troca para só 'quiz': a janela antes do checkout saiu (atrito no clique de compra); o WhatsApp é pedido
+     logo antes do resultado ("te mando o seu resultado por lá") e o checkout continua pré-preenchido com nome e WhatsApp.
      Peso 0 tira o braço (?cap=quiz|compra ainda força p/ QA). */
   captura: {
-    arms: { quiz: 0, compra: 100 },
+    arms: { quiz: 100, compra: 0 },
   },
 };
 
