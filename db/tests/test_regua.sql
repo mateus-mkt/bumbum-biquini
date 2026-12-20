@@ -36,10 +36,11 @@ update eb.wa_passos set whatsapp = false where regua = 'compra' and passo = 'b4b
 -- 20/12: a migração libera uma vez os 10 eb_v2_* aprovados (os 6 de "metade" não). Confere e volta a desligar p/ o resto do teste.
 select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_v2\_%' and liberado) = 10
                   and not exists (select 1 from eb.wa_textos where chave like 'eb\_v2\_metade%' and (liberado or substitui is not null))
-                  and not exists (select 1 from eb.wa_textos where (chave like 'eb\_v3\_%' or chave like 'eb\_v4\_%') and liberado)
-                  and eb.cfg('v2_liberado_em') <> '',
-                  '0) migração liberou os 10 eb_v2_* aprovados (uma vez); v2 de metade, v3 e v4 seguem desligados');
-update eb.wa_textos set liberado = false where chave like 'eb\_v2\_%';
+                  and (select count(*) from eb.wa_textos where (chave like 'eb\_v3\_%' or chave like 'eb\_v4\_%') and liberado) = 10
+                  and not exists (select 1 from eb.wa_textos where (chave like 'eb\_v3\_metade\_lisinho%' or chave like 'eb\_v3\_metade\_shot%') and liberado)
+                  and eb.cfg('v2_liberado_em') <> '' and eb.cfg('precos_var_liberado_em') <> '',
+                  '0) migração liberou os 10 eb_v2_* e os 10 de preço em variável (uma vez); v2 de metade e v3 de presente seguem desligados');
+update eb.wa_textos set liberado = false where chave like 'eb\_v2\_%' or chave like 'eb\_v3\_%' or chave like 'eb\_v4\_%';
 -- 19/12 (front a R$ 37): oferta do front em eb.config; o passo final ("metade") segue no WhatsApp e no e-mail.
 select pg_temp.ok(eb.cfg('front37_em') <> '' and eb.cfg('front37_wa_em') <> '' and eb.cfg('front_oferta') = '6qqyuyb'
                   and not exists (select 1 from eb.wa_passos where template = 'eb_metade' and (not whatsapp or not ativo or not email))

@@ -2521,3 +2521,19 @@ do $$ begin
       '10 eb_v2_* (copy agressiva) liberados uma vez depois do APPROVED na Meta (20/12); reaplicar a migração não religa');
   end if;
 end $$;
+
+-- ---------- Liberado em 20/12 (mais tarde): os 10 templates com o preço em variável foram APPROVED (MARKETING) ----------
+-- eb_v3_metade(b) (front), eb_v3_bumps(b) (Dupla), eb_v3_kit5(b) (kit) e eb_v4_metade_lisinho(b) / eb_v4_metade_shot(b) (presente).
+-- A partir daqui o WhatsApp sai com o preço atual de eb.config (front R$ 37 → R$ 18,50, Dupla de R$ 64 por R$ 27, kit R$ 217,90,
+-- presente Lisinho R$ 37 / Shot R$ 19,90). Roda UMA vez (marca eb.config.precos_var_liberado_em).
+-- Continuam sem uso: eb_v2_metade*, eb_v3_metade_lisinho*, eb_v3_metade_shot* (preço antigo escrito; substitui = null) e eb_u_*.
+do $$ begin
+  if not exists (select 1 from eb.config where chave = 'precos_var_liberado_em') then
+    update eb.wa_textos set liberado = true
+     where chave in ('eb_v3_metade', 'eb_v3_metadeb', 'eb_v3_bumps', 'eb_v3_bumpsb', 'eb_v3_kit5', 'eb_v3_kit5b',
+                     'eb_v4_metade_lisinho', 'eb_v4_metade_lisinhob', 'eb_v4_metade_shot', 'eb_v4_metade_shotb')
+       and substitui is not null;
+    insert into eb.config (chave, valor, descricao) values ('precos_var_liberado_em', now()::text,
+      '10 templates com o preço em variável (eb_v3_metade/bumps/kit5, eb_v4_metade_*) liberados uma vez depois do APPROVED (20/12)');
+  end if;
+end $$;
