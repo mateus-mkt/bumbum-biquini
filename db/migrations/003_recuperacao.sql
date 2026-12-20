@@ -2506,3 +2506,18 @@ do $$ begin
       'passo final (metade) voltou ao WhatsApp uma vez, com os templates aprovados, até os eb_v3_metade* serem APPROVED');
   end if;
 end $$;
+
+-- ---------- Liberado em 20/12: os 10 eb_v2_* (copy agressiva) que substituem algo foram APPROVED (MARKETING) ----------
+-- Pares A/B aprovados juntos: quebra_1, quebra_2, prova, link_novo_foto, clique. Roda UMA vez (marca eb.config.v2_liberado_em):
+-- se o dono voltar algum ao template antigo (liberado = false), reaplicar a migração não religa.
+-- Os 6 eb_v2_metade* também foram aprovados, mas têm "R$ 47 por R$ 23,50" escrito: continuam sem substituir nada (substitui = null).
+do $$ begin
+  if not exists (select 1 from eb.config where chave = 'v2_liberado_em') then
+    update eb.wa_textos set liberado = true
+     where chave in ('eb_v2_quebra_1', 'eb_v2_quebra_1b', 'eb_v2_quebra_2', 'eb_v2_quebra_2b', 'eb_v2_prova', 'eb_v2_provab',
+                     'eb_v2_link_novo_foto', 'eb_v2_link_novo_fotob', 'eb_v2_clique', 'eb_v2_cliqueb')
+       and substitui is not null;
+    insert into eb.config (chave, valor, descricao) values ('v2_liberado_em', now()::text,
+      '10 eb_v2_* (copy agressiva) liberados uma vez depois do APPROVED na Meta (20/12); reaplicar a migração não religa');
+  end if;
+end $$;
