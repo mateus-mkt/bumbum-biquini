@@ -62,7 +62,7 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } 
   const ext = [];
   await ctx.route('https://n8n.automato.pro/webhook/**', async r => {
     const u = new URL(r.request().url());
-    ext.push({ path: u.pathname, t: u.searchParams.get('t'), e: u.searchParams.get('e'), body: r.request().postData() || '' });
+    ext.push({ path: u.pathname, q: u.search, t: u.searchParams.get('t'), e: u.searchParams.get('e'), body: r.request().postData() || '' });
     const cors = { 'access-control-allow-origin': '*' };
     if (u.pathname.endsWith('/eb-acesso')) {
       const t = u.searchParams.get('t') || '';
@@ -73,6 +73,10 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } 
         else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-11-15T12:00:00-03:00', nome: 'Bia' };   // comprou FORA de época: sem o bônus de época (Protocolo Véspera)
         else if (em === 'natal@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-12-10T12:00:00-03:00', nome: 'Bia' };   // comprou no Natal: ganha o Protocolo Véspera
         else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
+        // ficha de anamnese (21/12): compra depois do corte sem ficha / compra antiga / quiz feito em outro aparelho
+        else if (em === 'ficha@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Ana', anamnese: { status: 'pendente', quiz: { nome: 'Ana', r: { formato: 'achatado', evita: ['praia'], ouviu: 'familia', tentou: ['academia'] } } } };
+        else if (em === 'pend@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Paula', anamnese: { status: 'pendente' } };
+        else if (em === 'velha@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-12-15T12:00:00-03:00', nome: 'Vera', anamnese: { status: 'isenta' } };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
       }
       if (t === 'pedido-teste' && !globalThis.__revogado) resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Bia' };
@@ -87,7 +91,7 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } 
       if (u.pathname.endsWith('/eb-pix-info')) {
         const porVid = { 'vid-pix-teste': 'pix@teste.com', 'vid-cartao-teste': 'cartao@teste.com' }[u.searchParams.get('v') || ''];   // sem e-mail na URL: acha pelo visitor_id
         const email = porVid || em || '';   // como o n8n real: o front mais recente do visitor_id vence um e-mail antigo guardado
-        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card' }[email];
+        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card', 'ficha@teste.com': 'pix' }[email];
         return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
       }
       const oN8n = u.searchParams.get('o');
@@ -106,6 +110,52 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } 
   p.on('pageerror', e => p.errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) p.errors.push(m.text()); });
   return p;
+}
+
+/* ---------------- Cenário 14: ficha de anamnese obrigatória (21/12) ---------------- */
+async function scenarioFicha() {
+  console.log('\n— Cenário 14: ficha de anamnese → devolutiva com o quiz do servidor → Pix do complemento → acesso; bloqueio e cartão no app');
+  let p = await newPage();
+  await p.goto(`${BASE}/upsell/?email=ficha%40teste.com`);
+  await p.waitForURL(/\/anamnese\/\?email=ficha%40teste\.com/);
+  ok(true, '/upsell/ (vindo da Cakto) leva à ficha com a mesma query');
+  await p.waitForSelector('#go');
+  ok((await p.textContent('h1')).includes('Ana'), 'abertura com o nome da compra (servidor)');
+  await p.click('#go');
+  ok(await p.$('.an-regua') !== null && (await p.textContent('#val')) === '160', 'altura em régua (padrão 160 cm)');
+  await p.click('#mais'); await p.waitForTimeout(400);
+  ok((await p.textContent('#val')) === '161', 'botão + ajusta a régua');
+  await p.click('#go'); await p.click('#go');
+  for (const v of ['empinado', '5mais', 'desanimo', 'acordar']) { await p.click(`.opt[data-v="${v}"]`); await p.waitForTimeout(350); }
+  await p.click('.opt[data-v="nenhuma"]'); await p.click('#go');
+  ok(await p.$('#em') === null, 'e-mail já conhecido: a ficha não pede e-mail');
+  await p.fill('#tx', 'quero me sentir bonita'); await p.check('#ok'); await p.click('#go');
+  await p.waitForSelector('.an-carta', { timeout: 15000 });
+  const carta = await p.textContent('.an-carta');
+  ok(carta.includes('achatado') && carta.includes('tirar a canga') && carta.includes('almoço de família'), 'devolutiva cita as respostas do quiz (vindas do servidor)');
+  ok((await p.textContent('.an-oferta')).includes('Bumbum Sob Medida'), 'objetivo bumbum → oferta do Sob Medida');
+  const form = p.ext.find(x => x.path.endsWith('/eb-form') && x.body.includes('"tipo":"anamnese"'));
+  ok(form && form.body.includes('"email":"ficha@teste.com"') && form.body.includes('"altura":161'), 'ficha enviada ao n8n com e-mail e altura');
+  { const ev = await events(p); ok(ev.some(e => e.name === 'anamnese_complete' && e.props.altura === undefined && e.props.texto === undefined && e.props.email === undefined), 'anamnese_complete sem texto, e-mail nem medidas'); }
+  await p.click('#sim', { force: true });
+  await p.waitForSelector('.an-pix svg', { timeout: 10000 });
+  ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acelerador') && x.q.includes('o=oferta')), 'Pix do Sob Medida gerado na tela (p=acelerador)');
+  await p.waitForSelector('text=Seu acesso está liberado', { timeout: 20000 });
+  ok((await p.textContent('#ficha')).includes('Bumbum Sob Medida'), 'Pix pago → acesso liberado com o complemento');
+  ok((await p.textContent('#ficha')).includes('1,61 m'), 'tela final com o dia 0 (altura e peso)');
+  ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
+  await p.context().close();
+
+  p = await newPage();
+  await p.goto(`${BASE}/app/?email=pend%40teste.com`);
+  await p.waitForSelector('.an-gate', { timeout: 8000 }).catch(() => {});
+  ok((await p.textContent('#view')).includes('quase liberado'), 'app: compra depois do corte sem ficha vê o bloqueio');
+  await p.context().close();
+  p = await newPage();
+  await p.goto(`${BASE}/app/?email=velha%40teste.com`);
+  await p.waitForSelector('.an-card', { timeout: 8000 }).catch(() => {});
+  ok(await p.$('.an-card') !== null && !(await p.textContent('#view')).includes('quase liberado'), 'app: compra antiga abre com o cartão do convite');
+  await p.context().close();
 }
 
 /* ---------------- Cenário 13: captura A/B ---------------- */
@@ -1212,6 +1262,7 @@ try {
   await scenarioCakto();
   await scenarioUpsellCakto();
   await scenarioPixChat();
+  await scenarioFicha();
   await scenarioAppDesktop();
   await scenarioVoltaCheckout();
   await scenarioDash();

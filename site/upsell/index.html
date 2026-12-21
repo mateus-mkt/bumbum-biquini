@@ -21,12 +21,19 @@
   <main class="chat-scroll"><div class="chat-list" id="list" aria-live="polite"></div></main>
   <div class="chat-actions" id="actions"></div>
   <script type="module">
+    /* Ficha de anamnese obrigatória (21/12): quem chega da Cakto vai para /anamnese/ (mesma query: e-mail, UTMs, sck).
+       O chat segue disponível com ?chat=1 (rollback manual) e com ?ck= (testes de ponta a ponta e o smoke do deploy). */
+    import { CONFIG } from '/assets/js/config.js';
     import { initTracking } from '/assets/js/track.js';
     import { applyFlags, nome } from '/assets/js/ui.js';
     import { run } from '/assets/js/chat-flow.js';
-    applyFlags();
-    initTracking('upsell', { product: 'acelerador' });
-    run({ list: document.getElementById('list'), actions: document.getElementById('actions'), bar: document.getElementById('bar'), nome: nome() });
+    const q0 = new URLSearchParams(location.search);
+    if (CONFIG.anamnese?.ativo && !q0.has('ck') && !q0.has('chat')) location.replace('/anamnese/' + location.search);
+    else {
+      applyFlags();
+      initTracking('upsell', { product: 'acelerador' });
+      run({ list: document.getElementById('list'), actions: document.getElementById('actions'), bar: document.getElementById('bar'), nome: nome() });
+    }
   </script>
 </body>
 </html>

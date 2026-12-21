@@ -1,0 +1,413 @@
+/* Ficha de anamnese obrigatória (pós-compra): abertura + 8 perguntas (nome e idade vêm do quiz, não são perguntados de novo; altura e peso em régua, como nos modelos) → análise → devolutiva → 1 complemento (Sob Medida OU Barriga)
+   → downsell 50% uma vez → acesso. Plano aprovado em 21/12 (substitui o chat de upsell para compras novas).
+   Respostas: localStorage `eb_anamnese` (retoma de onde parou) + n8n.ficha com tipo 'anamnese' (o texto livre só vai pra lá).
+   Modo demonstração (prints para aprovação, sem servidor): ?demo=sm|barriga|gravida&tela=<n|analise|devolutiva|downsell|final>
+   e ?demo=gate | ?demo=card (tela de bloqueio e cartão do app). */
+import { CONFIG } from './config.js';
+import { track } from './track.js';
+import { store, visitorId, decorate } from './attribution.js';
+import { outbox } from './outbox.js';
+import { goCheckout, platform } from './checkout.js';
+import { metodoDoFront, pixCriar, pixPago, qrSvg, copiar } from './pix-chat.js';
+import { answers } from './ui.js';
+import { TELAS } from './anamnese-data.js';
+import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
+import { gateHtml, cardHtml } from './anamnese-app.js';
+
+const A = CONFIG.anamnese;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const q = new URLSearchParams(location.search);
+const DEMO = q.get('demo') || '';
+const FAST = q.has('fast') || !!DEMO;
+const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
+
+/* Perfis de demonstração: respostas da ficha + do quiz (o quiz real vem do localStorage `eb_quiz` ou, em outro aparelho, do n8n pelo pedido) */
+const PERFIS = {
+  sm: { r: { altura: 162, peso: 68, objetivo: 'empinado', tempo: '5mais', motivo: 'desanimo', horario: 'acordar', saude: ['nenhuma'], texto: 'Tenho vergonha de usar biquíni na frente do meu marido e das minhas amigas.' },
+    quiz: { nome: 'Ana', r: { idade: '35-39', formato: 'achatado', evita: ['praia', 'foto'], ouviu: ['familia'], tentou: ['academia', 'youtube'], desejo: ['canga'] } } },
+  barriga: { r: { altura: 158, peso: 74, objetivo: 'inchaco', tempo: 'gravidez', motivo: 'tempo', horario: 'noite', saude: ['lombar'], texto: '' },
+    quiz: { nome: 'Ana', r: { idade: '40-45', formato: 'caido', evita: ['roupa', 'luz'], ouviu: ['eu'], tentou: ['creme'], desejo: ['jeans'] } } },
+  gravida: { r: { altura: 165, peso: 70, objetivo: 'firme', tempo: '1a3', motivo: 'vergonha', horario: 'livre', saude: ['gravida'], texto: '' },
+    quiz: { nome: 'Ana', r: { idade: '30-34', formato: 'semvolume', evita: ['academia'], ouviu: ['olhar'], tentou: ['nada'] } } },
+};
+async function getJSON(url, ms = 4000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); return r.ok ? await r.json() : null; }
+  catch (e) { return null; } finally { clearTimeout(t); }
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/* e-mail da URL (link da régua) é confiável; o guardado no aparelho pode ser de outra compra/pessoa: o n8n acha o front mais
+   recente pelo e-mail OU pelo visitor_id e devolve o e-mail dessa compra (mesma correção do chat em 15/12) */
+async function doServidor(email, confiavel) {
+  if (!confiavel && CONFIG.n8n.pixInfo) {
+    const j = await getJSON(`${CONFIG.n8n.pixInfo}?${new URLSearchParams(email ? { e: email, v: visitorId() } : { v: visitorId() })}`, 3500);
+    if (j?.ok && EMAIL_RE.test(String(j.email || ''))) {
+      const novo = String(j.email).toLowerCase();
+      if (novo !== email) track('anamnese_email_resolvido', { trocou: !!email });
+      email = novo;
+    }
+  }
+  if (!email || !CONFIG.n8n.acesso) return email ? { email } : null;
+  const j = await getJSON(`${CONFIG.n8n.acesso}?e=${encodeURIComponent(email)}`, 3500);
+  if (!j?.ok) return { email };
+  return { email, products: j.products || [], nome: j.nome || '', status: j.anamnese?.status || '', quiz: j.anamnese?.quiz || null };
+}
+
+function emailDaUrl() {
+  const e = (q.get('email') || q.get('e') || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
+}
+
+/* ficha enviada que não chegou (sem rede): reenvia até o navegador confirmar a entrega. Sem a ficha no servidor o acesso não sai. */
+async function entregar(payload) {
+  if (!CONFIG.n8n.ficha) return false;
+  store.set('eb_anamnese_fila', payload);
+  for (let k = 0; k < 5; k++) {
+    try {
+      await fetch(CONFIG.n8n.ficha, { method: 'POST', body: JSON.stringify(payload), keepalive: true, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } });
+      store.set('eb_anamnese_fila', null); return true;
+    } catch (e) { await sleep(1500 * (k + 1)); }
+  }
+  track('anamnese_envio_falhou', {}); return false;
+}
+
+export async function run(root, { bar, ajuda }) {
+  const perfil = PERFIS[DEMO];
+  let email = emailDaUrl();
+  const daUrl = !!email;
+  email = email || store.get('eb_email') || '';
+  if (!DEMO) {
+    const fila = store.get('eb_anamnese_fila');
+    if (fila?.email) entregar(fila);
+    root.innerHTML = '<div class="info center"><div class="spinner"></div><p>Abrindo a sua ficha…</p></div>';
+  }
+  /* o que o servidor sabe (Escola · Acesso): produtos, ficha já enviada, quiz feito em outro aparelho e o nome da compra.
+     Sem e-mail (a página da Cakto nem sempre manda), acha a compra pelo visitor_id. Falha = segue só com o aparelho. */
+  const srv = DEMO ? null : await doServidor(email, daUrl);
+  if (srv?.email) email = srv.email;
+  if (email) store.set('eb_email', email);
+  /* respostas e "ficha feita" guardadas neste aparelho valem só para o mesmo e-mail (celular dividido / compra de outra pessoa) */
+  let S = store.get('eb_anamnese') || { r: {}, i: 0 };
+  const outra = !perfil && S.email && email && S.email !== email;
+  if (outra) S = { r: {}, i: 0 };
+  if (email && !perfil) S.email = email;
+  let quiz = perfil ? perfil.quiz : outra ? { r: {} } : answers();   // nome, idade, formato, evita, ouviu, tentou: já vêm do quiz
+  if (perfil) Object.assign(S, { r: { ...perfil.r }, i: 0 });
+  S.r.nome = S.r.nome || (quiz.nome || q.get('nome') || '').split(' ')[0] || '';
+  S.r.idade = S.r.idade || quiz.r?.idade || '';
+  if (srv?.quiz?.r && !Object.keys(quiz.r || {}).length) quiz = { nome: srv.quiz.nome || '', r: srv.quiz.r };
+  if (!quiz.nome && srv?.nome) quiz = { ...quiz, nome: srv.nome };
+  if (!S.r.nome) S.r.nome = (quiz.nome || '').split(' ')[0];
+  if (!S.r.idade) S.r.idade = quiz.r?.idade || '';
+  const pedido = q.get('t') || '';
+  const isenta = srv?.status === 'isenta';                  // comprou antes do corte: já tem o app, a ficha é convite
+  const nome = () => esc(S.r.nome || 'você');
+  const salvar = () => { if (!DEMO) store.set('eb_anamnese', S); };
+  ajuda.href = A.ajuda;
+
+  if (DEMO === 'gate' || DEMO === 'card') return mostrarApp(root, DEMO, 'Ana');
+
+  track('anamnese_view', { pedido: !!pedido, retomou: S.i > 0 });
+  const perguntas = TELAS.length - 1;                        // a abertura não conta
+  const prog = i => { bar.parentElement.classList.toggle('hidden', i === 0); bar.style.width = Math.round((i / perguntas) * 100) + '%'; };
+
+  /* ---------- telas ---------- */
+  function tela(i) {
+    const t = TELAS[i]; prog(i);
+    root.className = 'screen an-' + t.tipo;
+    track('anamnese_step_view', { step: t.id, n: i });
+    return new Promise(resolve => {
+      const done = v => { if (v !== undefined) S.r[t.id] = v; track('anamnese_step', { step: t.id, value: t.id === 'texto' ? (v ? 'escreveu' : 'vazio') : t.tipo === 'medida' ? 'ok' : v }); S.i = i + 1; salvar(); resolve(); };
+      const head = `<h2 class="q">${t.q || ''}</h2>${t.sub ? `<p class="sub">${t.sub}</p>` : ''}`;
+
+      if (t.tipo === 'abertura') {
+        root.innerHTML = isenta ? `<div class="info an-capa">
+            <span class="an-selo">FICHA DE ANAMNESE</span>
+            <h1>Antes do seu próximo ritual, eu preciso te conhecer de verdade${S.r.nome ? ', ' + nome() : ''}.</h1>
+            <p>As respostas do seu teste eu já tenho. Faltam só <b>${perguntas} perguntas rápidas</b>, 1 minutinho. É com elas que eu ajusto o seu ponto de partida no Efeito Biquíni.</p>
+            <p>Sem a sua ficha, eu estaria te dando o mesmo plano que dou pra todo mundo. <b>E você não pagou pra ser só mais uma.</b></p>
+          </div>
+          <button class="btn" id="go">Começar minha ficha ✅</button>` : `<div class="info an-capa">
+            <span class="an-selo">FICHA DE ANAMNESE · OBRIGATÓRIA</span>
+            <h1>Antes de liberar o seu acesso, eu preciso te conhecer de verdade${S.r.nome ? ', ' + nome() : ''}.</h1>
+            <p>Pagamento confirmado ✅. Agora vem a parte mais importante: as respostas do seu teste eu já tenho. Faltam só <b>${perguntas} perguntas rápidas</b>, 1 minutinho. É com elas que eu monto o seu ponto de partida no Efeito Biquíni.</p>
+            <p>Sem a sua ficha, eu estaria te dando o mesmo plano que dou pra todo mundo. <b>E você não pagou pra ser só mais uma.</b></p>
+          </div>
+          <button class="btn" id="go">Começar minha ficha ✅</button>
+          <p class="secure">🔒 Suas respostas são confidenciais e usadas só para montar o seu plano.</p>`;
+        root.querySelector('#go').onclick = () => done();
+        return;
+      }
+      if (t.tipo === 'medida') {
+        /* régua arrastável (como nos modelos de anamnese): 1 unidade = 12px; o valor é o tick sob o marcador central */
+        const PX = 12, ini = S.r[t.id] || t.padrao;
+        const ticks = [];
+        for (let v = t.min; v <= t.max; v++) ticks.push(`<i class="${v % 10 === 0 ? 'M' : v % 5 === 0 ? 'm' : ''}">${v % 10 === 0 ? `<b>${v}</b>` : ''}</i>`);
+        root.innerHTML = head + `<div class="an-medida">
+            <div class="an-valor"><button class="an-pm" id="menos" type="button" aria-label="Diminuir">−</button><span><b id="val">${ini}</b> ${t.unidade}</span><button class="an-pm" id="mais" type="button" aria-label="Aumentar">+</button></div>
+            <div class="an-regua"><div class="an-trilho" id="tr" style="--px:${PX}px">${ticks.join('')}</div><span class="an-marca"></span></div>
+            <p class="an-arraste">👆 Arraste para ajustar</p>
+          </div>
+          <button class="btn" id="go">Continuar</button>`;
+        const tr = root.querySelector('#tr'), val = root.querySelector('#val');
+        const ler = () => Math.min(t.max, Math.max(t.min, t.min + Math.round(tr.scrollLeft / PX)));
+        const ir = (v, suave) => tr.scrollTo({ left: (v - t.min) * PX, behavior: suave ? 'smooth' : 'auto' });
+        tr.onscroll = () => { val.textContent = ler(); };
+        requestAnimationFrame(() => ir(ini));
+        root.querySelector('#menos').onclick = () => ir(ler() - t.passo, true);
+        root.querySelector('#mais').onclick = () => ir(ler() + t.passo, true);
+        root.querySelector('#go').onclick = () => done(ler());
+        return;
+      }
+      if (t.tipo === 'um') {
+        root.innerHTML = head + `<div class="opts">${t.opcoes.map(([v, e, l]) => `<button class="opt" data-v="${v}"><span class="e">${e}</span><span>${l}</span></button>`).join('')}</div>`;
+        root.querySelectorAll('.opt').forEach(b => b.onclick = async () => { b.classList.add('sel'); await sleep(FAST ? 50 : 250); done(b.dataset.v); });
+        return;
+      }
+      if (t.tipo === 'varios') {
+        const sel = new Set();
+        root.innerHTML = head + `<div class="opts">${t.opcoes.map(([v, e, l, , so]) => `<button class="opt multi" data-v="${v}"${so ? ' data-so="1"' : ''}><span class="e">${e}</span><span>${l}</span><i class="box"></i></button>`).join('')}</div>
+          <button class="btn" id="go" disabled>Continuar</button>`;
+        const go = root.querySelector('#go'), bts = [...root.querySelectorAll('.opt')];
+        bts.forEach(b => b.onclick = () => {
+          const v = b.dataset.v;
+          if (b.dataset.so) { sel.clear(); sel.add(v); } else { sel.has(v) ? sel.delete(v) : sel.add(v); bts.filter(x => x.dataset.so).forEach(x => sel.delete(x.dataset.v)); }
+          bts.forEach(x => x.classList.toggle('sel', sel.has(x.dataset.v)));
+          go.disabled = !sel.size;
+        });
+        go.onclick = () => done([...sel]);
+        return;
+      }
+      if (t.tipo === 'texto') {
+        root.innerHTML = head + `<textarea id="tx" class="inp an-tx" maxlength="200" rows="4" placeholder="Escreva do jeito que vier. Só a Bia vai ler."></textarea>
+          <div class="an-cont"><button class="btn ghost" id="pula" type="button">Prefiro não escrever</button><small id="cnt">0/200</small></div>
+          ${email ? '' : '<label class="an-lbl" for="em">E-mail usado na compra</label><input id="em" class="inp" type="email" autocomplete="email" inputmode="email" placeholder="seu@email.com">'}
+          <label class="an-ok"><input type="checkbox" id="ok" checked> Concordo que minhas respostas sejam usadas para montar o meu plano.</label>
+          <button class="btn" id="go" disabled>Enviar minha ficha 💚</button>`;
+        const tx = root.querySelector('#tx'), go = root.querySelector('#go'), ok = root.querySelector('#ok');
+        tx.oninput = () => { root.querySelector('#cnt').textContent = tx.value.length + '/200'; };
+        root.querySelector('#pula').onclick = () => { tx.value = ''; tx.oninput(); ok.focus(); };
+        const em = root.querySelector('#em');
+        const valida = () => { go.disabled = !ok.checked || (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())); };
+        ok.onchange = valida; if (em) em.oninput = valida; valida();
+        go.onclick = () => { if (em) { email = em.value.trim().toLowerCase(); store.set('eb_email', email); } done(tx.value.trim()); };
+      }
+    });
+  }
+
+  /* ---------- envio ---------- */
+  function enviar(produto) {
+    const r = S.r;
+    const payload = { tipo: 'anamnese', versao: 2, email, visitor_id: visitorId(), pedido, nome: r.nome, idade: r.idade, altura: r.altura, peso: r.peso, objetivo: r.objetivo,
+      tempo: r.tempo, motivo: r.motivo, horario: r.horario, saude: r.saude, texto: r.texto || '', complemento: produto || '', at: new Date().toISOString() };
+    if (DEMO) return;
+    store.set('eb_anamnese_ok', { at: payload.at, complemento: produto || '', email });
+    outbox('anamnese', payload);
+    entregar(payload);
+    const { texto, nome: _n, email: _e, altura: _a, peso: _p, ...semPii } = payload;   // texto livre, medidas e PII nunca vão pro analytics
+    track('anamnese_complete', { ...semPii, escreveu: !!texto });
+  }
+
+  /* ---------- análise ---------- */
+  async function analise() {
+    prog(perguntas); root.className = 'screen an-analise';
+    const passos = ['Lendo as suas respostas', 'Cruzando com o seu quiz', 'Montando o seu ponto de partida', 'Preparando a sua devolutiva'];
+    root.innerHTML = `<div class="info center"><div class="spinner"></div><h2>Analisando a sua ficha…</h2>
+      <ul class="load">${passos.map(p => `<li>${p}</li>`).join('')}</ul><div class="progress an-pct"><i></i></div></div>`;
+    const lis = root.querySelectorAll('.load li'), pct = root.querySelector('.an-pct i');
+    for (let k = 0; k < lis.length; k++) { await sleep(FAST ? 120 : 1250); lis[k].classList.add('done'); pct.style.width = ((k + 1) / lis.length) * 100 + '%'; }
+    await sleep(FAST ? 50 : 500);
+  }
+
+  /* ---------- devolutiva + oferta ---------- */
+  function cartaoOferta(produto, preco, de, selo, linha) {
+    const p = CONFIG.products[produto];
+    return `<div class="an-oferta">
+      <small>${selo}</small>
+      <img src="${produto === 'barriga' ? '/assets/img/capa-barriga-v4.webp' : '/assets/img/capa-acelerador-v4.webp'}" alt="" class="an-capa-prod">
+      <h3>${esc(p.name)}</h3>
+      ${de ? `<p class="an-de">De <s>${brl(de)}</s> por apenas</p>` : ''}
+      <span class="big">${brl(preco)}</span>
+      <p class="inst">${linha}</p>
+      <p class="gar">🛡️ ${A.garantiaDias} dias de garantia: se não gostar, devolvemos tudo.</p>
+    </div>`;
+  }
+
+  function mostrarDevolutiva(produto) {
+    const d = devolutiva(S.r, S.r.nome || '', produto, quiz.r || {});
+    bar.parentElement.classList.add('hidden');
+    root.className = 'screen an-devolutiva';
+    const of = produto && A.ofertas[produto];
+    root.innerHTML = `<article class="an-carta">${d.abertura}
+        ${d.blocos.map(b => `<section class="an-bloco"><h3><span>${b.ico}</span> ${b.t}</h3>${b.html}</section>`).join('')}
+        <p class="an-ass">Com carinho,<br><b>Bia · Efeito Biquíni</b></p>
+      </article>
+      ${of ? cartaoOferta(produto, of.oferta.price, of.de || 0, 'PROTOCOLO COMPLEMENTAR INDICADO PARA O SEU CASO', 'pagamento único · entra no seu app na hora · preço de boas-vindas')
+        + `<div class="an-acoes"><button class="btn pulse" id="sim">Quero adicionar ao meu plano</button><button class="btn ghost" id="nao">Não, quero só o Efeito Biquíni</button></div>`
+        : `<div class="an-acoes"><button class="btn" id="nao">Liberar meu acesso</button></div>`}`;
+    track('devolutiva_view', { product: produto || 'nenhum', sem_oferta_saude: semOferta(S.r) });
+    if (of) track('upsell_offer_view', { product: produto, value: of.oferta.price, page: 'anamnese' });
+    return d;
+  }
+
+  function mostrarDownsell(produto, d) {
+    const of = A.ofertas[produto];
+    root.className = 'screen an-downsell';
+    root.innerHTML = `<div class="info an-espera">
+        <h2>Espera, ${nome()}. 🥺</h2>
+        <p>${S.r.texto ? 'Eu li o que você me escreveu.' : 'Eu li a sua ficha inteira.'} Não quero que o preço seja o que te separa de <b>${esc(d.objetivo)}</b>.</p>
+        <p>Então fica assim: o <b>${esc(CONFIG.products[produto].name)} completo</b> por <b>${brl(of.downsell.price)}</b>. É metade do preço, e esse valor só existe nesta tela. <b>Se você fechar, ele não volta.</b></p>
+      </div>
+      ${cartaoOferta(produto, of.downsell.price, of.oferta.price, 'ÚLTIMA CHANCE · 50% OFF', 'o mesmo conteúdo completo, pagamento único')}
+      <div class="an-acoes"><button class="btn pulse" id="sim">Quero por ${brl(of.downsell.price)}</button><button class="btn ghost" id="nao">${isenta ? 'Não, voltar pro meu app' : 'Não, liberar meu acesso'}</button></div>`;
+    track('downsell_offer_view', { product: produto, value: of.downsell.price, page: 'anamnese' });
+  }
+
+  function mostrarFinal(d, comprou) {
+    root.className = 'screen an-final';
+    const link = decorate('/app/' + (email ? '?email=' + encodeURIComponent(email) : ''));
+    root.innerHTML = `<div class="info center">
+        <div class="info-ico">💚</div>
+        <h2>${isenta ? `Ficha recebida, ${nome()}. 💚` : `Pronto, ${nome()}. Seu acesso está liberado.`}</h2>
+        ${comprou ? `<p><b>${esc(CONFIG.products[comprou].name)}</b> já está no seu app, junto com o Efeito Biquíni.</p>` : ''}
+      </div>
+      <section class="an-carta an-plano"><h3>🧭 O seu plano pra começar</h3>${d.plano}</section>
+      <a class="btn" id="app" href="${link}">📱 Abrir meu app</a>`;
+    root.querySelector('#app').onclick = () => track('anamnese_to_app', { comprou: comprou || '' });
+  }
+
+
+  /* ---------- compra do complemento ----------
+     Pix na tela é o padrão: a ficha pode ser preenchida dias depois da compra, e o Pix não depende da sessão da Cakto.
+     Cartão logo depois do front no cartão → 1-clique da Cakto (volta para /anamnese/?comprou=). Sem e-mail → checkout.
+     Devolve true (pagou aqui), false (recusou) ou fica pendente enquanto o navegador vai para o checkout. */
+  const acoes = () => root.querySelector('.an-acoes');
+  function comprar(produto, kind, recusa) {
+    const of = A.ofertas[produto][kind];
+    const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
+    const nomeP = CONFIG.products[produto].name;
+    const irCheckout = source => { track(evt + '_checkout', { product: produto, value, source, page: 'anamnese' });
+      goCheckout(produto, { source: 'anamnese_' + kind, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
+    track(evt + '_accept', { product: produto, value, page: 'anamnese' });
+    return new Promise(async res => {
+      if (DEMO || platform() !== 'cakto') return res(false);
+      const nao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = recusa; b.onclick = () => { parar(); S.pix = null; salvar(); res(false); }; return b; };
+      let parar = () => {};
+      if (!email) { irCheckout('sem_email'); return; }
+      const ac = acoes();
+      ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
+      const { metodo } = await metodoDoFront({ email, vid: visitorId(), p: produto });
+      if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
+        track(evt + '_botao', { rota: 'cakto_1clique', page: 'anamnese' });
+        const volta = `${location.origin}/anamnese/?comprou=${produto}&e=${encodeURIComponent(email)}`;
+        ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
+        ac.append(nao());
+        if (!document.getElementById('cakto-upsell-js')) { const sc = document.createElement('script'); sc.id = 'cakto-upsell-js'; sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc); }
+        setTimeout(() => { if (!customElements.get('cakto-upsell-accept') && ac.isConnected) { track('cakto_upsell_fallback', { page: 'anamnese', kind }); irCheckout('fallback_1clique'); } }, 5000);
+        return;
+      }
+      track(evt + '_botao', { rota: 'pix_na_tela', metodo_front: metodo || 'desconhecido', page: 'anamnese' });
+      const pix = async () => {
+        ac.innerHTML = '<button class="btn" disabled>Gerando o seu Pix…</button>';
+        const j = await pixCriar(email, kind, produto);
+        if (!j.ok) { track('pix_chat_falha', { kind, page: 'anamnese' }); irCheckout('pix_falhou'); return; }
+        track('pix_chat_gerado', { kind, value, page: 'anamnese' });
+        S.pix = { kind, desde: j.desde, produto }; salvar();      // recarregou a página (voltou do app do banco)? confere este Pix
+        const geradoEm = Date.now();
+        ac.innerHTML = `<div class="an-pix"><small>PIX · ${esc(nomeP)} · ${brl(j.valor || value)}</small><div class="an-qr">${qrSvg(j.qr)}</div>
+          <p>Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código.</p><p class="an-pix-st" aria-live="polite">⏳ Aguardando o pagamento…</p></div>`;
+        const copia = document.createElement('button'); copia.className = 'btn'; copia.textContent = '📋 Copiar código Pix';
+        copia.onclick = async () => { const ok = await copiar(j.qr); track('pix_chat_copiar', { kind, ok, page: 'anamnese' }); copia.textContent = ok ? '✅ Copiado! Cole no app do banco' : 'Segure no código e copie'; };
+        const cartao = document.createElement('button'); cartao.className = 'btn ghost'; cartao.textContent = 'Prefiro pagar no cartão';
+        cartao.onclick = () => { parar(); irCheckout('prefere_cartao'); };
+        ac.append(copia, cartao, nao());
+        let vivo = true, busy = false;
+        const expira = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
+        const confere = async () => {
+          if (!vivo || busy) return; busy = true;
+          const pago = await pixPago(email, kind, j.desde, produto); busy = false;
+          if (!vivo) return;
+          if (pago) { parar(); S.pix = null; salvar(); track(evt + '_pix_pago', { product: produto, value, page: 'anamnese', seg_ate_pagar: Math.round((Date.now() - geradoEm) / 1000) }); res(true); }
+          else if (Date.now() > expira) { parar(); track('pix_chat_expirou', { kind, page: 'anamnese' });
+            ac.innerHTML = '<p class="an-pix-st">⌛ Esse Pix expirou.</p>'; const novo = document.createElement('button'); novo.className = 'btn'; novo.textContent = 'Gerar um novo Pix'; novo.onclick = () => { novo.disabled = true; pix(); }; ac.append(novo, nao()); }
+        };
+        const volta = () => { if (document.visibilityState === 'visible') confere(); };
+        const timer = setInterval(confere, 4000);
+        document.addEventListener('visibilitychange', volta);
+        parar = () => { vivo = false; clearInterval(timer); document.removeEventListener('visibilitychange', volta); };
+      };
+      pix();
+    });
+  }
+
+  const clique = () => new Promise(res => { root.querySelector('#sim')?.addEventListener('click', () => res('sim')); root.querySelector('#nao').addEventListener('click', () => res('nao')); });
+
+  /* ---------- roteiro ---------- */
+  const alvo = q.get('tela');
+  /* ficha já enviada (neste aparelho, pelo mesmo e-mail, ou no servidor). Etapa guardada em S.etapa: quem recarregou a página
+     na oferta, no downsell ou no Pix (voltou do app do banco) continua de onde parou; só vai direto pro acesso quem já passou da oferta. */
+  let ok = DEMO ? null : store.get('eb_anamnese_ok');
+  if (ok && ok.email && email && ok.email !== email) ok = null;
+  if (ok && srv?.status === 'pendente' && Date.now() - Date.parse(ok.at || 0) > 10 * 60 * 1000 && !store.get('eb_anamnese_fila')) {
+    ok = null; S.etapa = ''; track('anamnese_reenvio', {});       // servidor não tem a ficha: manda de novo (respostas guardadas)
+  }
+  const feita = ok || (srv?.status === 'ok' ? { at: '', complemento: '' } : null);
+  const comprouQ = CONFIG.products[q.get('comprou')] ? q.get('comprou') : '';
+  const tem = srv?.products || Object.keys((store.get('eb_ent') || {}).products || {});   // eb_ent.products é objeto {front: {...}}
+  if (feita && !DEMO) {
+    if (comprouQ) track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' });
+    let etapa = ok && !comprouQ ? S.etapa : '';
+    const prod = S.produto && A.ofertas[S.produto] && !tem.includes(S.produto) ? S.produto : '';
+    if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, prod)) {
+      track((S.pix.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: prod, page: 'anamnese', retomou: true });
+      S.pix = null; S.etapa = 'final'; salvar(); bar.parentElement.classList.add('hidden');
+      return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), prod);
+    }
+    if (prod && (etapa === 'oferta' || etapa === 'downsell')) {
+      track('anamnese_retomou_oferta', { etapa, product: prod });
+      return oferecer(prod, etapa);
+    }
+    bar.parentElement.classList.add('hidden');
+    return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), comprouQ);
+  }
+
+  if (DEMO && alvo && /^\d+$/.test(alvo)) { return tela(+alvo); }
+  if (!(DEMO && alvo)) for (let i = S.i || 0; i < TELAS.length; i++) await tela(i);
+  if (!alvo || alvo === 'analise') await analise();
+  if (alvo === 'analise') return;
+  const produto = complementoDe(S.r, { tem });
+  enviar(produto);
+  S.produto = produto || ''; S.etapa = produto ? 'oferta' : 'final'; salvar();
+  return oferecer(produto, 'oferta');
+
+  async function oferecer(produto, desde) {
+    window.scrollTo(0, 0);
+    const d = mostrarDevolutiva(produto);
+    if (alvo === 'devolutiva') return;
+    let comprou = '';
+    if (produto) {
+      let r = desde === 'downsell' || alvo === 'downsell' || alvo === 'final' ? 'nao' : await clique();
+      if (r === 'sim' && await comprar(produto, 'oferta', 'Não, quero só o Efeito Biquíni') === true) comprou = produto;
+      if (!comprou) {
+        if (desde !== 'downsell') track('upsell_decline', { product: produto, page: 'anamnese' });
+        S.etapa = 'downsell'; salvar();
+        window.scrollTo(0, 0); mostrarDownsell(produto, d);
+        if (alvo === 'downsell') return;
+        r = alvo === 'final' ? 'nao' : await clique();
+        if (r === 'sim' && await comprar(produto, 'downsell', isenta ? 'Não, voltar pro meu app' : 'Não, liberar meu acesso') === true) comprou = produto;
+      }
+    } else if (alvo !== 'final') await clique();
+    S.etapa = 'final'; salvar();
+    window.scrollTo(0, 0);
+    mostrarFinal(d, comprou);
+  }
+}
+
+function mostrarApp(root, modo, nome) {
+  document.querySelector('.qhead')?.classList.add('hidden');
+  document.querySelector('.an-ajuda')?.classList.add('hidden');
+  root.className = 'screen';
+  root.innerHTML = modo === 'gate'
+    ? gateHtml(nome, '/anamnese/', CONFIG.anamnese.ajuda)
+    : `<div class="an-app-demo"><p class="eyebrow">Início</p><h2>Bom dia, ${esc(nome)} ☀️</h2>${cardHtml('/anamnese/')}<div class="an-app-fake">Dia 3 de 21 · ritual de hoje</div></div>`;
+}

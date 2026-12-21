@@ -28,10 +28,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /* A página de upsell aberta pela Cakto nem sempre traz o e-mail na URL, e o e-mail guardado no aparelho pode ser de uma compra
    antiga (outra pessoa ou outro e-mail no mesmo celular). Por isso vão os dois, e-mail e visitor_id (sck): o n8n acha o front
    mais recente por qualquer um deles e devolve o e-mail dessa compra. → { metodo, email } (email só se for válido). */
-export async function metodoDoFront({ email, vid } = {}) {
+export async function metodoDoFront({ email, vid, p } = {}) {   // p = produto do complemento (ficha de anamnese); sem p = Sob Medida
   const u = CONFIG.n8n.pixInfo;
   if (!u || (!email && !vid)) return { metodo: '', email: '' };
-  const j = await getJSON(`${u}?${qs({ e: email, v: vid })}`, 3500);
+  const j = await getJSON(`${u}?${qs({ e: email, v: vid, p })}`, 3500);
   if (!j || j.ok !== true || j.ja_tem === true || j.recente !== true) return { metodo: '', email: '' };
   const em = EMAIL_RE.test(String(j.email || '')) ? String(j.email).toLowerCase() : '';
   const m = String(j.metodo || '');
@@ -45,18 +45,18 @@ export async function metodoDoFront({ email, vid } = {}) {
 /* Cria a cobrança Pix. kind: 'oferta' | 'downsell'. → { ok:true, qr, expira, valor, desde } | { ok:false } */
 /* O chat chama a 1ª oferta de 'upsell'; o n8n só conhece 'oferta' e 'downsell' (senão responde oferta_invalida). */
 const ofertaDoN8n = kind => (kind === 'downsell' ? 'downsell' : 'oferta');
-export async function pixCriar(email, kind) {
+export async function pixCriar(email, kind, p) {
   const u = CONFIG.n8n.pixCriar;
   if (!u || !email) return { ok: false };
-  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), sck: visitorId(), ...carryParams() })}`, 25000);
+  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), p, sck: visitorId(), ...carryParams() })}`, 25000);
   return j && j.ok === true && typeof j.qr === 'string' && j.qr.length > 20 ? j : { ok: false };
 }
 
 /* O Pix dessa oferta já foi pago? (a venda aprovada chega pelo webhook da Cakto → tabela Vendas) */
-export async function pixPago(email, kind, desde) {
+export async function pixPago(email, kind, desde, p) {
   const u = CONFIG.n8n.pixStatus;
   if (!u) return false;
-  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), d: desde })}`, 6000);
+  const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), d: desde, p })}`, 6000);
   return !!(j && j.ok === true && j.pago === true);
 }
 

@@ -290,7 +290,8 @@ select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') 
 -- 50/50 pela fórmula do sorteio (sem grupo de controle): 2000 contatos sintéticos ficam perto de 1000/1000
 select pg_temp.ok((select count(*) filter (where get_byte(decode(md5(n::text || '|ganchos'), 'hex'), 0) % 2 = 0) from generate_series(1, 2000) n) between 900 and 1100, 'sorteio ~50/50');
 -- todo template de marketing (A) tem B com as mesmas variáveis e botões, e respeita as regras da Meta (corpo não começa/termina com variável, ≤ 1024)
-select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
+-- exceção: eb_downsell_ficha (004, ficha de anamnese) nasceu sem teste A/B
+select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave <> 'eb_downsell_ficha') = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
   where b.vars <> a.vars or b.botoes <> a.botoes or b.categoria <> a.categoria or b.header is distinct from a.header or b.chave <> a.chave || 'b'), 'B igual ao A em variáveis, botões, categoria, mídia');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.corpo ~ '^\{\{' or t.corpo ~ '\{\{[0-9]+\}\}\s*$' or length(t.corpo) > 1024), 'corpo: não começa/termina com variável, ≤ 1024');
@@ -839,7 +840,8 @@ select pg_temp.ok(eb.local((pg_temp.env('lara@exemplo.com', 'p3_final')).email_e
 
 -- 29) UTILIDADE EM ESCADA (17/12): eb_u_* só entram liberados; e-mail = o do template de reserva; "não quero receber" e teto valem p/ utilidade de venda
 select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_u\_%' and categoria = 'utility' and not liberado and email_de is not null) = 16, '29) 16 eb_u_* de utilidade, desligados, com e-mail de reserva');
-select pg_temp.ok((select count(*) from eb.wa_textos where essencial) = 6 and (select essencial from eb.wa_textos where chave = 'eb_acesso') and not (select essencial from eb.wa_textos where chave = 'eb_d21'), '29) só os 6 avisos são essenciais');
+-- 8 desde 21/12: + eb_anamnese e eb_anamnese_lembrete (convite e lembrete da ficha obrigatória: sem eles a compradora fica sem acesso)
+select pg_temp.ok((select count(*) from eb.wa_textos where essencial) = 8 and (select bool_and(essencial) from eb.wa_textos where chave in ('eb_anamnese', 'eb_anamnese_lembrete')) and (select essencial from eb.wa_textos where chave = 'eb_acesso') and not (select essencial from eb.wa_textos where chave = 'eb_d21'), '29) só os 8 avisos são essenciais');
 select pg_temp.ok((select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '\{\{[0-9]+\}\}$' and (select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '^\{\{'
                   and not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~ '\}\}\s*\{\{'), '29) formato da Meta: corpo não começa/termina em variável, nem variáveis coladas');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~* 'bumbum'), '29) eb_u_*: "bumbum" virou 🍑');

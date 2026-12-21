@@ -22,6 +22,7 @@ import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
 import { openRitual } from './ritual-player.js';
 import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
 import { fichaCard, bindFicha } from './ficha.js';
+import { convidada, cardHtml, linkFicha } from './anamnese-app.js';
 import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia, kitVale } from './catalogo.js';
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as BA from './produtos/barriga.js';
@@ -125,9 +126,10 @@ const VIEWS = {
         <a class="hero-link" href="#treinos">Ver todos os treinos</a>
       </section>
       ${jornadaCard(seq)}
-      ${fichaCard()}
+      ${store.get('eb_anamnese_ok') ? '' : fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
+      ${anamneseCard()}
       ${comboCard('home')}
       ${planoHome()}
       ${cadeiraHome()}
@@ -300,6 +302,8 @@ function jornadaCard(seq) {
     <div class="dlab"><small>SEMANA 1</small><small>SEMANA 2</small><small>SEMANA 3</small></div>
     <p class="small muted">🔥 ${seq.seq} ${seq.seq === 1 ? 'dia seguido' : 'dias seguidos'}</p></section>`;
 }
+/* Home: compra antiga sem ficha de anamnese → convite (some quando ela envia) */
+function anamneseCard() { return convidada() ? cardHtml(linkFicha(userEmail())) : ''; }
 /* Home: atalho do Sob Medida para quem comprou (foto nos dias 1/7/14/21; mensagem de retomada) */
 function planoHome() {
   if (!has('acelerador')) return '';

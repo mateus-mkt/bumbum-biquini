@@ -1,0 +1,81 @@
+/* ============ Ficha de anamnese + devolutiva (pós-compra) ============ */
+.an-capa { text-align: left; }
+.an-capa h1 { font-size: clamp(24px, 6.6vw, 30px); margin: 12px 0 12px; }
+.an-capa p { font-size: 16.5px; color: var(--ink-2); }
+.an-selo { display: inline-block; background: var(--red); color: #fff; font: 900 11.5px/1 var(--font-h); letter-spacing: .1em; padding: 7px 10px; border-radius: 7px; }
+
+/* régua de altura/peso (como nos modelos de anamnese) */
+.an-medida { padding: 14px 0 6px; margin: 4px -4px 14px; }
+.an-valor { display: flex; align-items: center; justify-content: center; gap: 22px; font: 800 20px var(--font-h); color: var(--ink-2); }
+.an-valor b { font: 900 52px var(--font-h); color: var(--navy); letter-spacing: -.02em; }
+.an-pm { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--cream); color: var(--navy); font: 800 24px/1 var(--font-h); cursor: pointer; }
+.an-regua { position: relative; margin-top: 10px; }
+.an-trilho { display: flex; align-items: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 calc(50% - var(--px) / 2); height: 70px; cursor: grab;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.an-trilho::-webkit-scrollbar { display: none; }
+.an-trilho i { flex: 0 0 var(--px); position: relative; height: 16px; }
+.an-trilho i::before { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: #C9CED6; transform: translateX(-50%); border-radius: 2px; }
+.an-trilho i.m { height: 24px; }
+.an-trilho i.M { height: 34px; }
+.an-trilho i.M::before { background: var(--navy); }
+.an-trilho i b { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); font: 700 13px var(--font-h); color: var(--muted); }
+.an-marca { position: absolute; left: 50%; top: -6px; width: 4px; height: 46px; background: var(--green); border-radius: 4px; transform: translateX(-50%); pointer-events: none; box-shadow: 0 0 0 3px #fff; }
+.an-arraste { text-align: center; margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+.an-tx { font: 500 16px/1.45 var(--font-b); resize: none; margin-bottom: 4px; }
+.an-cont { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.an-cont .btn.ghost { width: auto; min-height: 32px; padding: 0; }
+.an-cont small { color: var(--muted); }
+.an-ok { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); margin: 0 0 16px; }
+.an-ok input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--green); }
+.an-pct { margin-top: 6px; }
+
+/* "Preciso de ajuda": no fim de toda tela (não fica por cima da oferta) */
+.an-ajuda { display: block; width: max-content; margin: 0 auto 28px; background: #fff; color: var(--green); border: 1px solid var(--line); border-radius: 99px;
+  padding: 8px 14px; font: 700 13.5px var(--font-b); text-decoration: none; }
+.screen { padding-bottom: 18px; }
+
+/* devolutiva: carta da Bia */
+.an-carta { background: #fff; border-radius: var(--r); padding: 22px 18px 16px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.an-carta h1 { font-size: clamp(25px, 7vw, 31px); }
+.an-carta > h1 + p { font-size: 17px; }
+.an-plano h3 { font-size: 18px; margin-bottom: 10px; }
+.an-bloco { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.an-bloco h3 { display: flex; gap: 8px; align-items: center; font-size: 18px; margin-bottom: 8px; }
+.an-bloco h3 span { font-size: 22px; }
+.an-bloco p { font-size: 15.5px; }
+.an-bloco blockquote { margin: 4px 0 10px; padding: 12px 14px; background: var(--cream); border-radius: 12px; font-style: italic; color: var(--navy); }
+.dv-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; font-size: 15.5px; }
+.dv-lista li { background: var(--cream); border-radius: 10px; padding: 10px 12px; }
+.an-ass { margin: 16px 0 0; font-size: 15px; color: var(--ink-2); }
+
+/* cartão da oferta */
+.an-oferta { text-align: center; background: #fff; border: 2px solid var(--green); border-radius: var(--r); padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.an-oferta small { font: 900 11.5px var(--font-h); letter-spacing: .12em; color: var(--terra); }
+.an-capa-prod { width: 100%; border-radius: 12px; margin: 10px 0; aspect-ratio: 16 / 9; object-fit: cover; }
+.an-oferta h3 { margin: 4px 0; }
+.an-de { margin: 0; color: var(--ink-2); }
+.an-de s { color: var(--muted); }
+.an-oferta .big { display: block; font: 900 44px var(--font-h); color: var(--green); margin: 2px 0; }
+.an-oferta .inst { color: var(--ink-2); font-size: 14px; margin-bottom: 6px; }
+.an-oferta .gar { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.an-acoes { display: grid; gap: 6px; }
+.an-espera h2 { text-align: left; }
+
+/* app: tela de bloqueio e cartão do Início */
+.an-gate { padding-top: 20px; display: grid; gap: 8px; }
+.an-card { display: flex; gap: 12px; align-items: flex-start; background: #FFF4EE; border: 2px solid var(--terra); border-radius: var(--r); padding: 14px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.4; }
+.an-card-ico { font-size: 26px; }
+.an-card b { display: block; color: var(--navy); font: 800 15.5px var(--font-h); margin-bottom: 2px; }
+.an-card em { display: block; margin-top: 6px; font-style: normal; font-weight: 800; color: var(--terra-2); }
+.an-app-demo { display: grid; gap: 12px; padding-top: 10px; }
+.an-app-demo h2 { margin: 0; }
+.an-app-fake { background: var(--navy); color: #fff; border-radius: var(--r); padding: 26px 18px; font: 800 17px var(--font-h); }
+
+/* Pix na tela (complemento) */
+.an-pix { text-align: center; background: #fff; border: 2px solid var(--green); border-radius: var(--r); padding: 16px; margin-bottom: 6px; }
+.an-pix small { font: 900 11.5px var(--font-h); letter-spacing: .1em; color: var(--terra); }
+.an-qr svg { width: 210px; height: 210px; margin: 10px auto; display: block; }
+.an-pix p { font-size: 14.5px; margin: 6px 0 0; }
+.an-pix-st { font-weight: 800; color: var(--navy); text-align: center; }
+cakto-upsell-buttons { display: block; }
+.an-lbl { display: block; font: 800 13px var(--font-h); color: var(--navy); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .06em; }

@@ -55,6 +55,18 @@ export const CONFIG = {
     garantiaDias: 7,
     next: '/app/',          // recusou tudo → entrar no app
   },
+  /* Ficha de anamnese obrigatória no pós-compra (/anamnese/, plano de 21/12). A data de corte fica no banco (anamnese_desde):
+     compras do front a partir dela só abrem o app depois da ficha; as anteriores não são bloqueadas (só convite).
+     A ficha sempre direciona para UM complemento: Bumbum Sob Medida (acelerador) ou Barriga de Biquíni. */
+  anamnese: {
+    ativo: true,            // liga o bloqueio/cartão no app; quem decide por pessoa é o banco (eb.config anamnese_ativo/anamnese_desde)
+    garantiaDias: 7,
+    ajuda: 'https://wa.me/5531936210426?text=Preciso%20de%20ajuda%20com%20a%20minha%20ficha',
+    ofertas: {
+      acelerador: { de: 192, oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
+      barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
+    },
+  },
 
   /* PENDENTE #44 — comentários estilo Instagram na capa do quiz. SÓ comentários REAIS e autorizados (print/DM/post de verdade).
      Formato: [{ user:'Nome', text:'...', time:'3 h', likes:12, replies:[{ user:'Nome', text:'...', time:'2 h', likes:3, owner:true }] }] */
