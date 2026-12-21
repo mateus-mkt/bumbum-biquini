@@ -32,74 +32,78 @@ export function medidas(r = {}) {
   return a && p ? `${(a / 100).toFixed(2).replace('.', ',')} m · ${p} kg` : '';
 }
 
-/* q = respostas do quiz (answers().r ou o que o n8n devolver pelo pedido) */
+/* q = respostas do quiz (answers().r ou o que o n8n devolver pelo pedido).
+   Ordem da carta: dor (💔 Eu te ouvi) → sonho (🎯 Aonde a gente vai) → amanhã (🧭, 1 linha) → ponte (✨ o complemento).
+   O plano detalhado (dia 0, horário, dica, joelho/lombar) vai para a tela final em `plano`. */
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
   const obj = OBJETIVO[r.objetivo] || OBJETIVO.empinado;
   const mot = MOTIVO[r.motivo] || MOTIVO.desanimo;
   const hor = HORARIO[r.horario] || HORARIO.livre;
   const saude = r.saude || [];
+  const gravida = semOferta(r);
   const texto = String(r.texto || '').trim().slice(0, 200);
   const bumbum = conta('objetivo', r.objetivo) !== 'bar';
-  const evita = rot(QUIZ_EVITA, q.evita), ouviu = rot(QUIZ_OUVIU, q.ouviu), tentou = rot(QUIZ_TENTOU, q.tentou);
+  const evita = rot(QUIZ_EVITA, q.evita), ouviu = rot(QUIZ_OUVIU, q.ouviu).slice(0, 2), tentou = rot(QUIZ_TENTOU, q.tentou);
   const formato = QUIZ_FORMATO[q.formato];
   const temQuiz = !!(formato || evita.length || ouviu.length || arr(q.tentou).length);
+  const tempo = TEMPO[r.tempo] || 'há muito tempo';
 
-  /* 🎯 objetivo (+ o dia 21 da dor principal do quiz, quando o objetivo é bumbum) */
-  let b1 = `<p>Você me disse que quer <b>${esc(obj.o)}</b>. Isso não é vaidade. É querer ${esc(obj.g)}.</p>`;
-  if (bumbum && temQuiz) b1 += `<p>E pelo que você me contou no seu teste, eu já sei como eu quero o seu dia 21: ${dores(q)[0].dia21}</p>`;
-
-  /* 💔 o que trava: o quiz (formato, evita, ouviu) + tempo + tentou/motivo + texto livre */
-  let b2 = '';
-  if (temQuiz) {
-    const partes = [];
-    if (formato) partes.push(`o seu bumbum está <b>${esc(formato)}</b>`);
-    if (evita.length) partes.push(`hoje você evita <b>${esc(lista(evita))}</b>`);
-    b2 += partes.length ? `<p>No seu teste você me contou que ${partes.join(' e que ')}.` : '<p>';
-    b2 += ouviu.length ? ` E que ${esc(lista(ouviu))}. Ninguém deveria passar por isso.</p>` : '</p>';
-  }
-  b2 += `<p>Você convive com isso <b>${esc(TEMPO[r.tempo] || 'há muito tempo')}</b>.`;
+  /* 💔 Eu te ouvi */
+  const com = bumbum
+    ? (formato ? `um bumbum <b>${esc(formato)}</b>` : 'um bumbum que não é o que você queria')
+    : (r.objetivo === 'inchaco' ? 'essa barriga <b>estufada</b>' : 'essa barriga que <b>salta por cima da calça</b>');
+  let b1 = `<p>Você convive <b>${esc(tempo)}</b> com ${com}.`;
+  if (evita.length) b1 += ` Que você evita ${esc(lista(evita))}.`;
+  if (ouviu.length) b1 += ` Que ${esc(ouviu.join(' e '))}.`;
+  b1 += '</p>';
   const nada = arr(q.tentou).includes('nada') || !tentou.length;
-  b2 += nada
-    ? ` Nunca tinha tentado nada de verdade, e o que mais te travaria é <b>${esc(mot.m)}</b>. ${esc(mot.t)}</p>`
-    : ` Já tentou ${esc(lista(tentou))} e parou por <b>${esc(mot.m)}</b>. ${esc(mot.t)}</p>`;
-  if (texto) b2 += `<blockquote>“${esc(texto)}”</blockquote><p>Eu guardei isso. É por isso que dessa vez vai ser diferente.</p>`;
+  b1 += nada
+    ? `<p>Você nunca tinha tentado de verdade. O que te segurava era <b>${esc(mot.m)}</b>, e isso tem saída.</p>`
+    : `<p>Você tentou ${esc(lista(tentou))}, e parou. ${esc(mot.t)}</p>`;
+  if (texto) b1 += `<blockquote>“${esc(texto)}”</blockquote><p>Eu guardei isso.</p>`;
 
-  /* 🧭 ponto de partida no Efeito Biquíni (o que ela já comprou) */
-  const seg = [];
-  if (saude.includes('joelho')) seg.push('<li><b>Joelho:</b> faça só a amplitude que não doer, sem forçar.</li>');
-  if (saude.includes('lombar')) seg.push('<li><b>Lombar:</b> mantenha a lombar apoiada e pare se doer.</li>');
-  if (semOferta(r)) seg.push('<li><b>Gravidez ou bebê com menos de 6 meses:</b> antes de começar, mostre o programa ao seu médico. A sua segurança vem primeiro.</li>');
-  const med = saude.includes('gravida') ? '' : medidas(r);   // grávida: peso não é ponto de partida
-  const b3 = `<ul class="dv-lista">
-      ${med ? `<li><b>Seu dia 0:</b> ${med}. Fica salvo no seu Perfil, só pra você. No dia 21 quem vai falar é a foto e a roupa, não a balança.</li>` : ''}
-      <li><b>Horário:</b> o seu ritual vai ser ${esc(hor.ritual)}.</li>
-      <li><b>Dia 1:</b> faça o ritual de 7 minutos e tire a foto do dia 1 no diário. Ninguém vê, só você. É ela que vai te provar no dia 21 que valeu.</li>
-      <li><b>A sua dica:</b> ${esc(mot.dica)}</li>
-      ${seg.join('')}
-    </ul>`;
+  /* 🎯 Aonde a gente vai */
+  let b2 = `<p><b>${esc(cap(obj.o))}.</b> Não é vaidade: é ${esc(obj.g)}.</p>`;
+  if (bumbum && temQuiz) b2 += `<p>E eu já sei como quero o seu dia 21: ${dores(q)[0].dia21}</p>`;
 
-  /* ✨ onde o complemento entra */
+  /* 🧭 amanhã (1 linha; grávida: o médico primeiro) */
+  const b3 = gravida
+    ? '<p><b>Antes de começar:</b> mostre o programa ao seu médico. Gravidez ou bebê com menos de 6 meses pede a liberação dele. A sua segurança vem primeiro.</p>'
+    : `<p><b>Amanhã, ${esc(hor.amanha)}:</b> ritual de 7 minutos e a foto do dia 1. O resto do seu plano está no app.</p>`;
+
+  /* ✨ a ponte */
   let b4 = '';
   if (produto === 'acelerador') {
-    const falta = ['desanimo', 'tempo'].includes(r.motivo)
-      ? 'chegar até o fim. Quem para no dia 4 não para por falta de exercício, para por falta de acompanhamento'
-      : 'saber o que fazer no SEU corpo, todo dia, sem adivinhar';
-    b4 = `<p>O Efeito Biquíni já é completo pra acordar o seu bumbum, e ele é seu. Mas pelo que você me contou, tem uma parte que ele sozinho não cobre: <b>${falta}</b>.</p>
-      <p>O <b>Bumbum Sob Medida</b> é o seu plano dos 21 dias, ajustado a esta ficha: rotina no seu horário, diário com fotos que só você vê, a lupa dos movimentos (pra fazer certo), o ritual em áudio e o plano anti-desistência, com +3 escudos pro dia em que nada der certo. De presente, 10 receitas rápidas.</p>`;
+    b4 = `<p>Ele é completo pra acordar o seu bumbum. Mas ${esc(mot.ponte)}</p>
+      <p>O <b>Bumbum Sob Medida</b> é o seu plano dos 21 dias montado em cima desta ficha: rotina no seu horário, a lupa dos movimentos pra fazer certo e o plano anti-desistência pros dias em que você pensar em largar. <b>${esc(mot.fecho)}</b></p>`;
   } else if (produto === 'barriga') {
-    b4 = `<p>O Efeito Biquíni já é completo pra acordar o seu bumbum, e ele é seu. Mas você me disse que o que mais dói é <b>a barriga</b>, e eu preciso ser honesta: <b>o ritual não foi feito pra barriga estufada.</b></p>
-      <p>Boa parte dessa barriga não é gordura: é inchaço. Água presa, gás, intestino parado, sal escondido. Por isso ela amanhece lisa e à noite está pra frente.</p>
-      <p>O <b>Barriga de Biquíni</b> são 14 dias de hábitos simples, com o Termômetro do Inchaço (você vê a SUA barriga mudando ao longo dos dias), a Pausa Anti-Estufa de 3 minutos e a respiração guiada.</p>`;
+    b4 = `<p>Ele é completo pra acordar o seu bumbum. Mas o que mais te dói é a barriga${r.tempo === 'gravidez' ? ', desde a gravidez' : ''}, e eu preciso ser honesta: <b>o ritual não foi feito pra barriga estufada.</b></p>
+      <p>Boa parte dessa barriga não é gordura: é inchaço. É por isso que ela amanhece lisa e às 6 da tarde você está abrindo o botão da calça.</p>
+      <p>O <b>Barriga de Biquíni</b> são 14 dias de hábitos simples contra o inchaço, com o Termômetro do Inchaço pra você ver a SUA barriga mudando. <b>Dessa vez você entende a sua barriga, em vez de brigar com ela.</b></p>`;
   }
 
+  /* plano detalhado → tela final */
+  const med = gravida ? '' : medidas(r);
+  const plano = [
+    med && `<li><b>Seu dia 0:</b> ${med}. Fica salvo no seu Perfil, só pra você. No dia 21 quem fala é a foto e a roupa, não a balança.</li>`,
+    `<li><b>Horário:</b> o seu ritual vai ser ${esc(hor.ritual)}.</li>`,
+    '<li><b>Dia 1:</b> ritual de 7 minutos e a foto do dia 1 no diário. Ninguém vê, só você.</li>',
+    `<li><b>A sua dica:</b> ${esc(mot.dica)}</li>`,
+    saude.includes('joelho') && '<li><b>Joelho:</b> faça só a amplitude que não doer, sem forçar.</li>',
+    saude.includes('lombar') && '<li><b>Lombar:</b> mantenha a lombar apoiada e pare se doer.</li>',
+    gravida && '<li><b>Gravidez ou bebê com menos de 6 meses:</b> só comece depois de mostrar o programa ao seu médico.</li>',
+  ].filter(Boolean);
+
   return {
-    abertura: `<h1>Sua devolutiva${nome ? ', ' + esc(nome) : ''}.</h1><p class="dv-lead">Eu li tudo: a sua ficha e o seu teste, cada resposta. E antes de qualquer coisa, preciso te dizer: o que você sente não é frescura. E você não está sozinha.</p>`,
+    abertura: `<h1>Sua devolutiva${nome ? ', ' + esc(nome) : ''}.</h1><p>Eu li cada resposta. E preciso te dizer antes de tudo: <b>o que você sente não é frescura.</b> Você não está sozinha.</p>`,
     blocos: [
-      { ico: '🎯', t: 'O seu objetivo', html: b1 },
-      { ico: '💔', t: 'O que está te travando', html: b2 },
-      { ico: '🧭', t: 'O seu ponto de partida no Efeito Biquíni', html: b3 },
-      ...(b4 ? [{ ico: '✨', t: 'Onde o complemento entra', html: b4 }] : []),
+      { ico: '💔', t: 'Eu te ouvi', html: b1 },
+      { ico: '🎯', t: 'Aonde a gente vai', html: b2 },
+      { ico: '🧭', t: gravida ? 'Primeiro, a sua segurança' : 'O seu primeiro passo', html: b3 },
+      ...(b4 ? [{ ico: '✨', t: 'O que o Efeito Biquíni sozinho não cobre', html: b4 }] : []),
     ],
+    plano: `<ul class="dv-lista">${plano.join('')}</ul>`,
     objetivo: obj.o,
     amanha: hor.amanha,
   };

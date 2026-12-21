@@ -72,15 +72,21 @@ export const TEMPO = {
 };
 /* Respostas do QUIZ (quiz-data.js) citadas na devolutiva: a ficha não pergunta de novo o que o quiz já sabe. */
 export const QUIZ_EVITA = { praia: 'tirar a canga na praia', academia: 'treinar no meio da academia', roupa: 'usar roupa justa ou vestido', foto: 'tirar foto de costas', luz: 'ficar com a luz acesa', escada: 'subir a escada na frente de alguém' };
-export const QUIZ_OUVIU = { piada: 'já fizeram piada com o seu bumbum', familia: 'já ouviu comentário no almoço de família', olhar: 'sente o olhar dos outros, mesmo quando ninguém fala nada', eu: 'se cobra toda vez que se olha no espelho' };
+export const QUIZ_OUVIU = { piada: 'já fizeram piada com o seu bumbum e você riu junto pra disfarçar', familia: 'já ouviu comentário no almoço de família e engoliu calada', olhar: 'sente o olhar dos outros mesmo quando ninguém fala nada', eu: 'se cobra toda vez que se olha no espelho' };
 export const QUIZ_TENTOU = { academia: 'academia', agachamento: 'agachamento todo dia', creme: 'creme e massagem', youtube: 'treino de YouTube', clinica: 'procedimento de clínica' };
 export const QUIZ_FORMATO = { caido: 'caído', achatado: 'achatado', quadrado: '"quadrado"', semvolume: 'sem volume' };
+/* m = como ela chama o motivo; t = o acolhimento ("não foi você"); dica = vai para a tela final; ponte/fecho = o gancho do Sob Medida */
 export const MOTIVO = {
-  tempo: { m: 'falta de tempo', t: 'Não foi falta de força de vontade: foi um plano que pedia uma hora que você não tem.', dica: 'No dia corrido, a versão de 3 minutos conta. Feito é melhor que perfeito.' },
-  desanimo: { m: 'desânimo depois de poucos dias', t: 'A maioria larga por volta do dia 4, quando o espelho ainda não mudou e a cabeça diz "não está funcionando". Não é você: é o dia 4.', dica: 'Marque no calendário: "dia 4: não parar". É o dia em que quase todo mundo desiste.' },
-  resultado: { m: 'não ver resultado', t: 'O seu corpo tem jeito. O que não tinha jeito era fazer movimento que não acorda o músculo certo.', dica: 'Compare as fotos, não o espelho. O espelho mente nos primeiros dias; a foto não.' },
-  generico: { m: 'não saber o que fazer pro seu corpo', t: 'Você seguia o plano de outra pessoa, num corpo que não é o dela.', dica: 'Siga a ordem do app, sem pular. Cada dia prepara o seguinte.' },
-  vergonha: { m: 'vergonha de treinar na frente dos outros', t: 'Você nunca precisou de academia. Precisou de um lugar onde ninguém te olha.', dica: 'Na cama, de porta fechada. Ninguém precisa saber até o dia em que repararem.' },
+  tempo: { m: 'falta de tempo', t: 'Não por preguiça: era um plano que pedia uma hora que você não tem.', dica: 'No dia corrido, a versão de 3 minutos conta. Feito é melhor que perfeito.',
+    ponte: 'você me contou que a rotina sempre te engoliu. O que faz parar não é falta de vontade: é um plano que não cabe no seu dia.', fecho: 'Dessa vez o plano cabe na sua rotina.' },
+  desanimo: { m: 'desânimo depois de poucos dias', t: 'Não por fraqueza: a maioria larga no dia 4, quando o espelho ainda não mudou. Não é você. É o dia 4.', dica: 'Marque no calendário: "dia 4: não parar". É o dia em que quase todo mundo desiste.',
+    ponte: 'você me contou que das outras vezes parou no meio do caminho. E quem para no dia 4 não para por falta de exercício: para porque não tinha um plano pra esse dia.', fecho: 'Dessa vez você tem um plano pro dia 4.' },
+  resultado: { m: 'não ver resultado', t: 'Não porque o seu corpo não tem jeito: nenhum daqueles movimentos acordava o músculo certo.', dica: 'Compare as fotos, não o espelho. O espelho mente nos primeiros dias; a foto não.',
+    ponte: 'você me contou que já desistiu achando que o seu corpo não tinha jeito. O que faltava era saber o que fazer no SEU corpo, todo dia, sem adivinhar.', fecho: 'Dessa vez você não precisa adivinhar.' },
+  generico: { m: 'não saber o que fazer pro seu corpo', t: 'Não por falta de esforço: você seguia o plano de outra pessoa, num corpo que não é o dela.', dica: 'Siga a ordem do app, sem pular. Cada dia prepara o seguinte.',
+    ponte: 'você me contou que sempre seguiu plano genérico, feito pro corpo de outra pessoa.', fecho: 'Dessa vez o plano é seu.' },
+  vergonha: { m: 'vergonha de treinar na frente dos outros', t: 'Não por fraqueza: você nunca precisou de academia. Precisou de um lugar onde ninguém te olha.', dica: 'Na cama, de porta fechada. Ninguém precisa saber até o dia em que repararem.',
+    ponte: 'você me contou que a vergonha sempre te travou. O que faltava era um plano pra seguir no seu canto, sabendo que está fazendo certo.', fecho: 'Dessa vez você faz certo, no seu canto.' },
 };
 export const HORARIO = {
   acordar: { ritual: 'logo ao acordar, ainda na cama', amanha: 'ao acordar' },

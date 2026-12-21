@@ -37,7 +37,8 @@
 /* devolutiva: carta da Bia */
 .an-carta { background: #fff; border-radius: var(--r); padding: 22px 18px 16px; box-shadow: var(--shadow); margin-bottom: 18px; }
 .an-carta h1 { font-size: clamp(25px, 7vw, 31px); }
-.dv-lead { font-size: 16.5px; color: var(--ink-2); border-left: 4px solid var(--terra); padding-left: 12px; }
+.an-carta > h1 + p { font-size: 17px; }
+.an-plano h3 { font-size: 18px; margin-bottom: 10px; }
 .an-bloco { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 .an-bloco h3 { display: flex; gap: 8px; align-items: center; font-size: 18px; margin-bottom: 8px; }
 .an-bloco h3 span { font-size: 22px; }

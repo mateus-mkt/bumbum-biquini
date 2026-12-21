@@ -202,8 +202,8 @@ export async function run(root, { bar, ajuda }) {
         <div class="info-ico">💚</div>
         <h2>Pronto, ${nome()}. Seu acesso está liberado.</h2>
         ${comprou ? `<p><b>${esc(CONFIG.products[comprou].name)}</b> já está no seu app, junto com o Efeito Biquíni.</p>` : ''}
-        <p>Amanhã ${esc(d.amanha)}: ritual de 7 minutos e a foto do dia 1. A sua devolutiva fica salva no app, em <b>Perfil</b>.</p>
       </div>
+      <section class="an-carta an-plano"><h3>🧭 O seu plano pra começar</h3>${d.plano}<p class="an-ass">A sua devolutiva fica salva no app, em <b>Perfil</b>.</p></section>
       <a class="btn" id="app" href="${link}">📱 Abrir meu app</a>`;
     root.querySelector('#app').onclick = () => track('anamnese_to_app', { comprou: comprou || '' });
   }
