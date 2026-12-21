@@ -14,11 +14,11 @@ const conta = (tela, v) => (TELAS.find(t => t.id === tela)?.opcoes.find(o => o[0
 const arr = v => (Array.isArray(v) ? v : v ? [v] : []);
 const rot = (mapa, v) => arr(v).filter(x => mapa[x]).map(x => mapa[x]);
 
-export const semOferta = r => (r.saude || []).some(s => s === 'gravida' || s === 'posparto');
+export const semOferta = () => false;   // 21/12: todo mundo vê oferta (gravidez e pós-parto saíram da ficha a pedido do dono)
+const gestante = r => (r.saude || []).some(s => s === 'gravida' || s === 'posparto');   // só respostas antigas guardadas no aparelho
 
 /* r = respostas da ficha; tem = produtos que ela já tem (eb_ent / eb-acesso) */
 export function complementoDe(r = {}, { tem = [] } = {}) {
-  if (semOferta(r)) return null;
   const temSm = tem.includes('acelerador') || tem.includes('combo');
   const temBar = tem.includes('barriga') || tem.includes('combo');
   if (temSm && temBar) return null;
@@ -41,7 +41,7 @@ export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
   const mot = MOTIVO[r.motivo] || MOTIVO.desanimo;
   const hor = HORARIO[r.horario] || HORARIO.livre;
   const saude = r.saude || [];
-  const gravida = semOferta(r);
+  const gravida = gestante(r);
   const texto = String(r.texto || '').trim().slice(0, 200);
   const bumbum = conta('objetivo', r.objetivo) !== 'bar';
   const evita = rot(QUIZ_EVITA, q.evita), ouviu = rot(QUIZ_OUVIU, q.ouviu).slice(0, 2), tentou = rot(QUIZ_TENTOU, q.tentou);

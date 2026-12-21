@@ -27,7 +27,7 @@ const PERFIS = {
     quiz: { nome: 'Ana', r: { idade: '35-39', formato: 'achatado', evita: ['praia', 'foto'], ouviu: ['familia'], tentou: ['academia', 'youtube'], desejo: ['canga'] } } },
   barriga: { r: { altura: 158, peso: 74, objetivo: 'inchaco', tempo: 'gravidez', motivo: 'tempo', horario: 'noite', saude: ['lombar'], texto: '' },
     quiz: { nome: 'Ana', r: { idade: '40-45', formato: 'caido', evita: ['roupa', 'luz'], ouviu: ['eu'], tentou: ['creme'], desejo: ['jeans'] } } },
-  gravida: { r: { altura: 165, peso: 70, objetivo: 'firme', tempo: '1a3', motivo: 'vergonha', horario: 'livre', saude: ['gravida'], texto: '' },
+  gravida: { r: { altura: 165, peso: 70, objetivo: 'firme', tempo: '1a3', motivo: 'vergonha', horario: 'livre', saude: ['joelho'], texto: '' },
     quiz: { nome: 'Ana', r: { idade: '30-34', formato: 'semvolume', evita: ['academia'], ouviu: ['olhar'], tentou: ['nada'] } } },
 };
 async function getJSON(url, ms = 4000) {
@@ -49,7 +49,8 @@ async function doServidor(email, confiavel) {
   }
   if (!email || !CONFIG.n8n.acesso) return email ? { email } : null;
   const j = await getJSON(`${CONFIG.n8n.acesso}?e=${encodeURIComponent(email)}`, 3500);
-  if (!j?.ok) return { email };
+  if (!j) return { email };                                  // servidor fora: segue com o que o aparelho sabe
+  if (!j.ok) return { email, products: [] };                 // respondeu "sem compra com este e-mail": os produtos guardados no aparelho são de outra conta
   return { email, products: j.products || [], nome: j.nome || '', status: j.anamnese?.status || '', quiz: j.anamnese?.quiz || null };
 }
 
@@ -72,6 +73,7 @@ async function entregar(payload) {
 }
 
 export async function run(root, { bar, ajuda }) {
+  if (q.has('refazer')) ['eb_anamnese', 'eb_anamnese_ok', 'eb_anamnese_fila'].forEach(k => store.set(k, null));   // teste: começar do zero neste aparelho
   const perfil = PERFIS[DEMO];
   let email = emailDaUrl();
   const daUrl = !!email;
@@ -347,7 +349,7 @@ export async function run(root, { bar, ajuda }) {
   /* ficha já enviada (neste aparelho, pelo mesmo e-mail, ou no servidor). Etapa guardada em S.etapa: quem recarregou a página
      na oferta, no downsell ou no Pix (voltou do app do banco) continua de onde parou; só vai direto pro acesso quem já passou da oferta. */
   let ok = DEMO ? null : store.get('eb_anamnese_ok');
-  if (ok && ok.email && email && ok.email !== email) ok = null;
+  if (ok && (!ok.email || (email && ok.email !== email))) ok = null;   // marca antiga (demo, sem e-mail) ou de outra pessoa: não vale
   if (ok && srv?.status === 'pendente' && Date.now() - Date.parse(ok.at || 0) > 10 * 60 * 1000 && !store.get('eb_anamnese_fila')) {
     ok = null; S.etapa = ''; track('anamnese_reenvio', {});       // servidor não tem a ficha: manda de novo (respostas guardadas)
   }
