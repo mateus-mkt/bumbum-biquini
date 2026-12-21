@@ -213,7 +213,7 @@ export const CONFIG = {
    h = manchete (caixa alta, estilo "AS MULHERES … ESTÃO TROCANDO …") · s = promessa · p = selos */
 const P = ['7 min por dia', 'na cama', 'sem academia'];
 export const ANGLES = {
-  paradoxo:  { h: 'AS MULHERES QUE PASSAM O DIA SENTADAS ESTÃO TROCANDO O <mark>AGACHAMENTO</mark> POR ESSE RITUAL DE <mark>7 MINUTOS NA CAMA</mark>', s: 'Por que a coxa cresce e o bumbum não? Não é genética. Seu bumbum <b>DORMIU</b>. E acorda antes de você levantar.', p: P },
+  paradoxo:  { h: 'MULHERES ESTÃO TROCANDO O <mark>AGACHAMENTO</mark> POR ESSE RITUAL DE <mark>7 MINUTOS NA CAMA</mark>', s: 'Por que a coxa cresce e o bumbum não? Não é genética. Seu bumbum <b>DORMIU</b>. E acorda antes de você levantar.', p: P },
   academia:  { h: 'MULHERES ESTÃO TROCANDO A <mark>ACADEMIA DE R$100 POR MÊS</mark> POR 7 MINUTOS NA CAMA, <mark>ANTES DE LEVANTAR</mark>', s: 'Você paga, treina, agacha… e só a COXA cresce. Seu bumbum dormiu de tanto você ficar sentada.', p: ['sem academia', 'sem peso', '7 min por dia'] },
   praia:     { h: 'O RITUAL DE 7 MINUTOS NA CAMA QUE FAZ MULHERES <mark>TIRAREM A CANGA</mark> NO CARNAVAL', s: 'Chega de passar o dia inteiro na praia com a canga amarrada. Seu bumbum não sumiu: ele está <b>DORMINDO</b>.', p: ['21 dias', 'antes do Carnaval', 'na cama'] },
   parceiro:  { h: 'ELE NUNCA MAIS VAI TE VER <mark>SÓ COM A LUZ APAGADA</mark>', s: 'Blusa comprida, desculpa pra não ir na praia, luz apagada… O problema tem nome: <b>Bumbum Adormecido</b>. E acorda em 7 minutos por dia.', p: P },
