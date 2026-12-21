@@ -99,6 +99,16 @@ select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'd1_downsell')).payload->
 select pg_temp.ok((select l.destino from eb.wa_links l where l.id = (pg_temp.env('fernanda@exemplo.com', 'd1_downsell')).email_link_id) like 'https://pay.cakto.com.br/s6k6bqr?%',
                   '6) link para a oferta de R$ 33,50 da Barriga');
 
+-- 6b) viu SÓ a oferta de R$ 67 (sem chegar ao downsell) e não comprou: também recebe o downsell em 90 min
+select pg_temp.compra('an-new-4', 'Iara Nova', 'iara@exemplo.com', '5511987651004', '5 hours');
+insert into eb.contact_visitors (contact_id, visitor_id) select contact_id, 'vis-iara-001' from eb.contacts where email = 'iara@exemplo.com' on conflict do nothing;
+select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
+  jsonb_build_object('event_id', 'an-up-4', 'name', 'upsell_offer_view', 'ts', extract(epoch from pg_temp.at('6 hours')) * 1000,
+    'visitor_id', 'vis-iara-001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acelerador', 'page', 'anamnese', 'value', 67))
+)), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+select pg_temp.tick('7 hours 31 min'); select pg_temp.tick('7 hours 37 min'); select pg_temp.tick('7 hours 43 min');
+select pg_temp.ok((pg_temp.env('iara@exemplo.com', 'd1_downsell')).oferta = 'downsell_acelerador', '6b) só viu os R$ 67: downsell do Sob Medida em 90 min');
+
 -- 7) ligar o WhatsApp (templates APPROVED): o próximo lembrete sai pelos dois canais
 select pg_temp.compra('an-new-2', 'Gabi Nova', 'gabi@exemplo.com', '5511987651003', '1 day');
 update eb.wa_passos set whatsapp = true where regua in ('ficha', 'downsell_ficha');

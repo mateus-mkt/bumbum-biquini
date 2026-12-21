@@ -3,7 +3,7 @@
 -- Compra do front aprovada (depois do corte) → convite para a ficha (e-mail; WhatsApp quando os templates forem APPROVED)
 -- → lembretes em 2 h, D+1 e D+3 → ficha enviada → acesso liberado (WhatsApp eb_acesso + e-mail).
 -- O acesso NÃO sai antes da ficha (decisão de 21/12). Quem comprou antes do corte não é bloqueada: recebe 1 convite.
--- Recusou o complemento e o downsell na ficha → eb_downsell_ficha em 90 min (produto e preços em variável).
+-- Viu a oferta do complemento na ficha (R$ 67 e/ou o downsell) e não comprou → eb_downsell_ficha em 90 min, com o preço do downsell (produto e preços em variável).
 -- Onde mexe fora daqui: eb.ingest_order (001: sem e-mail de acesso na compra com ficha obrigatória), eb.regua_tick e
 -- eb.wa_destino (003: réguas ficha, liberado, convite, downsell_ficha; destinos anamnese e downsell_<produto>).
 -- Ligar:      update eb.config set valor = 'sim' where chave = 'anamnese_ativo';
@@ -56,7 +56,7 @@ insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, bot
    '{nome,complemento,preco_ficha_down,preco_ficha}', '[{"tipo":"url","texto":"Quero com desconto"},{"tipo":"quick_reply","texto":"Não quero receber","payload":"sair"}]',
    'Segurei o seu desconto até meia-noite', true, false,
    E'Segurei o seu desconto até meia-noite, {{1}}.',
-   E'Sobre o {{2}} que eu te recomendei na sua devolutiva. Você disse não pros R$ {{3}} e eu entendo.\n\nMas consegui segurar esse valor até meia-noite de hoje. Depois volta pra R$ {{4}}.',
+   E'Sobre o {{2}} que eu te recomendei na sua devolutiva. Eu entendo se ali não era o momento.\n\nMas consegui segurar um desconto pra você: R$ {{3}} até meia-noite de hoje. Depois volta pra R$ {{4}}.',
    'Quero com desconto', 'Ficou com alguma dúvida? Fale com a Bia no WhatsApp')
 on conflict (chave) do update set categoria = excluded.categoria, corpo = excluded.corpo, vars = excluded.vars, botoes = excluded.botoes,
   email_assunto = excluded.email_assunto, essencial = excluded.essencial, email_titulo = excluded.email_titulo, email_corpo = excluded.email_corpo,

@@ -1424,12 +1424,12 @@ begin
           and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump') and o.status = 'paid'
           and coalesce(o.pago_em, o.criado_em) < eb.anamnese_desde() and o.contact_id is not null
         order by o.contact_id, o.pago_em desc nulls last) cv
-      union all   -- recusou o complemento E o downsell na ficha (hoje): produto em `produto`
-      select * from (   -- 1 por pessoa por dia (ref = contato + dia), produto da última vez que viu o downsell
+      union all   -- viu a oferta do complemento na ficha (R$ 67 e/ou o downsell) e não comprou (hoje): produto em `produto`
+      select * from (   -- 1 por pessoa por dia (ref = contato + dia), produto da última oferta vista; quem comprou sai por ja_tem
         select distinct on (c.contact_id) c.contact_id, null::text, null::text, null::text, e.visitor_id, 'downsell_ficha',
                'dsf_' || c.contact_id || '_' || eb.local(e.ts)::date, e.ts, false, null::text, e.props->>'product', null::text, null::text
         from eb.events e join eb.contact_visitors c using (visitor_id)
-        where e.name = 'downsell_offer_view' and e.props->>'page' = 'anamnese' and e.props->>'product' in ('acelerador', 'barriga')
+        where e.name in ('upsell_offer_view', 'downsell_offer_view') and e.props->>'page' = 'anamnese' and e.props->>'product' in ('acelerador', 'barriga')
           and e.ts > p_agora - interval '1 day'
         order by c.contact_id, e.ts desc) dsf
     ),
