@@ -1,10 +1,13 @@
 /* Ficha de anamnese (pós-compra): telas, opções e rótulos. Copy aprovada em 21/12 (plano "Anamnese obrigatória").
-   Uma pergunta por tela. `conta` = para qual complemento a opção puxa no placar (devolutiva.js): 'sm' (Bumbum Sob Medida),
-   'bar' (Barriga de Biquíni), 'ambos' ou nada. O texto livre (tela 11) vai só para o n8n/banco, nunca para PostHog/Meta. */
+   Revisão 21/12: só pergunta o que o quiz NÃO tem (todas as compradoras fazem o quiz). Formato do bumbum, o que ela evita,
+   o que já ouviu e o que já tentou vêm do quiz e aparecem na devolutiva. Altura e peso como nos modelos de anamnese (régua).
+   Uma pergunta por tela. `conta` = para qual complemento a opção puxa: 'sm' (Bumbum Sob Medida) ou 'bar' (Barriga de Biquíni).
+   Texto livre, altura e peso vão só para o n8n/banco, nunca para PostHog/Meta. */
 
 export const TELAS = [
   { id: 'abertura', tipo: 'abertura' },
-  { id: 'dados', tipo: 'dados', q: 'Confirma pra mim:' },
+  { id: 'altura', tipo: 'medida', q: 'Qual é a sua altura?', unidade: 'cm', min: 140, max: 200, padrao: 160, passo: 1 },
+  { id: 'peso', tipo: 'medida', q: 'Qual é o seu peso hoje?', sub: 'Fica só entre nós: é o registro do seu dia 0.', unidade: 'kg', min: 40, max: 160, padrao: 65, passo: 1 },
   {
     id: 'objetivo', tipo: 'um', q: 'Se você pudesse mudar só <mark>UMA</mark> coisa no seu corpo até o próximo verão, qual seria?',
     opcoes: [
@@ -15,26 +18,6 @@ export const TELAS = [
     ],
   },
   {
-    id: 'espelho', tipo: 'um', q: 'Quando você se olha de lado no espelho, sem roupa, o que dói mais?',
-    opcoes: [
-      ['bumbum', '😔', 'O bumbum caído e achatado, sem forma nenhuma', 'sm'],
-      ['barriga', '😣', 'A barriga, que aparece antes de tudo', 'bar'],
-      ['ambos', '💔', 'As duas coisas, e eu evito até olhar', 'ambos'],
-      ['evito', '🙈', 'Eu nem me olho mais de lado', null],
-    ],
-  },
-  {
-    id: 'situacoes', tipo: 'varios', q: 'Em qual dessas situações o seu corpo já te fez se sentir humilhada?', sub: 'Pode marcar mais de uma.',
-    opcoes: [
-      ['praia', '🏖️', 'Inventei uma desculpa pra não ir à praia ou à piscina'],
-      ['foto', '📸', 'Pedi pra apagar uma foto, ou me escondi atrás de alguém'],
-      ['provador', '👗', 'Saí do provador sem levar nada, com vontade de chorar'],
-      ['luz', '💡', 'Apaguei a luz ou evitei ficar sem roupa na frente dele'],
-      ['piada', '💬', 'Alguém fez piada ou comentário sobre o meu corpo'],
-      ['nenhuma', '🤍', 'Nenhuma dessas', null, true],
-    ],
-  },
-  {
     id: 'tempo', tipo: 'um', q: 'Há quanto tempo você convive com isso?',
     opcoes: [
       ['menos1', '🗓️', 'Menos de 1 ano'],
@@ -42,16 +25,6 @@ export const TELAS = [
       ['5mais', '⏳', 'Mais de 5 anos'],
       ['gravidez', '🤰', 'Desde a gravidez'],
       ['sempre', '🧒', 'Desde que eu me entendo por gente'],
-    ],
-  },
-  {
-    id: 'tentou', tipo: 'varios', q: 'O que você já tentou antes?', sub: 'Pode marcar mais de uma.',
-    opcoes: [
-      ['academia', '🏋️', 'Academia'],
-      ['dieta', '🥗', 'Dieta ou jejum'],
-      ['videos', '📱', 'Vídeos e desafios da internet'],
-      ['cremes', '🧴', 'Cremes, chás ou cintas'],
-      ['nada', '🤷', 'Nunca tentei nada de verdade', null, true],
     ],
   },
   {
@@ -93,18 +66,15 @@ export const OBJETIVO = {
   barriga: { o: 'uma barriga lisa', g: 'sentar sem cruzar os braços na frente da barriga' },
   inchaco: { o: 'parar de viver estufada', g: 'terminar o dia sem ter que abrir o botão da calça' },
 };
-export const SITUACAO = {
-  praia: 'inventou desculpa pra não ir à praia',
-  foto: 'pediu pra apagar uma foto',
-  provador: 'saiu do provador sem levar nada',
-  luz: 'apagou a luz pra não ser vista',
-  piada: 'ouviu piada sobre o seu corpo',
-};
 export const TEMPO = {
   menos1: 'há menos de 1 ano', '1a3': 'há 1 a 3 anos', '5mais': 'há mais de 5 anos',
   gravidez: 'desde a gravidez', sempre: 'desde que se entende por gente',
 };
-export const TENTOU = { academia: 'academia', dieta: 'dieta ou jejum', videos: 'vídeos e desafios da internet', cremes: 'cremes, chás ou cintas' };
+/* Respostas do QUIZ (quiz-data.js) citadas na devolutiva: a ficha não pergunta de novo o que o quiz já sabe. */
+export const QUIZ_EVITA = { praia: 'tirar a canga na praia', academia: 'treinar no meio da academia', roupa: 'usar roupa justa ou vestido', foto: 'tirar foto de costas', luz: 'ficar com a luz acesa', escada: 'subir a escada na frente de alguém' };
+export const QUIZ_OUVIU = { piada: 'já fizeram piada com o seu bumbum', familia: 'já ouviu comentário no almoço de família', olhar: 'sente o olhar dos outros, mesmo quando ninguém fala nada', eu: 'se cobra toda vez que se olha no espelho' };
+export const QUIZ_TENTOU = { academia: 'academia', agachamento: 'agachamento todo dia', creme: 'creme e massagem', youtube: 'treino de YouTube', clinica: 'procedimento de clínica' };
+export const QUIZ_FORMATO = { caido: 'caído', achatado: 'achatado', quadrado: '"quadrado"', semvolume: 'sem volume' };
 export const MOTIVO = {
   tempo: { m: 'falta de tempo', t: 'Não foi falta de força de vontade: foi um plano que pedia uma hora que você não tem.', dica: 'No dia corrido, a versão de 3 minutos conta. Feito é melhor que perfeito.' },
   desanimo: { m: 'desânimo depois de poucos dias', t: 'A maioria larga por volta do dia 4, quando o espelho ainda não mudou e a cabeça diz "não está funcionando". Não é você: é o dia 4.', dica: 'Marque no calendário: "dia 4: não parar". É o dia em que quase todo mundo desiste.' },

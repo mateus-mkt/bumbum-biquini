@@ -1,4 +1,4 @@
-/* Ficha de anamnese obrigatória (pós-compra): 11 telas → análise → devolutiva → 1 complemento (Sob Medida OU Barriga)
+/* Ficha de anamnese obrigatória (pós-compra): abertura + 8 perguntas (nome e idade vêm do quiz, não são perguntados de novo; altura e peso em régua, como nos modelos) → análise → devolutiva → 1 complemento (Sob Medida OU Barriga)
    → downsell 50% uma vez → acesso. Plano aprovado em 21/12 (substitui o chat de upsell para compras novas).
    Respostas: localStorage `eb_anamnese` (retoma de onde parou) + n8n.ficha com tipo 'anamnese' (o texto livre só vai pra lá).
    Modo demonstração (prints para aprovação, sem servidor): ?demo=sm|barriga|gravida&tela=<n|analise|devolutiva|downsell|final>
@@ -8,7 +8,7 @@ import { track } from './track.js';
 import { store, visitorId, decorate } from './attribution.js';
 import { postJSON, outbox } from './outbox.js';
 import { answers } from './ui.js';
-import { TELAS, HORARIO } from './anamnese-data.js';
+import { TELAS } from './anamnese-data.js';
 import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
 
 const A = CONFIG.anamnese;
@@ -18,13 +18,15 @@ const DEMO = q.get('demo') || '';
 const FAST = q.has('fast') || !!DEMO;
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
 
+/* Perfis de demonstração: respostas da ficha + do quiz (o quiz real vem do localStorage `eb_quiz` ou, em outro aparelho, do n8n pelo pedido) */
 const PERFIS = {
-  sm: { nome: 'Ana', idade: '35-39', objetivo: 'empinado', espelho: 'bumbum', situacoes: ['praia', 'foto'], tempo: '5mais', tentou: ['academia', 'videos'], motivo: 'desanimo', horario: 'acordar', saude: ['nenhuma'], texto: 'Tenho vergonha de usar biquíni na frente do meu marido e das minhas amigas.' },
-  barriga: { nome: 'Ana', idade: '40-45', objetivo: 'inchaco', espelho: 'barriga', situacoes: ['provador', 'luz'], tempo: 'gravidez', tentou: ['dieta', 'cremes'], motivo: 'tempo', horario: 'noite', saude: ['lombar'], texto: '' },
-  gravida: { nome: 'Ana', idade: '30-34', objetivo: 'firme', espelho: 'ambos', situacoes: ['foto'], tempo: '1a3', tentou: ['nada'], motivo: 'vergonha', horario: 'livre', saude: ['gravida'], texto: '' },
+  sm: { r: { altura: 162, peso: 68, objetivo: 'empinado', tempo: '5mais', motivo: 'desanimo', horario: 'acordar', saude: ['nenhuma'], texto: 'Tenho vergonha de usar biquíni na frente do meu marido e das minhas amigas.' },
+    quiz: { nome: 'Ana', r: { idade: '35-39', formato: 'achatado', evita: ['praia', 'foto'], ouviu: ['familia'], tentou: ['academia', 'youtube'], desejo: ['canga'] } } },
+  barriga: { r: { altura: 158, peso: 74, objetivo: 'inchaco', tempo: 'gravidez', motivo: 'tempo', horario: 'noite', saude: ['lombar'], texto: '' },
+    quiz: { nome: 'Ana', r: { idade: '40-45', formato: 'caido', evita: ['roupa', 'luz'], ouviu: ['eu'], tentou: ['creme'], desejo: ['jeans'] } } },
+  gravida: { r: { altura: 165, peso: 70, objetivo: 'firme', tempo: '1a3', motivo: 'vergonha', horario: 'livre', saude: ['gravida'], texto: '' },
+    quiz: { nome: 'Ana', r: { idade: '30-34', formato: 'semvolume', evita: ['academia'], ouviu: ['olhar'], tentou: ['nada'] } } },
 };
-const IDADES = ['18-24', '25-29', '30-34', '35-39', '40-45', '46+'];
-
 function emailDaUrl() {
   const e = (q.get('email') || q.get('e') || '').trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
@@ -32,10 +34,10 @@ function emailDaUrl() {
 
 export async function run(root, { bar, ajuda }) {
   const S = store.get('eb_anamnese') || { r: {}, i: 0 };
-  const quiz = answers();
   const perfil = PERFIS[DEMO];
-  if (perfil) Object.assign(S, { r: { ...perfil }, i: 0 });
-  S.r.nome = S.r.nome || (quiz.nome || '').split(' ')[0] || '';
+  const quiz = perfil ? perfil.quiz : answers();               // nome, idade, formato, evita, ouviu, tentou: já vêm do quiz
+  if (perfil) Object.assign(S, { r: { ...perfil.r }, i: 0 });
+  S.r.nome = S.r.nome || (quiz.nome || q.get('nome') || '').split(' ')[0] || '';
   S.r.idade = S.r.idade || quiz.r?.idade || '';
   const email = emailDaUrl() || store.get('eb_email') || '';
   if (email) store.set('eb_email', email);
@@ -56,14 +58,14 @@ export async function run(root, { bar, ajuda }) {
     root.className = 'screen an-' + t.tipo;
     track('anamnese_step_view', { step: t.id, n: i });
     return new Promise(resolve => {
-      const done = v => { if (v !== undefined) S.r[t.id] = v; track('anamnese_step', { step: t.id, value: t.id === 'texto' ? (v ? 'escreveu' : 'vazio') : v }); S.i = i + 1; salvar(); resolve(); };
+      const done = v => { if (v !== undefined) S.r[t.id] = v; track('anamnese_step', { step: t.id, value: t.id === 'texto' ? (v ? 'escreveu' : 'vazio') : t.tipo === 'medida' ? 'ok' : v }); S.i = i + 1; salvar(); resolve(); };
       const head = `<h2 class="q">${t.q || ''}</h2>${t.sub ? `<p class="sub">${t.sub}</p>` : ''}`;
 
       if (t.tipo === 'abertura') {
         root.innerHTML = `<div class="info an-capa">
             <span class="an-selo">FICHA DE ANAMNESE · OBRIGATÓRIA</span>
             <h1>Antes de liberar o seu acesso, eu preciso te conhecer de verdade${S.r.nome ? ', ' + nome() : ''}.</h1>
-            <p>Pagamento confirmado ✅. Agora vem a parte mais importante: são <b>10 perguntas rápidas</b>, uns 2 minutos. É com elas que eu monto o seu ponto de partida no Efeito Biquíni.</p>
+            <p>Pagamento confirmado ✅. Agora vem a parte mais importante: as respostas do seu teste eu já tenho. Faltam só <b>${perguntas} perguntas rápidas</b>, 1 minutinho. É com elas que eu monto o seu ponto de partida no Efeito Biquíni.</p>
             <p>Sem a sua ficha, eu estaria te dando o mesmo plano que dou pra todo mundo. <b>E você não pagou pra ser só mais uma.</b></p>
           </div>
           <button class="btn" id="go">Começar minha ficha ✅</button>
@@ -71,17 +73,25 @@ export async function run(root, { bar, ajuda }) {
         root.querySelector('#go').onclick = () => done();
         return;
       }
-      if (t.tipo === 'dados') {
-        root.innerHTML = head + `<label class="an-lbl">Seu primeiro nome</label>
-          <input id="nm" class="inp" autocomplete="given-name" maxlength="40" value="${esc(S.r.nome)}" placeholder="Seu primeiro nome">
-          <label class="an-lbl">Sua idade</label>
-          <div class="opts an-idades">${IDADES.map(f => `<button class="opt${S.r.idade === f ? ' sel' : ''}" data-v="${f}">${f.endsWith('+') ? f.slice(0, -1) + ' anos ou mais' : f.replace('-', ' a ') + ' anos'}</button>`).join('')}</div>
+      if (t.tipo === 'medida') {
+        /* régua arrastável (como nos modelos de anamnese): 1 unidade = 12px; o valor é o tick sob o marcador central */
+        const PX = 12, ini = S.r[t.id] || t.padrao;
+        const ticks = [];
+        for (let v = t.min; v <= t.max; v++) ticks.push(`<i class="${v % 10 === 0 ? 'M' : v % 5 === 0 ? 'm' : ''}">${v % 10 === 0 ? `<b>${v}</b>` : ''}</i>`);
+        root.innerHTML = head + `<div class="an-medida">
+            <div class="an-valor"><button class="an-pm" id="menos" type="button" aria-label="Diminuir">−</button><span><b id="val">${ini}</b> ${t.unidade}</span><button class="an-pm" id="mais" type="button" aria-label="Aumentar">+</button></div>
+            <div class="an-regua"><div class="an-trilho" id="tr" style="--px:${PX}px">${ticks.join('')}</div><span class="an-marca"></span></div>
+            <p class="an-arraste">👆 Arraste para ajustar</p>
+          </div>
           <button class="btn" id="go">Continuar</button>`;
-        const go = root.querySelector('#go'), nm = root.querySelector('#nm');
-        const ok = () => { go.disabled = !(nm.value.trim() && S.r.idade); };
-        root.querySelectorAll('.an-idades .opt').forEach(b => b.onclick = () => { S.r.idade = b.dataset.v; root.querySelectorAll('.an-idades .opt').forEach(x => x.classList.toggle('sel', x === b)); ok(); });
-        nm.oninput = ok; ok();
-        go.onclick = () => { S.r.nome = nm.value.trim().split(' ')[0]; done(); };
+        const tr = root.querySelector('#tr'), val = root.querySelector('#val');
+        const ler = () => Math.min(t.max, Math.max(t.min, t.min + Math.round(tr.scrollLeft / PX)));
+        const ir = (v, suave) => tr.scrollTo({ left: (v - t.min) * PX, behavior: suave ? 'smooth' : 'auto' });
+        tr.onscroll = () => { val.textContent = ler(); };
+        requestAnimationFrame(() => ir(ini));
+        root.querySelector('#menos').onclick = () => ir(ler() - t.passo, true);
+        root.querySelector('#mais').onclick = () => ir(ler() + t.passo, true);
+        root.querySelector('#go').onclick = () => done(ler());
         return;
       }
       if (t.tipo === 'um') {
@@ -120,13 +130,13 @@ export async function run(root, { bar, ajuda }) {
   /* ---------- envio ---------- */
   function enviar(produto) {
     const r = S.r;
-    const payload = { tipo: 'anamnese', versao: 1, email, visitor_id: visitorId(), pedido, nome: r.nome, idade: r.idade, objetivo: r.objetivo, espelho: r.espelho,
-      situacoes: r.situacoes, tempo: r.tempo, tentou: r.tentou, motivo: r.motivo, horario: r.horario, saude: r.saude, texto: r.texto || '', complemento: produto || '', at: new Date().toISOString() };
+    const payload = { tipo: 'anamnese', versao: 2, email, visitor_id: visitorId(), pedido, nome: r.nome, idade: r.idade, altura: r.altura, peso: r.peso, objetivo: r.objetivo,
+      tempo: r.tempo, motivo: r.motivo, horario: r.horario, saude: r.saude, texto: r.texto || '', complemento: produto || '', at: new Date().toISOString() };
     store.set('eb_anamnese_ok', { at: payload.at, complemento: produto || '' });
     if (DEMO) return;
     outbox('anamnese', payload);
     postJSON(CONFIG.n8n.ficha, payload);
-    const { texto, nome: _n, email: _e, ...semPii } = payload;   // texto livre e PII nunca vão pro analytics
+    const { texto, nome: _n, email: _e, altura: _a, peso: _p, ...semPii } = payload;   // texto livre, medidas e PII nunca vão pro analytics
     track('anamnese_complete', { ...semPii, escreveu: !!texto });
   }
 
@@ -156,7 +166,7 @@ export async function run(root, { bar, ajuda }) {
   }
 
   function mostrarDevolutiva(produto) {
-    const d = devolutiva(S.r, S.r.nome || '', produto);
+    const d = devolutiva(S.r, S.r.nome || '', produto, quiz.r || {});
     bar.parentElement.classList.add('hidden');
     root.className = 'screen an-devolutiva';
     const of = produto && A.ofertas[produto];
@@ -164,7 +174,7 @@ export async function run(root, { bar, ajuda }) {
         ${d.blocos.map(b => `<section class="an-bloco"><h3><span>${b.ico}</span> ${b.t}</h3>${b.html}</section>`).join('')}
         <p class="an-ass">Com carinho,<br><b>Bia · Efeito Biquíni</b></p>
       </article>
-      ${of ? cartaoOferta(produto, of.oferta.price, produto === 'acelerador' ? 192 : 0, 'COMPLEMENTO RECOMENDADO PARA VOCÊ', 'pagamento único · entra no seu app na hora · preço de boas-vindas')
+      ${of ? cartaoOferta(produto, of.oferta.price, produto === 'acelerador' ? 192 : 0, 'PROTOCOLO COMPLEMENTAR INDICADO PARA O SEU CASO', 'pagamento único · entra no seu app na hora · preço de boas-vindas')
         + `<div class="an-acoes"><button class="btn pulse" id="sim">Quero adicionar ao meu plano</button><button class="btn ghost" id="nao">Não, quero só o Efeito Biquíni</button></div>`
         : `<div class="an-acoes"><button class="btn" id="nao">Liberar meu acesso</button></div>`}`;
     track('devolutiva_view', { product: produto || 'nenhum', sem_oferta_saude: semOferta(S.r) });
@@ -207,7 +217,7 @@ export async function run(root, { bar, ajuda }) {
   if (!alvo || alvo === 'analise') await analise();
   if (alvo === 'analise') return;
   const tem = (store.get('eb_ent') || {}).products || [];
-  const produto = complementoDe(S.r, { dorQuiz: quiz.dor || '', tem });
+  const produto = complementoDe(S.r, { tem });
   enviar(produto);
   window.scrollTo(0, 0);
   const d = mostrarDevolutiva(produto);
