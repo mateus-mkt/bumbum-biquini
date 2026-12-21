@@ -11,10 +11,10 @@ a base continua sua. É daqui que sai a recuperação por dor (próxima etapa).
 ## Migrações
 
 `db/migrations/001_eb.sql` (schema, funções, views, segmentos), `002_dash.sql` (consultas do `/dash`), `003_recuperacao.sql` (recuperação por WhatsApp, 15/12) e `004_anamnese.sql` (ficha de anamnese obrigatória, 21/12).
-Todas são **idempotentes** e se aplicam **em sequência 001 → 002 → 003** (a 001 refaz as views `seg_*`, por isso as apaga antes; testado 3 rodadas seguidas em banco limpo): rodar de novo só atualiza funções e views.
+Todas são **idempotentes** e se aplicam **em sequência 001 → 002 → 003 → 004** (a 001 refaz as views `seg_*`, por isso as apaga antes; testado 3 rodadas seguidas em banco limpo): rodar de novo só atualiza funções e views.
 
-Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os três
-arquivos do GitHub (hoje da `main`: a 003 só entra em produção depois do merge) (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
+Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os quatro
+arquivos do GitHub (hoje da `main`: uma migração nova só entra em produção depois do merge) (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
 pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso a migração passa por
 `public.eb_exec(sql)` com o texto como parâmetro.
 
@@ -23,7 +23,9 @@ Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payl
 
 ### 004 · ficha de anamnese obrigatória (21/12)
 Liga com `anamnese_ativo = 'sim'` e `anamnese_desde = <data de corte>`. Compra do front depois do corte: **sem e-mail de acesso na compra** (`eb.ingest_order` marca `acesso_enviado_em`, mas não manda); a régua `ficha` manda o convite e os lembretes (2 h, D+1 10:00, D+3 10:00) até chegar a ficha (`eb.forms tipo='anamnese'`); a régua `liberado` manda o acesso (WhatsApp `eb_acesso` + e-mail) quando ela chega. Sem ficha, sem acesso (decisão de 21/12). Compras antes do corte: 1 convite (`convite`), app abre normal. Recusou complemento e downsell na ficha: `downsell_ficha` em 90 min.
-Funções: `eb.anamnese_desde()`, `eb.anamnese_fez(contact, email)`, `eb.ficha_obrigatoria(pedido)`, `eb.anamnese_status(email)` (ok | pendente | isenta | null), `eb.anamnese_info(email)` (situação + quiz, p/ o Escola · Acesso).
+Funções (definidas na **001**, para a 001 e a 003 nunca chamarem função inexistente; sem a config da 004 tudo devolve "desligado"): `eb.anamnese_desde()`, `eb.anamnese_fez(contact, email)` (casa também pelo `pedido` do link: ficha enviada com outro e-mail libera), `eb.ficha_obrigatoria(pedido)`, `eb.acesso_pela_ficha(pedido)` (front e order bump depois do corte não recebem o e-mail de acesso na compra), `eb.anamnese_status(email)` (ok | pendente | isenta | null), `eb.anamnese_info(email)` (situação + quiz, p/ o Escola · Acesso).
+Régua (revisão de 21/12): a régua `compra` de quem comprou depois do corte **só começa quando a ficha chega** (t0 = hora da ficha; antes disso nada de oferta, D4, D5…). `liberado` sai 1x por pedido, para o contato da compra, e vai na frente das outras réguas; passo pulado não ocupa a vaga de "1 mensagem por pessoa por rodada"; `convite` vai por último, no máx. 40 por rodada, 08–22h. Opt-out de e-mail ("Sair") não barra os avisos essenciais (`eb.email_suprimido`). `downsell_ficha`: 1 por pessoa por dia.
+**Pré-requisito:** `wa_modo = 'producao'` (o acesso depois da ficha sai pela régua). **Desligar a ficha** (`anamnese_ativo = 'nao'`) deixa sem acesso quem comprou depois do corte e não fez a ficha: libere com `update eb.orders set acesso_enviado_em = null where produto = 'front' and status = 'paid' and coalesce(pago_em, criado_em) >= '<data de corte>' and not eb.anamnese_fez(contact_id, email);` (a conciliação manda o e-mail de acesso).
 **Ligar o WhatsApp** quando `eb_anamnese`, `eb_anamnese_lembrete`, `eb_anamnese_convite` e `eb_downsell_ficha` estiverem APPROVED: `update eb.wa_passos set whatsapp = true where regua in ('ficha', 'downsell_ficha'); update eb.wa_passos set ativo = true where regua = 'convite' and passo = 'c2_convite_wa';` (até lá os passos saem só por e-mail). Teste: `db/tests/test_anamnese.sql`.
 
 ## Tabelas

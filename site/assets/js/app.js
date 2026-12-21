@@ -17,7 +17,8 @@ const access = await syncAccess();
 if (access.ok) track('app_token_access', { source: access.source });
 
 const ficha = await import('./anamnese-app.js');
-if (hasAny() && ficha.bloqueado()) {                        // compra depois do corte sem ficha: o acesso só abre depois dela
+const gate = hasAny() && ficha.bloqueado();
+if (gate) {                        // compra depois do corte sem ficha: o acesso só abre depois dela
   track('anamnese_gate_view', {});
   document.querySelector('#tabbar')?.classList.add('hidden');
   document.querySelector('#day-pill')?.classList.add('hidden');
@@ -30,4 +31,5 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !hasAny()) return;
   const r = await syncAccess();
   if (!r.ok && r.source === 'recusado') location.reload();
+  else if (gate && !ficha.bloqueado()) location.reload();      // enviou a ficha (em outra aba/aparelho): tira o bloqueio
 });

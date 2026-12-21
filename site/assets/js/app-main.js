@@ -126,7 +126,7 @@ const VIEWS = {
         <a class="hero-link" href="#treinos">Ver todos os treinos</a>
       </section>
       ${jornadaCard(seq)}
-      ${fichaCard()}
+      ${store.get('eb_anamnese_ok') ? '' : fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
       ${anamneseCard()}

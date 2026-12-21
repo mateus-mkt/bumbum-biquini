@@ -50,7 +50,8 @@ select pg_temp.ok(eb.anamnese_status('fernanda@exemplo.com') = 'pendente' and eb
 
 -- 3) régua: convite da ficha só por e-mail (WhatsApp desligado até APPROVED); o "acesso liberado" da compra fica de fora
 select pg_temp.tick('1 hour 1 min'); select pg_temp.tick('1 hour 7 min'); select pg_temp.tick('1 hour 13 min');
-select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'b1_acesso')).motivo = 'via_ficha', '3) b1_acesso pulado: via_ficha');
+select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'b1_acesso')).id is null and (pg_temp.env('fernanda@exemplo.com', 'b1b_bumps')).id is null,
+                  '3) régua da compra parada até a ficha (nada de acesso nem oferta para quem ainda não abriu o app)');
 select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'f1_convite')).tipo = 'email' and (pg_temp.env('fernanda@exemplo.com', 'f1_convite')).status = 'dry_run',
                   '3) f1_convite saiu só por e-mail');
 select pg_temp.ok(pg_temp.saiu('fernanda@exemplo.com', 'f1_convite')->'email'->>'titulo' = 'Falta 1 passo pro seu acesso, Fernanda.'
@@ -76,6 +77,9 @@ select pg_temp.tick('5 hours 1 min');
 select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'l1_acesso')).tipo = 'template' and (pg_temp.env('fernanda@exemplo.com', 'l1_acesso')).template = 'eb_acesso',
                   '5) acesso liberado pelo WhatsApp (eb_acesso)');
 select pg_temp.ok(pg_temp.saiu('fernanda@exemplo.com', 'l1_acesso')->'email'->>'titulo' like 'Ficha recebida. Seu acesso está liberado, Fernanda.%', '5) e o e-mail do acesso');
+select pg_temp.ok(pg_temp.saiu('fernanda@exemplo.com', 'l1_acesso') is not null, '5) acesso sai já no 1º tick depois da ficha');
+select pg_temp.tick('5 hours 7 min');
+select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'b1_acesso')).motivo = 'via_ficha', '5) régua da compra começa na ficha (b1_acesso via_ficha)');
 select pg_temp.tick('1 day 2 hours');
 select pg_temp.ok((pg_temp.env('fernanda@exemplo.com', 'f3_lembrete')).motivo = 'fez_ficha', '5) lembrete D+1 pulado: fez_ficha');
 -- conciliação depois da ficha não manda o e-mail de acesso de novo
@@ -102,6 +106,26 @@ select pg_temp.tick('1 day 1 min');
 select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'f1_convite')).tipo = 'template' and (pg_temp.env('gabi@exemplo.com', 'f1_convite')).email_status = 'pendente',
                   '7) com o WhatsApp ligado: convite por template + e-mail');
 select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'f1_convite')).payload->'vals' = '["Gabi", "an-new-2", "Efeito Biquíni"]'::jsonb, '7) variáveis do eb_anamnese');
+
+-- 7b) order bump da compra nova não manda o e-mail de acesso antes da ficha
+select pg_temp.ok(not (pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'an-bump-2', 'customer', jsonb_build_object('name', 'Gabi Nova', 'email', 'gabi@exemplo.com', 'phone', '5511987651003'),
+    'offer', jsonb_build_object('id', 'xx', 'price', 17), 'offer_type', 'orderbump', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c'),
+    'status', 'paid', 'paymentMethod', 'pix', 'amount', 17, 'charged_fees', '0', 'createdAt', pg_temp.iso('1 day'), 'paidAt', pg_temp.iso('1 day')))->'itens'->0->>'enviar_acesso')::boolean,
+  '7b) order bump antes da ficha: sem e-mail de acesso');
+
+-- 7c) ficha enviada com OUTRO e-mail, mas com o pedido do link: libera o acesso da compra
+select eb.ingest_form(jsonb_build_object('tipo', 'anamnese', 'email', 'gabi.outro@exemplo.com', 'nome', 'Gabi', 'pedido', 'an-new-2', 'objetivo', 'empinado'));
+update eb.forms set recebido_em = pg_temp.at('1 day 30 min') where tipo = 'anamnese' and email = 'gabi.outro@exemplo.com';
+select pg_temp.ok(eb.anamnese_status('gabi@exemplo.com') = 'ok', '7c) ficha casada pelo pedido: situação ok');
+select pg_temp.tick('1 day 31 min');
+select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'l1_acesso')).ref = 'an-new-2' and (pg_temp.env('gabi@exemplo.com', 'l1_acesso')).email = 'gabi@exemplo.com',
+                  '7c) acesso liberado para o e-mail da compra');
+
+-- 7d) clicou "sair" num e-mail antigo: o convite da ficha (essencial) sai mesmo assim
+select pg_temp.compra('an-new-3', 'Helena Nova', 'helena@exemplo.com', null, '1 day 1 hour');
+insert into eb.wa_supressao (chave, canal, motivo) values ('helena@exemplo.com', 'email', 'optout');
+select pg_temp.tick('1 day 1 hour 2 min');
+select pg_temp.ok((pg_temp.env('helena@exemplo.com', 'f1_convite')).status = 'dry_run', '7d) opt-out de e-mail não barra o convite da ficha');
 
 -- 8) info para o app/ficha: situação + quiz
 insert into eb.quiz (visitor_id, nome, respostas, completou) values ('vis-fernanda-001', 'Fernanda', '{"formato": "achatado", "evita": ["praia"]}', true)

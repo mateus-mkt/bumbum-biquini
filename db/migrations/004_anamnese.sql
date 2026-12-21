@@ -8,6 +8,10 @@
 -- eb.wa_destino (003: réguas ficha, liberado, convite, downsell_ficha; destinos anamnese e downsell_<produto>).
 -- Ligar:      update eb.config set valor = 'sim' where chave = 'anamnese_ativo';
 --             update eb.config set valor = now()::text where chave = 'anamnese_desde';   -- data de corte
+-- Pré-requisito: wa_modo = 'producao' (o acesso depois da ficha sai pela régua).
+-- Desligar:   update eb.config set valor = 'nao' where chave = 'anamnese_ativo';  e liberar quem ficou sem ficha (a conciliação manda o acesso):
+--             update eb.orders set acesso_enviado_em = null where produto = 'front' and status = 'paid'
+--               and coalesce(pago_em, criado_em) >= '<data de corte>' and not eb.anamnese_fez(contact_id, email);
 -- WhatsApp:   os passos nascem só e-mail; quando eb_anamnese/_lembrete/_convite/eb_downsell_ficha estiverem APPROVED:
 --             update eb.wa_passos set whatsapp = true where regua in ('ficha', 'downsell_ficha');
 --             update eb.wa_passos set ativo = true where regua = 'convite' and passo = 'c2_convite_wa';
@@ -20,58 +24,8 @@ insert into eb.config (chave, valor, descricao) values
   ('anamnese_preco_down', '33.50', 'preço do downsell do complemento (50%), variável do eb_downsell_ficha')
 on conflict (chave) do nothing;
 
--- ---------- funções ----------
--- data de corte (null = ficha desligada)
-create or replace function eb.anamnese_desde() returns timestamptz language plpgsql stable as $$
-begin
-  if eb.cfg('anamnese_ativo') <> 'sim' or coalesce(eb.cfg('anamnese_desde'), '') = '' then return null; end if;
-  return eb.cfg('anamnese_desde')::timestamptz;
-exception when others then return null;   -- data mal preenchida = desligado (nunca trava o acesso)
-end $$;
-
--- já enviou a ficha?
-create or replace function eb.anamnese_fez(p_contact bigint, p_email text) returns boolean language sql stable as $$
-  select exists (select 1 from eb.forms f where f.tipo = 'anamnese'
-                 and ((p_contact is not null and f.contact_id = p_contact) or (p_email is not null and lower(f.email) = lower(p_email))))
-$$;
-
--- este pedido precisa da ficha antes do acesso? (front pago depois do corte, sem ficha)
-create or replace function eb.ficha_obrigatoria(p_order text) returns boolean language plpgsql stable as $$
-declare o eb.orders; v_desde timestamptz := eb.anamnese_desde();
-begin
-  if v_desde is null then return false; end if;
-  select * into o from eb.orders where order_id = p_order;
-  return o.order_id is not null and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
-     and coalesce(o.pago_em, o.criado_em, now()) >= v_desde and not eb.anamnese_fez(o.contact_id, o.email);
-end $$;
-
--- situação da compradora para o app: ok (enviou) | pendente (compra depois do corte, sem ficha → app bloqueado) |
--- isenta (comprou antes do corte, sem ficha → app abre com o cartão do convite) | null (sem compra do front ou ficha desligada)
-create or replace function eb.anamnese_status(p_email text) returns text language plpgsql stable as $$
-declare v_desde timestamptz := eb.anamnese_desde(); v_cid bigint; v_ult timestamptz;
-begin
-  if v_desde is null or p_email is null then return null; end if;
-  select contact_id into v_cid from eb.contacts where email = lower(p_email);
-  if eb.anamnese_fez(v_cid, p_email) then return 'ok'; end if;
-  select max(coalesce(o.pago_em, o.criado_em)) into v_ult from eb.orders o
-  where (o.email = lower(p_email) or (v_cid is not null and o.contact_id = v_cid)) and o.produto = 'front' and o.status = 'paid'
-    and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump');
-  if v_ult is null then return null; end if;
-  return case when v_ult >= v_desde then 'pendente' else 'isenta' end;
-end $$;
-
--- o que o app e a ficha precisam (Escola · Acesso): situação + respostas do quiz (a ficha não pergunta de novo, mesmo em outro aparelho)
-create or replace function eb.anamnese_info(p_email text) returns jsonb language plpgsql stable as $$
-declare v_cid bigint; q eb.quiz;
-begin
-  select contact_id into v_cid from eb.contacts where email = lower(p_email);
-  if v_cid is not null then
-    select qz.* into q from eb.contact_visitors cv join eb.quiz qz using (visitor_id)
-    where cv.contact_id = v_cid order by qz.completou desc, qz.atualizado_em desc limit 1;
-  end if;
-  return jsonb_build_object('status', eb.anamnese_status(p_email), 'desde', eb.anamnese_desde(),
-    'quiz', case when q.visitor_id is not null then jsonb_build_object('nome', q.nome, 'r', q.respostas) end);
-end $$;
+-- funções (anamnese_desde, anamnese_fez, ficha_obrigatoria, acesso_pela_ficha, anamnese_status, anamnese_info) ficam na 001:
+-- eb.ingest_order e eb.regua_tick chamam essas funções, então elas existem mesmo se esta migração não for aplicada.
 
 -- ---------- textos (corpo = igual ao enviado à Meta em 21/12; e-mail com copy própria) ----------
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, liberado, essencial,

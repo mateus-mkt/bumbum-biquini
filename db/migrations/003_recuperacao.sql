@@ -1316,6 +1316,12 @@ create or replace function eb.wa_conta_teto(p_chave text, p_categoria text) retu
   select p_categoria = 'marketing' or (coalesce(p_chave, '') like 'eb\_u\_%' and p_chave <> 'eb_u_d21')
 $$;
 
+-- e-mail barrado? "Sair" (optout) barra tudo menos os avisos essenciais (convite da ficha, acesso, Pix…); invalido/manual barram tudo
+create or replace function eb.email_suprimido(p_mail text, p_essencial boolean) returns boolean language sql stable as $$
+  select p_mail is not null and exists (select 1 from eb.wa_supressao s where s.chave = p_mail and s.canal = 'email'
+                                        and (s.motivo <> 'optout' or not coalesce(p_essencial, false)))
+$$;
+
 create or replace function eb.regua_tick(p_agora timestamptz default now(), p_limite int default 200)
 returns jsonb language plpgsql as $$
 declare
@@ -1326,7 +1332,7 @@ declare
   v_ph jsonb := '[]'::jsonb; ev jsonb; v_custo numeric; v_teto int; v_usados int; v_nome text; v_dor eb.dor_textos;
   v_tel text; v_email_ok boolean; v_n int := 0; v_feitos bigint[] := '{}'; v_ctx text; v_destino text; v_url text;
   v_janela boolean; r eb.wa_respostas; v_em jsonb; v_elink text; v_eof text;
-  v_wa boolean; v_email_em timestamptz; w2 eb.wa_envios; v_quem text; v_vence2 timestamptz;
+  v_wa boolean; v_email_em timestamptz; w2 eb.wa_envios; v_quem text; v_vence2 timestamptz; v_conv int := 0;
 begin
   if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
   if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;
@@ -1367,11 +1373,18 @@ begin
            from a0 cross join lateral (select a.ref, a.t0 from a where a.contact_id = a0.contact_id and a.regua = a0.regua
                                          and a.t0 > a0.t0 - interval '24 hours' order by a.t0 limit 1) f),
     b as (   -- B: compradora (front pago, sem reembolso)
-      select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'compra' regua, o.order_id ref, coalesce(o.pago_em, o.criado_em) t0,
+      -- ficha obrigatória (compra depois do corte): a régua da compra só começa quando a ficha chega, e conta os dias a partir dela
+      select o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'compra' regua, o.order_id ref, coalesce(fx.em, coalesce(o.pago_em, o.criado_em)) t0,
              o.is_test, o.order_id pedido, coalesce(o.produto_nome, 'Efeito Biquíni') produto, null::text pix_code, o.status
       from eb.orders o
+      left join lateral (select min(f.recebido_em) em from eb.forms f
+                         where eb.anamnese_desde() is not null and coalesce(o.pago_em, o.criado_em) >= eb.anamnese_desde()
+                           and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+                           and f.tipo = 'anamnese' and (f.contact_id = o.contact_id or lower(f.email) = o.email or f.payload->>'pedido' = o.order_id)) fx on true
       where o.produto = 'front' and o.status = 'paid' and coalesce(o.pago_em, o.criado_em) > p_agora - interval '23 days'
         and o.contact_id is not null
+        and (fx.em is not null or eb.anamnese_desde() is null or coalesce(o.pago_em, o.criado_em) < eb.anamnese_desde()
+             or coalesce(o.offer_type, 'main') in ('upsell', 'downsell', 'orderbump'))
       union all   -- recusou o downsell no chat (hoje)
       select distinct on (c.contact_id) c.contact_id, null, null, null, e.visitor_id, 'downsell', e.event_id, e.ts, false, null, null, null, null
       from eb.events e join eb.contact_visitors c using (visitor_id)
@@ -1389,17 +1402,19 @@ begin
       where eb.anamnese_desde() is not null and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
         and o.status = 'paid' and coalesce(o.pago_em, o.criado_em) >= eb.anamnese_desde()
         and coalesce(o.pago_em, o.criado_em) > p_agora - interval '5 days' and o.contact_id is not null
-      union all   -- liberado: enviou a 1ª ficha e a compra era obrigada a ter ficha → acesso liberado (WhatsApp eb_acesso + e-mail)
-      select f.contact_id, f.telefone, f.email, f.nome, f.visitor_id, 'liberado', 'ficha_' || f.id, f.recebido_em, eb.is_test_email(f.email),
-             fo.order_id, null, null, null
-      from eb.forms f
-      join lateral (select o.order_id from eb.orders o
-                    where (o.contact_id = f.contact_id or o.email = f.email) and o.produto = 'front' and o.status = 'paid'
-                      and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
-                      and coalesce(o.pago_em, o.criado_em) >= eb.anamnese_desde()
-                    order by o.pago_em desc nulls last limit 1) fo on true
-      where eb.anamnese_desde() is not null and f.tipo = 'anamnese' and f.recebido_em > p_agora - interval '2 days' and f.contact_id is not null
-        and not exists (select 1 from eb.forms f2 where f2.tipo = 'anamnese' and f2.contact_id = f.contact_id and f2.id < f.id)
+      union all   -- liberado: a ficha chegou e a compra era obrigada a ter ficha → acesso liberado (WhatsApp eb_acesso + e-mail), 1x por pedido.
+                  -- Vai para o contato da COMPRA (casa pelo contato, e-mail ou pedido do link: ficha enviada com outro e-mail também libera)
+      select * from (
+        select distinct on (fo.order_id) fo.contact_id, fo.telefone, fo.email, fo.nome, coalesce(fo.visitor_id, f.visitor_id), 'liberado', fo.order_id,
+               f.recebido_em, fo.is_test, fo.order_id, null::text, null::text, null::text
+        from eb.forms f
+        join lateral (select o.* from eb.orders o
+                      where (o.order_id = f.payload->>'pedido' or o.contact_id = f.contact_id or o.email = lower(f.email))
+                        and o.produto = 'front' and o.status = 'paid' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+                        and coalesce(o.pago_em, o.criado_em) >= eb.anamnese_desde() and o.contact_id is not null
+                      order by (o.order_id = f.payload->>'pedido') desc nulls last, o.pago_em desc nulls last limit 1) fo on true
+        where eb.anamnese_desde() is not null and f.tipo = 'anamnese' and f.recebido_em > p_agora - interval '2 days'
+        order by fo.order_id, f.recebido_em) lb
       union all   -- convite: comprou antes do corte (não é bloqueada); 1 convite por pessoa nos 3 dias depois de ligar
       select * from (
         select distinct on (o.contact_id) o.contact_id, o.telefone, o.email, o.nome, o.visitor_id, 'convite', o.order_id, eb.anamnese_desde(), o.is_test,
@@ -1410,11 +1425,13 @@ begin
           and coalesce(o.pago_em, o.criado_em) < eb.anamnese_desde() and o.contact_id is not null
         order by o.contact_id, o.pago_em desc nulls last) cv
       union all   -- recusou o complemento E o downsell na ficha (hoje): produto em `produto`
-      select distinct on (c.contact_id) c.contact_id, null, null, null, e.visitor_id, 'downsell_ficha', e.event_id, e.ts, false, null,
-             e.props->>'product', null, null
-      from eb.events e join eb.contact_visitors c using (visitor_id)
-      where e.name = 'downsell_offer_view' and e.props->>'page' = 'anamnese' and e.props->>'product' in ('acelerador', 'barriga')
-        and e.ts > p_agora - interval '1 day'
+      select * from (   -- 1 por pessoa por dia (ref = contato + dia), produto da última vez que viu o downsell
+        select distinct on (c.contact_id) c.contact_id, null::text, null::text, null::text, e.visitor_id, 'downsell_ficha',
+               'dsf_' || c.contact_id || '_' || eb.local(e.ts)::date, e.ts, false, null::text, e.props->>'product', null::text, null::text
+        from eb.events e join eb.contact_visitors c using (visitor_id)
+        where e.name = 'downsell_offer_view' and e.props->>'page' = 'anamnese' and e.props->>'product' in ('acelerador', 'barriga')
+          and e.ts > p_agora - interval '1 day'
+        order by c.contact_id, e.ts desc) dsf
     ),
     cl as (   -- clicou no link de checkout da régua e não comprou: passo extra (independente da régua principal: 1 pessoa pode estar aqui e em pix/abandono)
       select l.contact_id, null::text telefone, null::text email, null::text nome, e.visitor_id, 'clique'::text regua, 'clk_' || l.id ref,
@@ -1433,10 +1450,11 @@ begin
                                      where cv.contact_id = x.contact_id and q.nome is not null order by q.atualizado_em desc limit 1)) quem,
            coalesce(x.visitor_id, eb.visitante_de(x.contact_id)) vid
     from todos x join eb.contacts c using (contact_id)
-    order by x.t0
+    order by (x.regua = 'liberado') desc, (x.regua = 'convite'), x.t0   -- acesso primeiro; convite das antigas por último (não atrasa compra nova)
   loop
     exit when v_n >= p_limite;
-    continue when i.contact_id = any (v_feitos);   -- 1 mensagem por pessoa por rodada
+    continue when i.contact_id = any (v_feitos);   -- 1 mensagem por pessoa por rodada (passos pulados não contam)
+    continue when i.regua = 'convite' and (v_conv >= 40 or eb.wa_na_janela(p_agora) > p_agora);   -- convite das antigas: até 40 por rodada, 08–22h
     v_tel := i.tel;
     -- modo / teste
     if v_modo = 'teste' and not eb.fone_teste(v_tel) then continue; end if;
@@ -1461,7 +1479,7 @@ begin
     if v_wa and ps.email and i.mail is not null
        and (v_tel is null or not eb.fone_valido(v_tel)
             or exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp' and s.motivo = 'sem_whatsapp'))
-       and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
+       and not eb.email_suprimido(i.mail, (select x.essencial from eb.wa_textos x where x.chave = ps.template)) then
       v_wa := false;
     end if;
     v_motivo := null; v_tipo := case when v_wa then 'template' else 'email' end; v_oferta := ps.oferta; v_vence := null;
@@ -1484,7 +1502,7 @@ begin
 
     if v_motivo is null and not v_wa then
       if i.mail is null then v_motivo := 'sem_email';
-      elsif exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then v_motivo := 'suprimido';
+      elsif eb.email_suprimido(i.mail, t.essencial) then v_motivo := 'suprimido';
       elsif t.chave is null then v_motivo := 'sem_texto';
       end if;
     elsif v_motivo is null then
@@ -1517,7 +1535,7 @@ begin
       elsif ps.passo = 'b5_barriga' and eb.wa_tem(i.contact_id, i.mail, '{barriga,combo}') then v_motivo := 'ja_tem';
       elsif i.regua in ('ficha', 'convite') and eb.anamnese_fez(i.contact_id, i.mail) then v_motivo := 'fez_ficha';
       elsif i.regua = 'downsell_ficha' and eb.wa_tem(i.contact_id, i.mail, array[i.produto, 'combo']) then v_motivo := 'ja_tem';
-      elsif i.regua = 'downsell_ficha' and eb.local(v_due)::date > eb.local(i.t0)::date then v_motivo := 'fora_do_dia';
+      elsif i.regua = 'downsell_ficha' and eb.local(greatest(v_due, p_agora))::date > eb.local(i.t0)::date then v_motivo := 'fora_do_dia';
       elsif ps.passo = 'b6_kit' and eb.wa_tem(i.contact_id, i.mail, '{acelerador,barriga,combo}') then v_motivo := 'ja_tem';
       elsif ps.passo = 'b1b_bumps' and (eb.wa_tem(i.contact_id, i.mail, '{dupla,combo}')
               or (eb.wa_tem(i.contact_id, i.mail, '{lisinho}') and eb.wa_tem(i.contact_id, i.mail, '{cadeira}'))) then v_motivo := 'ja_tem';
@@ -1595,13 +1613,14 @@ begin
     values (i.contact_id, i.vid, case when v_wa then v_tel end, i.mail, i.regua, ps.passo, i.ref, case when v_motivo is null then v_tipo else 'nenhum' end, t.chave,
             t.categoria, v_oferta, v_status, v_motivo, v_modo, v_custo, i.is_test, v_var, v_grupo,
             case when v_motivo is not null or not ps.email then null when i.mail is null then 'sem_email'
-                 when exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then 'suprimido'
+                 when eb.email_suprimido(i.mail, t.essencial) then 'suprimido'
                  when v_email_em is not null then 'agendado' else 'pendente' end,
-            case when i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then v_email_em end)
+            case when i.mail is not null and not eb.email_suprimido(i.mail, t.essencial) then v_email_em end)
     on conflict (contact_id, regua, ref, passo) do nothing
     returning id into v_id;
     continue when v_id is null;
-    v_feitos := v_feitos || i.contact_id;
+    if v_motivo is null then v_feitos := v_feitos || i.contact_id; end if;
+    if v_motivo is null and i.regua = 'convite' then v_conv := v_conv + 1; end if;
 
     ev := eb.wa_evento('wa_env_' || v_id, i.contact_id, i.vid, case when v_motivo is null then 'wa_scheduled' else 'wa_skipped' end,
            jsonb_build_object('regua', i.regua, 'passo', ps.passo, 'template', t.chave, 'tipo', v_tipo, 'oferta', v_oferta,
@@ -1644,7 +1663,7 @@ begin
 
     -- e-mail: copy própria + link próprio (canal email). Quando o passo do WhatsApp não tem link (ex.: "quebra", que só abre conversa), usa email_oferta.
     v_em := null; v_elink := null;
-    if ps.email and v_email_em is null and i.mail is not null and not exists (select 1 from eb.wa_supressao s where s.chave = i.mail and s.canal = 'email') then
+    if ps.email and v_email_em is null and i.mail is not null and not eb.email_suprimido(i.mail, t.essencial) then
       v_eof := coalesce(v_oferta, t.email_oferta);
       if v_eof is not null then
         v_elink := eb.wa_novo_link(v_id, i.contact_id, v_eof,

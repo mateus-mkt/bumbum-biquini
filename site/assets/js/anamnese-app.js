@@ -11,7 +11,8 @@ const FRESCO = 10 * 60 * 1000;   // resposta do servidor vale 10 min para bloque
 export function situacao() {
   const s = store.get('eb_anam_srv');
   if (!s || !s.status) return '';
-  if (store.get('eb_anamnese_ok')) return 'ok';            // acabou de enviar neste aparelho (o banco pode levar alguns segundos)
+  const ok = store.get('eb_anamnese_ok'), quem = (store.get('eb_session') || {}).email || store.get('eb_email') || '';
+  if (ok && (!ok.email || !quem || ok.email === String(quem).toLowerCase())) return 'ok';   // acabou de enviar neste aparelho, pelo mesmo e-mail
   if (s.status === 'pendente' && Date.now() - (s.at || 0) > FRESCO) return '';   // velha demais: não bloqueia
   return s.status;
 }

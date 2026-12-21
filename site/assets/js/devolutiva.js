@@ -53,19 +53,24 @@ export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
   const com = bumbum
     ? (formato ? `um bumbum <b>${esc(formato)}</b>` : 'um bumbum que não é o que você queria')
     : (r.objetivo === 'inchaco' ? 'essa barriga <b>estufada</b>' : 'essa barriga que <b>salta por cima da calça</b>');
-  let b1 = `<p>Você convive <b>${esc(tempo)}</b> com ${com}.`;
-  if (evita.length) b1 += ` Que você evita ${esc(lista(evita))}.`;
-  if (ouviu.length) b1 += ` Que ${esc(ouviu.join(' e '))}.`;
+  /* o quiz só fala de bumbum: com objetivo barriga, cita só o que ela evita (roupa, praia, luz…) e o que tentou que não é de bumbum */
+  const ouviuV = bumbum ? ouviu : [], tentouV = bumbum ? tentou : rot(QUIZ_TENTOU, arr(q.tentou).filter(x => x !== 'agachamento'));
+  let b1 = `<p><b>${esc(cap(tempo))}</b>, você convive com ${com}.`;
+  if (evita.length) b1 += ` Você evita ${esc(lista(evita))}.`;
+  ouviuV.forEach((o, k) => { b1 += k ? ` E ${esc(o)}.` : ` Você ${esc(o)}.`; });
   b1 += '</p>';
-  const nada = arr(q.tentou).includes('nada') || !tentou.length;
+  const nada = arr(q.tentou).includes('nada') || !tentouV.length;
   b1 += nada
-    ? `<p>Você nunca tinha tentado de verdade. O que te segurava era <b>${esc(mot.m)}</b>, e isso tem saída.</p>`
-    : `<p>Você tentou ${esc(lista(tentou))}, e parou. ${esc(mot.t)}</p>`;
+    ? `<p>Você ainda não tinha achado um jeito que coubesse na sua vida. O que te segurava era <b>${esc(mot.m)}</b>, e isso tem saída.</p>`
+    : `<p>Você tentou ${esc(lista(tentouV))}, e parou. ${esc(mot.t)}</p>`;
   if (texto) b1 += `<blockquote>“${esc(texto)}”</blockquote><p>Eu guardei isso.</p>`;
 
   /* 🎯 Aonde a gente vai */
   let b2 = `<p><b>${esc(cap(obj.o))}.</b> Não é vaidade: é ${esc(obj.g)}.</p>`;
-  if (bumbum && temQuiz) b2 += `<p>E eu já sei como quero o seu dia 21: ${dores(q)[0].dia21}</p>`;
+  if (bumbum && temQuiz && !gravida) {
+    const d21 = String(dores(q)[0].dia21 || '');
+    b2 += `<p>E eu já sei como quero o seu dia 21: ${/^[A-ZÀ-Ú][a-zà-ú]/.test(d21) ? d21.charAt(0).toLowerCase() + d21.slice(1) : d21}</p>`;
+  }
 
   /* 🧭 amanhã (1 linha; grávida: o médico primeiro) */
   const b3 = gravida
@@ -75,12 +80,14 @@ export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
   /* ✨ a ponte */
   let b4 = '';
   if (produto === 'acelerador') {
-    b4 = `<p>Ele é completo pra acordar o seu bumbum. Mas ${esc(mot.ponte)}</p>
+    b4 = `<p>O Efeito Biquíni é completo pra acordar o seu bumbum. Mas ${esc(mot.ponte)}</p>
       <p>O <b>Bumbum Sob Medida</b> é o seu plano dos 21 dias montado em cima desta ficha: rotina no seu horário, a lupa dos movimentos pra fazer certo e o plano anti-desistência pros dias em que você pensar em largar. <b>${esc(mot.fecho)}</b></p>`;
   } else if (produto === 'barriga') {
-    b4 = `<p>Ele é completo pra acordar o seu bumbum. Mas o que mais te dói é a barriga${r.tempo === 'gravidez' ? ', desde a gravidez' : ''}, e eu preciso ser honesta: <b>o ritual não foi feito pra barriga estufada.</b></p>
-      <p>Boa parte dessa barriga não é gordura: é inchaço. É por isso que ela amanhece lisa e às 6 da tarde você está abrindo o botão da calça.</p>
-      <p>O <b>Barriga de Biquíni</b> são 14 dias de hábitos simples contra o inchaço, com o Termômetro do Inchaço pra você ver a SUA barriga mudando. <b>Dessa vez você entende a sua barriga, em vez de brigar com ela.</b></p>`;
+    b4 = (bumbum
+      ? `<p>O Efeito Biquíni é completo pra acordar o seu bumbum. E se a barriga também te incomoda no fim do dia, eu preciso ser honesta: <b>o ritual não foi feito pra barriga estufada.</b></p>`
+      : `<p>O Efeito Biquíni é completo pra acordar o seu bumbum. Mas o que mais te dói é a barriga${r.tempo === 'gravidez' ? ', desde a gravidez' : ''}, e eu preciso ser honesta: <b>o ritual não foi feito pra barriga estufada.</b></p>`)
+      + `<p>Boa parte dessa barriga não é gordura: é inchaço. É por isso que ela amanhece lisa e às 6 da tarde você está abrindo o botão da calça.</p>
+      <p>O <b>Barriga de Biquíni</b> é um plano de 14 dias de hábitos simples contra o inchaço, com o Termômetro do Inchaço pra você ver a SUA barriga mudando. <b>Dessa vez você entende a sua barriga, em vez de brigar com ela.</b></p>`;
   }
 
   /* plano detalhado → tela final */

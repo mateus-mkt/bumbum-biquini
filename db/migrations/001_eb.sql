@@ -697,11 +697,11 @@ begin
             and coalesce(o.pago_em, now()) > now() - interval '7 days'   -- a Meta recusa evento com mais de 7 dias (conciliação manual de 90 dias)
             and not exists (select 1 from eb.capi_log where event_id = 'purchase_' || o.order_id and ok);
   -- e-mail de acesso: 1x por pedido pago (marca antes de mandar; eb.acesso_falhou desfaz).
-  -- Ficha de anamnese obrigatória (004, 21/12): front pago depois do corte não recebe o acesso aqui; a régua `ficha`
+  -- Ficha de anamnese obrigatória (004, 21/12): front (e bump) pago depois do corte não recebe o acesso aqui (eb.acesso_pela_ficha); a régua `ficha`
   -- manda o convite e a régua `liberado` manda o acesso quando a ficha chega. Marca como tratado para a conciliação não mandar depois.
   if o.status = 'paid' and o.email is not null and o.acesso_enviado_em is null and o.produto <> 'desconhecido' then
     update eb.orders set acesso_enviado_em = now() where order_id = o.order_id;
-    v_acesso := not coalesce(eb.ficha_obrigatoria(o.order_id), false);
+    v_acesso := not coalesce(eb.acesso_pela_ficha(o.order_id), false);
   end if;
 
   return jsonb_build_object('ok', true, 'order_id', o.order_id, 'evento', p_evento, 'status', o.status, 'produto', o.produto,
@@ -1003,3 +1003,81 @@ update eb.visitors set
 where (ft_campaign_id is null and eb.utm_id(ft_campaign) is not null) or (ft_adset_id is null and eb.utm_id(ft_medium) is not null)
    or (ft_ad_id is null and eb.utm_id(ft_content) is not null) or (lt_campaign_id is null and eb.utm_id(lt_campaign) is not null)
    or (lt_adset_id is null and eb.utm_id(lt_medium) is not null) or (lt_ad_id is null and eb.utm_id(lt_content) is not null);
+
+-- ============================================================
+-- FICHA DE ANAMNESE (21/12): funções usadas por eb.ingest_order e eb.regua_tick (config, textos e passos na 004).
+-- Ficam aqui para a 001 e a 003 nunca chamarem função inexistente. Sem as linhas de config da 004, tudo devolve "desligado".
+-- ============================================================
+-- data de corte (null = ficha desligada)
+create or replace function eb.anamnese_desde() returns timestamptz language plpgsql stable as $$
+begin
+  if eb.cfg('anamnese_ativo') <> 'sim' or coalesce(eb.cfg('anamnese_desde'), '') = '' then return null; end if;
+  return eb.cfg('anamnese_desde')::timestamptz;
+exception when others then return null;   -- data mal preenchida = desligado (nunca trava o acesso)
+end $$;
+
+-- já enviou a ficha?
+-- casa pelo contato, pelo e-mail ou pelo pedido do link (ficha enviada com outro e-mail ou em outro aparelho)
+create or replace function eb.anamnese_fez(p_contact bigint, p_email text) returns boolean language sql stable as $$
+  select exists (select 1 from eb.forms f where f.tipo = 'anamnese'
+                 and ((p_contact is not null and f.contact_id = p_contact) or (p_email is not null and lower(f.email) = lower(p_email))
+                      or (f.payload->>'pedido' is not null and exists (select 1 from eb.orders o where o.order_id = f.payload->>'pedido'
+                            and ((p_contact is not null and o.contact_id = p_contact) or (p_email is not null and o.email = lower(p_email)))))))
+$$;
+
+-- este pedido precisa da ficha antes do acesso? (front pago depois do corte, sem ficha)
+create or replace function eb.ficha_obrigatoria(p_order text) returns boolean language plpgsql stable as $$
+declare o eb.orders; v_desde timestamptz := eb.anamnese_desde();
+begin
+  if v_desde is null then return false; end if;
+  select * into o from eb.orders where order_id = p_order;
+  return o.order_id is not null and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
+     and coalesce(o.pago_em, o.criado_em, now()) >= v_desde and not eb.anamnese_fez(o.contact_id, o.email);
+end $$;
+
+-- e-mail de acesso da compra (eb.ingest_order) fica para a ficha? Com a ficha ligada e o pedido pago depois do corte:
+-- front → sempre (a régua `ficha` convida e a `liberado` manda o acesso quando a ficha chega; se a ficha chegou antes do pedido, a `liberado` também cobre);
+-- order bump / outro produto → enquanto ela não enviou a ficha (senão o e-mail do bump entregaria o app antes da ficha).
+create or replace function eb.acesso_pela_ficha(p_order text) returns boolean language plpgsql stable as $$
+declare o eb.orders; v_desde timestamptz := eb.anamnese_desde(); v_st text;
+begin
+  if v_desde is null then return false; end if;
+  select * into o from eb.orders where order_id = p_order;
+  if o.order_id is null or coalesce(o.pago_em, o.criado_em, now()) < v_desde then return false; end if;
+  if o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump') then
+    return not eb.anamnese_fez(o.contact_id, o.email)
+        or exists (select 1 from eb.forms f where f.tipo = 'anamnese' and f.recebido_em > now() - interval '2 days'
+                   and (f.contact_id = o.contact_id or lower(f.email) = o.email or f.payload->>'pedido' = o.order_id));
+  end if;
+  v_st := eb.anamnese_status(o.email);
+  return v_st = 'pendente' or (v_st is null and coalesce(o.offer_type, '') = 'orderbump');   -- bump que chegou antes do front
+end $$;
+
+-- situação da compradora para o app: ok (enviou) | pendente (compra depois do corte, sem ficha → app bloqueado) |
+-- isenta (comprou antes do corte, sem ficha → app abre com o cartão do convite) | null (sem compra do front ou ficha desligada)
+create or replace function eb.anamnese_status(p_email text) returns text language plpgsql stable as $$
+declare v_desde timestamptz := eb.anamnese_desde(); v_cid bigint; v_ult timestamptz;
+begin
+  if v_desde is null or p_email is null then return null; end if;
+  select contact_id into v_cid from eb.contacts where email = lower(p_email);
+  if eb.anamnese_fez(v_cid, p_email) then return 'ok'; end if;
+  select max(coalesce(o.pago_em, o.criado_em)) into v_ult from eb.orders o
+  where (o.email = lower(p_email) or (v_cid is not null and o.contact_id = v_cid)) and o.produto = 'front' and o.status = 'paid'
+    and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump');
+  if v_ult is null then return null; end if;
+  return case when v_ult >= v_desde then 'pendente' else 'isenta' end;
+end $$;
+
+-- o que o app e a ficha precisam (Escola · Acesso): situação + respostas do quiz (a ficha não pergunta de novo, mesmo em outro aparelho)
+create or replace function eb.anamnese_info(p_email text) returns jsonb language plpgsql stable as $$
+declare v_cid bigint; q eb.quiz;
+begin
+  select contact_id into v_cid from eb.contacts where email = lower(p_email);
+  if v_cid is not null then
+    select qz.* into q from eb.contact_visitors cv join eb.quiz qz using (visitor_id)
+    where cv.contact_id = v_cid order by qz.completou desc, qz.atualizado_em desc limit 1;
+  end if;
+  return jsonb_build_object('status', eb.anamnese_status(p_email), 'desde', eb.anamnese_desde(),
+    'quiz', case when q.visitor_id is not null then jsonb_build_object('nome', q.nome, 'r', q.respostas) end);
+end $$;
+
