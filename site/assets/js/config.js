@@ -63,7 +63,7 @@ export const CONFIG = {
     garantiaDias: 7,
     ajuda: 'https://wa.me/5531936210426?text=Preciso%20de%20ajuda%20com%20a%20minha%20ficha',
     ofertas: {
-      acelerador: { oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
+      acelerador: { de: 192, oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
       barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
     },
   },
