@@ -696,10 +696,12 @@ begin
   v_capi := o.status = 'paid' and coalesce(o.valor_venda, 0) > 0 and eb.cfg('pixel_id') <> '' and o.produto <> 'desconhecido'
             and coalesce(o.pago_em, now()) > now() - interval '7 days'   -- a Meta recusa evento com mais de 7 dias (conciliação manual de 90 dias)
             and not exists (select 1 from eb.capi_log where event_id = 'purchase_' || o.order_id and ok);
-  -- e-mail de acesso: 1x por pedido pago (marca antes de mandar; eb.acesso_falhou desfaz)
+  -- e-mail de acesso: 1x por pedido pago (marca antes de mandar; eb.acesso_falhou desfaz).
+  -- Ficha de anamnese obrigatória (004, 21/12): front pago depois do corte não recebe o acesso aqui; a régua `ficha`
+  -- manda o convite e a régua `liberado` manda o acesso quando a ficha chega. Marca como tratado para a conciliação não mandar depois.
   if o.status = 'paid' and o.email is not null and o.acesso_enviado_em is null and o.produto <> 'desconhecido' then
     update eb.orders set acesso_enviado_em = now() where order_id = o.order_id;
-    v_acesso := true;
+    v_acesso := not coalesce(eb.ficha_obrigatoria(o.order_id), false);
   end if;
 
   return jsonb_build_object('ok', true, 'order_id', o.order_id, 'evento', p_evento, 'status', o.status, 'produto', o.produto,

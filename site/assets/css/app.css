@@ -667,3 +667,13 @@ a.combo-orange .btn-white { margin-top: 10px; }
 /* bônus de época (Protocolo Véspera): sem capa própria ainda, fundo + ícone */
 .cover-vespera { background: linear-gradient(135deg, #2F7A4A, #0E5E3A); }
 .cover-vespera:not(:has(img))::after { content: '🎁'; font-size: 34px; }
+
+/* Ficha de anamnese (21/12): bloqueio de compra nova sem ficha + cartão do convite p/ compra antiga (anamnese-app.js) */
+.an-gate { padding-top: 24px; display: grid; gap: 8px; }
+.an-gate-box { background: #fff; border-radius: var(--r); padding: 24px 18px; box-shadow: var(--shadow); text-align: center; margin-bottom: 8px; }
+.an-gate-ico { font-size: 42px; margin-bottom: 6px; }
+.an-gate-box h2 { margin: 0 0 8px; }
+.an-card { display: flex; gap: 12px; align-items: flex-start; background: #FFF4EE; border: 2px solid var(--terra); border-radius: var(--r); padding: 14px; color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.4; margin-bottom: 14px; }
+.an-card-ico { font-size: 26px; }
+.an-card b { display: block; color: var(--navy); font: 800 15.5px var(--font-h); margin-bottom: 2px; }
+.an-card em { display: block; margin-top: 6px; font-style: normal; font-weight: 800; color: var(--terra-2); }

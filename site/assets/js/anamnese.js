@@ -7,9 +7,12 @@ import { CONFIG } from './config.js';
 import { track } from './track.js';
 import { store, visitorId, decorate } from './attribution.js';
 import { postJSON, outbox } from './outbox.js';
+import { goCheckout, platform } from './checkout.js';
+import { metodoDoFront, pixCriar, pixPago, qrSvg, copiar } from './pix-chat.js';
 import { answers } from './ui.js';
 import { TELAS } from './anamnese-data.js';
 import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
+import { gateHtml, cardHtml } from './anamnese-app.js';
 
 const A = CONFIG.anamnese;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,6 +30,22 @@ const PERFIS = {
   gravida: { r: { altura: 165, peso: 70, objetivo: 'firme', tempo: '1a3', motivo: 'vergonha', horario: 'livre', saude: ['gravida'], texto: '' },
     quiz: { nome: 'Ana', r: { idade: '30-34', formato: 'semvolume', evita: ['academia'], ouviu: ['olhar'], tentou: ['nada'] } } },
 };
+async function getJSON(url, ms = 4000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); return r.ok ? await r.json() : null; }
+  catch (e) { return null; } finally { clearTimeout(t); }
+}
+async function doServidor(email) {
+  if (!email && CONFIG.n8n.pixInfo) {
+    const j = await getJSON(`${CONFIG.n8n.pixInfo}?v=${encodeURIComponent(visitorId())}`);
+    if (j?.ok && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(j.email || ''))) email = String(j.email).toLowerCase();
+  }
+  if (!email || !CONFIG.n8n.acesso) return email ? { email } : null;
+  const j = await getJSON(`${CONFIG.n8n.acesso}?e=${encodeURIComponent(email)}`);
+  if (!j?.ok) return { email };
+  return { email, products: j.products || [], nome: j.nome || '', status: j.anamnese?.status || '', quiz: j.anamnese?.quiz || null };
+}
+
 function emailDaUrl() {
   const e = (q.get('email') || q.get('e') || '').trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
@@ -35,12 +54,20 @@ function emailDaUrl() {
 export async function run(root, { bar, ajuda }) {
   const S = store.get('eb_anamnese') || { r: {}, i: 0 };
   const perfil = PERFIS[DEMO];
-  const quiz = perfil ? perfil.quiz : answers();               // nome, idade, formato, evita, ouviu, tentou: já vêm do quiz
+  let quiz = perfil ? perfil.quiz : answers();               // nome, idade, formato, evita, ouviu, tentou: já vêm do quiz
   if (perfil) Object.assign(S, { r: { ...perfil.r }, i: 0 });
   S.r.nome = S.r.nome || (quiz.nome || q.get('nome') || '').split(' ')[0] || '';
   S.r.idade = S.r.idade || quiz.r?.idade || '';
-  const email = emailDaUrl() || store.get('eb_email') || '';
+  let email = emailDaUrl() || store.get('eb_email') || '';
+  /* o que o servidor sabe (Escola · Acesso): produtos, ficha já enviada, quiz feito em outro aparelho e o nome da compra.
+     Sem e-mail (a página da Cakto nem sempre manda), acha a compra pelo visitor_id. Falha = segue só com o aparelho. */
+  const srv = DEMO ? null : await doServidor(email);
+  if (srv?.email) email = srv.email;
   if (email) store.set('eb_email', email);
+  if (srv?.quiz?.r && !Object.keys(quiz.r || {}).length) quiz = { nome: srv.quiz.nome || '', r: srv.quiz.r };
+  if (!quiz.nome && srv?.nome) quiz = { ...quiz, nome: srv.nome };
+  if (!S.r.nome) S.r.nome = (quiz.nome || '').split(' ')[0];
+  if (!S.r.idade) S.r.idade = quiz.r?.idade || '';
   const pedido = q.get('t') || '';
   const nome = () => esc(S.r.nome || 'você');
   const salvar = () => { if (!DEMO) store.set('eb_anamnese', S); };
@@ -116,13 +143,16 @@ export async function run(root, { bar, ajuda }) {
       if (t.tipo === 'texto') {
         root.innerHTML = head + `<textarea id="tx" class="inp an-tx" maxlength="200" rows="4" placeholder="Escreva do jeito que vier. Só a Bia vai ler."></textarea>
           <div class="an-cont"><button class="btn ghost" id="pula" type="button">Prefiro não escrever</button><small id="cnt">0/200</small></div>
+          ${email ? '' : '<label class="an-lbl" for="em">E-mail usado na compra</label><input id="em" class="inp" type="email" autocomplete="email" inputmode="email" placeholder="seu@email.com">'}
           <label class="an-ok"><input type="checkbox" id="ok"> Concordo que minhas respostas sejam usadas para montar o meu plano.</label>
           <button class="btn" id="go" disabled>Enviar minha ficha 💚</button>`;
         const tx = root.querySelector('#tx'), go = root.querySelector('#go'), ok = root.querySelector('#ok');
         tx.oninput = () => { root.querySelector('#cnt').textContent = tx.value.length + '/200'; };
         root.querySelector('#pula').onclick = () => { tx.value = ''; tx.oninput(); ok.focus(); };
-        ok.onchange = () => { go.disabled = !ok.checked; };
-        go.onclick = () => done(tx.value.trim());
+        const em = root.querySelector('#em');
+        const valida = () => { go.disabled = !ok.checked || (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())); };
+        ok.onchange = valida; if (em) em.oninput = valida;
+        go.onclick = () => { if (em) { email = em.value.trim().toLowerCase(); store.set('eb_email', email); } done(tx.value.trim()); };
       }
     });
   }
@@ -203,20 +233,92 @@ export async function run(root, { bar, ajuda }) {
         <h2>Pronto, ${nome()}. Seu acesso está liberado.</h2>
         ${comprou ? `<p><b>${esc(CONFIG.products[comprou].name)}</b> já está no seu app, junto com o Efeito Biquíni.</p>` : ''}
       </div>
-      <section class="an-carta an-plano"><h3>🧭 O seu plano pra começar</h3>${d.plano}<p class="an-ass">A sua devolutiva fica salva no app, em <b>Perfil</b>.</p></section>
+      <section class="an-carta an-plano"><h3>🧭 O seu plano pra começar</h3>${d.plano}</section>
       <a class="btn" id="app" href="${link}">📱 Abrir meu app</a>`;
     root.querySelector('#app').onclick = () => track('anamnese_to_app', { comprou: comprou || '' });
+  }
+
+
+  /* ---------- compra do complemento ----------
+     Pix na tela é o padrão: a ficha pode ser preenchida dias depois da compra, e o Pix não depende da sessão da Cakto.
+     Cartão logo depois do front no cartão → 1-clique da Cakto (volta para /anamnese/?comprou=). Sem e-mail → checkout.
+     Devolve true (pagou aqui), false (recusou) ou fica pendente enquanto o navegador vai para o checkout. */
+  const acoes = () => root.querySelector('.an-acoes');
+  function comprar(produto, kind, recusa) {
+    const of = A.ofertas[produto][kind];
+    const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
+    const nomeP = CONFIG.products[produto].name;
+    const irCheckout = source => { track(evt + '_checkout', { product: produto, value, source, page: 'anamnese' });
+      goCheckout(produto, { source: 'anamnese_' + kind, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
+    track(evt + '_accept', { product: produto, value, page: 'anamnese' });
+    return new Promise(async res => {
+      if (DEMO || platform() !== 'cakto') return res(false);
+      const nao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = recusa; b.onclick = () => { parar(); res(false); }; return b; };
+      let parar = () => {};
+      if (!email) { irCheckout('sem_email'); return; }
+      const ac = acoes();
+      ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
+      const { metodo } = await metodoDoFront({ email, vid: visitorId(), p: produto });
+      if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
+        track(evt + '_botao', { rota: 'cakto_1clique', page: 'anamnese' });
+        const volta = `${location.origin}/anamnese/?comprou=${produto}&e=${encodeURIComponent(email)}`;
+        ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
+        ac.append(nao());
+        if (!document.getElementById('cakto-upsell-js')) { const sc = document.createElement('script'); sc.id = 'cakto-upsell-js'; sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc); }
+        setTimeout(() => { if (!customElements.get('cakto-upsell-accept') && ac.isConnected) { track('cakto_upsell_fallback', { page: 'anamnese', kind }); irCheckout('fallback_1clique'); } }, 5000);
+        return;
+      }
+      track(evt + '_botao', { rota: 'pix_na_tela', metodo_front: metodo || 'desconhecido', page: 'anamnese' });
+      const pix = async () => {
+        ac.innerHTML = '<button class="btn" disabled>Gerando o seu Pix…</button>';
+        const j = await pixCriar(email, kind, produto);
+        if (!j.ok) { track('pix_chat_falha', { kind, page: 'anamnese' }); irCheckout('pix_falhou'); return; }
+        track('pix_chat_gerado', { kind, value, page: 'anamnese' });
+        const geradoEm = Date.now();
+        ac.innerHTML = `<div class="an-pix"><small>PIX · ${esc(nomeP)} · ${brl(j.valor || value)}</small><div class="an-qr">${qrSvg(j.qr)}</div>
+          <p>Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código.</p><p class="an-pix-st" aria-live="polite">⏳ Aguardando o pagamento…</p></div>`;
+        const copia = document.createElement('button'); copia.className = 'btn'; copia.textContent = '📋 Copiar código Pix';
+        copia.onclick = async () => { const ok = await copiar(j.qr); track('pix_chat_copiar', { kind, ok, page: 'anamnese' }); copia.textContent = ok ? '✅ Copiado! Cole no app do banco' : 'Segure no código e copie'; };
+        const cartao = document.createElement('button'); cartao.className = 'btn ghost'; cartao.textContent = 'Prefiro pagar no cartão';
+        cartao.onclick = () => { parar(); irCheckout('prefere_cartao'); };
+        ac.append(copia, cartao, nao());
+        let vivo = true, busy = false;
+        const expira = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
+        const confere = async () => {
+          if (!vivo || busy) return; busy = true;
+          const pago = await pixPago(email, kind, j.desde, produto); busy = false;
+          if (!vivo) return;
+          if (pago) { parar(); track(evt + '_pix_pago', { product: produto, value, page: 'anamnese', seg_ate_pagar: Math.round((Date.now() - geradoEm) / 1000) }); res(true); }
+          else if (Date.now() > expira) { parar(); track('pix_chat_expirou', { kind, page: 'anamnese' });
+            ac.innerHTML = '<p class="an-pix-st">⌛ Esse Pix expirou.</p>'; const novo = document.createElement('button'); novo.className = 'btn'; novo.textContent = 'Gerar um novo Pix'; novo.onclick = pix; ac.append(novo, nao()); }
+        };
+        const volta = () => { if (document.visibilityState === 'visible') confere(); };
+        const timer = setInterval(confere, 4000);
+        document.addEventListener('visibilitychange', volta);
+        parar = () => { vivo = false; clearInterval(timer); document.removeEventListener('visibilitychange', volta); };
+      };
+      pix();
+    });
   }
 
   const clique = () => new Promise(res => { root.querySelector('#sim')?.addEventListener('click', () => res('sim')); root.querySelector('#nao').addEventListener('click', () => res('nao')); });
 
   /* ---------- roteiro ---------- */
+  /* ficha já enviada neste aparelho (voltou pelo lembrete, pelo 1-clique da Cakto ou pelo checkout) → acesso liberado */
+  const feita = store.get('eb_anamnese_ok') || (srv?.status === 'ok' ? { at: '', complemento: '' } : null);
+  if (feita && !DEMO) {
+    const comprouQ = CONFIG.products[q.get('comprou')] ? q.get('comprou') : '';
+    if (comprouQ) track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' });
+    bar.parentElement.classList.add('hidden');
+    return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), comprouQ);
+  }
+
   const alvo = q.get('tela');
   if (DEMO && alvo && /^\d+$/.test(alvo)) { return tela(+alvo); }
   if (!(DEMO && alvo)) for (let i = S.i || 0; i < TELAS.length; i++) await tela(i);
   if (!alvo || alvo === 'analise') await analise();
   if (alvo === 'analise') return;
-  const tem = (store.get('eb_ent') || {}).products || [];
+  const tem = srv?.products || Object.keys((store.get('eb_ent') || {}).products || {});   // eb_ent.products é objeto {front: {...}}
   const produto = complementoDe(S.r, { tem });
   enviar(produto);
   window.scrollTo(0, 0);
@@ -225,35 +327,17 @@ export async function run(root, { bar, ajuda }) {
   let comprou = '';
   if (produto) {
     let r = alvo === 'downsell' || alvo === 'final' ? 'nao' : await clique();
-    if (r === 'sim' && await comprar(produto, 'oferta')) comprou = produto;
+    if (r === 'sim' && await comprar(produto, 'oferta', 'Não, quero só o Efeito Biquíni') === true) comprou = produto;
     if (!comprou) {
       track('upsell_decline', { product: produto, page: 'anamnese' });
       window.scrollTo(0, 0); mostrarDownsell(produto, d);
       if (alvo === 'downsell') return;
       r = alvo === 'final' ? 'nao' : await clique();
-      if (r === 'sim' && await comprar(produto, 'downsell')) comprou = produto;
+      if (r === 'sim' && await comprar(produto, 'downsell', 'Não, liberar meu acesso') === true) comprou = produto;
     }
   } else if (alvo !== 'final') await clique();
   window.scrollTo(0, 0);
   mostrarFinal(d, comprou);
-}
-
-/* Compra do complemento: ligada ao Pix na tela / 1 clique da Cakto na etapa de integração (compra-upsell.js). */
-async function comprar() { return false; }
-
-/* Tela de bloqueio do app (compra nova sem ficha) e cartão do Início (compra antiga sem ficha). */
-export function gateHtml(nome, link, ajuda) {
-  return `<div class="an-gate"><div class="info center">
-      <div class="info-ico">📋</div>
-      <h2>Seu acesso está quase liberado${nome ? ', ' + esc(nome) : ''}.</h2>
-      <p>Falta só a sua <b>ficha de anamnese</b>: 2 minutos, e é com ela que o seu plano é montado.</p>
-    </div>
-    <a class="btn" href="${link}">Preencher minha ficha</a>
-    <a class="btn ghost" href="${ajuda}" target="_blank" rel="noopener">Preciso de ajuda</a></div>`;
-}
-export function cardHtml(link) {
-  return `<a class="an-card" href="${link}"><span class="an-card-ico">📋</span><span><b>Sua ficha de anamnese está pendente.</b>
-    Em 2 minutos você recebe a sua devolutiva e o seu ponto de partida ajustado.<em>Preencher agora →</em></span></a>`;
 }
 
 function mostrarApp(root, modo, nome) {

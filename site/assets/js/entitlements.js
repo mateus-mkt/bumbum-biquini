@@ -69,8 +69,9 @@ export function mockToken(products, { startedAt = new Date().toISOString(), nome
   return b64u(JSON.stringify({ p: products, s: startedAt, n: nome }));
 }
 
-function apply({ products = [], startedAt, nome, email }, method) {
+function apply({ products = [], startedAt, nome, email, anamnese }, method) {
   const e = entitlements();
+  if (anamnese !== undefined) store.set('eb_anam_srv', anamnese ? { ...anamnese, at: Date.now() } : null);   // ficha de anamnese (anamnese-app.js)
   const list = expand(products);
   list.forEach(p => { if (CONFIG.products[p] && !e.products[p]) e.products[p] = { at: new Date().toISOString(), method }; });
   /* o n8n é a fonte da verdade: o que veio dele e não está mais na lista (reembolso parcial) sai */
@@ -99,7 +100,7 @@ export async function loginEmail(email) {
   try {
     if (CONFIG.n8n.acesso) {
       const j = await get('e=' + encodeURIComponent(email));
-      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email }, 'email'); store.set(SYNC_AT, Date.now()); return { ok: true }; }
+      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email, anamnese: j.anamnese }, 'email'); store.set(SYNC_AT, Date.now()); return { ok: true }; }
       return { ok: false, reason: 'sem_compra' };
     }
     if (!canUnlock()) return { ok: false, reason: 'erro' };   // produção sem n8n: nunca abre
@@ -124,7 +125,7 @@ export async function syncAccess({ force = false } = {}) {
       // link antigo do e-mail da compra
       if (CONFIG.n8n.acesso) {
         const j = await get('t=' + encodeURIComponent(t));
-        if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: j.email }, 'token'); res = { ok: true, source: 'n8n' }; }
+        if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: j.email, anamnese: j.anamnese }, 'token'); res = { ok: true, source: 'n8n' }; }
         else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
       } else {
         const j = JSON.parse(unb64u(t));
@@ -135,7 +136,7 @@ export async function syncAccess({ force = false } = {}) {
     } else if (s && CONFIG.n8n.acesso && (force || Date.now() - (store.get(SYNC_AT) || 0) > 15000)) {
       const j = await get('e=' + encodeURIComponent(s.email));
       store.set(SYNC_AT, Date.now());
-      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: s.email }, 'email'); res = { ok: true, source: 'n8n' }; }
+      if (j && j.ok) { apply({ products: j.products || [], startedAt: j.startedAt, nome: j.nome, email: s.email, anamnese: j.anamnese }, 'email'); res = { ok: true, source: 'n8n' }; }
       else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
     }
   } catch (e) { if (!res.ok) res = { ok: hasAny(), source: 'erro' }; }   // sem rede: mantém o que o aparelho já tem

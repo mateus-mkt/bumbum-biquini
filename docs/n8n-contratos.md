@@ -172,6 +172,13 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
 - **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).
 - **QR no navegador:** `site/assets/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) desenha o SVG a partir do copia-e-cola; nenhum serviço externo.
 
+## 5d. Ficha de anamnese obrigatória (21/12)
+Página `/anamnese/` (`anamnese.js`, `anamnese-data.js`, `devolutiva.js`; o app usa `anamnese-app.js`). `/upsell/` manda para lá quem chega da Cakto (`?ck=` e `?chat=1` mantêm o chat).
+- `eb-form` (`G0drJAI2haaGZUfq`) aceita `tipo: 'anamnese'` (exige e-mail): `{tipo, versao: 2, email, visitor_id, pedido, nome, idade, altura, peso, objetivo, tempo, motivo, horario, saude[], texto, complemento, at}` → `eb.forms`. Texto livre, altura e peso nunca vão ao PostHog/Meta.
+- `eb-acesso` devolve também `anamnese: { status: 'ok' | 'pendente' | 'isenta' | null, desde, quiz: { nome, r } }` (`eb.anamnese_info`). O app bloqueia só com `pendente` recebido há menos de 10 min (fail-open); `isenta` mostra o cartão do convite.
+- Pix na tela (`lT79XWTxtYStQWgZ`): `?p=acelerador|barriga` escolhe o produto (ofertas `46iuyhf`/`p6iomc3` e `35jo33w`/`s6k6bqr`); com `p` não há limite de 6 h nem exigência de front no Pix (a ficha pode vir dias depois). Sem `p` = chat (igual a antes).
+- Acesso e lembretes saem pela régua (banco, `004_anamnese.sql`): `ficha` (convite + 2 h, D+1 10:00, D+3 10:00), `liberado` (acesso depois da ficha), `convite` (compras antes do corte), `downsell_ficha`. Ver `docs/banco-eb.md`.
+
 ## 6. `n8n.relato` — check-ins do app (prova)
 
 Dias 3, 7, 14 e 21 o app pergunta sensação/roupa. Payload:
@@ -206,7 +213,7 @@ Todos com `errorWorkflow = Escola · Alertas de erro`. Banco: credencial **`Post
 | `Escola · Progresso (ritual no servidor)` (`ht9gqV6ctwrh1Oaf`) | GET/POST `/webhook/eb-progresso` | `eb.progresso_ler/_salvar` |
 | `Escola · Qualidade do número (diário)` (`NmPL9h1zPMsNIfHy`) | 8h (São Paulo) | Graph (nota, limite) → `eb.wa_qualidade_salvar` + alerta se cair |
 | `Escola · Alertas de erro` (`icBKLhFSYu2ow68I`) | Error Trigger | grava a falha em `eb.alerts` (aparece no `/dash`) e em `Escola · Alertas` |
-| `Escola · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/001`, `002` e `003` (ver `docs/banco-eb.md`) |
+| `Escola · Migração do banco` (`UyfMUJQFsreEchGM`) | manual | aplica `db/migrations/001`, `002`, `003` e `004` (ver `docs/banco-eb.md`) |
 | `Escola · Eventos do site → Meta CAPI` (`ot0LqvhePpYKjyjG`) | POST `/webhook/eb-events` | **legado, despublicado em 14/12** |
 
 **Eventos assinados no webhook 94725 (14/12):** `purchase_approved`, `purchase_refused`, `pix_gerado`, `pix_expirado`,

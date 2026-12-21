@@ -70,3 +70,12 @@
 .an-app-demo { display: grid; gap: 12px; padding-top: 10px; }
 .an-app-demo h2 { margin: 0; }
 .an-app-fake { background: var(--navy); color: #fff; border-radius: var(--r); padding: 26px 18px; font: 800 17px var(--font-h); }
+
+/* Pix na tela (complemento) */
+.an-pix { text-align: center; background: #fff; border: 2px solid var(--green); border-radius: var(--r); padding: 16px; margin-bottom: 6px; }
+.an-pix small { font: 900 11.5px var(--font-h); letter-spacing: .1em; color: var(--terra); }
+.an-qr svg { width: 210px; height: 210px; margin: 10px auto; display: block; }
+.an-pix p { font-size: 14.5px; margin: 6px 0 0; }
+.an-pix-st { font-weight: 800; color: var(--navy); text-align: center; }
+cakto-upsell-buttons { display: block; }
+.an-lbl { display: block; font: 800 13px var(--font-h); color: var(--navy); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
