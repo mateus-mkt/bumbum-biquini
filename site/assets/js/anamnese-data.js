@@ -51,8 +51,6 @@ export const TELAS = [
     opcoes: [
       ['joelho', '🦵', 'Dor no joelho'],
       ['lombar', '🦴', 'Dor na lombar ou na coluna'],
-      ['posparto', '👶', 'Tive bebê há menos de 6 meses'],
-      ['gravida', '🤰', 'Estou grávida'],
       ['nenhuma', '✅', 'Nenhuma', null, true],
     ],
   },
