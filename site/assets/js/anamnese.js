@@ -378,7 +378,7 @@ export async function run(root, { bar, ajuda }) {
   const feita = ok || (srv?.status === 'ok' ? { at: '', complemento: '' } : null);
   const comprouQ = A.ofertas[q.get('comprou')] ? q.get('comprou') : '';   // só produtos vendidos aqui (não 'lanche'/'acompanhamento')
   const tem = srv?.products || Object.keys((store.get('eb_ent') || {}).products || {});   // eb_ent.products é objeto {front: {...}}
-  /* já tem? o acompanhamento vem do servidor como 'acompanhamento' (ofertas 4dks4u3/x7tv2b3), não pelo produto da Cakto */
+  /* já tem? o acompanhamento vem do servidor como 'acompanhamento' (ofertas qtkoksn/tfjsxbn), não pelo produto da Cakto */
   const jaTem = p => (p === 'acomp' ? tem.includes('acompanhamento') || tem.includes('acomp') : tem.includes(p));
   if (feita && !DEMO) {
     if (comprouQ) { track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' }); S.etapa = 'final'; S.pix = null; salvar(); }

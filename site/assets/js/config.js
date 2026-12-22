@@ -26,10 +26,10 @@ export const CONFIG = {
     /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */
-    /* Acelerador Bumbum Cheio (22/12): chave só do site (oferta da ficha). Na Cakto é a oferta 4dks4u3 do produto acelerador
-       (+ downsell x7tv2b3 do produto lista). Libera no app: Bia (acompanhamento), Anti-Desistência, Lanche da Cama, Barriga e Véspera. */
+    /* Acelerador Bumbum Cheio (22/12): produto PRÓPRIO na Cakto (8a20c2b8…): oferta qtkoksn R$ 97 (tudo) e
+       downsell tfjsxbn R$ 47 (só o acompanhamento). Sob Medida e Mercado do Bumbum continuam como estavam. Libera no app: Bia (acompanhamento), Anti-Desistência, Lanche da Cama, Barriga e Véspera. */
     acomp:     { name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, libera: ['acomp', 'acompanhamento', 'lanche', 'acelerador', 'barriga', 'vespera'] },
-    /* Itens do Acelerador (o servidor manda 'acomp' para quem comprou a oferta 4dks4u3 e 'acompanhamento' para o downsell x7tv2b3).
+    /* Itens do Acelerador (o servidor manda 'acomp' para quem comprou a oferta qtkoksn e 'acompanhamento' para o downsell tfjsxbn).
        Não aparecem no catálogo: só liberam a aba Bia (acompanhamento) e os 21 Lanches da Cama (lanche). */
     acompanhamento: { name: 'Acompanhamento com a Bia', price: { '37': 47, '67': 47, '47': 47 }, installments: 12 },
     lanche:    { name: 'Lanche da Cama', price: { '37': 47, '67': 47, '47': 47 }, installments: 6 },
@@ -74,11 +74,11 @@ export const CONFIG = {
     ofertas: {
       acelerador: { de: 192, oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
       barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
-      /* Acelerador Bumbum Cheio (22/12): acompanhamento com a Bia no WhatsApp + bônus. Oferta 4dks4u3 é do produto acelerador
-         (R$ 97); o downsell x7tv2b3 é do produto lista, renomeado "Acompanhamento com a Bia" (R$ 47, só o acompanhamento).
+      /* Acelerador Bumbum Cheio (22/12): acompanhamento com a Bia no WhatsApp + bônus. Produto próprio na Cakto (8a20c2b8…):
+         oferta qtkoksn R$ 97 e downsell tfjsxbn R$ 47 ("Acompanhamento com a Bia", só o acompanhamento).
          O n8n (Pix na tela) conhece estas ofertas pelo ?p=acomp. parcela = 12x com os juros da Cakto (tabela de 22/12: 12x = +23,94%; mesma conta que bate com o front de R$ 37 em 8x). */
-      acomp:      { de: 497, oferta: { price: 97, offerId: '4dks4u3', parcela: { n: 12, valor: 10.02 } },
-                    downsell: { price: 47, offerId: 'x7tv2b3', parcela: { n: 12, valor: 4.85 } } },
+      acomp:      { de: 497, oferta: { price: 97, offerId: 'qtkoksn', parcela: { n: 12, valor: 10.02 } },
+                    downsell: { price: 47, offerId: 'tfjsxbn', parcela: { n: 9, valor: 6.25 } } },   // R$ 47 só parcela até 9x (a Cakto não deixa parcela < R$ 5); 9x = +19,65% → R$ 6,25
     },
     /* Oferta nova (22/12). O vídeo fica em CONFIG.videos.acomp (src + pitchSeconds), igual aos outros vídeos do site.
        Sem vídeo, a página aparece inteira. timerMin = contagem da tela (começa na 1ª vez que o preço aparece no aparelho; zerou, some). */

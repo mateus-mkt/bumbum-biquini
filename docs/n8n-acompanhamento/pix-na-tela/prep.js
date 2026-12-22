@@ -1,17 +1,17 @@
 // Valida a compra do front e monta o corpo da cobrança. Oferta e valor vêm DAQUI (servidor), nunca do navegador.
 // Sem ?p= (chat de upsell): só Sob Medida, front no Pix há até 6 h. Com ?p=acelerador|barriga|acomp (ficha de anamnese):
 // a ficha pode ser preenchida dias depois e por quem pagou no cartão, então não há limite de tempo nem de método.
-// acomp (22/12): Acelerador Bumbum Cheio = acompanhamento com a Bia. Oferta 4dks4u3 (produto acelerador, R$ 97);
-// downsell x7tv2b3 (produto lista, R$ 47). "Já tem" = comprou uma dessas 2 ofertas (o produto sozinho não diz, há compras antigas).
+// acomp (22/12): Acelerador Bumbum Cheio = acompanhamento com a Bia. Produto próprio 8a20c2b8 (22/12): oferta qtkoksn R$ 97;
+// downsell tfjsxbn R$ 47. "Já tem" = comprou uma dessas 2 ofertas (o produto sozinho não diz, há compras antigas).
 const q = $('Pix criar').first().json.query || {};
 const hd = $('Pix criar').first().json.headers || {};
 const CAT = {
   acelerador: { oferta: { id: '46iuyhf', valor: 67 }, downsell: { id: 'p6iomc3', valor: 33.5 } },
   barriga: { oferta: { id: '35jo33w', valor: 67 }, downsell: { id: 's6k6bqr', valor: 33.5 } },
-  acomp: { oferta: { id: '4dks4u3', valor: 97 }, downsell: { id: 'x7tv2b3', valor: 47 } },
+  acomp: { oferta: { id: 'qtkoksn', valor: 97 }, downsell: { id: 'tfjsxbn', valor: 47 } },
 };
-const ACOMP = ['4dks4u3', 'x7tv2b3'];
-// 4dks4u3/x7tv2b3 já existiam (Acelerador R$ 97 e Lista R$ 47 antigos): só conta compra a partir do lançamento do acompanhamento.
+const ACOMP = ['qtkoksn', 'tfjsxbn'];
+// ofertas novas (produto novo): não há compra antiga; o corte ACOMP_DESDE fica só por segurança.
 const ACOMP_DESDE = Date.parse('2026-12-22T00:00:00-03:00');
 const ehAcomp = r => ACOMP.includes(r.oferta_id) && (Date.parse(r.pago_em || r.recebido_em || '') || 0) >= ACOMP_DESDE;
 const limpa = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n || 120);
