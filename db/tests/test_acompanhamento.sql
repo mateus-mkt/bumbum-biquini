@@ -548,8 +548,12 @@ select pg_temp.ok(pg_temp.dec('5511987652021', 'text', 'oi', 'saudacao', 'wamid.
 -- foto do dia 0 de madrugada (dia 1, 05:00, antes do lembrete a1): ainda é a do dia 0
 select pg_temp.ok(pg_temp.dec('5511987652021', 'image', null, null, 'wamid.n3', '20 days 19 hours')->'mensagens'
                   = '["Recebi ✅ Amanhã é o seu dia 1. Te chamo no seu horário 💚"]'::jsonb, '22) foto do dia 0 depois da meia-noite');
-select pg_temp.ok(pg_temp.dec('5511987652021', 'button', 'acomp_fiz:1', null, 'wamid.n3b', '20 days 21 hours')->'mensagens' = '["Boa!! 🔥 Me conta: onde você sentiu mais hoje?"]'::jsonb,
-                  '22) botão "Fiz" depois de já ter mandado foto hoje (a do dia 0, de madrugada): não pede a foto de novo');
+-- a foto do dia 0 de madrugada NÃO é a do ritual do dia 1: o "Fiz" ainda pede a foto de hoje (revisão 22/12)
+select pg_temp.ok(pg_temp.dec('5511987652021', 'button', 'acomp_fiz:1', null, 'wamid.n3b', '20 days 21 hours')->'mensagens' = '["Boa! Me manda a foto de hoje 📸"]'::jsonb,
+                  '22) botão "Fiz" no dia 1 com só a foto do dia 0 (madrugada): pede a foto de hoje');
+select pg_temp.dec('5511987652021', 'image', null, null, 'wamid.n3d', '20 days 21 hours 5 min');
+select pg_temp.ok(pg_temp.dec('5511987652021', 'button', 'acomp_fiz:1', null, 'wamid.n3e', '20 days 21 hours 10 min')->'mensagens' = '["Boa!! 🔥 Me conta: onde você sentiu mais hoje?"]'::jsonb,
+                  '22) botão "Fiz" depois da foto de hoje: não pede a foto de novo');
 select pg_temp.ok(pg_temp.dec('5511987652021', 'text', 'sim', 'ok', 'wamid.n3c', '20 days 21 hours 30 min')->'mensagens' = '["💚"]'::jsonb,
                   '22) "sim" com foto de hoje: 💚');
 select pg_temp.ok(pg_temp.dec('5511987652021', 'text', 'tem dieta?', 'dieta', 'wamid.n4', '21 days 2 hours')->'mensagens' = '["Aqui a gente não passa dieta, viu? 💚 O foco é o ritual."]'::jsonb

@@ -710,8 +710,8 @@ begin
   v_foto_d0 := exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo in ('foto', 'foto_d0') and l.id <> v_log
                          and l.criado_em <= p_agora);
   -- para o "fiz" (botão ou texto): qualquer foto de hoje, até a do dia 0 que chegou de madrugada — ela já mandou foto hoje, não pede de novo
-  v_foto_algo := v_foto_hoje or exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id <> v_log
-                   and l.ramo = 'foto_d0' and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora);
+  -- (22/12, revisão) a foto do dia 0 que chegou de madrugada NÃO é a foto do ritual do dia 1: o "Fiz" do dia 1 ainda pede a foto de hoje
+  v_foto_algo := v_foto_hoje;
   -- "sim" / "já" / "s" / "já fiz" solto (o classificador sem contexto manda ok/outro), dia 1+ ativa: sem foto de hoje e depois do lembrete
   -- de hoje (ou respondendo um "Já fez?" da Bia) → é o "fiz" (pede a foto); com a foto de hoje (ou sem pergunta) → 💚. Nunca é "não entendi".
   if a.status = 'ativo' and v_dia >= 1 and v_tipo = 'texto' and v_ramo in ('ok', 'nao_entendeu')
