@@ -80,3 +80,10 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 - **Site:** `CONFIG.anamnese.acomp.ativo = false` volta para o complemento único (Sob Medida/Barriga a R$ 67) sem mexer no resto.
 - **Robô:** tirar o ramo novo da entrada; as mensagens voltam a ir só pro Chatwoot.
 - **Banco:** `update eb.config set valor = 'false' where chave = 'acomp_vendendo'` para de vender (troca do downsell de 90 min volta ao normal). **Não** limpar `acomp_desde`: isso tiraria a aba Bia de quem já pagou.
+
+## Decisões de 22/12 (tarde) e pendências futuras
+- **Robô:** 34 ramos no classificador (textos aprovados pelo dono). A reserva por palavras-chave foi reescrita e testada nas 271 frases da simulação: deixa 1 sem ramo (a anterior deixava 169). O robô recebe a última mensagem da Bia como contexto (`eb.acomp_contexto`), então "sim"/"já" depois de "Já fez?" conta como fez. A legenda de foto/vídeo é classificada (depende da entrada mandar a legenda: passo 6). Áudio pede por escrito e só passa para a equipe no 2º.
+- **Dia 0:** nada fica sem resposta. Sem a foto do dia 0, o robô pede a foto de novo (no máximo 1 vez a cada 3 h). Quem não tem ficha é mandada preencher no app e recebe os lembretes às 8h até preencher; depois disso, o horário segue a ficha.
+- **1 clique no cartão:** a Cakto repete o parcelamento do front (`upsellInstallmentsFollowMain`, decisão do dono). A tela mostra o valor cheio + "no mesmo cartão e no mesmo parcelamento da sua compra".
+- **Home do app:** quem viu a oferta da Bia e não comprou vê o card da Bia no lugar do Kit de R$ 97. O Kit continua em Protocolos.
+- **Pendência futura (dono, 22/12):** vender mais dias de acompanhamento depois do dia 7. Hoje "quero continuar"/"quanto custa" cai em `pergunta`; quando houver preço e texto, criar o ramo `mais_dias` e a oferta.
