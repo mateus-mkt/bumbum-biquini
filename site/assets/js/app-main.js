@@ -376,6 +376,9 @@ function planoHome() {
 function comboCard(from) {
   const f = faltam(has);
   if (!kitVale(f)) return '';
+  // quem viu a oferta da Bia (R$ 97) e ainda não comprou: sem o Kit de R$ 97 na Home, pra não competir com a Bia.
+  // Continua em Protocolos. eb_acomp_timer = começou a contagem do preço da Bia neste aparelho.
+  if (from === 'home' && has('front') && !has('acompanhamento') && store.get('eb_acomp_timer')) return '';
   track('combo_card_view', { from, faltam: f.join(','), day: DAY });
   const todos = f.length === CONFIG.products.combo.libera.length;
   return `<a class="combo-orange cb-rec" href="#oferta/combo" data-combo="${from}">

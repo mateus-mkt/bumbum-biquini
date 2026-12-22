@@ -1,7 +1,9 @@
 /* Telas da oferta nova da ficha (22/12, protótipo aprovado): Acelerador Bumbum Cheio = acompanhamento com a Bia no WhatsApp + bônus.
    Só HTML e comportamento de página (vídeo, revelar no pitch, contagem, "oferta vista"). A compra (Pix / 1 clique) fica em anamnese.js.
    Ordem: devolutiva curta + presente → oferta (vídeo; o bloco de preço aparece no pitch, ou já aberto sem vídeo) → downsell (só a Bia, R$ 47).
-   Preço por segmento (decisão do dono): front no cartão → "12x" em destaque; Pix ou desconhecido → valor à vista em destaque. */
+   Preço por segmento: Pix ou desconhecido → valor à vista em destaque + "ou 12x no cartão".
+   Front no cartão → 1 clique da Cakto, que repete o parcelamento da compra do front (decisão do dono, 22/12: upsellInstallmentsFollowMain).
+   Como não sabemos em quantas vezes ela pagou o front, o destaque é o valor cheio + "mesmo cartão e mesmo parcelamento". */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 import { mountPlayer } from './player.js';
@@ -37,7 +39,7 @@ export function htmlDevolutiva(r, nome, quiz) {
    O botão rola até o bloco de preço e já começa o pagamento lá (Pix na tela ou 1 clique). */
 function miniCta(metodo) {
   const of = OF(), p = of.oferta, cartao = metodo === 'cartao';
-  return `<div class="up-mini"><p>Acompanhamento com a Bia + 4 bônus · de <s>${brlInt(of.de)}</s> por <b>${cartao ? `${p.parcela.n}x de ${brl(p.parcela.valor)}` : brl(p.price)}</b></p>
+  return `<div class="up-mini"><p>Acompanhamento com a Bia + 4 bônus · de <s>${brlInt(of.de)}</s> por <b>${brl(p.price)}</b></p>
     <button class="btn pulse" id="sim3">QUERO A BIA COMIGO</button></div>`;
 }
 
@@ -46,7 +48,7 @@ function blocoPreco({ metodo, isenta }) {
   const cartao = metodo === 'cartao';
   const pilha = A1.pilha.map(([t, l, v, img, bonus]) => `<li class="${bonus ? 'bonus' : ''}"><img class="th" src="${img}" alt="" width="52" height="52" loading="lazy"><div><b>${bonus ? 'BÔNUS: ' : ''}${esc(t)}</b><p>${esc(l)}</p></div><span class="v">${esc(v)}</span></li>`).join('');
   const destaque = cartao
-    ? `<span class="big parc-big">${p.parcela.n}x de ${brl(p.parcela.valor)}</span><p class="parc">ou ${brl(p.price)} à vista</p>`
+    ? `<span class="big">${brl(p.price)}</span><p class="parc">no mesmo cartão e no mesmo parcelamento da sua compra, sem digitar nada</p>`
     : `<span class="big">${brl(p.price)}</span><span class="dia">☕ ${porDia(p.price)} por dia: menos que um cafezinho</span>`;
   return `<div class="up-preco" id="preco">
       <div class="c"><span class="selo">SÓ NESTA TELA · UMA ÚNICA VEZ</span></div>
@@ -208,7 +210,7 @@ export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
         <li class="nao">Plano Anti-Desistência</li><li class="nao">Lanche da Cama</li><li class="nao">Barriga de Biquíni</li><li class="nao">Manhã do Dia Importante</li>
       </ul>
       <p class="de">De <s>${brl(of.oferta.price)}</s> por apenas</p>
-      ${cartao ? `<span class="big parc-big">${d.parcela.n}x de ${brl(d.parcela.valor)}</span><p class="parc">ou ${brl(d.price)} à vista · a Bia te chama hoje</p>`
+      ${cartao ? `<span class="big">${brl(d.price)}</span><p class="parc">no mesmo cartão e parcelamento da sua compra · a Bia te chama hoje</p>`
         : `<span class="big">${brl(d.price)}</span><p class="parc">pagamento único · a Bia te chama hoje</p>`}
       <p class="up-ultima">Se você fechar esta tela, esse preço não volta.</p>
       <div class="an-acoes"><button class="btn pulse" id="sim">QUERO A BIA COMIGO POR ${brl(d.price)}</button></div>
