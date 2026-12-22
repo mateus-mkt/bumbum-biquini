@@ -11,6 +11,9 @@ const CAT = {
   acomp: { oferta: { id: '4dks4u3', valor: 97 }, downsell: { id: 'x7tv2b3', valor: 47 } },
 };
 const ACOMP = ['4dks4u3', 'x7tv2b3'];
+// 4dks4u3/x7tv2b3 já existiam (Acelerador R$ 97 e Lista R$ 47 antigos): só conta compra a partir do lançamento do acompanhamento.
+const ACOMP_DESDE = Date.parse('2026-12-22T00:00:00-03:00');
+const ehAcomp = r => ACOMP.includes(r.oferta_id) && (Date.parse(r.pago_em || r.recebido_em || '') || 0) >= ACOMP_DESDE;
 const limpa = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n || 120);
 const fail = reason => [{ json: { ok: false, reason } }];
 const ficha = !!q.p;
@@ -21,7 +24,7 @@ if (!of) return fail('oferta_invalida');
 const rows = $input.all().map(i => i.json).filter(r => r && r.email);
 const revog = new Set(rows.filter(r => r.evento === 'refund' || r.evento === 'chargeback').map(r => r.pedido));
 const ativos = rows.filter(r => r.evento === 'purchase_approved' && !revog.has(r.pedido));
-const jaTem = prod === 'acomp' ? ativos.some(r => ACOMP.includes(r.oferta_id)) : ativos.some(r => r.produto === prod || r.produto === 'combo');
+const jaTem = prod === 'acomp' ? ativos.some(ehAcomp) : ativos.some(r => r.produto === prod || r.produto === 'combo');
 if (jaTem) return fail('ja_tem');
 const quando = r => Date.parse(r.pago_em || r.recebido_em || '') || 0;
 const front = ativos.filter(r => r.produto === 'front').sort((a, b) => quando(b) - quando(a))[0];

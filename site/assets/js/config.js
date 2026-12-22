@@ -76,9 +76,9 @@ export const CONFIG = {
       barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
       /* Acelerador Bumbum Cheio (22/12): acompanhamento com a Bia no WhatsApp + bônus. Oferta 4dks4u3 é do produto acelerador
          (R$ 97); o downsell x7tv2b3 é do produto lista, renomeado "Acompanhamento com a Bia" (R$ 47, só o acompanhamento).
-         O n8n (Pix na tela) conhece estas ofertas pelo ?p=acomp. parcela = 12x com os juros da Cakto (conferir no checkout). */
-      acomp:      { de: 497, oferta: { price: 97, offerId: '4dks4u3', parcela: { n: 12, valor: 9.74 } },
-                    downsell: { price: 47, offerId: 'x7tv2b3', parcela: { n: 12, valor: 4.72 } } },
+         O n8n (Pix na tela) conhece estas ofertas pelo ?p=acomp. parcela = 12x com os juros da Cakto (tabela de 22/12: 12x = +23,94%; mesma conta que bate com o front de R$ 37 em 8x). */
+      acomp:      { de: 497, oferta: { price: 97, offerId: '4dks4u3', parcela: { n: 12, valor: 10.02 } },
+                    downsell: { price: 47, offerId: 'x7tv2b3', parcela: { n: 12, valor: 4.85 } } },
     },
     /* Oferta nova (22/12). video: embed da VSL (VTurb: id do player; ou mp4) e pitchSeg = segundo em que o preço aparece no vídeo.
        Sem vídeo, a página aparece inteira. timerMin = contagem da tela (some quando zera, volta no próximo acesso). */
