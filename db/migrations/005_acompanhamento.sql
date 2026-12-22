@@ -287,6 +287,14 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
   ('vai_fazer', null, 'ramo', 'vai_fazer', array['Combinado! 💪 Quando terminar, me manda a foto 📸'], true, 'vai fazer mais tarde / agora'),
   ('fiz_feito', null, 'ramo', 'fiz', array['Boa!! 🔥 Me conta: onde você sentiu mais hoje?'], true, '"fiz" com a foto de hoje já recebida'),
   ('foto_outra', null, 'foto', null, array['Recebi essa também ✅'], true, '2ª foto do mesmo dia (fora da rajada de 3 min)'),
+  ('caimbra', null, 'ramo', 'caimbra', array[
+     'Ai, câimbra é chata né? 🙈 Se der de novo, para na hora, estica a perna devagar e respira que ela passa.',
+     'Amanhã começa o ritual com calma, sem pressa nos primeiros movimentos. Se ela voltar sempre ou doer muito, me avisa 💚'], true,
+   'aprovado 22/12; a 2ª câimbra em 3 dias → equipe com o texto de dor (humano)'),
+  ('outra_regiao', null, 'ramo', 'outra_regiao', array[
+     'Sentir um pouco em outros lugares no começo é normal: o corpo ainda tá aprendendo o movimento 💚',
+     'Amanhã, foca em apertar bem o bumbum lá em cima da ponte e empurrar o chão pelo calcanhar. Se virar dor, me avisa.'], true,
+   'aprovado 22/12: virilha, panturrilha, pé, ombro, pescoço, braço…'),
   ('nao_sentiu', null, 'ramo', 'nao_sentiu', array['Normal no começo! 💚 Amanhã, na ponte, aperta bem o bumbum lá em cima e segura 2 segundos, empurrando o chão pelo calcanhar. Me conta se sentiu?'], true, null),
   ('dolorido', null, 'ramo', 'dolorido', array['Músculo dolorido nos primeiros dias é normal: é sinal de que ele trabalhou 💪 Se for dor forte, pontada ou uma dor que não passa, para e me avisa.'], true, null),
   ('menstruada', null, 'ramo', 'menstruada', array['Pode fazer sim, se você estiver se sentindo bem 💚 Se a cólica estiver forte, faz só a versão de 1 minuto ou descansa hoje, sem culpa.'], true, null),
@@ -534,14 +542,16 @@ create or replace function eb.acomp_ramo(p text) returns text language sql immut
     when x in ('oi', 'saudacao') then 'saudacao'
     when x in ('sair', 'parar') then 'parar'
     when x in ('voltar', 'voltar_lembretes') then 'voltar_lembretes'
-    when x in ('bumbum', 'coxa', 'gostando', 'saude', 'ajuda', 'ok', 'comecar', 'vai_fazer', 'nao_sentiu', 'dolorido', 'menstruada', 'horario',
+    when x in ('regiao', 'outra') then 'outra_regiao'
+    when x = 'cambra' then 'caimbra'
+    when x in ('bumbum', 'coxa', 'caimbra', 'outra_regiao', 'gostando', 'saude', 'ajuda', 'ok', 'comecar', 'vai_fazer', 'nao_sentiu', 'dolorido', 'menstruada', 'horario',
                'recomecar', 'resultado', 'atividade', 'dieta', 'lanche', 'foto_duvida', 'acesso', 'golpe', 'golpe_nao_comprou', 'audio') then x
     else 'nao_entendeu' end
   from (select nullif(lower(btrim(coalesce(p, ''))), '') x) y
 $$;
 
 -- chave do roteiro para um ramo "de conversa" (dias 0 a 7, legenda de foto e dúvidas depois do fim).
--- '' = sem resposta (ex.: 2º "ok" do dia) · '!equipe' = passa para a equipe (humano_equipe)
+-- '' = sem resposta (ex.: 2º "ok" do dia) · '!equipe' = passa para a equipe (humano_equipe) · '!humano' = equipe com o texto de dor (humano)
 create or replace function eb.acomp_resposta(p_ramo text, p_acomp bigint, p_up boolean, p_dia int, p_foto_hoje boolean, p_log bigint, p_agora timestamptz)
 returns text language sql stable as $$
   select case p_ramo
@@ -557,6 +567,7 @@ returns text language sql stable as $$
     when 'lanche' then case when p_up then 'lanche' else 'dieta_down' end   -- downsell não tem o Lanche da Cama
     when 'pergunta' then case when x.perg_hoje then '!equipe' else 'pergunta' end
     when 'acesso' then case when x.acesso_24h then '!equipe' else 'acesso' end
+    when 'caimbra' then case when x.caimbra_3d then '!humano' else 'caimbra' end   -- "se ela voltar sempre": a 2ª em 3 dias vai para a equipe
     when 'audio' then case when x.audio_24h then '!equipe' else 'audio' end
     else p_ramo end
   from (select
@@ -569,6 +580,8 @@ returns text language sql stable as $$
               and not (l.ramo in ('d0', 'd0_sem_ficha') and exists (select 1 from eb.wa_envios w where w.id = l.envio_id and w.passo like 'r\_d0%+%'))) saud_3h,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'pergunta'
               and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) perg_hoje,
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.id <> p_log and l.ramo = 'caimbra'
+              and l.criado_em > p_agora - interval '3 days' and l.criado_em <= p_agora) caimbra_3d,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'acesso'
               and l.criado_em > p_agora - interval '24 hours' and l.criado_em <= p_agora) acesso_24h,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'audio'
@@ -606,7 +619,7 @@ declare
   v_msgs text[] := '{}'; v_handoff boolean := false; v_status_antes text; v_dia int; v_log bigint; v_envio bigint; v_modo text := eb.cfg('wa_modo');
   v_enviar boolean; v_btn text; v_nome text; ev jsonb; v_ph jsonb := '[]'::jsonb; v_vid text; v_wamid text := eb.txt(to_jsonb(p_wamid), 200); x text;
   v_entendeu boolean := true; v_tipo_in text := lower(btrim(coalesce(p_tipo, 'texto'))); v_novo text; v_midia text; v_norm text; v_up boolean;
-  v_foto_hoje boolean; v_foto_d0 boolean; v_ant record; v_motivo text; v_r text; v_fech timestamptz;
+  v_foto_hoje boolean; v_foto_d0 boolean; v_foto_algo boolean; v_ant record; v_motivo text; v_r text; v_fech timestamptz;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'responder', false, 'motivo', 'sem_telefone', 'mensagens', '[]'::jsonb); end if;
   v_midia := case when v_tipo_in in ('image', 'imagem') then 'foto' when v_tipo_in = 'video' then 'video'
@@ -696,6 +709,22 @@ begin
                            and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora);
   v_foto_d0 := exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo in ('foto', 'foto_d0') and l.id <> v_log
                          and l.criado_em <= p_agora);
+  -- para o "fiz" (botão ou texto): qualquer foto de hoje, até a do dia 0 que chegou de madrugada — ela já mandou foto hoje, não pede de novo
+  v_foto_algo := v_foto_hoje or exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id <> v_log
+                   and l.ramo = 'foto_d0' and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora);
+  -- "sim" / "já" / "s" / "já fiz" solto (o classificador sem contexto manda ok/outro), dia 1+ ativa: sem foto de hoje e depois do lembrete
+  -- de hoje (ou respondendo um "Já fez?" da Bia) → é o "fiz" (pede a foto); com a foto de hoje (ou sem pergunta) → 💚. Nunca é "não entendi".
+  if a.status = 'ativo' and v_dia >= 1 and v_tipo = 'texto' and v_ramo in ('ok', 'nao_entendeu')
+     and v_norm ~ '^(s+|s+i+m+|j[aá]+|aham|uhum|feito)( +(s+i+m+|j[aá]+|fiz|fez|feito))*$' then
+    v_ramo := case when not v_foto_algo
+                    and (exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo like 'a_\_lembrete'
+                                   and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora)
+                         or (select l.ramo from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.quem = 'robo' and l.criado_em <= p_agora
+                               and coalesce(l.ramo, '') not in ('devolvido', 'devolvido_auto') order by l.criado_em desc, l.id desc limit 1)
+                            similar to '(a_\_lembrete|saudacao|comecar)')
+                   then 'fiz' else 'ok' end;
+    v_eff := v_ramo;
+  end if;
   select l.ramo, l.criado_em into v_ant from eb.acomp_log l
    where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id < v_log and coalesce(l.ramo, '') not like 'ignorado\_%'
    order by l.id desc limit 1;
@@ -724,7 +753,7 @@ begin
       elsif v_eff in ('acesso', 'audio', 'pergunta', 'horario', 'lanche', 'dieta', 'resultado', 'atividade', 'foto_duvida', 'menstruada', 'recomecar', 'identidade') then
         -- 1ª mensagem já é uma dúvida (ex.: "comprei e não sei acessar o app"): boas-vindas + ficha + a resposta (o pedido da foto vem depois)
         v_r := eb.acomp_resposta(v_eff, a.id, v_up, 0, false, v_log, p_agora);
-        if v_r not in ('', '!equipe') then v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos(v_r, a, 0); v_chave := v_chave || '+' || v_r; end if;
+        if v_r <> '' and v_r not like '!%' then v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos(v_r, a, 0); v_chave := v_chave || '+' || v_r; end if;
       end if;
     end if;
 
@@ -739,9 +768,9 @@ begin
                             and coalesce(l.ramo, '') not like 'ignorado\_%') then
       v_chave := 'depoimento';
     elsif v_eff in ('horario', 'recomecar', 'resultado', 'atividade', 'dieta', 'lanche', 'foto_duvida', 'acesso', 'menstruada', 'golpe', 'identidade',
-                    'dolorido', 'nao_sentiu') then
+                    'dolorido', 'nao_sentiu', 'caimbra', 'outra_regiao') then
       v_r := eb.acomp_resposta(v_eff, a.id, v_up, 7, v_foto_hoje, v_log, p_agora);
-      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true; else v_chave := v_r; end if;
+      if v_r like '!%' then v_chave := case v_r when '!humano' then 'humano' else 'humano_equipe' end; v_handoff := true; else v_chave := v_r; end if;
     elsif not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out'
                         and (l.ramo = 'pos_d7' or (l.ramo = 'depoimento' and eb.local(l.criado_em)::date = eb.local(p_agora)::date))) then
       v_chave := 'pos_d7';   -- 1x (no mesmo dia do "obrigada" do depoimento, não)
@@ -753,7 +782,8 @@ begin
   elsif v_tipo = 'texto' and v_ramo = 'nao_entendeu' and v_ant.ramo = 'ajuda' and v_ant.criado_em > p_agora - interval '24 hours' then
     v_chave := 'humano_equipe'; v_handoff := true;   -- pediu ajuda e o robô não entendeu o que ela contou: equipe na hora
   elsif v_dia = 7
-        and (v_midia in ('foto', 'video') or v_eff in ('fiz', 'gostando', 'desanimada', 'bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido', 'nao_entendeu'))
+        and (v_midia in ('foto', 'video') or v_eff in ('fiz', 'gostando', 'desanimada', 'bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido', 'caimbra',
+                                                       'outra_regiao', 'nao_entendeu'))
         and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'a7_lembrete')   -- só depois do lembrete do dia 7
         and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_fechamento') then
     v_chave := 'dia7_fechamento';
@@ -766,7 +796,7 @@ begin
     end if;
     if v_cap is not null and v_cap not in ('fiz', 'vai_fazer', 'ok', 'saudacao', 'comecar') then
       v_r := eb.acomp_resposta(v_cap, a.id, v_up, v_dia, true, v_log, p_agora);
-      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
+      if v_r like '!%' then v_chave := case v_r when '!humano' then 'humano' else 'humano_equipe' end; v_handoff := true;
       elsif v_r <> '' then
         v_msgs := case when v_chave = 'foto' then array['Recebi! 🔥'] else eb.acomp_textos(v_chave, a, v_dia) end || eb.acomp_textos(v_r, a, v_dia);
         v_chave := v_chave || '+' || v_r;
@@ -776,8 +806,8 @@ begin
     v_chave := 'video';
     if v_cap is not null and v_cap not in ('fiz', 'vai_fazer', 'ok', 'saudacao', 'comecar') then
       v_r := eb.acomp_resposta(v_cap, a.id, v_up, v_dia, true, v_log, p_agora);
-      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
-      elsif v_r <> '' and v_cap in ('bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido') then v_chave := v_r;   -- já disse onde sentiu
+      if v_r like '!%' then v_chave := case v_r when '!humano' then 'humano' else 'humano_equipe' end; v_handoff := true;
+      elsif v_r <> '' and v_cap in ('bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido', 'caimbra', 'outra_regiao') then v_chave := v_r;   -- já disse onde sentiu
       elsif v_r <> '' then v_msgs := eb.acomp_textos('video', a, v_dia) || eb.acomp_textos(v_r, a, v_dia); v_chave := 'video+' || v_r;
       end if;
     end if;
@@ -802,8 +832,8 @@ begin
     if a.falhas_entendimento >= 2 then v_chave := 'humano_equipe'; v_handoff := true;
     else v_chave := case when v_foto_hoje and v_dia > 0 then 'nao_entendeu_foto' else 'nao_entendeu' end; end if;
   else
-    v_r := eb.acomp_resposta(v_ramo, a.id, v_up, v_dia, v_foto_hoje, v_log, p_agora);
-    if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
+    v_r := eb.acomp_resposta(v_ramo, a.id, v_up, v_dia, case when v_ramo = 'fiz' then v_foto_algo else v_foto_hoje end, v_log, p_agora);
+    if v_r like '!%' then v_chave := case v_r when '!humano' then 'humano' else 'humano_equipe' end; v_handoff := true;
     elsif v_r = '' then v_motivo := 'ja_respondido';   -- ex.: 2º "ok" do dia
     else v_chave := v_r; end if;
   end if;
