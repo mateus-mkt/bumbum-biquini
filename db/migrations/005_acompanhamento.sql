@@ -12,10 +12,16 @@
 --   · eb.acompanhamento (1 por pessoa), criado por GATILHO em eb.orders (pago → aguardando; reembolso/chargeback → pausado): o workflow
 --     de vendas da Cakto não muda.
 --   · eb.wa_perfil(telefone) para a triagem do Chatwoot; eb.acomp_produtos(email) / eb.tem_acompanhamento(email) para o Escola · Acesso.
---   · robô: eb.acomp_robo(telefone) (eb.wa_entrada chama e devolve `acomp`), eb.acomp_decidir(...) (o n8n chama depois do
---     classificador), eb.acomp_devolver(telefone) (conversa resolvida no Chatwoot), eb.acomp_registrar(...) (log da resposta humana).
---   · conteúdo como dado: eb.acomp_roteiro (textos aprovados, com {nome} {objetivo} {horario} {n}) e eb.acomp_rotulos (rótulos e o
---     HORÁRIO DO LEMBRETE de cada resposta da ficha: um lugar só).
+--   · robô: eb.acomp_robo(telefone) (eb.wa_entrada chama e devolve `acomp`), eb.acomp_contexto(telefone) (o n8n chama ANTES do
+--     classificador: última fala da Bia, dia, foto de hoje), eb.acomp_decidir(...) (o n8n chama depois do classificador),
+--     eb.acomp_devolver(telefone) (conversa resolvida no Chatwoot), eb.acomp_registrar(...) (log da resposta humana).
+--     Rodada 2 (22/12, textos aprovados): responde sozinho o máximo possível; equipe só em último caso (ver eb.acomp_decidir).
+--     Contrato com o n8n (rodada 2): `acomp.ramo` = 'parar' quando a aluna mandou o "sair" da régua (usar no lugar do classificador);
+--     áudio → ramo 'audio'; foto/vídeo/arquivo COM legenda → tipo da mídia + ramo da legenda; ramos novos em eb.acomp_ramo.
+--   · conteúdo como dado: eb.acomp_roteiro (textos aprovados, com {nome} {objetivo} {horario} {n} {app_url}) e eb.acomp_rotulos (rótulos
+--     e o HORÁRIO DO LEMBRETE de cada resposta da ficha: um lugar só; sem ficha = 'sem_ficha' 8h até ela preencher, eb.acomp_horario).
+--   · PENDÊNCIA FUTURA (dono, 22/12): comprar mais dias de acompanhamento ("quero continuar / quanto custa"). Sem ramo nem texto por
+--     enquanto: o classificador manda 'pergunta' (depois do fim → equipe). Linha dia7_continuar desligada.
 --   · lembretes: régua `acompanhamento` em eb.wa_passos (a0 boas-vindas, a1..a7 lembrete do dia) montada por eb.acomp_tick(p_agora),
 --     que o eb.regua_tick chama no início de cada rodada: os lembretes saem no mesmo lote do workflow da régua, antes do marketing.
 --     TODOS OS PASSOS NASCEM DESLIGADOS (ativo = false, whatsapp = false).
@@ -163,6 +169,7 @@ insert into eb.acomp_rotulos (campo, codigo, texto, hora) values
   ('horario', 'almoco', 'na hora do almoço, ao meio-dia', '12:00'),
   ('horario', 'noite', 'à noite, às 21h', '21:00'),
   ('horario', 'livre', 'de manhã, às 9h', '09:00'),
+  ('horario', 'sem_ficha', 'de manhã, às 8h', '08:00'),   -- (22/12, dono) sem ficha preenchida: lembrete às 8h até ela preencher (eb.acomp_horario)
   -- objetivo: os mesmos rótulos da devolutiva (OBJETIVO.o em anamnese-data.js)
   ('objetivo', 'empinado', 'um bumbum empinado, que preencha a calça', null),
   ('objetivo', 'firme', 'um bumbum firme, sem flacidez', null),
@@ -230,12 +237,13 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
      'Já li a sua ficha: você quer {objetivo} e o seu melhor horário é {horario}. Vou te chamar nesse horário, combinado?',
      'Pra começar, me manda uma foto de costas do seu dia 0 (de biquíni, calcinha ou legging). É só pra você comparar depois 📸'],
    true, '1ª mensagem dela ("Oi Bia, quero começar meu acompanhamento"). Se a 1ª coisa for a foto: as 2 primeiras + foto_d0'),
-  -- sem ficha (ex.: comprou o downsell sem preencher): não finge que leu a ficha. TEXTO NOVO: CONFERIR COM O DONO
+  -- sem ficha (ex.: comprou o downsell sem preencher): não finge que leu a ficha; manda preencher no app e chama às 8h até lá.
+  -- texto APROVADO pelo dono em 22/12 (rodada 2)
   ('d0_sem_ficha', 0, 'd0', null, array[
      'Oii, {nome}! 💚 Que bom te ver aqui. A partir de agora a gente vai junto, todo dia, até você pegar o jeito.',
-     'Me conta rapidinho: qual o seu objetivo com o ritual? Vou te chamar todo dia {horario}, combinado?',
-     'Pra começar, me manda uma foto de costas do seu dia 0 (de biquíni, calcinha ou legging). É só pra você comparar depois 📸'],
-   true, 'dia 0 de quem não tem ficha (mensagem 2 nova: CONFERIR COM O DONO)'),
+     'Antes de tudo, preenche rapidinho a sua ficha no app (leva 1 minutinho): {app_url} Assim eu já sei o seu objetivo e o melhor horário pra te chamar. Até lá, te chamo todo dia às 8h, combinado?',
+     'E já me manda uma foto de costas do seu dia 0 (de biquíni, calcinha ou legging). É só pra você comparar depois 📸'],
+   true, 'dia 0 de quem não tem ficha (aprovado 22/12): lembretes às 8h até preencher; depois seguem o horário da ficha (eb.acomp_horario)'),
   ('foto_d0', 0, 'foto', null, array['Recebi ✅ Amanhã é o seu dia 1. E hoje à noite não esquece do seu Lanche da Cama 🌙'], true, 'foto do dia 0'),
   ('checkin', null, 'checkin', null, array['Bom dia, {nome}! ☀️ Dia {n}. Já fez o seu ritual? Quando terminar, me manda a foto de hoje 📸'], true,
    'lembrete dos dias 1 a 7 (menos 4 e 7) quando a conversa está aberta (24 h); fechada = template eb_acomp_lembrete'),
@@ -251,8 +259,10 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
   ('humano', null, 'ramo', 'humano', array['Entendi. Vou ver isso com a equipe agora e já te retorno, tá? Até lá, não faz o movimento que doeu 💚'], true,
    'dor forte, saúde, reclamação, reembolso, pedido de pessoa: passa para a equipe (status humano)'),
   ('identidade', null, 'ramo', 'identidade', array['Aqui é a equipe da Bia 💚 A gente te acompanha pelo método, todo dia.'], true, 'pergunta se é robô ou se é a Bia (regra fixa)'),
-  ('nao_entendeu', null, 'ramo', 'nao_entendeu', array['Não entendi direitinho 🙈 Me conta com outras palavras: onde você sentiu mais, no bumbum, na coxa ou na lombar?'], true,
-   'o 2º seguido passa para a equipe com humano_equipe'),
+  ('nao_entendeu', null, 'ramo', 'nao_entendeu', array['Não entendi direitinho 🙈 Me conta de novo com outras palavras?'], true,
+   'o 2º seguido passa para a equipe com humano_equipe (texto de 22/12, rodada 2)'),
+  ('nao_entendeu_foto', null, 'ramo', 'nao_entendeu', array['Não entendi direitinho 🙈 Me conta com outras palavras: onde você sentiu mais, no bumbum, na coxa ou na lombar?'], true,
+   '"não entendi" quando a foto de hoje já chegou'),
   ('dia4', 4, 'dia4', null, array['Dia 4, {nome}. Vou te contar um segredo: é hoje que a maioria desiste, porque o espelho ainda não mudou. Mas o seu bumbum já está acordando por dentro. Faz o ritual e me manda a foto, que eu quero te ver passando do dia 4 💪'], true,
    'lembrete do dia 4 com a conversa aberta'),
   ('dia7', 7, 'dia7', null, array['Dia 7! 🎉 Manda a foto de hoje do mesmo ângulo da do dia 0 e compara as duas: você nota alguma diferença?'], true,
@@ -262,10 +272,51 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
   ('dia7_continuar', 7, 'dia7', null, '{}', false, 'oferta de continuar até o dia 21: TEXTO E PREÇO A DEFINIR (desligada)'),
   -- abaixo: NÃO estão no roteiro aprovado em 22/12 (textos pedidos na integração do robô) → conferir com o dono antes de ligar
   ('humano_equipe', null, 'ramo', 'humano', array['Vou ver isso com a equipe agora e já te retorno, tá? 💚'], true,
-   'passa para a equipe sem falar de dor: 2º "não entendi", botão "Preciso de ajuda", dúvida. Derivado do ramo humano (CONFERIR COM O DONO)'),
+   'passa para a equipe sem falar de dor: 2º "não entendi", "não entendi" depois do "Preciso de ajuda", 2ª dúvida no dia, 2º acesso/áudio em 24 h, reembolso/pessoa/reclamação, "não comprei"'),
   ('fiz', null, 'botao', 'fiz', array['Boa! Me manda a foto de hoje 📸'], true, 'botão "Fiz" / "fiz" sem foto (CONFERIR COM O DONO)'),
   ('parar_lembretes', null, 'botao', 'parar', array['Combinado, paro os lembretes. Quando quiser falar comigo, é só mandar mensagem aqui 💚'], true,
-   'botão "Parar lembretes" (CONFERIR COM O DONO)')
+   'botão "Parar lembretes" (CONFERIR COM O DONO)'),
+  -- rodada 2 (22/12, textos APROVADOS pelo dono): responder sozinho o máximo possível; equipe só em último caso
+  ('saudacao', null, 'ramo', 'saudacao', array['Oii, {nome}! 💚 Tô aqui. Já fez o ritual de hoje? Quando terminar, me manda a foto 📸'], true, 'oi/bom dia sem a foto de hoje'),
+  ('saudacao_feito', null, 'ramo', 'saudacao', array['Oii, {nome}! 💚 O de hoje já tá feito, viu? Descansa que amanhã eu te chamo.'], true, 'oi/bom dia com a foto de hoje'),
+  ('saudacao_d0', 0, 'ramo', 'saudacao', array['Oii, {nome}! 💚 Tô aqui. Quando puder, me manda a foto de costas do seu dia 0 📸'], true,
+   'dia 0 sem a foto: oi/ok/"não entendi" (no máximo 1x a cada 3 h, contando as boas-vindas; nunca conta falha)'),
+  ('ok', null, 'ramo', 'ok', array['💚'], true, 'ok/👍/kkk: no máximo 1x por dia (depois, sem resposta)'),
+  ('comecar', null, 'ramo', 'comecar', array['Oi, {nome}! Você já começou 💚 Hoje é o seu dia {n}. Já fez o ritual? Quando terminar, me manda a foto 📸'], true,
+   'frase de começar de novo, já ativa (no dia 0 vira saudacao_d0 / ok)'),
+  ('vai_fazer', null, 'ramo', 'vai_fazer', array['Combinado! 💪 Quando terminar, me manda a foto 📸'], true, 'vai fazer mais tarde / agora'),
+  ('fiz_feito', null, 'ramo', 'fiz', array['Boa!! 🔥 Me conta: onde você sentiu mais hoje?'], true, '"fiz" com a foto de hoje já recebida'),
+  ('foto_outra', null, 'foto', null, array['Recebi essa também ✅'], true, '2ª foto do mesmo dia (fora da rajada de 3 min)'),
+  ('nao_sentiu', null, 'ramo', 'nao_sentiu', array['Normal no começo! 💚 Amanhã, na ponte, aperta bem o bumbum lá em cima e segura 2 segundos, empurrando o chão pelo calcanhar. Me conta se sentiu?'], true, null),
+  ('dolorido', null, 'ramo', 'dolorido', array['Músculo dolorido nos primeiros dias é normal: é sinal de que ele trabalhou 💪 Se for dor forte, pontada ou uma dor que não passa, para e me avisa.'], true, null),
+  ('menstruada', null, 'ramo', 'menstruada', array['Pode fazer sim, se você estiver se sentindo bem 💚 Se a cólica estiver forte, faz só a versão de 1 minuto ou descansa hoje, sem culpa.'], true, null),
+  ('horario', null, 'ramo', 'horario', array['Pode fazer no horário que for melhor pra você, de manhã ou à noite. O que importa é fazer todo dia 💚'], true, null),
+  ('recomecar', null, 'ramo', 'recomecar', array['Não precisa recomeçar 💚 Segue do dia em que você está. Se o dia estiver corrido, faz a versão de 1 minuto (3 pontes bem apertadas) e amanhã segue normal.'], true, null),
+  ('resultado', null, 'ramo', 'resultado', array['Cada corpo responde no seu tempo 💚 Primeiro o bumbum acorda (você começa a sentir ele trabalhar), depois o espelho muda. Por isso a foto do dia 0: pra você comparar lá na frente. O segredo é não parar.'], true, null),
+  ('atividade', null, 'ramo', 'atividade', array['Pode sim! 💚 Academia, caminhada ou pilates não atrapalham o ritual. Só não deixa de fazer os seus 7 minutos na cama.'], true, null),
+  ('dieta', null, 'ramo', 'dieta', array['Aqui a gente não passa dieta, viu? 💚 O foco é o ritual. Se quiser ideia de lanche, no app tem o Lanche da Cama: são só receitas rápidas, sem fogão.'], true, 'upsell (tem o Lanche da Cama)'),
+  ('dieta_down', null, 'ramo', 'dieta', array['Aqui a gente não passa dieta, viu? 💚 O foco é o ritual.'], true, 'downsell (sem o Lanche da Cama)'),
+  ('lanche', null, 'ramo', 'lanche', array['O Lanche da Cama tá no app 🌙 São receitinhas de 2 minutos, sem fogão, pra você escolher se quiser.'], true, 'só upsell; downsell = pergunta'),
+  ('foto_duvida', null, 'ramo', 'foto_duvida', array['A foto é só pra você comparar depois e pra eu saber que você fez 💚 Só a equipe da Bia vê, e nada é publicado sem você deixar. Se preferir, pode ser de legging, ou só me conta que fez.'], true, null),
+  ('acesso', null, 'ramo', 'acesso', array['Tá tudo no app: {app_url} 💚 Entra com o e-mail que você usou na compra. Lá ficam os vídeos do ritual e os seus bônus.'], true, '2º "acesso" em 24 h → equipe'),
+  ('golpe', null, 'ramo', 'golpe', array['Não é golpe não, pode ficar tranquila 💚 Aqui é a equipe da Bia, do Efeito Biquíni: você comprou o acompanhamento e a gente te acompanha por aqui todo dia. Se tiver qualquer dúvida sobre a compra, é só me falar.'], true,
+   'na 1ª mensagem (aguardando) não começa o dia 0'),
+  ('ajuda', null, 'ramo', 'ajuda', array['Claro! Me conta o que aconteceu que eu te ajudo 💚'], true, 'botão "Preciso de ajuda" ou pedido de ajuda; a próxima mensagem (24 h) sem entender → equipe na hora'),
+  ('pergunta', null, 'ramo', 'pergunta', array['Boa pergunta! 💚 O passo a passo de cada movimento tá no vídeo do dia, no app: {app_url}. Se continuar com dúvida, me escreve de novo que eu chamo a equipe.'], true,
+   'dúvida genérica (inclui "quero continuar / mais dias / quanto custa": PENDÊNCIA FUTURA do dono); a 2ª no mesmo dia → equipe'),
+  ('audio', null, 'ramo', 'audio', array['Ai, por aqui eu não consigo ouvir áudio 🙈 Me escreve rapidinho?'], true, '2º áudio em 24 h → equipe'),
+  ('video', null, 'foto', 'video', array['Por aqui eu não consigo ver vídeo 🙈 Me conta por escrito: onde você sentiu mais, no bumbum, na coxa ou na lombar?'], true, 'vídeo: conta como o "fiz" do dia'),
+  ('documento', null, 'ramo', 'documento', array['Não consigo abrir arquivo por aqui 🙈 Me conta por escrito?'], true, null),
+  ('voltar_lembretes', null, 'botao', 'voltar_lembretes', array['Combinado! Volto a te chamar no seu horário 💚'], true, 'pede os lembretes de volta (lembretes = true)'),
+  ('humano_saude', null, 'ramo', 'saude', array['Vou ver isso com a equipe agora e já te retorno, tá? Até lá, melhor pausar o ritual 💚'], true,
+   'saúde sem dor (gravidez, pós-parto, cirurgia, remédio): equipe'),
+  ('gostando_d7', 7, 'dia7', 'gostando', array['Ahh que bom!! 🥰 Foi muito bom te acompanhar nesses 7 dias. Continua o ritual até o dia 21, tá?'], true, null),
+  ('desanimada_d7', 7, 'dia7', 'desanimada', array['Ei, é normal sentir isso agora. O espelho é o último a mudar: primeiro o bumbum acorda, depois enche. Você fez 7 dias, mais do que a maioria. Continua até o dia 21 💚'], true,
+   'desanimada no dia 7 (sem o "amanhã eu te chamo")'),
+  ('depoimento', null, 'dia7', null, array['Obrigada por dividir isso comigo, {nome} 🥹💚 Foi muito bom te acompanhar. Segue com o ritual até o dia 21!'], true, '1ª mensagem depois do fechamento do dia 7'),
+  ('pos_d7', null, 'dia7', null, array['Oii, {nome}! 💚 Os seus 7 dias de acompanhamento terminaram, mas o ritual continua no app até o dia 21: {app_url}. Segue firme!'], true,
+   '1ª mensagem depois do fim (sem o depoimento), 1x; depois só a caixa'),
+  ('foto_d0_down', 0, 'foto', null, array['Recebi ✅ Amanhã é o seu dia 1. Te chamo no seu horário 💚'], true, 'foto do dia 0 do downsell (sem o Lanche da Cama)')
 on conflict (chave) do update set dia = excluded.dia, momento = excluded.momento, ramo = excluded.ramo, mensagens = excluded.mensagens,
   ativo = excluded.ativo, obs = excluded.obs;
 
@@ -291,6 +342,11 @@ create or replace function eb.acomp_hora(p_horario text) returns time language s
                   (select hora from eb.acomp_rotulos where campo = 'horario' and codigo = 'livre'), time '09:00')
 $$;
 
+-- horário EM VIGOR da aluna: o da ficha mais recente (preencheu depois → passa a valer sozinho), senão o gravado, senão 'sem_ficha' (8h)
+create or replace function eb.acomp_horario(p_contact bigint, p_email text, p_horario text) returns text language sql stable as $$
+  select coalesce(nullif(eb.acomp_ficha(p_contact, p_email)->>'horario', ''), nullif(p_horario, ''), 'sem_ficha')
+$$;
+
 -- dia do acompanhamento: 0 no dia da 1ª mensagem, 1 no dia seguinte… (calendário de São Paulo)
 create or replace function eb.acomp_dia(p_inicio timestamptz, p_agora timestamptz default now()) returns int language sql stable as $$
   select case when p_inicio is null then 0 else greatest(0, eb.local(p_agora)::date - eb.local(p_inicio)::date) end
@@ -309,7 +365,7 @@ begin
   if r.chave is null then return '{}'; end if;
   select * into c from eb.contacts where contact_id = a.contact_id;
   v_f := coalesce(eb.acomp_ficha(a.contact_id, c.email), '{}'::jsonb);
-  v_h := coalesce(a.horario, v_f->>'horario');
+  v_h := eb.acomp_horario(a.contact_id, c.email, a.horario);
   v_n := coalesce(p_dia, a.dia, 0);
   foreach x in array r.mensagens loop
     -- (22/12) o check-in aprovado diz "Bom dia ☀️", mas sai às 12h (almoço) e às 21h (noite): ajusta a saudação pelo horário dela
@@ -322,8 +378,9 @@ begin
     end if;
     x := replace(x, '{nome}', eb.primeiro_nome(coalesce(c.nome, v_f->>'nome')));
     x := replace(x, '{objetivo}', eb.acomp_rotulo('objetivo', v_f->>'objetivo'));
-    x := replace(x, '{horario}', eb.acomp_rotulo('horario', coalesce(a.horario, v_f->>'horario')));
+    x := replace(x, '{horario}', eb.acomp_rotulo('horario', v_h));
     x := replace(x, '{n}', coalesce(p_dia, a.dia, 0)::text);
+    x := replace(x, '{app_url}', coalesce(eb.cfg('site_url'), '') || '/app/');
     v_out := v_out || x;
   end loop;
   return v_out;
@@ -425,7 +482,7 @@ begin
     'ultimo_pedido_em', v_ult,
     'acompanhamento', case when a.id is not null then jsonb_build_object('id', a.id, 'status', a.status,
         'dia', case when a.status = 'ativo' then least(7, eb.acomp_dia(a.inicio)) else a.dia end, 'inicio', a.inicio, 'lembretes', a.lembretes,
-        'humano_manual', v_hum, 'robo', a.status in ('aguardando', 'ativo') and not v_hum) end);
+        'humano_manual', v_hum, 'robo', eb.acomp_robo(v_tel)) end);
 end $$;
 
 -- ---------- Robô ----------
@@ -436,42 +493,119 @@ create or replace function eb.acomp_do_fone(p_tel text) returns eb.acompanhament
   order by (a.status in ('aguardando', 'ativo', 'humano')) desc, a.id desc limit 1
 $$;
 
--- o robô do acompanhamento responde este número? (aguardando/ativo e sem atendimento humano nos últimos 7 dias). eb.wa_entrada usa.
+-- atendente falando com ela À MÃO (eb.wa_humano, gravado por 7 dias a cada mensagem de atendente): para a aluna do acompanhamento
+-- só vale 12 h depois da última mensagem do atendente (uma resposta à mão não cala o robô e os lembretes por 7 dias).
+create or replace function eb.acomp_humano_ativo(p_tel text, p_agora timestamptz default now()) returns boolean language sql stable as $$
+  select exists (select 1 from eb.wa_humano h where h.telefone = eb.fone_wa(p_tel) and h.ate > p_agora
+                   and h.ate - interval '7 days' > p_agora - interval '12 hours')
+$$;
+
+-- o robô do acompanhamento responde este número? aguardando/ativo, ou concluído há menos de 30 dias do início (responde o depoimento,
+-- o "acabou" 1x, as dúvidas fixas e passa dor/saúde/dúvida para a equipe), sem atendente à mão nas últimas 12 h. eb.wa_entrada usa.
 create or replace function eb.acomp_robo(p_telefone text) returns boolean language sql stable as $$
-  select coalesce((eb.acomp_do_fone(eb.fone_wa(p_telefone))).status in ('aguardando', 'ativo'), false)
-     and not exists (select 1 from eb.wa_humano h where h.telefone = eb.fone_wa(p_telefone) and h.ate > now())
+  select coalesce(a.status in ('aguardando', 'ativo')
+                  or (a.status = 'concluido' and coalesce(a.inicio, a.criado_em) > now() - interval '30 days'), false)
+     and not eb.acomp_humano_ativo(p_telefone, now())
+  from (select * from eb.acomp_do_fone(eb.fone_wa(p_telefone))) a
+$$;
+
+-- status de volta da equipe (Chatwoot resolvido ou 24 h sem atendente): aguardando | concluido (passou do dia 7 ou já teve o fechamento) | ativo
+create or replace function eb.acomp_status_volta(a eb.acompanhamento, p_agora timestamptz default now()) returns text language sql stable as $$
+  select case when a.inicio is null then 'aguardando'
+              when eb.acomp_dia_resp(a.inicio, p_agora) >= 8
+                or exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_fechamento') then 'concluido'
+              else 'ativo' end
+$$;
+
+-- ramo do classificador → ramo interno. null/vazio = null (foto/vídeo sem legenda); desconhecido = nao_entendeu.
+--   dor → humano (texto "não faz o movimento que doeu") · saude → saude · humano/pessoa/reclamacao/reembolso/cobranca → equipe
+--   duvida (nome antigo, que o node de palavras-chave ainda manda para reembolso/acesso/"falar com pessoa") → equipe
+--   pergunta = dúvida genérica (classificador novo) · "quero continuar / mais dias / quanto custa" NÃO tem ramo (pendência futura do dono): o classificador manda 'pergunta'
+create or replace function eb.acomp_ramo(p text) returns text language sql immutable as $$
+  select case when x is null then null
+    when x in ('fez', 'fiz') then 'fiz'
+    when x in ('nao_fez', 'nao_vai_conseguir') then 'nao_vai_conseguir'
+    when x = 'dor' then 'humano'
+    when x in ('humano', 'pessoa', 'reclamacao', 'reembolso', 'cobranca', 'pagamento', 'equipe', 'duvida') then 'equipe'
+    when x = 'pergunta' then 'pergunta'
+    when x in ('desanimo', 'desanimada') then 'desanimada'
+    when x in ('lombar', 'joelho', 'lombar_joelho') then 'lombar_joelho'
+    when x in ('robo', 'identidade') then 'identidade'
+    when x in ('oi', 'saudacao') then 'saudacao'
+    when x in ('sair', 'parar') then 'parar'
+    when x in ('voltar', 'voltar_lembretes') then 'voltar_lembretes'
+    when x in ('bumbum', 'coxa', 'gostando', 'saude', 'ajuda', 'ok', 'comecar', 'vai_fazer', 'nao_sentiu', 'dolorido', 'menstruada', 'horario',
+               'recomecar', 'resultado', 'atividade', 'dieta', 'lanche', 'foto_duvida', 'acesso', 'golpe', 'golpe_nao_comprou', 'audio') then x
+    else 'nao_entendeu' end
+  from (select nullif(lower(btrim(coalesce(p, ''))), '') x) y
+$$;
+
+-- chave do roteiro para um ramo "de conversa" (dias 0 a 7, legenda de foto e dúvidas depois do fim).
+-- '' = sem resposta (ex.: 2º "ok" do dia) · '!equipe' = passa para a equipe (humano_equipe)
+create or replace function eb.acomp_resposta(p_ramo text, p_acomp bigint, p_up boolean, p_dia int, p_foto_hoje boolean, p_log bigint, p_agora timestamptz)
+returns text language sql stable as $$
+  select case p_ramo
+    when 'fiz' then case when p_foto_hoje then 'fiz_feito' else 'fiz' end
+    when 'saudacao' then case when p_foto_hoje then 'saudacao_feito' else 'saudacao' end
+    when 'ok' then case when x.ok_hoje then '' else 'ok' end
+    when 'comecar' then case when p_dia = 0 then case when x.ok_hoje then '' else 'ok' end else 'comecar' end
+    when 'gostando' then case when p_dia = 7 then 'gostando_d7' else 'gostando' end
+    when 'desanimada' then case when p_dia = 7 then 'desanimada_d7' else 'desanimada' end
+    when 'dieta' then case when p_up then 'dieta' else 'dieta_down' end
+    when 'lanche' then case when p_up then 'lanche' when x.perg_hoje then '!equipe' else 'pergunta' end
+    when 'pergunta' then case when x.perg_hoje then '!equipe' else 'pergunta' end
+    when 'acesso' then case when x.acesso_24h then '!equipe' else 'acesso' end
+    when 'audio' then case when x.audio_24h then '!equipe' else 'audio' end
+    else p_ramo end
+  from (select
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.ramo = 'ok'
+              and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) ok_hoje,
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'pergunta'
+              and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) perg_hoje,
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'acesso'
+              and l.criado_em > p_agora - interval '24 hours' and l.criado_em <= p_agora) acesso_24h,
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'audio'
+              and l.criado_em > p_agora - interval '24 hours' and l.criado_em <= p_agora) audio_24h) x
 $$;
 
 -- Decide a resposta do robô (o n8n chama DEPOIS do classificador, para mensagem que o eb.wa_entrada devolveu com `acomp`).
---   p_tipo  text | audio (texto: o n8n manda ramo 'ajuda') · image | video | document (= foto) · button | interactive (botão)
+--   p_tipo  text | audio (sempre ramo 'audio') · image (foto) · video · document · button | interactive (botão)
 --           reaction | sticker | qualquer outro tipo → não responde, não conta falha, não muda nada (só fica no log)
 --   p_texto texto da mensagem; no botão, o payload ("acomp_fiz:123") ou o texto do botão ("Fiz" | "Preciso de ajuda" | "Parar lembretes")
---   p_ramo  ramo do classificador (só texto): fez, nao_fez, nao_vai_conseguir, bumbum, coxa, lombar_joelho, dor, desanimada, gostando,
---           duvida, identidade, outro (também aceita humano, nao_entendeu, ajuda). Desconhecido/vazio = nao_entendeu.
+--   p_ramo  ramo do classificador (texto, ou a LEGENDA da foto/vídeo/arquivo; null = sem legenda). Ver eb.acomp_ramo.
+--           Nenhum ramo conhecido conta como "não entendi"; desconhecido/vazio (texto) = nao_entendeu.
 --   p_wamid wamid da mensagem dela (o mesmo webhook 2x não responde 2x) · p_agora relógio (testes)
--- Devolve { ok, responder, mensagens: [texto], ramo, chave, handoff, novo_status, dia, contact_id, nome, telefone, envio_id, enviar, espelho,
---           acompanhamento_id, motivo, posthog }. Quando responder: o n8n manda cada texto como mensagem de sessão pela Graph e chama
---           eb.wa_resultado({envio_id, ok, wamid, wamids}) — sem isso o status da Meta acharia que foi um humano (eb.wa_humano, 7 dias).
+-- Devolve { ok, responder, mensagens: [texto] (1 a 3), ramo, legenda, chave, handoff, novo_status, dia, contact_id, nome, telefone, envio_id,
+--           enviar, espelho, acompanhamento_id, motivo, posthog }. Quando responder: o n8n manda cada texto como mensagem de sessão pela Graph e
+--           chama eb.wa_resultado({envio_id, ok, wamid, wamids}) — sem isso o status da Meta acharia que foi um humano (eb.wa_humano).
 -- Regras (passar para a equipe só em último caso — regra do dono):
---   só responde aguardando/ativo sem eb.wa_humano; aguardando + 1ª mensagem → ativo, dia 0 (sem ficha: d0_sem_ficha); foto → confirmação
---   (dia 0: foto_d0); várias fotos em 3 min → só a 1ª tem resposta; no dia 0 o "não entendi" não responde nem conta (ela está só
---   conversando depois das boas-vindas); 2º "não entendi" seguido e dor/saúde/reclamação/dúvida/"Preciso de ajuda" → status humano
---   (o n8n etiqueta e atribui no Chatwoot; volta sozinho em 24 h sem atendente: eb.acomp_tick); "Parar lembretes" → lembretes = false
---   (o robô continua respondendo); dia 7 (o dia 8 até as 12h conta como 7): a 1ª resposta DEPOIS do lembrete a7 recebe o fechamento,
---   e o acompanhamento termina (concluido).
+--   · responde aguardando/ativo e concluído (eb.acomp_robo), sem atendente à mão nas últimas 12 h; humano/pausado → quieto
+--   · aguardando + 1ª mensagem → ativo, dia 0 (sem ficha: d0_sem_ficha); "é golpe?" na 1ª mensagem responde sem começar o dia 0
+--   · equipe (status humano): dor, saúde, reclamação/reembolso/pessoa, "não lembro de ter comprado", 2ª dúvida no mesmo dia,
+--     2º "acesso"/áudio em 24 h, "não entendi" logo depois do "Preciso de ajuda", 2º "não entendi" seguido; depois do fim: dúvida também
+--   · dia 0 sem a foto: oi/ok/"não entendi" → pede a foto (1x a cada 3 h; nunca é falha); com a foto, como nos outros dias
+--   · foto: dia 0 → foto_d0 (downsell sem Lanche); dia 1 antes das 12h sem foto do dia 0 e sem o lembrete a1 → ainda é a do dia 0;
+--     2ª do dia → "Recebi essa também"; rajada de 3 min → só a 1ª; legenda com ramo → "Recebi!" + resposta do ramo
+--   · vídeo = o "fiz" do dia (responde pedindo por escrito; com legenda de região, só a resposta da região) · arquivo → pede por escrito
+--   · dia 7 (o dia 8 até as 12h conta como 7): a 1ª resposta (foto, fiz, relato) DEPOIS do lembrete a7 recebe o fechamento → concluido;
+--     depois: 1ª mensagem = depoimento (agradece), senão o "acabou, o ritual continua no app" 1x; o resto fica na caixa
+--   · "Parar lembretes" (botão, texto ou o "sair" da régua) → lembretes = false; "voltar" → lembretes = true (o robô sempre responde)
 create or replace function eb.acomp_decidir(p_telefone text, p_tipo text, p_texto text, p_ramo text default null, p_wamid text default null,
                                             p_agora timestamptz default now())
 returns jsonb language plpgsql as $$
 declare
-  v_tel text := eb.fone_wa(p_telefone); a eb.acompanhamento; c eb.contacts; v_tipo text; v_ramo text; v_chave text; v_msgs text[] := '{}';
-  v_handoff boolean := false; v_status_antes text; v_dia int; v_log bigint; v_envio bigint; v_modo text := eb.cfg('wa_modo'); v_enviar boolean;
-  v_btn text; v_nome text; ev jsonb; v_ph jsonb := '[]'::jsonb; v_vid text; v_wamid text := eb.txt(to_jsonb(p_wamid), 200); x text;
-  v_entendeu boolean := true; v_tipo_in text := lower(btrim(coalesce(p_tipo, 'texto'))); v_novo text;
+  v_tel text := eb.fone_wa(p_telefone); a eb.acompanhamento; c eb.contacts; v_tipo text; v_ramo text; v_cap text; v_eff text; v_chave text;
+  v_msgs text[] := '{}'; v_handoff boolean := false; v_status_antes text; v_dia int; v_log bigint; v_envio bigint; v_modo text := eb.cfg('wa_modo');
+  v_enviar boolean; v_btn text; v_nome text; ev jsonb; v_ph jsonb := '[]'::jsonb; v_vid text; v_wamid text := eb.txt(to_jsonb(p_wamid), 200); x text;
+  v_entendeu boolean := true; v_tipo_in text := lower(btrim(coalesce(p_tipo, 'texto'))); v_novo text; v_midia text; v_norm text; v_up boolean;
+  v_foto_hoje boolean; v_foto_d0 boolean; v_ant record; v_motivo text; v_r text; v_fech timestamptz;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'responder', false, 'motivo', 'sem_telefone', 'mensagens', '[]'::jsonb); end if;
-  v_tipo := case when v_tipo_in in ('image', 'imagem', 'video', 'document', 'documento') then 'imagem'   -- não vemos o mime: vídeo/documento = foto
+  v_midia := case when v_tipo_in in ('image', 'imagem') then 'foto' when v_tipo_in = 'video' then 'video'
+                  when v_tipo_in in ('document', 'documento') then 'documento' end;
+  v_tipo := case when v_midia is not null then 'imagem'
                  when v_tipo_in in ('button', 'interactive', 'botao') then 'botao'
-                 when v_tipo_in in ('text', 'texto', 'audio') then 'texto'                                   -- áudio: o n8n manda ramo 'ajuda'
+                 when v_tipo_in in ('text', 'texto', 'audio') then 'texto'
                  else 'ignorar' end;                                                                         -- reaction, sticker, location…
   select * into a from eb.acomp_do_fone(v_tel);
   if a.id is null then return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'sem_acompanhamento', 'mensagens', '[]'::jsonb); end if;
@@ -479,6 +613,7 @@ begin
   select * into c from eb.contacts where contact_id = a.contact_id;
   v_nome := eb.primeiro_nome(coalesce(c.nome, eb.acomp_ficha(a.contact_id, c.email)->>'nome'));
   v_vid := eb.visitante_de(a.contact_id);
+  v_up := a.oferta is not distinct from eb.cfg('acomp_oferta_up');
   if v_wamid is not null and exists (select 1 from eb.acomp_log l where l.wamid = v_wamid and l.direcao = 'in') then
     return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'repetido', 'mensagens', '[]'::jsonb, 'contact_id', a.contact_id);
   end if;
@@ -490,28 +625,31 @@ begin
       'handoff', false, 'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
   end if;
 
-  -- ramo: botão → pelo payload/texto; foto → foto; texto → classificador (sinônimos aceitos)
+  -- ramo: botão → pelo payload/texto; texto → classificador; foto/vídeo/arquivo → a mídia + o ramo da legenda (v_cap)
+  v_norm := lower(btrim(regexp_replace(coalesce(p_texto, ''), '[^[:alnum:][:space:]]', '', 'g')));
   if v_tipo = 'botao' then
     v_btn := lower(btrim(split_part(coalesce(p_texto, ''), ':', 1)));
     v_ramo := case when v_btn in ('acomp_fiz', 'fiz', 'fiz ✅') then 'fiz'
                    when v_btn in ('acomp_ajuda', 'preciso de ajuda') then 'ajuda'
-                   when v_btn in ('acomp_parar', 'parar lembretes') then 'parar'
-                   else 'nao_entendeu' end;
-  elsif v_tipo = 'imagem' then
-    v_ramo := 'foto';
+                   when v_btn in ('acomp_parar', 'parar lembretes', 'sair', 'não quero receber', 'nao quero receber') then 'parar'
+                   else coalesce(eb.acomp_ramo(p_ramo), 'nao_entendeu') end;
   else
-    v_ramo := lower(btrim(coalesce(p_ramo, '')));
-    v_ramo := case v_ramo
-      when 'fez' then 'fiz' when 'fiz' then 'fiz'
-      when 'nao_fez' then 'nao_vai_conseguir' when 'nao_vai_conseguir' then 'nao_vai_conseguir'
-      when 'dor' then 'humano' when 'humano' then 'humano' when 'saude' then 'humano' when 'reclamacao' then 'humano' when 'reembolso' then 'humano'
-      when 'duvida' then 'ajuda' when 'ajuda' then 'ajuda'
-      when 'desanimo' then 'desanimada' when 'desanimada' then 'desanimada'
-      when 'lombar' then 'lombar_joelho' when 'joelho' then 'lombar_joelho' when 'lombar_joelho' then 'lombar_joelho'
-      when 'bumbum' then 'bumbum' when 'coxa' then 'coxa' when 'gostando' then 'gostando' when 'identidade' then 'identidade' when 'robo' then 'identidade'
-      when 'parar' then 'parar'
-      else 'nao_entendeu' end;
+    v_ramo := eb.acomp_ramo(p_ramo);
+    if v_tipo_in = 'audio' then v_ramo := 'audio';
+    elsif v_midia is null and v_norm in ('parar', 'pare', 'stop', 'sair', 'descadastrar', 'não quero receber', 'nao quero receber', 'parar lembretes') then
+      v_ramo := 'parar';   -- o "sair" da régua digitado pela aluna: para os lembretes (eb.wa_entrada já gravou o optout de marketing)
+    end if;
+    if v_midia = 'documento' and coalesce(v_ramo, 'nao_entendeu') <> 'nao_entendeu' then v_midia := null; v_tipo := 'texto'; end if;   -- arquivo com legenda: vale o texto
+    if v_midia is not null then
+      v_cap := nullif(v_ramo, 'nao_entendeu');
+      v_ramo := v_midia;
+    elsif v_ramo is null then
+      v_ramo := 'nao_entendeu';
+    end if;
   end if;
+  if not v_up and v_ramo = 'lanche' then v_ramo := 'pergunta'; end if;   -- downsell não tem o Lanche da Cama
+  if not v_up and v_cap = 'lanche' then v_cap := 'pergunta'; end if;
+  v_eff := coalesce(v_cap, v_ramo);
 
   insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, wamid, criado_em)
   values (a.id, v_tel, 'in', v_tipo, v_ramo, 'aluna', left(p_texto, 1000), v_wamid, p_agora)
@@ -520,89 +658,173 @@ begin
   update eb.acompanhamento set ultima_resposta_em = p_agora, atualizado_em = now() where id = a.id;
   v_status_antes := a.status;
 
-  -- "Parar lembretes" vale em qualquer situação
-  if v_ramo = 'parar' then
-    update eb.acompanhamento set lembretes = false where id = a.id;
-    a.lembretes := false;
+  -- "Parar lembretes" / "voltar" valem em qualquer situação
+  if v_eff = 'parar' then
+    update eb.acompanhamento set lembretes = false where id = a.id; a.lembretes := false;
+  elsif v_eff = 'voltar_lembretes' then
+    update eb.acompanhamento set lembretes = true where id = a.id; a.lembretes := true;
   end if;
 
-  if a.status not in ('aguardando', 'ativo') or exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > p_agora) then
-    return jsonb_build_object('ok', true, 'responder', false, 'motivo', case when a.status in ('aguardando', 'ativo') then 'humano_manual' else a.status end,
-      'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false, 'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id, 'nome', v_nome,
-      'telefone', v_tel, 'acompanhamento_id', a.id);
+  if a.status in ('humano', 'pausado') or eb.acomp_humano_ativo(v_tel, p_agora) then
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', case when a.status in ('humano', 'pausado') then a.status else 'humano_manual' end,
+      'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'legenda', v_cap, 'handoff', false, 'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id,
+      'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
   end if;
 
-  -- rajada de fotos (várias em 3 min): só a 1ª tem resposta (sem "Recebi!" repetido)
-  if v_ramo = 'foto' and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo = 'foto' and l.id <> v_log
-                                  and l.criado_em > p_agora - interval '3 minutes' and l.criado_em <= p_agora) then
+  -- rajada de fotos (várias em 3 min, sem legenda): só a 1ª tem resposta
+  if v_ramo = 'foto' and v_cap is null
+     and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo in ('foto', 'foto_d0') and l.id <> v_log
+                   and l.criado_em > p_agora - interval '3 minutes' and l.criado_em <= p_agora) then
     return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'rajada', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
       'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
   end if;
 
-  v_dia := case when a.status = 'ativo' then eb.acomp_dia_resp(a.inicio, p_agora) else 0 end;
-  if a.status = 'ativo' and v_dia >= 8 then   -- passou do dia 7 (e da manhã do dia 8): encerra (o que ela mandar vai só para a caixa)
-    update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now() where id = a.id;
-    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'concluido', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
-      'novo_status', 'concluido', 'dia', 7, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
+  v_dia := case when a.status = 'ativo' then eb.acomp_dia_resp(a.inicio, p_agora) when a.status = 'concluido' then 7 else 0 end;
+  if a.status = 'ativo' and v_dia >= 8 then   -- passou do dia 7 (e da manhã do dia 8): encerra e segue como concluída
+    update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now() where id = a.id returning * into a;
+    v_dia := 7;
   end if;
+  -- foto de hoje (a do dia 0 — log ramo 'foto_d0' — só conta no dia 0: a que chegou de madrugada no dia 1 não é o ritual do dia 1)
+  v_foto_hoje := exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id <> v_log
+                           and (l.ramo in ('foto', 'video') or (l.ramo = 'foto_d0' and v_dia = 0))
+                           and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora);
+  v_foto_d0 := exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo in ('foto', 'foto_d0') and l.id <> v_log
+                         and l.criado_em <= p_agora);
+  select l.ramo, l.criado_em into v_ant from eb.acomp_log l
+   where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id < v_log and coalesce(l.ramo, '') not like 'ignorado\_%'
+   order by l.id desc limit 1;
 
-  if v_ramo in ('humano', 'ajuda') then
-    v_chave := case when v_ramo = 'humano' then 'humano' else 'humano_equipe' end; v_handoff := true;
-  elsif v_ramo = 'parar' then
+  if v_eff = 'parar' then
     v_chave := 'parar_lembretes';
+  elsif v_eff = 'voltar_lembretes' then
+    v_chave := 'voltar_lembretes';
+  elsif v_eff in ('humano', 'saude', 'equipe', 'golpe_nao_comprou') then
+    v_chave := case v_eff when 'humano' then 'humano' when 'saude' then 'humano_saude' else 'humano_equipe' end; v_handoff := true;
+
   elsif a.status = 'aguardando' then
-    -- 1ª mensagem dela: começa o dia 0 (foto logo de cara: boas-vindas + ficha + "recebi")
-    update eb.acompanhamento set status = 'ativo', inicio = p_agora, dia = 0, falhas_entendimento = 0,
-      horario = coalesce(horario, nullif(eb.acomp_ficha(a.contact_id, c.email)->>'horario', '')), atualizado_em = now()
-     where id = a.id returning * into a;
-    v_dia := 0;
-    ev := eb.wa_evento('acomp_start_' || a.id, a.contact_id, v_vid, 'acomp_start', jsonb_build_object('oferta', a.oferta, 'tipo', v_tipo), 'whatsapp');
-    if ev is not null then v_ph := v_ph || ev; end if;
-    v_chave := case when eb.acomp_ficha(a.contact_id, c.email) is null then 'd0_sem_ficha' else 'd0' end;   -- sem ficha: não finge que leu
-    if v_ramo = 'foto' then
-      v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos('foto_d0', a, 0);
+    if v_eff = 'golpe' then
+      v_chave := 'golpe';   -- "isso é golpe?" de cara: responde sem começar o dia 0
+    else
+      -- 1ª mensagem dela: começa o dia 0 (foto logo de cara: boas-vindas + ficha + "recebi")
+      update eb.acompanhamento set status = 'ativo', inicio = p_agora, dia = 0, falhas_entendimento = 0,
+        horario = coalesce(horario, nullif(eb.acomp_ficha(a.contact_id, c.email)->>'horario', '')), atualizado_em = now()
+       where id = a.id returning * into a;
+      v_dia := 0;
+      ev := eb.wa_evento('acomp_start_' || a.id, a.contact_id, v_vid, 'acomp_start', jsonb_build_object('oferta', a.oferta, 'tipo', v_tipo), 'whatsapp');
+      if ev is not null then v_ph := v_ph || ev; end if;
+      v_chave := case when eb.acomp_ficha(a.contact_id, c.email) is null then 'd0_sem_ficha' else 'd0' end;   -- sem ficha: não finge que leu
+      if v_ramo = 'foto' then
+        v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos(case when v_up then 'foto_d0' else 'foto_d0_down' end, a, 0);
+      elsif v_eff in ('acesso', 'audio', 'pergunta', 'horario', 'lanche', 'dieta', 'resultado', 'atividade', 'foto_duvida', 'menstruada', 'recomecar', 'identidade') then
+        -- 1ª mensagem já é uma dúvida (ex.: "comprei e não sei acessar o app"): boas-vindas + ficha + a resposta (o pedido da foto vem depois)
+        v_r := eb.acomp_resposta(v_eff, a.id, v_up, 0, false, v_log, p_agora);
+        if v_r not in ('', '!equipe') then v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos(v_r, a, 0); v_chave := v_chave || '+' || v_r; end if;
+      end if;
     end if;
-  elsif v_ramo = 'nao_entendeu' and v_dia = 0 then
-    -- dia 0: depois das boas-vindas ela responde "combinado", o objetivo… não é dúvida: sem resposta e sem contar falha (fica na caixa)
-    update eb.acomp_log set ramo = v_ramo where id = v_log;
-    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'dia0_conversa', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
-      'novo_status', a.status, 'dia', 0, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
-  elsif v_ramo = 'nao_entendeu' then
-    v_entendeu := false;
-    update eb.acompanhamento set falhas_entendimento = falhas_entendimento + 1 where id = a.id returning * into a;
-    if a.falhas_entendimento >= 2 then v_chave := 'humano_equipe'; v_handoff := true; else v_chave := 'nao_entendeu'; end if;
-  elsif v_dia = 7 and v_ramo <> 'identidade'
+
+  elsif a.status = 'concluido' then
+    v_fech := (select max(l.criado_em) from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_fechamento');
+    if v_eff in ('pergunta', 'ajuda') then
+      v_chave := 'humano_equipe'; v_handoff := true;   -- dúvida depois do fim: equipe (com etiqueta)
+    elsif v_fech is not null
+          and v_eff not in ('horario', 'recomecar', 'resultado', 'atividade', 'dieta', 'lanche', 'foto_duvida', 'acesso', 'menstruada', 'golpe', 'identidade')
+          and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo in ('depoimento', 'pos_d7'))
+          and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.id <> v_log and l.criado_em > v_fech
+                            and coalesce(l.ramo, '') not like 'ignorado\_%') then
+      v_chave := 'depoimento';
+    elsif v_eff in ('horario', 'recomecar', 'resultado', 'atividade', 'dieta', 'lanche', 'foto_duvida', 'acesso', 'menstruada', 'golpe', 'identidade',
+                    'dolorido', 'nao_sentiu') then
+      v_r := eb.acomp_resposta(v_eff, a.id, v_up, 7, v_foto_hoje, v_log, p_agora);
+      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true; else v_chave := v_r; end if;
+    elsif not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out'
+                        and (l.ramo = 'pos_d7' or (l.ramo = 'depoimento' and eb.local(l.criado_em)::date = eb.local(p_agora)::date))) then
+      v_chave := 'pos_d7';   -- 1x (no mesmo dia do "obrigada" do depoimento, não)
+    else
+      v_motivo := 'concluido';   -- já se despediu: fica só na caixa
+    end if;
+
+  -- ativo
+  elsif v_tipo = 'texto' and v_ramo = 'nao_entendeu' and v_ant.ramo = 'ajuda' and v_ant.criado_em > p_agora - interval '24 hours' then
+    v_chave := 'humano_equipe'; v_handoff := true;   -- pediu ajuda e o robô não entendeu o que ela contou: equipe na hora
+  elsif v_dia = 7
+        and (v_midia in ('foto', 'video') or v_eff in ('fiz', 'gostando', 'desanimada', 'bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido', 'nao_entendeu'))
         and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'a7_lembrete')   -- só depois do lembrete do dia 7
         and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_fechamento') then
     v_chave := 'dia7_fechamento';
   elsif v_ramo = 'foto' then
-    v_chave := case when v_dia = 0 then 'foto_d0' else 'foto' end;
-  elsif v_ramo = 'fiz' then
-    v_chave := 'fiz';
+    if v_dia = 0 or (v_dia = 1 and not v_foto_d0 and eb.local(p_agora)::time < time '12:00'
+                     and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'a1_lembrete')) then
+      v_chave := case when v_foto_d0 then 'foto_outra' when v_up then 'foto_d0' else 'foto_d0_down' end;   -- dia 1 de madrugada: ainda é a do dia 0
+    else
+      v_chave := case when v_foto_hoje then 'foto_outra' else 'foto' end;
+    end if;
+    if v_cap is not null and v_cap not in ('fiz', 'vai_fazer', 'ok', 'saudacao', 'comecar') then
+      v_r := eb.acomp_resposta(v_cap, a.id, v_up, v_dia, true, v_log, p_agora);
+      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
+      elsif v_r <> '' then
+        v_msgs := case when v_chave = 'foto' then array['Recebi! 🔥'] else eb.acomp_textos(v_chave, a, v_dia) end || eb.acomp_textos(v_r, a, v_dia);
+        v_chave := v_chave || '+' || v_r;
+      end if;
+    end if;
+  elsif v_ramo = 'video' then
+    v_chave := 'video';
+    if v_cap is not null and v_cap not in ('fiz', 'vai_fazer', 'ok', 'saudacao', 'comecar') then
+      v_r := eb.acomp_resposta(v_cap, a.id, v_up, v_dia, true, v_log, p_agora);
+      if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
+      elsif v_r <> '' and v_cap in ('bumbum', 'coxa', 'lombar_joelho', 'nao_sentiu', 'dolorido') then v_chave := v_r;   -- já disse onde sentiu
+      elsif v_r <> '' then v_msgs := eb.acomp_textos('video', a, v_dia) || eb.acomp_textos(v_r, a, v_dia); v_chave := 'video+' || v_r;
+      end if;
+    end if;
+  elsif v_ramo = 'documento' then
+    v_chave := 'documento';
+  elsif v_dia = 0 and not v_foto_d0 and v_ramo in ('nao_entendeu', 'ok', 'saudacao', 'comecar') then
+    -- dia 0 sem a foto: pede a foto (oi/ok/"não entendi": no máximo 1x a cada 3 h, contando as boas-vindas; "e agora?" sempre); nunca é falha
+    if v_ramo <> 'comecar' and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo in ('d0', 'd0_sem_ficha', 'saudacao_d0')
+                 and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora) then
+      v_motivo := 'dia0_conversa';
+    else
+      v_chave := 'saudacao_d0';
+    end if;
+  elsif v_ramo = 'nao_entendeu' then
+    v_entendeu := false;
+    update eb.acompanhamento set falhas_entendimento = falhas_entendimento + 1 where id = a.id returning * into a;
+    if a.falhas_entendimento >= 2 then v_chave := 'humano_equipe'; v_handoff := true;
+    else v_chave := case when v_foto_hoje and v_dia > 0 then 'nao_entendeu_foto' else 'nao_entendeu' end; end if;
   else
-    v_chave := v_ramo;   -- coxa | bumbum | lombar_joelho | desanimada | nao_vai_conseguir | gostando | identidade
+    v_r := eb.acomp_resposta(v_ramo, a.id, v_up, v_dia, v_foto_hoje, v_log, p_agora);
+    if v_r = '!equipe' then v_chave := 'humano_equipe'; v_handoff := true;
+    elsif v_r = '' then v_motivo := 'ja_respondido';   -- ex.: 2º "ok" do dia
+    else v_chave := v_r; end if;
   end if;
 
   if v_entendeu and not v_handoff then update eb.acompanhamento set falhas_entendimento = 0 where id = a.id and falhas_entendimento <> 0; end if;
   if a.status = 'ativo' then update eb.acompanhamento set dia = least(7, v_dia) where id = a.id and dia < least(7, v_dia); end if;
+  update eb.acomp_log set ramo = case when v_ramo = 'foto' and (v_chave like 'foto\_d0%' or (v_chave in ('d0', 'd0_sem_ficha') and v_status_antes = 'aguardando'))
+                                      then 'foto_d0' else v_ramo end
+   where id = v_log;
+  if v_motivo is not null then
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', v_motivo, 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'legenda', v_cap, 'handoff', false,
+      'novo_status', a.status, 'dia', v_dia, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
+  end if;
   if v_handoff then
     update eb.acompanhamento set status = 'humano', humano_desde = p_agora, alerta_humano_em = null, atualizado_em = now() where id = a.id;
-    ev := eb.wa_evento('acomp_humano_' || v_log, a.contact_id, v_vid, 'acomp_humano', jsonb_build_object('ramo', v_ramo, 'dia', v_dia), 'whatsapp');
+    ev := eb.wa_evento('acomp_humano_' || v_log, a.contact_id, v_vid, 'acomp_humano', jsonb_build_object('ramo', v_eff, 'dia', v_dia), 'whatsapp');
     if ev is not null then v_ph := v_ph || ev; end if;
+    v_msgs := '{}';   -- legenda que passou para a equipe: só o texto da equipe
   end if;
-  if v_ramo = 'foto' then
-    ev := eb.wa_evento('acomp_foto_' || v_log, a.contact_id, v_vid, 'acomp_foto', jsonb_build_object('dia', v_dia), 'whatsapp');
+  if v_ramo in ('foto', 'video') then
+    ev := eb.wa_evento('acomp_foto_' || v_log, a.contact_id, v_vid, 'acomp_foto', jsonb_build_object('dia', v_dia, 'midia', v_ramo), 'whatsapp');
     if ev is not null then v_ph := v_ph || ev; end if;
   end if;
   if cardinality(v_msgs) = 0 then v_msgs := eb.acomp_textos(v_chave, a, v_dia); end if;
-  update eb.acomp_log set ramo = v_ramo where id = v_log;
+  v_msgs := v_msgs[1:3];
   v_novo := case when v_handoff then 'humano' when v_chave = 'dia7_fechamento' then 'concluido' else a.status end;
-  if v_chave = 'dia7_fechamento' then   -- fechou a semana: termina (o depoimento dela cai na caixa)
+  if v_chave = 'dia7_fechamento' then   -- fechou a semana: termina (a próxima mensagem dela recebe o "obrigada" do depoimento)
     update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now() where id = a.id;
   end if;
 
   if cardinality(v_msgs) = 0 then   -- linha desligada/sem texto: fica só na caixa
-    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'sem_texto', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'chave', v_chave,
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'sem_texto', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'legenda', v_cap, 'chave', v_chave,
       'handoff', v_handoff, 'novo_status', v_novo, 'dia', v_dia, 'contact_id', a.contact_id,
       'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id, 'posthog', eb.posthog_lote(v_ph));
   end if;
@@ -618,17 +840,61 @@ begin
   on conflict (contact_id, regua, ref, passo) do nothing returning id into v_envio;
   foreach x in array v_msgs loop
     insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, envio_id, criado_em)
-    values (a.id, v_tel, 'out', 'texto', v_chave, 'robo', left(x, 1000), v_envio, p_agora);
+    values (a.id, v_tel, 'out', 'texto', split_part(v_chave, '+', 1), 'robo', left(x, 1000), v_envio, p_agora);
   end loop;
   update eb.acomp_log set envio_id = v_envio where id = v_log;
   ev := eb.wa_evento('acomp_resp_' || v_log, a.contact_id, v_vid, case when v_chave = 'dia7_fechamento' then 'acomp_dia7' else 'acomp_resposta' end,
-                     jsonb_build_object('ramo', v_ramo, 'chave', v_chave, 'dia', v_dia, 'tipo', v_tipo, 'envio_id', v_envio), 'whatsapp');
+                     jsonb_build_object('ramo', v_ramo, 'legenda', v_cap, 'chave', v_chave, 'dia', v_dia, 'tipo', v_tipo, 'envio_id', v_envio), 'whatsapp');
   if ev is not null then v_ph := v_ph || ev; end if;
 
-  return jsonb_build_object('ok', true, 'responder', true, 'mensagens', to_jsonb(v_msgs), 'ramo', v_ramo, 'chave', v_chave, 'handoff', v_handoff,
+  return jsonb_build_object('ok', true, 'responder', true, 'mensagens', to_jsonb(v_msgs), 'ramo', v_ramo, 'legenda', v_cap, 'chave', v_chave, 'handoff', v_handoff,
     'status_antes', v_status_antes, 'novo_status', v_novo, 'dia', v_dia,
     'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id, 'lembretes', a.lembretes,
     'envio_id', v_envio, 'enviar', v_enviar and v_envio is not null, 'espelho', eb.wa_espelho(a.contact_id, c.email), 'posthog', eb.posthog_lote(v_ph));
+end $$;
+
+-- contexto da conversa para o classificador do n8n (chamado ANTES dele): o que a Bia mandou por último (para entender "sim", "já"),
+-- o dia e se a foto de hoje já chegou. Aceita o número com 12 ou 13 dígitos.
+-- { ultima_bia: texto ('' se nada), ultima_bia_em, dia, foto_hoje, status, oferta: up | down | null }
+create or replace function eb.acomp_contexto(p_telefone text, p_agora timestamptz default now()) returns jsonb language plpgsql stable as $$
+declare v_tel text := eb.fone_wa(p_telefone); a eb.acompanhamento; l record; w eb.wa_envios; v_txt text := ''; v_em timestamptz; t eb.wa_textos;
+begin
+  if v_tel is not null then select * into a from eb.acomp_do_fone(v_tel); end if;
+  if a.id is null then
+    return jsonb_build_object('ultima_bia', '', 'ultima_bia_em', null, 'dia', null, 'foto_hoje', false, 'status', null, 'oferta', null);
+  end if;
+  -- última fala do robô/régua no log (todas as mensagens daquela resposta)
+  select x.criado_em, x.ramo into l from eb.acomp_log x
+   where x.acompanhamento_id = a.id and x.direcao = 'out' and x.quem = 'robo' and coalesce(x.ramo, '') not in ('devolvido', 'devolvido_auto')
+     and x.criado_em <= p_agora
+   order by x.criado_em desc, x.id desc limit 1;
+  if l.criado_em is not null then
+    v_em := l.criado_em;
+    select coalesce(string_agg(x.texto, E'\n' order by x.id), '') into v_txt from eb.acomp_log x
+     where x.acompanhamento_id = a.id and x.direcao = 'out' and x.quem = 'robo' and x.criado_em = l.criado_em and x.ramo is not distinct from l.ramo;
+  end if;
+  -- envio da régua do acompanhamento mais novo que ainda não está no log
+  select * into w from eb.wa_envios e
+   where e.regua = 'acompanhamento' and (e.telefone = v_tel or e.contact_id = a.contact_id) and e.status <> 'pulado' and e.payload is not null
+     and e.criado_em <= p_agora and e.criado_em > coalesce(v_em, '-infinity'::timestamptz)
+     and not exists (select 1 from eb.acomp_log x where x.envio_id = e.id)
+   order by e.id desc limit 1;
+  if w.id is not null then
+    if w.tipo = 'template' then
+      select * into t from eb.wa_textos where chave = w.template;
+      v_txt := coalesce(eb.wa_render(t.corpo, array(select jsonb_array_elements_text(coalesce(w.payload->'vals', '[]'::jsonb)))), v_txt);
+    else
+      v_txt := coalesce((select string_agg(coalesce(m->'text'->>'body', m->'interactive'->'body'->>'text'), E'\n')
+                           from jsonb_array_elements(coalesce(w.payload->'mensagens', '[]'::jsonb)) m), v_txt);
+    end if;
+    v_em := w.criado_em;
+  end if;
+  return jsonb_build_object('ultima_bia', coalesce(v_txt, ''), 'ultima_bia_em', v_em,
+    'dia', case when a.status = 'concluido' then 7 when a.inicio is null then 0 else least(7, eb.acomp_dia_resp(a.inicio, p_agora)) end,
+    'foto_hoje', exists (select 1 from eb.acomp_log x where x.acompanhamento_id = a.id and x.direcao = 'in'
+                           and (x.ramo in ('foto', 'video') or (x.ramo = 'foto_d0' and (a.inicio is null or eb.acomp_dia(a.inicio, p_agora) = 0)))
+                           and eb.local(x.criado_em)::date = eb.local(p_agora)::date and x.criado_em <= p_agora),
+    'status', a.status, 'oferta', case when a.oferta = eb.cfg('acomp_oferta_up') then 'up' when a.oferta = eb.cfg('acomp_oferta_down') then 'down' end);
 end $$;
 
 -- conversa resolvida no Chatwoot (webhook conversation_status_changed → resolved): volta para o robô.
@@ -641,8 +907,7 @@ begin
   select * into a from eb.acomp_do_fone(v_tel);
   if a.id is null then return jsonb_build_object('ok', true, 'acompanhamento', false); end if;
   if a.telefone is not null and a.telefone <> v_tel then delete from eb.wa_humano where telefone = a.telefone; end if;
-  v_novo := case when a.status <> 'humano' then a.status when a.inicio is null then 'aguardando'
-                 when eb.acomp_dia_resp(a.inicio) >= 8 then 'concluido' else 'ativo' end;
+  v_novo := case when a.status <> 'humano' then a.status else eb.acomp_status_volta(a) end;
   update eb.acompanhamento set status = v_novo, falhas_entendimento = 0, atualizado_em = now() where id = a.id;
   insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto)
   values (a.id, v_tel, 'out', 'texto', 'devolvido', 'humano', 'conversa resolvida no Chatwoot: ' || a.status || ' → ' || v_novo);
@@ -740,9 +1005,8 @@ begin
     from eb.acompanhamento x where x.status = 'humano'
   loop
     if h.ultimo <= p_agora - interval '24 hours' then
-      update eb.acompanhamento set status = case when inicio is null then 'aguardando' when eb.acomp_dia_resp(inicio, p_agora) >= 8 then 'concluido' else 'ativo' end,
-             falhas_entendimento = 0, atualizado_em = now()
-       where id = h.id;
+      update eb.acompanhamento x set status = eb.acomp_status_volta(x, p_agora), falhas_entendimento = 0, atualizado_em = now()
+       where x.id = h.id;
       delete from eb.wa_humano where telefone = h.telefone;
       insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, criado_em)
       values (h.id, h.telefone, 'out', 'texto', 'devolvido_auto', 'robo', '24 h sem atendente: voltou para o robô', p_agora);
@@ -769,7 +1033,7 @@ begin
     v_tel := a.tel;
     if v_modo = 'teste' and not eb.fone_teste(v_tel) then continue; end if;
     if a.is_test and not eb.fone_teste(v_tel) then continue; end if;
-    continue when exists (select 1 from eb.wa_humano h2 where h2.telefone = v_tel and h2.ate > p_agora);   -- um atendente está falando com ela
+    continue when eb.acomp_humano_ativo(v_tel, p_agora);   -- um atendente falou com ela à mão nas últimas 12 h
 
     -- qual passo agora
     v_hora := eb.local(p_agora)::time;
@@ -784,7 +1048,7 @@ begin
       v_n := eb.acomp_dia(a.inicio, p_agora);
       continue when v_n < 1 or v_n > 7;
       v_passo := 'a' || v_n || '_lembrete';
-      v_due := ((eb.local(a.inicio)::date + v_n) + eb.acomp_hora(a.horario)) at time zone 'America/Sao_Paulo';
+      v_due := ((eb.local(a.inicio)::date + v_n) + eb.acomp_hora(eb.acomp_horario(a.contact_id, a.email, a.horario))) at time zone 'America/Sao_Paulo';
       continue when p_agora < v_due;
     end if;
     select * into ps from eb.wa_passos where regua = 'acompanhamento' and passo = v_passo;
@@ -1472,22 +1736,22 @@ begin
   -- p/ o n8n repassar o webhook da Meta ao Chatwoot: desconhecido, compradora, telefone de teste ou número atendido à mão nos últimos 7 dias
   v_rep := v_cid is null or v_comp or eb.fone_teste(v_tel)
            or exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now());
-  -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
-  -- número atendido à mão (7 dias): só o "sair" é automático; o resto é conversa com o atendente
-  if v_gat <> 'sair' and exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now()) then
-    return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
-  end if;
-  -- (005, DIA DO LANÇAMENTO) aluna do acompanhamento (eb.acompanhamento aguardando/ativo, número não atendido à mão): nenhuma resposta
-  -- automática daqui; a mensagem vai à caixa (repassar) e o n8n passa `acomp` ao robô do acompanhamento (classificador → eb.acomp_decidir).
-  -- Inerte enquanto não existir linha em eb.acompanhamento.
-  -- botão de outra régua (payload que não começa com acomp_) segue o fluxo de sempre
-  if v_gat <> 'sair' and (v_payload = '' or v_payload like 'acomp\_%') and to_regprocedure('eb.acomp_robo(text)') is not null then
+  -- (005) aluna do acompanhamento (eb.acomp_robo: aguardando/ativo ou concluída há pouco, sem atendente à mão nas últimas 12 h): nenhuma
+  -- resposta automática daqui; a mensagem vai à caixa (repassar) e o n8n passa `acomp` ao robô (classificador → eb.acomp_decidir).
+  -- O "sair" dela (botão ou texto) também vai ao robô, como ramo 'parar' (para os lembretes e responde do roteiro); o optout de marketing
+  -- já foi gravado acima. Botão de outra régua (payload que não começa com acomp_, menos o sair) segue o fluxo de sempre.
+  if (v_gat = 'sair' or v_payload = '' or v_payload like 'acomp\_%') and to_regprocedure('eb.acomp_robo(text)') is not null then
     v_acomp := eb.acomp_robo(v_tel);
   end if;
   if v_acomp then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph),
       'acomp', jsonb_build_object('telefone', v_tel, 'tipo', eb.txt(p->'tipo', 30), 'texto', v_texto, 'payload', eb.txt(p->'payload', 120),
-                                  'wamid', eb.txt(p->'wamid', 200)));
+                                  'wamid', eb.txt(p->'wamid', 200), 'ramo', case when v_gat = 'sair' then 'parar' end));
+  end if;
+  -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
+  -- número atendido à mão (7 dias): só o "sair" é automático; o resto é conversa com o atendente
+  if v_gat <> 'sair' and exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now()) then
+    return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
   end if;
   if v_comp and v_gat not in ('sair', 'explica_sob') then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph));
