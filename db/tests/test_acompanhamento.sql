@@ -377,8 +377,8 @@ select pg_temp.ok(not (pg_temp.entrada('5511987652011', 'wamid.j0', 'button', 'P
 select pg_temp.ok(pg_temp.entrada('5511987652011', 'wamid.j0b', 'button', 'Fiz', '6 hours', 'acomp_fiz:1') ? 'acomp', '18) botão acomp_*: vai para o robô');
 select pg_temp.ok(pg_temp.dec('5511987652011', 'text', 'Oi Bia', 'outro', 'wamid.j1', '6 hours')->>'chave' = 'd0', '18) começa o dia 0');
 create temp table t_j2 as select pg_temp.dec('5511987652011', 'text', 'combinado!', 'outro', 'wamid.j2', '6 hours 1 min') j;
-select pg_temp.ok((select j->>'motivo' = 'dia0_conversa' and not (j->>'responder')::boolean from t_j2) and (pg_temp.ac('jade@exemplo.com')).falhas_entendimento = 0,
-                  '18) dia 0: "combinado" não vira "não entendi" nem conta falha');
+select pg_temp.ok((select j->>'chave' = 'ok' and j->'mensagens' = '["💚"]'::jsonb from t_j2) and (pg_temp.ac('jade@exemplo.com')).falhas_entendimento = 0,
+                  '18) dia 0: "combinado" logo depois das boas-vindas → 💚, sem contar falha');
 select pg_temp.ok(pg_temp.dec('5511987652011', 'image', null, null, 'wamid.j3', '6 hours 2 min')->>'chave' = 'foto_d0', '18) 1ª foto: resposta');
 select pg_temp.ok(pg_temp.dec('5511987652011', 'image', null, null, 'wamid.j3b', '6 hours 3 min')->>'motivo' = 'rajada', '18) 2ª foto 1 min depois (rajada): sem resposta');
 select pg_temp.ok(pg_temp.dec('5511987652011', 'image', null, null, 'wamid.j3c', '6 hours 7 min')->'mensagens' = '["Recebi essa também ✅"]'::jsonb, '18) outra foto no mesmo dia: "recebi essa também"');
@@ -463,17 +463,18 @@ create temp table t_m1 as select pg_temp.dec('5511987652020', 'text', 'isso é g
 select pg_temp.ok((select j->>'chave' = 'golpe' and j->'mensagens'->>0 like 'Não é golpe não, pode ficar tranquila 💚%' from t_m1)
                   and (pg_temp.ac('mia@exemplo.com')).status = 'aguardando', '22) "é golpe?" na 1ª mensagem: responde e não começa o dia 0');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'oi', 'saudacao', 'wamid.m2', '20 days 1 hour 5 min')->>'chave' = 'd0', '22) começa o dia 0');
-create temp table t_m3 as select pg_temp.dec('5511987652020', 'text', 'combinado', 'ok', 'wamid.m3', '20 days 1 hour 6 min') j;
-select pg_temp.ok((select j->>'motivo' = 'dia0_conversa' from t_m3) and (pg_temp.ac('mia@exemplo.com')).falhas_entendimento = 0, '22) dia 0 sem foto, logo depois das boas-vindas: quieto');
-create temp table t_m4 as select pg_temp.dec('5511987652020', 'text', 'kkkk', 'outro', 'wamid.m4', '20 days 4 hours 10 min') j;
+create temp table t_m3 as select pg_temp.dec('5511987652020', 'text', 'consegui entrar, obrigada! e agora?', 'gostando', 'wamid.m3', '20 days 1 hour 6 min') j;
+select pg_temp.ok((select j->'mensagens' = '["💚"]'::jsonb from t_m3) and (pg_temp.ac('mia@exemplo.com')).falhas_entendimento = 0,
+                  '22) dia 0 sem foto, "amei/e agora?" logo depois das boas-vindas: 💚 (nunca "amanhã tem mais")');
+select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'ok', 'ok', 'wamid.m3b', '20 days 1 hour 7 min')->>'motivo' = 'dia0_conversa', '22) e depois, quieto');
+create temp table t_m4 as select pg_temp.dec('5511987652020', 'text', 'fiz!', 'fez', 'wamid.m4', '20 days 4 hours 10 min') j;
 select pg_temp.ok((select j->'mensagens' = '["Oii, Mia! 💚 Tô aqui. Quando puder, me manda a foto de costas do seu dia 0 📸"]'::jsonb from t_m4)
-                  and (pg_temp.ac('mia@exemplo.com')).falhas_entendimento = 0, '22) dia 0 sem foto, 3 h depois: pede a foto (sem contar falha)');
+                  and (pg_temp.ac('mia@exemplo.com')).falhas_entendimento = 0, '22) dia 0 sem foto, 3 h depois ("fiz"): pede a foto (sem contar falha)');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'tá', 'ok', 'wamid.m4b', '20 days 4 hours 11 min')->>'motivo' = 'dia0_conversa', '22) pedido da foto: 1x a cada 3 h');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'posso fazer à noite?', 'horario', 'wamid.m5', '20 days 4 hours 15 min')->'mensagens'
                   = '["Pode fazer no horário que for melhor pra você, de manhã ou à noite. O que importa é fazer todo dia 💚"]'::jsonb, '22) dúvida real no dia 0: responde');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'image', null, null, 'wamid.m6', '20 days 5 hours')->>'chave' = 'foto_d0', '22) foto do dia 0');
-select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'ok', 'ok', 'wamid.m7', '20 days 5 hours 5 min')->'mensagens' = '["💚"]'::jsonb
-                  and pg_temp.dec('5511987652020', 'text', 'blz', 'ok', 'wamid.m8', '20 days 5 hours 6 min')->>'motivo' = 'ja_respondido', '22) ok: 💚 1x por dia');
+select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'blz', 'ok', 'wamid.m8', '20 days 5 hours 6 min')->>'motivo' = 'ja_respondido', '22) ok: 💚 1x por dia (já saiu hoje)');
 create temp table t_m9 as select pg_temp.dec('5511987652020', 'text', 'hmm', 'outro', 'wamid.m9', '20 days 5 hours 10 min') j;
 select pg_temp.ok((select j->'mensagens' = '["Não entendi direitinho 🙈 Me conta de novo com outras palavras?"]'::jsonb from t_m9)
                   and (pg_temp.ac('mia@exemplo.com')).falhas_entendimento = 1, '22) dia 0 com a foto: "não entendi" genérico (conta falha)');
@@ -492,10 +493,10 @@ select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'vou fazer agora', 'vai_f
 create temp table t_m12 as select pg_temp.dec('5511987652020', 'image', 'senti mais na coxa', 'coxa', 'wamid.m12', '21 days 1 hour 5 min') j;
 select pg_temp.ok((select j->'mensagens'->>0 = 'Recebi! 🔥' and j->'mensagens'->>1 like 'Isso é super comum agora%' and jsonb_array_length(j->'mensagens') = 3
                      and j->>'legenda' = 'coxa' and j->>'ramo' = 'foto' from t_m12), '22) foto com legenda: "Recebi!" + resposta da coxa');
-select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'oi', 'saudacao', 'wamid.m13', '21 days 1 hour 6 min')->'mensagens'
-                  = '["Oii, Mia! 💚 O de hoje já tá feito, viu? Descansa que amanhã eu te chamo."]'::jsonb
-                  and pg_temp.dec('5511987652020', 'text', 'fiz', 'fez', 'wamid.m14', '21 days 1 hour 7 min')->'mensagens' = '["Boa!! 🔥 Me conta: onde você sentiu mais hoje?"]'::jsonb,
-                  '22) com a foto de hoje: saudação e "fiz" não pedem a foto de novo');
+select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'oi', 'saudacao', 'wamid.m13', '21 days 1 hour 6 min')->'mensagens' = '["💚"]'::jsonb
+                  and pg_temp.dec('5511987652020', 'text', 'oi??', 'saudacao', 'wamid.m13b', '21 days 1 hour 8 min')->>'motivo' = 'ja_respondido'
+                  and pg_temp.dec('5511987652020', 'text', 'fiz', 'fez', 'wamid.m14', '21 days 1 hour 9 min')->'mensagens' = '["Boa!! 🔥 Me conta: onde você sentiu mais hoje?"]'::jsonb,
+                  '22) "oi" repetido em 3 h: 💚 1x, depois quieto; "fiz" com a foto de hoje não pede a foto de novo');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'video', 'senti no bumbum', 'bumbum', 'wamid.m15', '21 days 2 hours')->>'chave' = 'bumbum', '22) vídeo com legenda de região: só a resposta');
 select pg_temp.ok((select (j->>'handoff')::boolean and j->>'chave' = 'humano' and jsonb_array_length(j->'mensagens') = 1
                    from (select pg_temp.dec('5511987652020', 'image', 'doeu muito o joelho', 'dor', 'wamid.m16', '21 days 3 hours') j) x), '22) foto com legenda de dor: equipe');
@@ -518,6 +519,8 @@ select eb.acomp_devolver('5511987652020');
 select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'tô grávida, posso?', 'saude', 'wamid.m28', '21 days 7 hours')->'mensagens'
                   = '["Vou ver isso com a equipe agora e já te retorno, tá? Até lá, melhor pausar o ritual 💚"]'::jsonb, '22) saúde: equipe, pausar o ritual');
 select eb.acomp_devolver('5511987652020');
+select pg_temp.ok(pg_temp.dec('5511987652020', 'text', 'boa tarde', 'saudacao', 'wamid.m28b', '21 days 7 hours 30 min')->'mensagens'
+                  = '["Oii, Mia! 💚 O de hoje já tá feito, viu? Descansa que amanhã eu te chamo."]'::jsonb, '22) "oi" 3 h depois, com a foto de hoje: saudacao_feito');
 -- "Não quero receber" (botão de uma régua de marketing) vindo da aluna: vai ao robô como parar
 select pg_temp.ok(pg_temp.entrada('5511987652020', 'wamid.m29', 'button', 'Não quero receber', '21 days 8 hours', 'sair:1')->'acomp'->>'ramo' = 'parar',
                   '22) "sair" de régua da aluna: robô (parar)');
@@ -535,7 +538,8 @@ select pg_temp.ok(pg_temp.dec('5511987652021', 'image', null, null, 'wamid.n3', 
 select pg_temp.ok(pg_temp.dec('5511987652021', 'button', 'acomp_fiz:1', null, 'wamid.n3b', '20 days 21 hours')->>'chave' = 'fiz',
                   '22) "Fiz" no dia 1 depois da foto do dia 0 de madrugada: pede a foto de hoje');
 select pg_temp.ok(pg_temp.dec('5511987652021', 'text', 'tem dieta?', 'dieta', 'wamid.n4', '21 days 2 hours')->'mensagens' = '["Aqui a gente não passa dieta, viu? 💚 O foco é o ritual."]'::jsonb
-                  and pg_temp.dec('5511987652021', 'text', 'e o lanche da cama?', 'lanche', 'wamid.n5', '21 days 2 hours 1 min')->>'chave' = 'pergunta', '22) downsell: dieta sem lanche; lanche = dúvida');
+                  and pg_temp.dec('5511987652021', 'text', 'o que é esse lanche da cama?', 'lanche', 'wamid.n5', '21 days 2 hours 1 min')->'mensagens'
+                      = '["Aqui a gente não passa dieta, viu? 💚 O foco é o ritual."]'::jsonb, '22) downsell: dieta e Lanche da Cama → "não passa dieta" (sem citar o Lanche)');
 select pg_temp.ok(not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = (pg_temp.ac('nana@exemplo.com')).id and l.direcao = 'out' and l.texto like '%Lanche%'),
                   '22) downsell: nenhuma mensagem fala do Lanche da Cama');
 -- preencheu a ficha depois: o horário passa a valer sozinho (8h → 21h)

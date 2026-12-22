@@ -280,7 +280,7 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
   ('saudacao', null, 'ramo', 'saudacao', array['Oii, {nome}! 💚 Tô aqui. Já fez o ritual de hoje? Quando terminar, me manda a foto 📸'], true, 'oi/bom dia sem a foto de hoje'),
   ('saudacao_feito', null, 'ramo', 'saudacao', array['Oii, {nome}! 💚 O de hoje já tá feito, viu? Descansa que amanhã eu te chamo.'], true, 'oi/bom dia com a foto de hoje'),
   ('saudacao_d0', 0, 'ramo', 'saudacao', array['Oii, {nome}! 💚 Tô aqui. Quando puder, me manda a foto de costas do seu dia 0 📸'], true,
-   'dia 0 sem a foto: oi/ok/"não entendi" (no máximo 1x a cada 3 h, contando as boas-vindas; nunca conta falha)'),
+   'dia 0 sem a foto: oi/ok/fiz/amei/"e agora?"/"não entendi" (no máximo 1x a cada 3 h, contando as boas-vindas; dentro da janela 💚; nunca conta falha)'),
   ('ok', null, 'ramo', 'ok', array['💚'], true, 'ok/👍/kkk: no máximo 1x por dia (depois, sem resposta)'),
   ('comecar', null, 'ramo', 'comecar', array['Oi, {nome}! Você já começou 💚 Hoje é o seu dia {n}. Já fez o ritual? Quando terminar, me manda a foto 📸'], true,
    'frase de começar de novo, já ativa (no dia 0 vira saudacao_d0 / ok)'),
@@ -296,7 +296,7 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
   ('atividade', null, 'ramo', 'atividade', array['Pode sim! 💚 Academia, caminhada ou pilates não atrapalham o ritual. Só não deixa de fazer os seus 7 minutos na cama.'], true, null),
   ('dieta', null, 'ramo', 'dieta', array['Aqui a gente não passa dieta, viu? 💚 O foco é o ritual. Se quiser ideia de lanche, no app tem o Lanche da Cama: são só receitas rápidas, sem fogão.'], true, 'upsell (tem o Lanche da Cama)'),
   ('dieta_down', null, 'ramo', 'dieta', array['Aqui a gente não passa dieta, viu? 💚 O foco é o ritual.'], true, 'downsell (sem o Lanche da Cama)'),
-  ('lanche', null, 'ramo', 'lanche', array['O Lanche da Cama tá no app 🌙 São receitinhas de 2 minutos, sem fogão, pra você escolher se quiser.'], true, 'só upsell; downsell = pergunta'),
+  ('lanche', null, 'ramo', 'lanche', array['O Lanche da Cama tá no app 🌙 São receitinhas de 2 minutos, sem fogão, pra você escolher se quiser.'], true, 'só upsell; downsell = dieta_down'),
   ('foto_duvida', null, 'ramo', 'foto_duvida', array['A foto é só pra você comparar depois e pra eu saber que você fez 💚 Só a equipe da Bia vê, e nada é publicado sem você deixar. Se preferir, pode ser de legging, ou só me conta que fez.'], true, null),
   ('acesso', null, 'ramo', 'acesso', array['Tá tudo no app: {app_url} 💚 Entra com o e-mail que você usou na compra. Lá ficam os vídeos do ritual e os seus bônus.'], true, '2º "acesso" em 24 h → equipe'),
   ('golpe', null, 'ramo', 'golpe', array['Não é golpe não, pode ficar tranquila 💚 Aqui é a equipe da Bia, do Efeito Biquíni: você comprou o acompanhamento e a gente te acompanha por aqui todo dia. Se tiver qualquer dúvida sobre a compra, é só me falar.'], true,
@@ -546,13 +546,15 @@ create or replace function eb.acomp_resposta(p_ramo text, p_acomp bigint, p_up b
 returns text language sql stable as $$
   select case p_ramo
     when 'fiz' then case when p_foto_hoje then 'fiz_feito' else 'fiz' end
-    when 'saudacao' then case when p_foto_hoje then 'saudacao_feito' else 'saudacao' end
+    -- saudação: o mesmo "oi" no máximo 1x a cada 3 h; dentro da janela vira o "ok" (💚 1x por dia), depois silêncio
+    when 'saudacao' then case when x.saud_3h then case when x.ok_hoje then '' else 'ok' end
+                              when p_foto_hoje then 'saudacao_feito' else 'saudacao' end
     when 'ok' then case when x.ok_hoje then '' else 'ok' end
     when 'comecar' then case when p_dia = 0 then case when x.ok_hoje then '' else 'ok' end else 'comecar' end
     when 'gostando' then case when p_dia = 7 then 'gostando_d7' else 'gostando' end
     when 'desanimada' then case when p_dia = 7 then 'desanimada_d7' else 'desanimada' end
     when 'dieta' then case when p_up then 'dieta' else 'dieta_down' end
-    when 'lanche' then case when p_up then 'lanche' when x.perg_hoje then '!equipe' else 'pergunta' end
+    when 'lanche' then case when p_up then 'lanche' else 'dieta_down' end   -- downsell não tem o Lanche da Cama
     when 'pergunta' then case when x.perg_hoje then '!equipe' else 'pergunta' end
     when 'acesso' then case when x.acesso_24h then '!equipe' else 'acesso' end
     when 'audio' then case when x.audio_24h then '!equipe' else 'audio' end
@@ -560,6 +562,9 @@ returns text language sql stable as $$
   from (select
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.ramo = 'ok'
               and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) ok_hoje,
+    exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'out'
+              and l.ramo in ('saudacao', 'saudacao_feito', 'saudacao_d0', 'd0', 'd0_sem_ficha')
+              and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora) saud_3h,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'pergunta'
               and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) perg_hoje,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'acesso'
@@ -583,7 +588,8 @@ $$;
 --   · aguardando + 1ª mensagem → ativo, dia 0 (sem ficha: d0_sem_ficha); "é golpe?" na 1ª mensagem responde sem começar o dia 0
 --   · equipe (status humano): dor, saúde, reclamação/reembolso/pessoa, "não lembro de ter comprado", 2ª dúvida no mesmo dia,
 --     2º "acesso"/áudio em 24 h, "não entendi" logo depois do "Preciso de ajuda", 2º "não entendi" seguido; depois do fim: dúvida também
---   · dia 0 sem a foto: oi/ok/"não entendi" → pede a foto (1x a cada 3 h; nunca é falha); com a foto, como nos outros dias
+--   · dia 0 sem a foto: oi/ok/fiz/amei/"e agora?"/"não entendi" → pede a foto (1x a cada 3 h; dentro da janela 💚 1x por dia; nunca é
+--     falha); com a foto, como nos outros dias · "oi" repetido em 3 h → 💚 (1x por dia), depois silêncio
 --   · foto: dia 0 → foto_d0 (downsell sem Lanche); dia 1 antes das 12h sem foto do dia 0 e sem o lembrete a1 → ainda é a do dia 0;
 --     2ª do dia → "Recebi essa também"; rajada de 3 min → só a 1ª; legenda com ramo → "Recebi!" + resposta do ramo
 --   · vídeo = o "fiz" do dia (responde pedindo por escrito; com legenda de região, só a resposta da região) · arquivo → pede por escrito
@@ -647,8 +653,6 @@ begin
       v_ramo := 'nao_entendeu';
     end if;
   end if;
-  if not v_up and v_ramo = 'lanche' then v_ramo := 'pergunta'; end if;   -- downsell não tem o Lanche da Cama
-  if not v_up and v_cap = 'lanche' then v_cap := 'pergunta'; end if;
   v_eff := coalesce(v_cap, v_ramo);
 
   insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, wamid, criado_em)
@@ -777,11 +781,14 @@ begin
     end if;
   elsif v_ramo = 'documento' then
     v_chave := 'documento';
-  elsif v_dia = 0 and not v_foto_d0 and v_ramo in ('nao_entendeu', 'ok', 'saudacao', 'comecar') then
-    -- dia 0 sem a foto: pede a foto (oi/ok/"não entendi": no máximo 1x a cada 3 h, contando as boas-vindas; "e agora?" sempre); nunca é falha
-    if v_ramo <> 'comecar' and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo in ('d0', 'd0_sem_ficha', 'saudacao_d0')
+  elsif v_dia = 0 and not v_foto_d0 and v_ramo in ('nao_entendeu', 'ok', 'saudacao', 'comecar', 'fiz', 'gostando') then
+    -- dia 0 sem a foto (ela ainda não começou): oi/ok/"fiz"/"amei"/"e agora?"/"não entendi" → pede a foto. No máximo 1x a cada 3 h
+    -- (contando as boas-vindas); dentro da janela vira o "ok" (💚 1x por dia), depois silêncio. Nunca conta como falha.
+    if exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out'
+                 and l.ramo in ('d0', 'd0_sem_ficha', 'saudacao_d0', 'saudacao', 'saudacao_feito')
                  and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora) then
-      v_motivo := 'dia0_conversa';
+      v_r := eb.acomp_resposta('ok', a.id, v_up, 0, false, v_log, p_agora);
+      if v_r = '' then v_motivo := 'dia0_conversa'; else v_chave := v_r; end if;
     else
       v_chave := 'saudacao_d0';
     end if;
