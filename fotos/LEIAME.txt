@@ -1,0 +1,3 @@
+Fotos do Efeito Biquíni (só para baixar; não entram no deploy, o Dockerfile copia apenas site/).
+- site-atual/: cópia de site/assets/img em 22/12 (quiz, oferta, app, WhatsApp, order bumps).
+- novas-aprovadas/: as 13 fotos novas aprovadas para o upsell novo, os produtos e os order bumps.
