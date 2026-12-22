@@ -27,9 +27,10 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 1. **Chave do Gemini no n8n.** A credencial "Google Gemini(PaLM) Api account" está com uma chave inválida (o Google respondeu `API_KEY_INVALID` em 22/12).
    - Troque a chave dentro do n8n. Não cole no chat.
    - Sem ela, o robô funciona pela reserva por palavras-chave, que acertou os 10 casos de teste. A IA entende melhor as frases fora do padrão.
-2. **VSL.** Hospedar no VTurb e passar:
-   - o código de incorporação (vai em `CONFIG.anamnese.acomp.video.vturb`) ou o link do mp4;
-   - o segundo em que o preço aparece (`pitchSeg`).
+2. **VSL.** Mandar o arquivo do vídeo (9:16), igual aos vídeos do quiz e da oferta do front. Ele vai para `site/assets/video/acomp.mp4`, com um quadro de capa (`acomp-poster.jpg`), e entra em `CONFIG.videos.acomp`:
+   - `src` e `poster`;
+   - `pitchSeconds`: o segundo em que o preço aparece no vídeo. Eu meço quando analisar a VSL.
+   - Arquivos grandes deixam o site pesado: comprimir como os outros (os do front têm ~1–2 min). Se ela tiver 7 min, conferir o tamanho final.
 3. **Quem atende a fila `humano` no Chatwoot** e em quanto tempo.
 4. **Foto do perfil do WhatsApp:** um quadro da Bia dos vídeos.
 

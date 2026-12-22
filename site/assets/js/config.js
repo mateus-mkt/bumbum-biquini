@@ -80,11 +80,10 @@ export const CONFIG = {
       acomp:      { de: 497, oferta: { price: 97, offerId: '4dks4u3', parcela: { n: 12, valor: 10.02 } },
                     downsell: { price: 47, offerId: 'x7tv2b3', parcela: { n: 12, valor: 4.85 } } },
     },
-    /* Oferta nova (22/12). video: embed da VSL (VTurb: id do player; ou mp4) e pitchSeg = segundo em que o preço aparece no vídeo.
-       Sem vídeo, a página aparece inteira. timerMin = contagem da tela (some quando zera, volta no próximo acesso). */
+    /* Oferta nova (22/12). O vídeo fica em CONFIG.videos.acomp (src + pitchSeconds), igual aos outros vídeos do site.
+       Sem vídeo, a página aparece inteira. timerMin = contagem da tela (começa na 1ª vez que o preço aparece no aparelho; zerou, some). */
     acomp: {
       ativo: true,
-      video: { vturb: '', mp4: '', poster: '', pitchSeg: 0 },
       timerMin: 15,
       whatsapp: 'https://wa.me/5531936210426?text=' + encodeURIComponent('Oi Bia, quero começar meu acompanhamento'),
       porFora: [['Personal online te acompanhando por 1 mês', 300], ['Preenchimento no bumbum', 5000]],
@@ -156,7 +155,10 @@ export const CONFIG = {
     vsl1:   { vturbId: '', src: '/assets/video/vsl1.mp4?v=3', poster: '/assets/video/vsl1-poster.jpg?v=3', mockSeconds: 88, pitchSeconds: 80.6 },   // #1 — vídeo próprio v5 mecanismo (lead A, 87,2 s); pitch = início do T11, vagas + CTA (80,6 s). Botão "continuar" já liberado
     vsl2:   { vturbId: '', src: '/assets/video/vsl2.mp4?v=3', poster: '/assets/video/vsl2-poster.jpg?v=3', mockSeconds: 97, pitchSeconds: 60 },   // #2 — vídeo próprio v5 mecanismo (lead A, 96,9 s); pitch = fim do T7, antes dos bônus (60 s). Página de vendas já aberta no load
     popup:  { vturbId: '', src: '/assets/video/popup.mp4', poster: '/assets/video/popup-poster.jpg', mockSeconds: 22, pitchSeconds: 6 },   // #41 — vídeo próprio do popup de saída v5 (21,7 s); pitch = fim do P1 (5,7 s)
-    ritual: { vturbId: '', mockSeconds: 420, src: '' },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
+    ritual: { vturbId: '', mockSeconds: 420, src: '' },
+    /* VSL da oferta da ficha (Acelerador Bumbum Cheio, 22/12): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
+       src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada. */
+    acomp:  { vturbId: '', src: '', poster: '', mockSeconds: 420, pitchSeconds: 0 },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
   },
 
   /* ---------- Checkout (PENDENTE #15) ---------- */

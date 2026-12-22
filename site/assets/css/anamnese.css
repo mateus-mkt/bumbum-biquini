@@ -97,8 +97,9 @@ cakto-upsell-buttons { display: block; }
 .up-hl { text-align: center; margin: 14px 0 12px; }
 .up-hl h1 { font-size: clamp(23px, 6.4vw, 28px); line-height: 1.15; }
 .up-hl p { font-size: 15.5px; color: var(--ink-2); margin: 0; }
-.up-player { border-radius: 14px; overflow: hidden; background: #1F3A4D; box-shadow: var(--shadow); }
-.up-player video { width: 100%; display: block; }
+/* VSL da oferta: o mesmo player 9:16 do quiz e da oferta do front; o vídeo inteiro cabe na 1ª dobra, abaixo da headline */
+.up-player { margin: 0 0 12px; }
+.up-player .native-player, .up-player .mock-player { width: min(100%, 340px, calc((100svh - 330px) * 9 / 16)); min-width: 200px; box-shadow: var(--shadow); }
 .up-bloco { background: #fff; border-radius: var(--r); padding: 20px 16px; box-shadow: var(--shadow); margin: 16px 0; }
 .up-bloco h2 { font-size: 23px; line-height: 1.15; }
 .up-bloco p { font-size: 15.5px; }
@@ -167,3 +168,9 @@ cakto-upsell-buttons { display: block; }
 .up-comecar > b { font: 900 17px var(--font-h); color: var(--navy); display: block; }
 .up-comecar p { font-size: 14.5px; margin: 6px 0 12px; }
 .btn.whats { background: #25D366; color: #fff; }
+
+/* revisão 22/12: a lista de itens não pode passar da borda do card (estourava 11 px e rolava de lado em 320 px) */
+.up-pilha{grid-template-columns:minmax(0,1fr)}
+.up-pilha li>div{min-width:0}
+/* título da capa do downsell ("ACOMPANHAMENTO") cortava em 360/390 px */
+.up-capa span{font-size:clamp(17px,5.6vw,24px)}

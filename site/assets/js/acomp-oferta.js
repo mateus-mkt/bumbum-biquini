@@ -4,6 +4,7 @@
    Preço por segmento (decisão do dono): front no cartão → "12x" em destaque; Pix ou desconhecido → valor à vista em destaque. */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
+import { mountPlayer } from './player.js';
 import { store } from './attribution.js';
 import { devolutivaCurta, fichaNaOferta, esc } from './devolutiva.js';
 
@@ -56,11 +57,15 @@ function blocoPreco({ metodo, isenta }) {
     <button class="up-recusa" id="nao">${isenta ? 'Não, prefiro tentar sozinha de novo' : 'Não, prefiro tentar sozinha de novo'}</button>`;
 }
 
+/* vídeo da oferta: o mesmo player dos vídeos do quiz e da oferta do front (player.js, CONFIG.videos.acomp).
+   ?demo=…&video=teste usa a VSL do front (pitch em 10 s) só pra ver o comportamento. */
+const DEMO_VIDEO = () => { const q = new URLSearchParams(location.search); return q.has('demo') && q.get('video') === 'teste'; };
+export function videoAcomp() {
+  if (DEMO_VIDEO()) return { ...CONFIG.videos.vsl2, pitchSeconds: 10 };
+  return CONFIG.videos.acomp?.src ? CONFIG.videos.acomp : null;
+}
 function player() {
-  const v = A().acomp.video || {};
-  if (v.vturb) return `<div class="up-player vt">${v.vturb}</div>`;   // embed do VTurb colado no config (div + script)
-  if (v.mp4) return `<div class="up-player"><video id="vsl" src="${esc(v.mp4)}" ${v.poster ? `poster="${esc(v.poster)}"` : ''} playsinline controls preload="metadata"></video></div>`;
-  return '';
+  return videoAcomp() ? '<div class="player-wrap up-player"><div id="pl-acomp"></div></div>' : '';
 }
 
 export function htmlOferta(r, nome, { metodo, isenta }) {
@@ -127,40 +132,35 @@ function chatDemo(nome) {
     </div>`;
 }
 
-/* Vídeo: revela o resto da página no segundo do pitch (VTurb ou mp4) e registra o progresso. Sem vídeo: nada a fazer. */
+/* Vídeo: revela o resto da página no segundo do pitch (mesmos eventos vsl_* dos outros vídeos, com vsl: 'acomp'). Sem vídeo: nada a fazer. */
 export function ligarOferta(root) {
   const resto = root.querySelector('#resto');
-  const v = A().acomp.video || {};
-  const pitch = +v.pitchSeg || 0;
-  let revelado = !resto.hidden, marcos = new Set();
+  const v = videoAcomp();
+  let revelado = !resto.hidden;
   const revela = motivo => {
     if (revelado) return; revelado = true;
     resto.hidden = false; root.querySelector('#espera')?.remove();
     track('upsell_pitch_reveal', { motivo, page: 'anamnese' });
     ligarVisto(root); ligarTimer(root);
   };
-  const progresso = (t, dur) => {
-    if (pitch && t >= pitch) revela('pitch');
-    if (dur > 0) [25, 50, 75, 95].forEach(m => { if (!marcos.has(m) && t / dur * 100 >= m) { marcos.add(m); track('upsell_video_progress', { pct: m, seg: Math.round(t), page: 'anamnese' }); } });
-  };
-  if (revelado) { ligarVisto(root); ligarTimer(root); return () => {}; }
-  const video = root.querySelector('#vsl');
-  let timer = 0;
-  if (video) video.addEventListener('timeupdate', () => progresso(video.currentTime, video.duration || 0));
-  else timer = setInterval(() => {   // VTurb: lê o tempo do player (smartplayer) a cada 1 s
-    const inst = window.smartplayer?.instances?.[0];
-    const t = inst?.video?.currentTime, d = inst?.video?.duration;
-    if (typeof t === 'number') progresso(t, d || 0);
-  }, 1000);
-  /* rede de segurança: sem pitch configurado ou player que não carrega, abre a página depois de 90 s */
+  if (revelado || !v) { resto.hidden = false; ligarVisto(root); ligarTimer(root); return () => {}; }   // sem vídeo: página inteira
+  if (DEMO_VIDEO()) CONFIG.videos.acomp = { ...CONFIG.videos.acomp, ...v };
+  const pl = mountPlayer(root.querySelector('#pl-acomp'), 'acomp', {
+    label: 'VSL da oferta da ficha',
+    onPitch: () => revela('pitch'),
+    onEnd: () => revela('fim'),
+    onError: () => revela('video_fail'),
+  });
+  /* rede de segurança: se o vídeo travar ou ela pausar, a página abre 60 s depois do pitch (mín. 90 s) contados de quando a tela abriu */
+  const pitch = +v.pitchSeconds || 0;
   const seguro = setTimeout(() => revela(pitch ? 'seguranca' : 'sem_pitch'), pitch ? Math.max(pitch * 1000 + 60000, 90000) : 1000);
-  return () => { clearInterval(timer); clearTimeout(seguro); };
+  return () => { clearTimeout(seguro); try { pl.destroy(); } catch (e) {} };
 }
 
 /* "oferta vista" = o bloco de preço apareceu na tela (não só a página abriu) */
 function ligarVisto(root) {
   const el = root.querySelector('#preco');
-  if (!el || !('IntersectionObserver' in window)) { track('upsell_offer_seen', { product: 'acomp', page: 'anamnese' }); return; }
+  if (!el || !('IntersectionObserver' in window)) { track('upsell_offer_seen', { product: 'acomp', value: OF().oferta.price, page: 'anamnese' }); return; }
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); track('upsell_offer_seen', { product: 'acomp', value: OF().oferta.price, page: 'anamnese' }); } }, { threshold: 0.4 });
   io.observe(el);
 }
@@ -188,7 +188,7 @@ export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
   return `<div class="up-alerta">🛑 Espera! Última chance<span>Esta tela não aparece de novo.</span></div>
     <div class="an-carta">
       <h2>${nome ? esc(nome) + ', eu' : 'Eu'} não vou deixar você tentar sozinha de novo. 🥺</h2>
-      <p>Você me contou que das outras vezes <b>parou no meio, por ${esc(motivoTexto)}</b>. Se nada mudar, o dia 4 vai chegar de novo.</p>
+      <p>${motivoTexto ? `Você me contou que das outras vezes <b>parou no meio, por ${esc(motivoTexto)}</b>.` : 'Das outras vezes, você <b>parou no meio</b>.'} Se nada mudar, o dia 4 vai chegar de novo.</p>
       <p class="m0">Então eu tirei todos os bônus e deixei <b>só a Bia com você</b>, pela metade do preço:</p>
     </div>
     <div class="up-preco c">

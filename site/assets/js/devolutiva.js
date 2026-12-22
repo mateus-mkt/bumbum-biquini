@@ -132,7 +132,9 @@ export function devolutivaCurta(r = {}, nome = '', q = {}) {
   let conta1 = `<p><b>${esc(cap(tempo))}</b> você ${verbo} ${com}.${texto ? ' E você me escreveu:' : ''}</p>`;
   if (texto) conta1 += `<blockquote>“${esc(texto)}”</blockquote><p>Eu guardei isso.`;
   else conta1 += '<p>';
-  conta1 += `${texto ? ' ' : ''}E você também me contou que das outras vezes <b>parou no meio, por ${esc(mot.m)}</b>.</p>`;
+  /* sem a resposta (ficha preenchida em outro aparelho / navegador do WhatsApp): não inventa o que ela disse */
+  conta1 += r.motivo ? `${texto ? ' ' : ''}E você também me contou que das outras vezes <b>parou no meio, por ${esc(mot.m)}</b>.</p>`
+    : `${texto ? ' ' : ''}E se você é como quase todas que chegam aqui, das outras vezes <b>parou no meio</b>.</p>`;
   const diag = bumbum
     ? 'O problema nunca foi genética, idade ou falta de agachamento. O seu bumbum está <mark><b>ADORMECIDO</b></mark>: o glúteo desligou e quem trabalha é a coxa. Os 7 minutos na cama vão religar ele.'
     : 'A sua barriga não é só gordura: boa parte é <mark><b>INCHAÇO</b></mark>. É por isso que ela amanhece lisa e às 6 da tarde você está abrindo o botão da calça. E enquanto isso o seu bumbum segue <b>adormecido</b>, com a coxa fazendo o trabalho dele.';
@@ -152,9 +154,10 @@ export function fichaNaOferta(r = {}) {
   const obj = OBJETIVO[r.objetivo] || OBJETIVO.empinado;
   const quando = { acordar: 'Ritual ao acordar', almoco: 'Ritual na hora do almoço', noite: 'Ritual à noite', livre: 'Ritual no seu primeiro momento livre' }[r.horario] || 'Ritual no seu horário';
   const dia4 = r.motivo === 'desanimo' ? 'mensagem especial no dia 4' : r.motivo === 'tempo' ? 'versão de 1 minuto nos dias corridos' : r.motivo === 'resultado' ? 'foto do dia 7 pra você VER a diferença' : r.motivo === 'vergonha' ? 'tudo no seu canto, sem ninguém olhando' : 'o passo do dia, sem você adivinhar';
+  /* sem as respostas neste aparelho: linhas neutras (não inventa horário, motivo nem objetivo) */
   return [
-    `${quando} → <b>ela te chama às ${esc(hor.hora)}</b>`,
-    `Você parou das outras vezes por ${esc(mot.m)} → <b>${esc(dia4)}</b>`,
-    `Objetivo: <b>${esc(obj.o)}</b>`,
+    r.horario ? `${quando} → <b>ela te chama às ${esc(hor.hora)}</b>` : `Ritual no horário que você escolheu → <b>ela te chama nesse horário, todo dia</b>`,
+    r.motivo ? `Você parou das outras vezes por ${esc(mot.m)} → <b>${esc(dia4)}</b>` : `O dia em que todas param → <b>mensagem especial no dia 4</b>`,
+    r.objetivo ? `Objetivo: <b>${esc(obj.o)}</b>` : `Objetivo: <b>o bumbum cheio que você veio buscar</b>`,
   ];
 }

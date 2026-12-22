@@ -269,6 +269,7 @@ export async function run(root, { bar, ajuda }) {
   }
 
   function mostrarFinal(d, comprou) {
+    if (!comprou && A.acomp?.ativo && jaTem('acomp')) comprou = 'acomp';   // já comprou (voltou depois, recarregou): mostra o botão do WhatsApp
     root.className = 'screen an-final';
     const link = decorate('/app/' + (email ? '?email=' + encodeURIComponent(email) : ''));
     root.innerHTML = `<div class="info center">
@@ -294,8 +295,8 @@ export async function run(root, { bar, ajuda }) {
     const of = A.ofertas[produto][kind];
     const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
     const nomeP = produto === 'acomp' && kind === 'downsell' ? 'Acompanhamento com a Bia' : CONFIG.products[produto].name;
-    const irCheckout = source => { track(evt + '_checkout', { product: produto, value, source, page: 'anamnese' });
-      goCheckout(produto, { source: 'anamnese_' + kind, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
+    const irCheckout = source => {   // o evento <evt>_checkout é registrado pelo goCheckout (eventName), não aqui de novo
+      goCheckout(produto, { source: 'anamnese_' + kind + '_' + source, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
     track(evt + '_accept', { product: produto, value, page: 'anamnese' });
     return new Promise(async res => {
       if (DEMO || platform() !== 'cakto') return res(false);
@@ -303,6 +304,8 @@ export async function run(root, { bar, ajuda }) {
       let parar = () => {};
       if (!email) { irCheckout('sem_email'); return; }
       const ac = acoes();
+      /* os "Não, prefiro…" de fora da caixa de pagamento ficariam mortos (o clique já foi usado): some com eles; a recusa fica dentro da caixa */
+      root.querySelectorAll('#nao, #nao2').forEach(b => { if (!ac.contains(b)) b.hidden = true; });
       ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
       const { metodo } = metodoCache && metodoCache.p === produto ? metodoCache : await metodoDoFront({ email, vid: visitorId(), p: produto });
       if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
@@ -373,15 +376,15 @@ export async function run(root, { bar, ajuda }) {
     ok = null; S.etapa = ''; track('anamnese_reenvio', {});       // servidor não tem a ficha: manda de novo (respostas guardadas)
   }
   const feita = ok || (srv?.status === 'ok' ? { at: '', complemento: '' } : null);
-  const comprouQ = CONFIG.products[q.get('comprou')] ? q.get('comprou') : '';
+  const comprouQ = A.ofertas[q.get('comprou')] ? q.get('comprou') : '';   // só produtos vendidos aqui (não 'lanche'/'acompanhamento')
   const tem = srv?.products || Object.keys((store.get('eb_ent') || {}).products || {});   // eb_ent.products é objeto {front: {...}}
   /* já tem? o acompanhamento vem do servidor como 'acompanhamento' (ofertas 4dks4u3/x7tv2b3), não pelo produto da Cakto */
   const jaTem = p => (p === 'acomp' ? tem.includes('acompanhamento') || tem.includes('acomp') : tem.includes(p));
   if (feita && !DEMO) {
-    if (comprouQ) track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' });
+    if (comprouQ) { track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' }); S.etapa = 'final'; S.pix = null; salvar(); }
     let etapa = ok && !comprouQ ? S.etapa : '';
     const prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
-    if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, prod)) {
+    if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, S.pix.produto || prod)) {
       track((S.pix.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: prod, page: 'anamnese', retomou: true });
       S.pix = null; S.etapa = 'final'; salvar(); bar.parentElement.classList.add('hidden');
       return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), prod);
@@ -403,6 +406,7 @@ export async function run(root, { bar, ajuda }) {
       return oferecer(prod, etapa);
     }
     bar.parentElement.classList.add('hidden');
+    if (jaTem('acomp') && S.etapa !== 'final') { S.etapa = 'final'; S.pix = null; salvar(); }
     return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), comprouQ);
   }
 
@@ -455,6 +459,7 @@ export async function run(root, { bar, ajuda }) {
       root.innerHTML = htmlDevolutiva(S.r, S.r.nome || '', quiz.r || {});
       track('devolutiva_view', { product: 'acomp', curta: true });
       if (alvo === 'devolutiva') return;
+      metodoDe('acomp').catch(() => {});   // já busca como ela pagou o front, pra oferta abrir sem espera
       await new Promise(res => root.querySelector('#ver').addEventListener('click', res, { once: true }));
       track('devolutiva_ver_oferta', {});
     }
@@ -467,7 +472,7 @@ export async function run(root, { bar, ajuda }) {
       root.innerHTML = htmlOferta(S.r, S.r.nome || '', { metodo, isenta });
       window.scrollTo(0, 0);
       parar.push(ligarOferta(root));
-      track('upsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.oferta.price, page: 'anamnese', metodo_front: metodo || 'desconhecido', video: !!(A.acomp.video?.vturb || A.acomp.video?.mp4) });
+      track('upsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.oferta.price, page: 'anamnese', metodo_front: metodo || 'desconhecido', video: !!CONFIG.videos.acomp?.src });
       if (alvo === 'oferta') return;
       const r = await clique();
       if (r === 'sim' && await comprar('acomp', 'oferta', recusa) === true) { comprou = 'acomp'; return fim(); }
@@ -478,7 +483,7 @@ export async function run(root, { bar, ajuda }) {
     parar.forEach(f => f());
     S.etapa = 'downsell'; salvar();
     root.className = 'screen an-downsell up';
-    root.innerHTML = htmlDownsell(S.r, S.r.nome || '', (MOTIVO[S.r.motivo] || MOTIVO.desanimo).m, { metodo });
+    root.innerHTML = htmlDownsell(S.r, S.r.nome || '', MOTIVO[S.r.motivo]?.m || '', { metodo });
     window.scrollTo(0, 0);
     track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese' });
     if (alvo === 'downsell') return;

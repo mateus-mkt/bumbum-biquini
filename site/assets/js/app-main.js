@@ -354,7 +354,7 @@ function biaView() {
       <a class="btn whats" id="bia-wa" href="${esc(BIA_WA())}" target="_blank" rel="noopener">Falar com a Bia no WhatsApp</a></div>
     ${lanche ? `<h2 class="sem-h">🌙 Lanche da Cama</h2><p class="pg-sub">${esc(LA.INTRO.sub)} ${esc(LA.INTRO.regra)}</p>
       ${lancheCard(dia - 1, true)}
-      <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => lancheCard(i, true)).join('')}</details>${lancheAviso()}` : lancheCard(0, true) + lancheAviso()}
+      <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => i === dia - 1 ? '' : lancheCard(i, true)).join('')}</details>${lancheAviso()}` : lancheCard(0, true) + lancheAviso()}
     ${extras ? `<h2 class="sem-h">Veio junto</h2>${extras}` : ''}`;
 }
 function biaHome() {
@@ -737,6 +737,8 @@ function bind(v) {
     track('app_check', { list: k, item: key, on: i.checked });
   }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
+  $('#bia-oferta', v)?.addEventListener('click', () => track('bia_oferta_click', { page: 'app', day: DAY }));
+  $('#bia-wa', v)?.addEventListener('click', () => track('acomp_start_click', { page: 'app', day: DAY }));
   $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));
   $$('[data-checkout]', v).forEach(b => b.addEventListener('click', () => {
     const p = b.dataset.checkout;
