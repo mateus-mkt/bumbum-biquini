@@ -115,3 +115,46 @@ export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
     amanha: hor.amanha,
   };
 }
+
+/* ---------- Devolutiva curta + oferta do acompanhamento (22/12, protótipo aprovado) ----------
+   A carta longa (devolutiva) continua existindo para a tela final (plano). Antes da oferta vai só o essencial:
+   o que ela contou (com a frase dela), o diagnóstico e o presente (Lanche da Cama de hoje). */
+export function devolutivaCurta(r = {}, nome = '', q = {}) {
+  const bumbum = conta('objetivo', r.objetivo) !== 'bar';
+  const mot = MOTIVO[r.motivo] || MOTIVO.desanimo;
+  const formato = QUIZ_FORMATO[q.formato];
+  const tempo = TEMPO[r.tempo] || 'há muito tempo';
+  const texto = String(r.texto || '').trim().slice(0, 200);
+  const com = bumbum
+    ? (formato ? `um bumbum <b>${esc(formato)}</b>` : 'um bumbum que não é o que você queria')
+    : (r.objetivo === 'inchaco' ? 'uma barriga <b>estufada</b>' : 'uma barriga que <b>salta por cima da calça</b>');
+  const verbo = bumbum ? 'esconde' : 'convive com';
+  let conta1 = `<p><b>${esc(cap(tempo))}</b> você ${verbo} ${com}.${texto ? ' E você me escreveu:' : ''}</p>`;
+  if (texto) conta1 += `<blockquote>“${esc(texto)}”</blockquote><p>Eu guardei isso.`;
+  else conta1 += '<p>';
+  conta1 += `${texto ? ' ' : ''}E você também me contou que das outras vezes <b>parou no meio, por ${esc(mot.m)}</b>.</p>`;
+  const diag = bumbum
+    ? 'O problema nunca foi genética, idade ou falta de agachamento. O seu bumbum está <mark><b>ADORMECIDO</b></mark>: o glúteo desligou e quem trabalha é a coxa. Os 7 minutos na cama vão religar ele.'
+    : 'A sua barriga não é só gordura: boa parte é <mark><b>INCHAÇO</b></mark>. É por isso que ela amanhece lisa e às 6 da tarde você está abrindo o botão da calça. E enquanto isso o seu bumbum segue <b>adormecido</b>, com a coxa fazendo o trabalho dele.';
+  return {
+    titulo: `${nome ? esc(nome) + ', eu' : 'Eu'} li a sua ficha inteira.`,
+    sub: `E agora eu sei <b>exatamente</b> o que está acontecendo com o seu ${bumbum ? 'bumbum' : 'corpo'}.`,
+    conta: conta1,
+    diag,
+    gancho: '<b>Mas antes de você abrir o app, eu PRECISO te mostrar uma coisa.</b> Porque é exatamente aqui que a maioria das mulheres começa animada… e larga tudo no dia 4.',
+  };
+}
+
+/* "A Bia já conhece a sua ficha": 3 linhas montadas com as respostas dela (horário, motivo, objetivo) */
+export function fichaNaOferta(r = {}) {
+  const hor = HORARIO[r.horario] || HORARIO.livre;
+  const mot = MOTIVO[r.motivo] || MOTIVO.desanimo;
+  const obj = OBJETIVO[r.objetivo] || OBJETIVO.empinado;
+  const quando = { acordar: 'Ritual ao acordar', almoco: 'Ritual na hora do almoço', noite: 'Ritual à noite', livre: 'Ritual no seu primeiro momento livre' }[r.horario] || 'Ritual no seu horário';
+  const dia4 = r.motivo === 'desanimo' ? 'mensagem especial no dia 4' : r.motivo === 'tempo' ? 'versão de 1 minuto nos dias corridos' : r.motivo === 'resultado' ? 'foto do dia 7 pra você VER a diferença' : r.motivo === 'vergonha' ? 'tudo no seu canto, sem ninguém olhando' : 'o passo do dia, sem você adivinhar';
+  return [
+    `${quando} → <b>ela te chama às ${esc(hor.hora)}</b>`,
+    `Você parou das outras vezes por ${esc(mot.m)} → <b>${esc(dia4)}</b>`,
+    `Objetivo: <b>${esc(obj.o)}</b>`,
+  ];
+}

@@ -1,0 +1,217 @@
+/* Telas da oferta nova da ficha (22/12, protótipo aprovado): Acelerador Bumbum Cheio = acompanhamento com a Bia no WhatsApp + bônus.
+   Só HTML e comportamento de página (vídeo, revelar no pitch, contagem, "oferta vista"). A compra (Pix / 1 clique) fica em anamnese.js.
+   Ordem: devolutiva curta + presente → oferta (vídeo; o bloco de preço aparece no pitch, ou já aberto sem vídeo) → downsell (só a Bia, R$ 47).
+   Preço por segmento (decisão do dono): front no cartão → "12x" em destaque; Pix ou desconhecido → valor à vista em destaque. */
+import { CONFIG } from './config.js';
+import { track } from './track.js';
+import { store } from './attribution.js';
+import { devolutivaCurta, fichaNaOferta, esc } from './devolutiva.js';
+
+const A = () => CONFIG.anamnese;
+const OF = () => CONFIG.anamnese.ofertas.acomp;
+const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
+const brlInt = v => 'R$ ' + Number(v).toLocaleString('pt-BR');
+const porDia = v => brl(Math.round((v / 30) * 100) / 100);
+
+/* ---------- 1 · devolutiva curta + presente ---------- */
+export function htmlDevolutiva(r, nome, quiz) {
+  const d = devolutivaCurta(r, nome, quiz);
+  return `<article class="an-carta">
+      <h1>${d.titulo}</h1>
+      <p>${d.sub}</p>
+      <div class="an-bloco">${d.conta}</div>
+      <div class="up-diag"><b class="t">🔬 O SEU DIAGNÓSTICO</b>${d.diag}</div>
+      <div class="up-presente">
+        <img src="/assets/img/up/04-sq.webp" alt="" width="74" height="74">
+        <div><b>🎁 PRESENTE LIBERADO NO SEU APP</b><p>O <b>Lanche da Cama de hoje à noite</b>: 2 minutos antes de dormir. É seu, comprando qualquer coisa ou não.</p></div>
+      </div>
+      <p class="up-gancho">${d.gancho}</p>
+    </article>
+    <button class="btn terra pulse" id="ver">VER O QUE EU PRECISO TE MOSTRAR ▶</button>
+    <p class="up-aviso">⏱️ leva menos de 5 minutos · seu acesso já está garantido</p>`;
+}
+
+/* ---------- 2/3 · oferta ---------- */
+function blocoPreco({ metodo, isenta }) {
+  const of = OF(), A1 = A().acomp, p = of.oferta;
+  const cartao = metodo === 'cartao';
+  const pilha = A1.pilha.map(([t, l, v, img, bonus]) => `<li class="${bonus ? 'bonus' : ''}"><img class="th" src="${img}" alt="" width="52" height="52" loading="lazy"><div><b>${bonus ? 'BÔNUS: ' : ''}${esc(t)}</b><p>${esc(l)}</p></div><span class="v">${esc(v)}</span></li>`).join('');
+  const destaque = cartao
+    ? `<span class="big">${p.parcela.n}x ${brl(p.parcela.valor)}</span><p class="parc">ou ${brl(p.price)} à vista</p>`
+    : `<span class="big">${brl(p.price)}</span><span class="dia">☕ ${porDia(p.price)} por dia: menos que um cafezinho</span>`;
+  return `<div class="up-preco" id="preco">
+      <div class="c"><span class="selo">SÓ NESTA TELA · UMA ÚNICA VEZ</span></div>
+      <div class="up-capa"><img src="/assets/img/up/01.webp" alt="" width="1344" height="756"><span><small>ACOMPANHAMENTO PERSONALIZADO NO SEU WHATSAPP</small>Acelerador<br>Bumbum Cheio</span></div>
+      <ul class="up-pilha">${pilha}</ul>
+      <div class="c">
+        <p class="de">Tudo isso vale <s>${brlInt(of.de)}</s></p>
+        <p class="por">Hoje você leva tudo por apenas:</p>
+        ${destaque}
+        <div class="an-acoes"><button class="btn pulse" id="sim">SIM! QUERO O ACOMPANHAMENTO DA BIA<small>${cartao ? 'no cartão, em 1 clique · começa hoje' : 'pagamento único · começa hoje'}</small></button></div>
+        ${cartao ? '' : `<p class="parc">ou ${p.parcela.n}x de ${brl(p.parcela.valor)} no cartão</p>`}
+        <div class="up-timer" hidden>⏳ Esta condição some em <b>15:00</b></div>
+        <p class="up-gar-l">🛡️ Garantia “Talvez” de ${A().garantiaDias} dias: devolvemos 100%.</p>
+      </div>
+    </div>
+    <button class="up-recusa" id="nao">${isenta ? 'Não, prefiro tentar sozinha de novo' : 'Não, prefiro tentar sozinha de novo'}</button>`;
+}
+
+function player() {
+  const v = A().acomp.video || {};
+  if (v.vturb) return `<div class="up-player vt">${v.vturb}</div>`;   // embed do VTurb colado no config (div + script)
+  if (v.mp4) return `<div class="up-player"><video id="vsl" src="${esc(v.mp4)}" ${v.poster ? `poster="${esc(v.poster)}"` : ''} playsinline controls preload="metadata"></video></div>`;
+  return '';
+}
+
+export function htmlOferta(r, nome, { metodo, isenta }) {
+  const temVideo = !!player();
+  const ficha = fichaNaOferta(r);
+  const of = OF();
+  const porFora = A().acomp.porFora.map(([t, v]) => `<tr><td>${esc(t)}</td><td>${brlInt(v)}</td></tr>`).join('');
+  return `<div class="up-alerta">⚠️ Não feche esta página<span>${temVideo ? 'Seu acesso já está liberado. Assista até o fim.' : 'Esta condição só existe aqui, uma única vez.'}</span></div>
+    <div class="up-hl"><h1>Quantas vezes você já começou animada… <mark>e parou no meio?</mark></h1>
+      <p>Em 5 minutos eu te mostro como chegar no dia 21 com o bumbum cheio, <b>sem largar no dia 4</b> dessa vez.</p></div>
+    ${player()}
+    ${temVideo ? '<p class="up-aviso" id="espera">🔒 A sua condição especial aparece aqui embaixo durante o vídeo.</p>' : ''}
+    <div id="resto" ${temVideo ? 'hidden' : ''}>
+      ${blocoPreco({ metodo, isenta })}
+      <div class="up-bloco">
+        <h2>Você não para por preguiça. Para porque <mark>está sozinha</mark>.</h2>
+        <p>No dia 4 o espelho ainda não mudou, a coxa queima mais que o bumbum e ninguém te diz se você está fazendo certo. Aí falha um dia… dois… e o bumbum volta a dormir.</p>
+        <p class="mb6"><b>Com a Bia é assim, todo dia:</b></p>
+        ${chatDemo(nome)}
+        <ul class="up-fasc">
+          <li>Por que <b>sentir na coxa</b> é o sinal de que o seu bumbum ainda está dormindo, e a correção de 1 frase que a Bia te manda na hora.</li>
+          <li>O que fazer no <b>dia 4</b>, quando a maioria das mulheres larga tudo.</li>
+          <li>A <b>foto do dia 7</b> que mostra se está funcionando, e o ajuste se não estiver.</li>
+          <li>O lanche de 2 minutos <b>na cama</b> que enche o bumbum enquanto você dorme.</li>
+        </ul>
+      </div>
+      <div class="up-sob"><span class="t">🧬 A BIA JÁ CONHECE A SUA FICHA${nome ? ', ' + esc(nome).toUpperCase() : ''}</span><ul>${ficha.map(l => `<li>${l}</li>`).join('')}</ul></div>
+      <div class="up-bloco">
+        <h2>Quanto custaria fazer isso por fora?</h2>
+        <table class="up-fora">${porFora}</table>
+        <p class="m0">E nenhum deles sabe que o seu bumbum está <b>adormecido</b>. Aqui: <b>${brl(of.oferta.price)}, uma vez só.</b></p>
+      </div>
+      <div class="up-bloco">
+        <h2>Daqui a 21 dias, só existem dois caminhos</h2>
+        <div class="up-caminhos">
+          <div class="ruim"><b>❌ SOZINHA, DE NOVO</b>Você começa animada, falha um dia, falha dois… e no dia 21 está no mesmo lugar. Mais um verão de canga amarrada e foto só de frente.</div>
+          <div class="bom"><b>✅ COM A BIA</b>Ela te acompanha, corrige o movimento e te segura no dia 4. No dia 21 você <b>tira a canga sem pensar duas vezes</b>.</div>
+        </div>
+      </div>
+      <div class="up-bloco up-faq">
+        <h2>Perguntas</h2>
+        <details open><summary>Quem vai me acompanhar?</summary><p>A Bia e a equipe do Efeito Biquíni. O acompanhamento segue o método, montado em cima da sua ficha, no seu horário. Dúvida fora do comum? Uma pessoa da equipe responde.</p></details>
+        <details><summary>Vai lotar o meu WhatsApp?</summary><p>Não. Uma conversa curta por dia, no horário que você escolheu na ficha.</p></details>
+        <details><summary>E se eu falhar um dia?</summary><p>É pra isso que a Bia existe: ela te manda a versão de 1 minuto e o Plano Anti-Desistência. Você não volta pro zero.</p></details>
+      </div>
+      <button class="btn pulse" id="sim2">SIM! QUERO A BIA COMIGO POR ${brl(of.oferta.price)}</button>
+      <button class="up-recusa" id="nao2">Não, prefiro tentar sozinha de novo</button>
+    </div>`;
+}
+
+function chatDemo(nome) {
+  const n = esc(nome || 'Ana');
+  return `<div class="up-chat" aria-label="Exemplo de conversa com a Bia">
+      <div class="top"><span class="av">B</span><div>Bia · Efeito Biquíni<small>online</small></div></div>
+      <div class="msgs">
+        <div class="m b">Bom dia, ${n}! ☀️ Dia 4, hein… o dia em que muita gente desanima. Fez o ritual? Me manda a sua foto de hoje 📸<i>6:32</i></div>
+        <div class="m u"><img src="/assets/img/up/06-sq.webp" alt="" width="150" height="150" loading="lazy"><i>6:41</i></div>
+        <div class="m b">Recebi! Que orgulho, você não pulou o dia 4 🔥 Me conta: onde você sentiu mais hoje, e o que está achando até agora?<i>6:41</i></div>
+        <div class="m u">senti mais a coxa do que o bumbum 😕 mas tô gostando!<i>6:42</i></div>
+        <div class="m b">Isso é super comum agora: é o seu bumbum ainda meio dormindo e a coxa fazendo o trabalho dele.<i>6:42</i></div>
+        <div class="m b">Amanhã, na ponte, tenta assim: empurra o chão pelo <b>calcanhar</b>, não pela ponta do pé, e segura o bumbum apertadinho 2 segundos lá em cima. Depois me conta se mudou? 💪<i>6:43</i></div>
+        <div class="m u">vou tentar! obrigada 🥰<i>6:43</i></div>
+      </div>
+    </div>`;
+}
+
+/* Vídeo: revela o resto da página no segundo do pitch (VTurb ou mp4) e registra o progresso. Sem vídeo: nada a fazer. */
+export function ligarOferta(root) {
+  const resto = root.querySelector('#resto');
+  const v = A().acomp.video || {};
+  const pitch = +v.pitchSeg || 0;
+  let revelado = !resto.hidden, marcos = new Set();
+  const revela = motivo => {
+    if (revelado) return; revelado = true;
+    resto.hidden = false; root.querySelector('#espera')?.remove();
+    track('upsell_pitch_reveal', { motivo, page: 'anamnese' });
+    ligarVisto(root); ligarTimer(root);
+  };
+  const progresso = (t, dur) => {
+    if (pitch && t >= pitch) revela('pitch');
+    if (dur > 0) [25, 50, 75, 95].forEach(m => { if (!marcos.has(m) && t / dur * 100 >= m) { marcos.add(m); track('upsell_video_progress', { pct: m, seg: Math.round(t), page: 'anamnese' }); } });
+  };
+  if (revelado) { ligarVisto(root); ligarTimer(root); return () => {}; }
+  const video = root.querySelector('#vsl');
+  let timer = 0;
+  if (video) video.addEventListener('timeupdate', () => progresso(video.currentTime, video.duration || 0));
+  else timer = setInterval(() => {   // VTurb: lê o tempo do player (smartplayer) a cada 1 s
+    const inst = window.smartplayer?.instances?.[0];
+    const t = inst?.video?.currentTime, d = inst?.video?.duration;
+    if (typeof t === 'number') progresso(t, d || 0);
+  }, 1000);
+  /* rede de segurança: sem pitch configurado ou player que não carrega, abre a página depois de 90 s */
+  const seguro = setTimeout(() => revela(pitch ? 'seguranca' : 'sem_pitch'), pitch ? Math.max(pitch * 1000 + 60000, 90000) : 1000);
+  return () => { clearInterval(timer); clearTimeout(seguro); };
+}
+
+/* "oferta vista" = o bloco de preço apareceu na tela (não só a página abriu) */
+function ligarVisto(root) {
+  const el = root.querySelector('#preco');
+  if (!el || !('IntersectionObserver' in window)) { track('upsell_offer_seen', { product: 'acomp', page: 'anamnese' }); return; }
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); track('upsell_offer_seen', { product: 'acomp', value: OF().oferta.price, page: 'anamnese' }); } }, { threshold: 0.4 });
+  io.observe(el);
+}
+
+/* contagem de 15 min por aparelho (começa na 1ª vez que o preço aparece); zerou → some */
+function ligarTimer(root) {
+  const el = root.querySelector('.up-timer'); if (!el) return;
+  const min = A().acomp.timerMin || 15;
+  let ini = +store.get('eb_acomp_timer') || 0;
+  if (!ini) { ini = Date.now(); store.set('eb_acomp_timer', ini); }
+  const b = el.querySelector('b');
+  const tick = () => {
+    const s = Math.round((ini + min * 60000 - Date.now()) / 1000);
+    if (s <= 0 || !el.isConnected) { el.hidden = true; clearInterval(t); return; }
+    el.hidden = false;
+    b.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const t = setInterval(tick, 1000); tick();
+}
+
+/* ---------- 5 · downsell: só a Bia ---------- */
+export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
+  const of = OF(), d = of.downsell;
+  const cartao = metodo === 'cartao';
+  return `<div class="up-alerta">🛑 Espera! Última chance<span>Esta tela não aparece de novo.</span></div>
+    <div class="an-carta">
+      <h2>${nome ? esc(nome) + ', eu' : 'Eu'} não vou deixar você tentar sozinha de novo. 🥺</h2>
+      <p>Você me contou que das outras vezes <b>parou no meio, por ${esc(motivoTexto)}</b>. Se nada mudar, o dia 4 vai chegar de novo.</p>
+      <p class="m0">Então eu tirei todos os bônus e deixei <b>só a Bia com você</b>, pela metade do preço:</p>
+    </div>
+    <div class="up-preco c">
+      <span class="selo">ÚLTIMA CHANCE · 50% OFF</span>
+      <div class="up-capa"><img src="/assets/img/up/06.webp" alt="" width="1344" height="756"><span><small>SÓ O ESSENCIAL</small>Acompanhamento<br>com a Bia</span></div>
+      <ul class="up-ds">
+        <li class="sim"><b>Acompanhamento personalizado com a Bia e equipe</b></li>
+        <li class="nao">Plano Anti-Desistência</li><li class="nao">Lanche da Cama</li><li class="nao">Barriga de Biquíni</li><li class="nao">Manhã do Dia Importante</li>
+      </ul>
+      <p class="de">De <s>${brl(of.oferta.price)}</s> por apenas</p>
+      ${cartao ? `<span class="big">${d.parcela.n}x ${brl(d.parcela.valor)}</span><p class="parc">ou ${brl(d.price)} à vista · a Bia te chama hoje</p>`
+        : `<span class="big">${brl(d.price)}</span><p class="parc">pagamento único · a Bia te chama hoje</p>`}
+      <p class="up-ultima">Se você fechar esta tela, esse preço não volta.</p>
+      <div class="an-acoes"><button class="btn pulse" id="sim">QUERO A BIA COMIGO POR ${brl(d.price)}</button></div>
+    </div>
+    <button class="up-recusa" id="nao">Não, vou tentar sozinha de novo</button>`;
+}
+
+/* ---------- final: comprou → começar com a Bia no WhatsApp ---------- */
+export function htmlComecar(nome) {
+  return `<div class="up-comecar">
+      <b>💬 A Bia está te esperando${nome ? ', ' + esc(nome) : ''}</b>
+      <p>Toque no botão, mande a mensagem que já vai escrita e ela começa o seu acompanhamento <b>hoje</b>.</p>
+      <a class="btn whats" id="bia" href="${esc(A().acomp.whatsapp)}" target="_blank" rel="noopener">Começar meu acompanhamento</a>
+    </div>`;
+}

@@ -26,6 +26,13 @@ export const CONFIG = {
     /* slug técnico 'acelerador' mantido (Cakto/n8n já apontam pra ele); o produto agora é o Bumbum Sob Medida (decisão 14/12). R$ 67 em todo lugar. */
     acelerador:{ name: 'Bumbum Sob Medida',       price: { '37': 67, '67': 67, '47': 67 }, installments: 6 },
     /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */
+    /* Acelerador Bumbum Cheio (22/12): chave só do site (oferta da ficha). Na Cakto é a oferta 4dks4u3 do produto acelerador
+       (+ downsell x7tv2b3 do produto lista). Libera no app: Bia (acompanhamento), Anti-Desistência, Lanche da Cama, Barriga e Véspera. */
+    acomp:     { name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, libera: ['acompanhamento', 'lanche', 'acelerador', 'barriga', 'vespera'] },
+    /* Itens do Acelerador (o servidor manda 'acomp' para quem comprou a oferta 4dks4u3 e 'acompanhamento' para o downsell x7tv2b3).
+       Não aparecem no catálogo: só liberam a aba Bia (acompanhamento) e os 21 Lanches da Cama (lanche). */
+    acompanhamento: { name: 'Acompanhamento com a Bia', price: { '37': 47, '67': 47, '47': 47 }, installments: 12 },
+    lanche:    { name: 'Lanche da Cama', price: { '37': 47, '67': 47, '47': 47 }, installments: 6 },
     barriga:   { name: 'Barriga de Biquíni',      price: { '37': 67, '67': 67, '47': 67 },  installments: 6 },
     /* Preços de 19/12 (o front caiu pra R$ 37, os bumps e os avulsos do app caíram junto). Na Cakto o preço é o da oferta
        (mesmo id); na recuperação, as chaves preco_* de eb.config (db/migrations/003_recuperacao.sql). Trocar os três juntos. */
@@ -62,9 +69,32 @@ export const CONFIG = {
     ativo: true,            // liga o bloqueio/cartão no app; quem decide por pessoa é o banco (eb.config anamnese_ativo/anamnese_desde)
     garantiaDias: 7,
     ajuda: 'https://wa.me/5531936210426?text=Preciso%20de%20ajuda%20com%20a%20minha%20ficha',
+    /* Até 22/12 a ficha vendia 1 complemento (Sob Medida OU Barriga, R$ 67 → 33,50). Mantido para quem retoma uma oferta antiga
+       guardada no aparelho; compras novas veem só o `acomp` abaixo. */
     ofertas: {
       acelerador: { de: 192, oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
       barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
+      /* Acelerador Bumbum Cheio (22/12): acompanhamento com a Bia no WhatsApp + bônus. Oferta 4dks4u3 é do produto acelerador
+         (R$ 97); o downsell x7tv2b3 é do produto lista, renomeado "Acompanhamento com a Bia" (R$ 47, só o acompanhamento).
+         O n8n (Pix na tela) conhece estas ofertas pelo ?p=acomp. parcela = 12x com os juros da Cakto (conferir no checkout). */
+      acomp:      { de: 497, oferta: { price: 97, offerId: '4dks4u3', parcela: { n: 12, valor: 9.74 } },
+                    downsell: { price: 47, offerId: 'x7tv2b3', parcela: { n: 12, valor: 4.72 } } },
+    },
+    /* Oferta nova (22/12). video: embed da VSL (VTurb: id do player; ou mp4) e pitchSeg = segundo em que o preço aparece no vídeo.
+       Sem vídeo, a página aparece inteira. timerMin = contagem da tela (some quando zera, volta no próximo acesso). */
+    acomp: {
+      ativo: true,
+      video: { vturb: '', mp4: '', poster: '', pitchSeg: 0 },
+      timerMin: 15,
+      whatsapp: 'https://wa.me/5531936210426?text=' + encodeURIComponent('Oi Bia, quero começar meu acompanhamento'),
+      porFora: [['Personal online te acompanhando por 1 mês', 300], ['Preenchimento no bumbum', 5000]],
+      pilha: [   // [título, linha, valor "de", imagem quadrada, bônus?]
+        ['Acompanhamento personalizado com a Bia', 'e a equipe do Efeito Biquíni, no seu WhatsApp', 'R$ 297/mês', '/assets/img/up/06-sq.webp', false],
+        ['Plano Anti-Desistência', 'o que fazer no dia em que você pensar em largar', 'R$ 47', '/assets/img/up/13-sq.webp', false],
+        ['Lanche da Cama', 'enche o bumbum enquanto você dorme', 'R$ 47', '/assets/img/up/04-sq.webp', false],
+        ['Barriga de Biquíni', 'o bumbum cresce, a barriga NÃO', 'R$ 67', '/assets/img/up/05-sq.webp', true],
+        ['Manhã do Dia Importante', 'festa, praia ou foto: o bumbum no auge', 'R$ 39', '/assets/img/up/11-sq.webp', true],
+      ],
     },
   },
 

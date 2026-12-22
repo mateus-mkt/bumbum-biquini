@@ -1,7 +1,8 @@
-/* Ficha de anamnese obrigatória (pós-compra): abertura + 8 perguntas (nome e idade vêm do quiz, não são perguntados de novo; altura e peso em régua, como nos modelos) → análise → devolutiva → 1 complemento (Sob Medida OU Barriga)
-   → downsell 50% uma vez → acesso. Plano aprovado em 21/12 (substitui o chat de upsell para compras novas).
+/* Ficha de anamnese obrigatória (pós-compra): abertura + 8 perguntas (nome e idade vêm do quiz, não são perguntados de novo; altura e peso em régua, como nos modelos) → análise
+   → devolutiva curta + presente → oferta do Acelerador Bumbum Cheio (acompanhamento com a Bia, R$ 97, vídeo) → downsell só a Bia (R$ 47) → acesso.
+   22/12: substitui o complemento único de 21/12 (Sob Medida OU Barriga, R$ 67 → 33,50), que continua aqui só para quem retoma uma oferta antiga.
    Respostas: localStorage `eb_anamnese` (retoma de onde parou) + n8n.ficha com tipo 'anamnese' (o texto livre só vai pra lá).
-   Modo demonstração (prints para aprovação, sem servidor): ?demo=sm|barriga|gravida&tela=<n|analise|devolutiva|downsell|final>
+   Modo demonstração (prints para aprovação, sem servidor): ?demo=sm|barriga|gravida&tela=<n|analise|devolutiva|oferta|downsell|final>[&metodo=cartao][&comprou=acomp]
    e ?demo=gate | ?demo=card (tela de bloqueio e cartão do app). */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
@@ -13,6 +14,8 @@ import { answers } from './ui.js';
 import { TELAS } from './anamnese-data.js';
 import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
 import { gateHtml, cardHtml } from './anamnese-app.js';
+import { htmlDevolutiva, htmlOferta, ligarOferta, htmlDownsell, htmlComecar } from './acomp-oferta.js';
+import { MOTIVO } from './anamnese-data.js';
 
 const A = CONFIG.anamnese;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -271,11 +274,14 @@ export async function run(root, { bar, ajuda }) {
     root.innerHTML = `<div class="info center">
         <div class="info-ico">💚</div>
         <h2>${isenta ? `Ficha recebida, ${nome()}. 💚` : `Pronto, ${nome()}. Seu acesso está liberado.`}</h2>
-        ${comprou ? `<p><b>${esc(CONFIG.products[comprou].name)}</b> já está no seu app, junto com o Efeito Biquíni.</p>` : ''}
+        ${comprou && comprou !== 'acomp' ? `<p><b>${esc(CONFIG.products[comprou].name)}</b> já está no seu app, junto com o Efeito Biquíni.</p>` : ''}
       </div>
+      ${comprou === 'acomp' ? htmlComecar(S.r.nome || '') : ''}
       <section class="an-carta an-plano"><h3>🧭 O seu plano pra começar</h3>${d.plano}</section>
-      <a class="btn" id="app" href="${link}">📱 Abrir meu app</a>`;
+      <a class="btn${comprou === 'acomp' ? ' ghost' : ''}" id="app" href="${link}">📱 Abrir meu app</a>`;
     root.querySelector('#app').onclick = () => track('anamnese_to_app', { comprou: comprou || '' });
+    const bia = root.querySelector('#bia');
+    if (bia) bia.onclick = () => track('acomp_start_click', { page: 'anamnese' });
   }
 
 
@@ -287,7 +293,7 @@ export async function run(root, { bar, ajuda }) {
   function comprar(produto, kind, recusa) {
     const of = A.ofertas[produto][kind];
     const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
-    const nomeP = CONFIG.products[produto].name;
+    const nomeP = produto === 'acomp' && kind === 'downsell' ? 'Acompanhamento com a Bia' : CONFIG.products[produto].name;
     const irCheckout = source => { track(evt + '_checkout', { product: produto, value, source, page: 'anamnese' });
       goCheckout(produto, { source: 'anamnese_' + kind, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
     track(evt + '_accept', { product: produto, value, page: 'anamnese' });
@@ -298,7 +304,7 @@ export async function run(root, { bar, ajuda }) {
       if (!email) { irCheckout('sem_email'); return; }
       const ac = acoes();
       ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
-      const { metodo } = await metodoDoFront({ email, vid: visitorId(), p: produto });
+      const { metodo } = metodoCache && metodoCache.p === produto ? metodoCache : await metodoDoFront({ email, vid: visitorId(), p: produto });
       if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
         track(evt + '_botao', { rota: 'cakto_1clique', page: 'anamnese' });
         const volta = `${location.origin}/anamnese/?comprou=${produto}&e=${encodeURIComponent(email)}`;
@@ -342,7 +348,20 @@ export async function run(root, { bar, ajuda }) {
     });
   }
 
-  const clique = () => new Promise(res => { root.querySelector('#sim')?.addEventListener('click', () => res('sim')); root.querySelector('#nao').addEventListener('click', () => res('nao')); });
+  const clique = () => new Promise(res => {
+    root.querySelector('#sim')?.addEventListener('click', () => res('sim'));
+    root.querySelector('#nao')?.addEventListener('click', () => res('nao'));
+    root.querySelector('#nao2')?.addEventListener('click', () => res('nao'));
+    root.querySelector('#sim2')?.addEventListener('click', () => { root.querySelector('#preco')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); });
+  });
+  /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */
+  let metodoCache = null;
+  const metodoDe = async produto => {
+    if (DEMO) return (metodoCache = { p: produto, metodo: q.get('metodo') || 'pix' });
+    if (metodoCache?.p === produto) return metodoCache;
+    const m = await metodoDoFront({ email, vid: visitorId(), p: produto });
+    return (metodoCache = { ...m, p: produto });
+  };
 
   /* ---------- roteiro ---------- */
   const alvo = q.get('tela');
@@ -356,14 +375,22 @@ export async function run(root, { bar, ajuda }) {
   const feita = ok || (srv?.status === 'ok' ? { at: '', complemento: '' } : null);
   const comprouQ = CONFIG.products[q.get('comprou')] ? q.get('comprou') : '';
   const tem = srv?.products || Object.keys((store.get('eb_ent') || {}).products || {});   // eb_ent.products é objeto {front: {...}}
+  /* já tem? o acompanhamento vem do servidor como 'acompanhamento' (ofertas 4dks4u3/x7tv2b3), não pelo produto da Cakto */
+  const jaTem = p => (p === 'acomp' ? tem.includes('acompanhamento') || tem.includes('acomp') : tem.includes(p));
   if (feita && !DEMO) {
     if (comprouQ) track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' });
     let etapa = ok && !comprouQ ? S.etapa : '';
-    const prod = S.produto && A.ofertas[S.produto] && !tem.includes(S.produto) ? S.produto : '';
+    const prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
     if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, prod)) {
       track((S.pix.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: prod, page: 'anamnese', retomou: true });
       S.pix = null; S.etapa = 'final'; salvar(); bar.parentElement.classList.add('hidden');
       return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), prod);
+    }
+    /* veio do app (aba Bia → "Chamar a Bia"): mostra a oferta de novo, sem a devolutiva */
+    if (q.has('oferta') && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
+      track('anamnese_oferta_do_app', {});
+      S.produto = 'acomp'; salvar();
+      return oferecer('acomp', 'oferta');
     }
     if (prod && (etapa === 'oferta' || etapa === 'downsell')) {
       track('anamnese_retomou_oferta', { etapa, product: prod });
@@ -377,13 +404,15 @@ export async function run(root, { bar, ajuda }) {
   if (!(DEMO && alvo)) for (let i = S.i || 0; i < TELAS.length; i++) await tela(i);
   if (!alvo || alvo === 'analise') await analise();
   if (alvo === 'analise') return;
-  const produto = complementoDe(S.r, { tem });
+  /* 22/12: todo mundo vê o Acelerador Bumbum Cheio (menos quem já tem o acompanhamento). A.acomp.ativo = false volta para o complemento único. */
+  const produto = A.acomp?.ativo ? (jaTem('acomp') ? null : 'acomp') : complementoDe(S.r, { tem });
   enviar(produto);
   S.produto = produto || ''; S.etapa = produto ? 'oferta' : 'final'; salvar();
-  return oferecer(produto, 'oferta');
+  return oferecer(produto, produto === 'acomp' ? 'inicio' : 'oferta');
 
   async function oferecer(produto, desde) {
     window.scrollTo(0, 0);
+    if (produto === 'acomp') return oferecerAcomp(desde);
     const d = mostrarDevolutiva(produto);
     if (alvo === 'devolutiva') return;
     let comprou = '';
@@ -402,6 +431,55 @@ export async function run(root, { bar, ajuda }) {
     S.etapa = 'final'; salvar();
     window.scrollTo(0, 0);
     mostrarFinal(d, comprou);
+  }
+
+  /* ---------- oferta nova (22/12): devolutiva curta → oferta com vídeo → downsell só a Bia ---------- */
+  async function oferecerAcomp(desde) {
+    bar.parentElement.classList.add('hidden');
+    const longa = devolutiva(S.r, S.r.nome || '', null, quiz.r || {});   // a carta completa vira o "plano" da tela final
+    const recusa = 'Não, prefiro tentar sozinha de novo';
+    let comprou = '';
+    const parar = [];
+    const fim = () => { parar.forEach(f => f()); S.etapa = 'final'; salvar(); window.scrollTo(0, 0); mostrarFinal(longa, comprou); };
+    if (alvo === 'final') { comprou = q.get('comprou') === 'acomp' ? 'acomp' : ''; return fim(); }
+
+    /* 1 · devolutiva curta + presente (quem recarregou a página na oferta ou no downsell volta direto pra lá) */
+    if (desde === 'inicio' && alvo !== 'oferta' && alvo !== 'downsell') {
+      root.className = 'screen an-devolutiva up';
+      root.innerHTML = htmlDevolutiva(S.r, S.r.nome || '', quiz.r || {});
+      track('devolutiva_view', { product: 'acomp', curta: true });
+      if (alvo === 'devolutiva') return;
+      await new Promise(res => root.querySelector('#ver').addEventListener('click', res, { once: true }));
+      track('devolutiva_ver_oferta', {});
+    }
+    const { metodo } = await metodoDe('acomp');
+
+    /* 2/3 · oferta */
+    if (desde !== 'downsell' && alvo !== 'downsell') {
+      S.etapa = 'oferta'; salvar();
+      root.className = 'screen an-oferta-acomp up';
+      root.innerHTML = htmlOferta(S.r, S.r.nome || '', { metodo, isenta });
+      window.scrollTo(0, 0);
+      parar.push(ligarOferta(root));
+      track('upsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.oferta.price, page: 'anamnese', metodo_front: metodo || 'desconhecido', video: !!(A.acomp.video?.vturb || A.acomp.video?.mp4) });
+      if (alvo === 'oferta') return;
+      const r = await clique();
+      if (r === 'sim' && await comprar('acomp', 'oferta', recusa) === true) { comprou = 'acomp'; return fim(); }
+      track('upsell_decline', { product: 'acomp', page: 'anamnese' });
+    }
+
+    /* 5 · downsell: só a Bia */
+    parar.forEach(f => f());
+    S.etapa = 'downsell'; salvar();
+    root.className = 'screen an-downsell up';
+    root.innerHTML = htmlDownsell(S.r, S.r.nome || '', (MOTIVO[S.r.motivo] || MOTIVO.desanimo).m, { metodo });
+    window.scrollTo(0, 0);
+    track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese' });
+    if (alvo === 'downsell') return;
+    const r2 = await clique();
+    if (r2 === 'sim' && await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo') === true) comprou = 'acomp';
+    else track('downsell_decline', { product: 'acomp', page: 'anamnese' });
+    fim();
   }
 }
 
