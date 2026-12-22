@@ -51,8 +51,9 @@ begin
       'bump_cha', (select count(distinct email) from pg where produto = 'cha' and email in (select email from fr)),
       'bump_lisinho', (select count(distinct email) from pg where produto = 'lisinho' and email in (select email from fr)),
       'bump_cadeira', (select count(distinct email) from pg where produto = 'cadeira' and email in (select email from fr)),
-      'upsell', (select count(distinct email) from pg where produto in ('acelerador', 'combo') and offer_type is distinct from 'downsell' and email in (select email from fr)),
-      'downsell', (select count(distinct email) from pg where produto = 'acelerador' and (offer_type = 'downsell' or oferta_id = 'p6iomc3') and email in (select email from fr)),
+      -- 22/12: Acelerador Bumbum Cheio (produto próprio na Cakto): 'acomp' = upsell R$ 97 (qtkoksn), 'acompanhamento' = downsell R$ 47 (tfjsxbn)
+      'upsell', (select count(distinct email) from pg where (produto in ('acelerador', 'combo') and offer_type is distinct from 'downsell' or produto = 'acomp') and email in (select email from fr)),
+      'downsell', (select count(distinct email) from pg where (produto = 'acelerador' and (offer_type = 'downsell' or oferta_id = 'p6iomc3') or produto = 'acompanhamento') and email in (select email from fr)),
       'devolvidos', (select count(*) from eb.orders where (p_testes or not is_test) and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
       'devolvido_valor', (select coalesce(sum(valor_venda), 0) from eb.orders where (p_testes or not is_test) and status in ('refunded', 'chargedback') and coalesce(reembolsado_em, chargeback_em) >= de and coalesce(reembolsado_em, chargeback_em) < ate),
       'saude', (select to_jsonb(s) from eb.v_saude s)

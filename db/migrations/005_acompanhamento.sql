@@ -4,12 +4,14 @@
 -- Roteiro aprovado em 22/12 (textos finais; o plano manda copiar para docs/acompanhamento-roteiro.md) → eb.acomp_roteiro.
 --
 -- O que tem aqui:
---   · direito ao acompanhamento pela OFERTA paga (upsell 4dks4u3 R$ 97 · downsell x7tv2b3 R$ 47), a partir de eb.config.acomp_desde
---     (eb.acomp_desde / eb.acomp_pedido). Compra antiga do acelerador (46iuyhf, gqnkamg) ou da lista não conta, nem as vendas
---     dessas duas ofertas antes do lançamento (as duas já existiam: Acelerador R$ 97 e Lista R$ 47).
+--   · produto PRÓPRIO na Cakto (22/12, decisão do dono): "Acelerador Bumbum Cheio" (8a20c2b8-1fbb-4fab-af35-942ae815e624), com 2 ofertas:
+--       qtkoksn R$ 97 (upsell: tudo)  → eb.orders.produto = 'acomp'           (o app expande em acompanhamento + lanche + acelerador + barriga + véspera)
+--       tfjsxbn R$ 47 (downsell)      → eb.orders.produto = 'acompanhamento'  (só o acompanhamento; gatilho orders_acomp_produto troca o slug pela oferta)
+--     Nada é renomeado: Sob Medida (acelerador, 46iuyhf/4dks4u3/gqnkamg) e Mercado do Bumbum (lista, x7tv2b3) ficam como estão e NUNCA
+--     dão acompanhamento. O direito vale para as 2 ofertas novas pagas a partir de eb.config.acomp_desde (eb.acomp_desde / eb.acomp_pedido).
 --   · eb.acompanhamento (1 por pessoa), criado por GATILHO em eb.orders (pago → aguardando; reembolso/chargeback → pausado): o workflow
 --     de vendas da Cakto não muda.
---   · eb.wa_perfil(telefone) para a triagem do Chatwoot; eb.tem_acompanhamento(email) para o Escola · Acesso (slug 'acompanhamento').
+--   · eb.wa_perfil(telefone) para a triagem do Chatwoot; eb.acomp_produtos(email) / eb.tem_acompanhamento(email) para o Escola · Acesso.
 --   · robô: eb.acomp_robo(telefone) (eb.wa_entrada chama e devolve `acomp`), eb.acomp_decidir(...) (o n8n chama depois do
 --     classificador), eb.acomp_devolver(telefone) (conversa resolvida no Chatwoot), eb.acomp_registrar(...) (log da resposta humana).
 --   · conteúdo como dado: eb.acomp_roteiro (textos aprovados, com {nome} {objetivo} {horario} {n}) e eb.acomp_rotulos (rótulos e o
@@ -19,21 +21,21 @@
 --     TODOS OS PASSOS NASCEM DESLIGADOS (ativo = false, whatsapp = false).
 --   · downsell da ficha (régua downsell_ficha, 90 min depois de ver a oferta e não comprar) passa para a oferta nova no lançamento:
 --     template eb_acomp_oferta + link para a tela do downsell em /anamnese/ (bloco "DIA DO LANÇAMENTO" no fim).
--- Funções da 003 que esta migração SOBRESCREVE (a 003 não muda; seção "FUNÇÕES DA 003 SOBRESCRITAS AQUI"): eb.preco_var, eb.wa_destino,
---   eb.wa_tem, eb.regua_tick, eb.wa_entrada. Reaplicar a 003 depois da 005 desfaz isso: reaplicar sempre 001 → 005 em ordem.
+-- Funções da 001/003 que esta migração SOBRESCREVE (a 001 e a 003 não mudam; seção "FUNÇÕES DA 001/003 SOBRESCRITAS AQUI"): eb.produto_slug (001),
+--   eb.preco_var, eb.wa_destino, eb.wa_tem, eb.regua_tick, eb.wa_entrada (003). Reaplicar a 001/003 depois da 005 desfaz isso: reaplicar sempre 001 → 005 em ordem.
 --
 -- Templates na Meta (enviados em 22/12, PENDING):
---   eb_acomp_boas_vindas  id 2031085848164509  UTILITY   {{1}} nome
+--   eb_acomp_boas_vindas  id 2031085848164509  MARKETING {{1}} nome   (enviado como UTILITY; a Meta recategorizou para MARKETING em 22/12)
 --   eb_acomp_lembrete     id 2361483774634865  UTILITY   {{1}} nome {{2}} dia · respostas rápidas Fiz / Preciso de ajuda / Parar lembretes
 --   eb_acomp_oferta       id 1874904006875283  MARKETING {{1}} nome {{2}} preço downsell {{3}} preço cheio · URL "Quero minha vaga" + "Não quero receber"
 --
 -- LIGAR (nesta ordem):
 --   1) Lançamento (junto com o deploy do site): select eb.acomp_lancar();
---      → acomp_desde = agora (compras das 2 ofertas a partir daqui viram acompanhamento; downsell_ficha passa para a oferta nova, SÓ e-mail
---        até o eb_acomp_oferta ser APPROVED) e renomeia os 2 produtos em eb.produtos (só rótulo).
+--      → acomp_desde = agora, se vazio (CORTE DO DIREITO: compras das 2 ofertas a partir daqui viram acompanhamento; nunca é apagado)
+--      → acomp_vendendo = true (CHAVE DE VENDA: downsell_ficha passa para a oferta nova, SÓ e-mail até o eb_acomp_oferta ser APPROVED)
 --   2) eb_acomp_oferta APPROVED (MARKETING): update eb.wa_textos set liberado = true where chave = 'eb_acomp_oferta';
 --      (o WhatsApp do downsell_ficha volta a sair se o passo estiver com whatsapp = true, como hoje)
---   3) eb_acomp_boas_vindas e eb_acomp_lembrete APPROVED como UTILITY:
+--   3) eb_acomp_boas_vindas (MARKETING) e eb_acomp_lembrete (UTILITY) APPROVED:
 --        update eb.wa_passos set ativo = true, whatsapp = true where regua = 'acompanhamento';
 --      (sem isso o robô já responde quem escreve; só os lembretes e a boas-vindas não saem)
 --   Pré-requisito: wa_modo = 'producao' (em 'teste' só os telefones_teste recebem).
@@ -41,24 +43,44 @@
 -- DESFAZER (rollback):
 --   · parar lembretes:        update eb.wa_passos set ativo = false where regua = 'acompanhamento';
 --   · parar o robô:           update eb.acompanhamento set status = 'pausado' where status in ('aguardando', 'ativo');   (tudo volta a cair só no Chatwoot)
---   · desfazer o lançamento:  update eb.config set valor = '' where chave = 'acomp_desde';  select eb.acomp_renomear(false);
---                             (o downsell_ficha volta ao eb_downsell_ficha / Cakto; novas compras não criam acompanhamento; as linhas existentes ficam)
---   · remover tudo (banco de teste): drop trigger if exists orders_acomp on eb.orders; drop table eb.acomp_log, eb.acomp_roteiro, eb.acomp_rotulos,
---     eb.acompanhamento; delete from eb.wa_passos where regua = 'acompanhamento'; delete from eb.wa_textos where chave like 'eb\_acomp\_%';
---     e reaplicar a 003 (volta as funções sobrescritas: eb.preco_var, eb.wa_destino, eb.wa_tem, eb.regua_tick, eb.wa_entrada).
+--   · parar de vender:        update eb.config set valor = 'false' where chave = 'acomp_vendendo';   (e desativar as ofertas qtkoksn/tfjsxbn na Cakto)
+--                             (o downsell_ficha volta ao eb_downsell_ficha / Cakto e a oferta 'acomp' vista na ficha não gera mais downsell.
+--                              NÃO apagar acomp_desde: é o corte do direito; quem já pagou continua com o acompanhamento e o acesso no app)
+--   · remover tudo (banco de teste): drop trigger if exists orders_acomp on eb.orders; drop trigger if exists orders_acomp_produto on eb.orders;
+--     drop table eb.acomp_log, eb.acomp_roteiro, eb.acomp_rotulos, eb.acompanhamento; delete from eb.wa_passos where regua = 'acompanhamento';
+--     delete from eb.wa_textos where chave like 'eb\_acomp\_%'; e reaplicar a 001 e a 003 (voltam as funções sobrescritas: eb.produto_slug,
+--     eb.preco_var, eb.wa_destino, eb.wa_tem, eb.regua_tick, eb.wa_entrada). O produto 8a20c2b8 em eb.produtos e os pedidos 'acomp' /
+--     'acompanhamento' ficam (são vendas reais).
 -- ============================================================
 
 -- ---------- Configuração ----------
 insert into eb.config (chave, valor, descricao) values
   ('acomp_desde', '', 'data (ISO) do lançamento do acompanhamento: compras das ofertas acomp_oferta_up/down a partir daqui dão o acompanhamento e o downsell da ficha passa para a oferta nova. Vazio = desligado. Ligar com select eb.acomp_lancar()'),
-  ('acomp_oferta_up', '4dks4u3', 'oferta da Cakto do upsell do acompanhamento (R$ 97, produto acelerador "Acelerador Bumbum Cheio")'),
-  ('acomp_oferta_down', 'x7tv2b3', 'oferta da Cakto do downsell do acompanhamento (R$ 47, produto lista "Acompanhamento com a Bia"): só o acompanhamento'),
+  ('acomp_oferta_up', 'qtkoksn', 'oferta da Cakto do upsell do acompanhamento (R$ 97, produto próprio "Acelerador Bumbum Cheio", slug acomp)'),
+  ('acomp_oferta_down', 'tfjsxbn', 'oferta da Cakto do downsell do acompanhamento (R$ 47, "Acompanhamento com a Bia", mesmo produto, slug acompanhamento): só o acompanhamento'),
   ('acomp_preco', '97', 'preço do acompanhamento (upsell) em R$: variável {{3}} do eb_acomp_oferta'),
   ('acomp_preco_down', '47', 'preço do downsell do acompanhamento em R$: variável {{2}} do eb_acomp_oferta'),
-  ('acomp_tolerancia', '3 hours', 'lembrete do dia que não saiu até esse tempo depois do horário dela (n8n parado) é pulado (atrasado): não chega lembrete fora de hora')
+  ('acomp_tolerancia', '3 hours', 'lembrete do dia que não saiu até esse tempo depois do horário dela (n8n parado) é pulado (atrasado): não chega lembrete fora de hora'),
+  ('acomp_vendendo', 'false', 'true | false: a oferta do acompanhamento está à venda (downsell da ficha com o eb_acomp_oferta). Separado do direito (acomp_desde): desligar não tira o acompanhamento de quem pagou'),
+  ('chatwoot_hook_token', '', 'token que o webhook do Chatwoot manda para o n8n (conversa resolvida → eb.acomp_devolver). Preenchido no lançamento')
 on conflict (chave) do nothing;
 
--- data do lançamento (null = desligado: nenhuma compra vira acompanhamento, o downsell da ficha segue o antigo)
+-- (22/12) as ofertas eram as antigas 4dks4u3/x7tv2b3 numa versão anterior desta migração: troca só se ainda estiverem lá
+update eb.config set valor = 'qtkoksn', descricao = 'oferta da Cakto do upsell do acompanhamento (R$ 97, produto próprio "Acelerador Bumbum Cheio", slug acomp)', atualizado_em = now()
+ where chave = 'acomp_oferta_up' and valor = '4dks4u3';
+update eb.config set valor = 'tfjsxbn', descricao = 'oferta da Cakto do downsell do acompanhamento (R$ 47, "Acompanhamento com a Bia", mesmo produto, slug acompanhamento): só o acompanhamento', atualizado_em = now()
+ where chave = 'acomp_oferta_down' and valor = 'x7tv2b3';
+
+-- produto próprio do acompanhamento: slug 'acomp' (o upsell, tudo); o downsell vira 'acompanhamento' pelo gatilho orders_acomp_produto
+insert into eb.produtos (produto_cakto, slug, nome) values ('8a20c2b8-1fbb-4fab-af35-942ae815e624', 'acomp', 'Acelerador Bumbum Cheio')
+on conflict (produto_cakto) do update set slug = excluded.slug, nome = excluded.nome;
+
+-- a oferta está à venda? (chave de VENDA; o direito de quem pagou é eb.acomp_pedido / acomp_desde)
+create or replace function eb.acomp_vendendo() returns boolean language sql stable as $$
+  select lower(coalesce(eb.cfg('acomp_vendendo'), '')) in ('true', 'sim')
+$$;
+
+-- CORTE DO DIREITO (null = desligado: nenhuma compra vira acompanhamento). Nunca apagar depois do lançamento (rollback = acomp_vendendo).
 create or replace function eb.acomp_desde() returns timestamptz language plpgsql stable as $$
 begin
   if coalesce(eb.cfg('acomp_desde'), '') = '' then return null; end if;
@@ -66,7 +88,7 @@ begin
 exception when others then return null;   -- data mal preenchida = desligado
 end $$;
 
--- este pedido dá o acompanhamento? oferta do upsell/downsell E pago a partir de acomp_desde (vendas antigas do 4dks4u3/x7tv2b3 não contam)
+-- este pedido dá o acompanhamento? oferta qtkoksn/tfjsxbn E pago a partir de acomp_desde (ofertas antigas de outros produtos nunca contam)
 create or replace function eb.acomp_pedido(p_oferta text, p_quando timestamptz) returns boolean language sql stable as $$
   select eb.acomp_desde() is not null and coalesce(p_quando, now()) >= eb.acomp_desde()
      and p_oferta is not null and p_oferta in (nullif(eb.cfg('acomp_oferta_up'), ''), nullif(eb.cfg('acomp_oferta_down'), ''))
@@ -76,24 +98,43 @@ create or replace function eb.acomp_oferta(p_oferta text) returns boolean langua
   select p_oferta is not null and p_oferta in (nullif(eb.cfg('acomp_oferta_up'), ''), nullif(eb.cfg('acomp_oferta_down'), ''))
 $$;
 
--- slugs de um pedido para a triagem/app: o upsell soma 'acompanhamento' ao produto (acelerador); o downsell É o acompanhamento
--- (o produto da Cakto dele é a antiga lista, que não entra). Pedido de antes do lançamento fica só com o produto.
+-- slugs de um pedido para a triagem (eb.wa_perfil): o upsell ('acomp') também conta como 'acompanhamento' (etiqueta da triagem);
+-- o downsell já é 'acompanhamento'. Os demais ficam com o próprio slug. (p_oferta / p_quando ficam por compatibilidade.)
 create or replace function eb.slugs_pedido(p_produto text, p_oferta text, p_quando timestamptz) returns text[] language sql stable as $$
-  select case
-    when not eb.acomp_pedido(p_oferta, p_quando) then array[p_produto]
-    when p_oferta = eb.cfg('acomp_oferta_down') then array['acompanhamento']
-    else array[p_produto, 'acompanhamento'] end
+  select case when p_produto = 'acomp' then array['acomp', 'acompanhamento'] else array[p_produto] end
 $$;
 
+-- o que um pedido pago dá em conteúdo, para o "já tem" da régua (eb.wa_tem): o upsell do acompanhamento ('acomp') inclui o acelerador
+-- (Sob Medida), a barriga e a véspera; o downsell ('acompanhamento') só o acompanhamento.
+create or replace function eb.slugs_conteudo(p_produto text) returns text[] language sql immutable as $$
+  select case p_produto when 'acomp' then array['acomp', 'acompanhamento', 'acelerador', 'barriga', 'vespera', 'lanche']
+                        else array[p_produto] end
+$$;
+
+-- pedido da oferta do downsell (tfjsxbn) no produto do acompanhamento: slug 'acompanhamento', não 'acomp' (as 2 ofertas são do mesmo produto
+-- e a 001 acha o slug pelo produto). BEFORE: o RETURNING do eb.ingest_order (Purchase/CAPI, e-mail de acesso) já sai com o slug certo, e a
+-- reclassificação da 001 ("produto pelo id") não volta o downsell para 'acomp'.
+create or replace function eb.acomp_produto_trg() returns trigger language plpgsql as $$
+begin
+  if new.oferta_id is not null and new.oferta_id = nullif(eb.cfg('acomp_oferta_down'), '') and coalesce(new.produto, 'desconhecido') in ('acomp', 'desconhecido') then
+    new.produto := 'acompanhamento';
+  end if;
+  return new;
+end $$;
+drop trigger if exists orders_acomp_produto on eb.orders;
+create trigger orders_acomp_produto before insert or update on eb.orders for each row execute function eb.acomp_produto_trg();
+update eb.orders set produto = 'acompanhamento' where oferta_id = (select nullif(valor, '') from eb.config where chave = 'acomp_oferta_down') and produto in ('acomp', 'desconhecido');
+
 -- produtos do acompanhamento para o app (endpoint de acesso): ['acomp'] = pagou o upsell (o app expande em acompanhamento + lanche +
--- acelerador + barriga + véspera); ['acompanhamento'] = só o downsell; [] = nenhum. Pedido pago (reembolso/chargeback mudam o status)
--- de uma das ofertas, pago a partir de acomp_desde (vendas antigas do 4dks4u3 e do x7tv2b3 não contam).
+-- acelerador + barriga + véspera); ['acompanhamento'] = só o downsell; [] = nenhum. Pelo slug do pedido pago (eb.orders.produto, o mesmo
+-- que o app recebe; reembolso/chargeback mudam o status). Sem o corte acomp_desde: quem pagou o produto novo tem o conteúdo (o robô
+-- é que só começa para pedido pago a partir de acomp_desde, ver eb.acomp_pedido).
 create or replace function eb.acomp_produtos(p_email text) returns text[] language sql stable as $$
-  select case when bool_or(o.oferta_id = eb.cfg('acomp_oferta_up')) then array['acomp']
-              when bool_or(o.oferta_id = eb.cfg('acomp_oferta_down')) then array['acompanhamento']
+  select case when bool_or(o.produto = 'acomp') then array['acomp']
+              when bool_or(o.produto = 'acompanhamento') then array['acompanhamento']
               else '{}'::text[] end
   from eb.orders o
-  where p_email is not null and o.status = 'paid' and eb.acomp_pedido(o.oferta_id, coalesce(o.pago_em, o.criado_em))
+  where p_email is not null and o.status = 'paid' and o.produto in ('acomp', 'acompanhamento')
     and (o.email = lower(btrim(p_email))
          or o.contact_id = (select c.contact_id from eb.contacts c where c.email = lower(btrim(p_email))))
 $$;
@@ -136,7 +177,7 @@ create table if not exists eb.acompanhamento (
   contact_id          bigint not null unique references eb.contacts(contact_id),
   telefone            text,                 -- formato do WhatsApp (eb.fone_wa)
   pedido              text,                 -- eb.orders.order_id que deu o direito
-  oferta              text,                 -- 4dks4u3 (upsell) | x7tv2b3 (downsell)
+  oferta              text,                 -- qtkoksn (upsell) | tfjsxbn (downsell)
   inicio              timestamptz,          -- 1ª mensagem dela (dia 0); null = aguardando
   dia                 int not null default 0,   -- último dia de lembrete/conversa (0..7)
   horario             text,                 -- resposta `horario` da ficha (acordar | almoco | noite | livre)
@@ -147,6 +188,8 @@ create table if not exists eb.acompanhamento (
   criado_em           timestamptz not null default now(),
   atualizado_em       timestamptz not null default now()
 );
+alter table eb.acompanhamento add column if not exists humano_desde timestamptz;       -- quando o robô passou para a equipe (status humano)
+alter table eb.acompanhamento add column if not exists alerta_humano_em timestamptz;   -- último alerta "na equipe sem resposta" (1 por passagem)
 create index if not exists acomp_tel on eb.acompanhamento (telefone);
 create index if not exists acomp_status on eb.acompanhamento (status);
 
@@ -187,6 +230,12 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
      'Já li a sua ficha: você quer {objetivo} e o seu melhor horário é {horario}. Vou te chamar nesse horário, combinado?',
      'Pra começar, me manda uma foto de costas do seu dia 0 (de biquíni, calcinha ou legging). É só pra você comparar depois 📸'],
    true, '1ª mensagem dela ("Oi Bia, quero começar meu acompanhamento"). Se a 1ª coisa for a foto: as 2 primeiras + foto_d0'),
+  -- sem ficha (ex.: comprou o downsell sem preencher): não finge que leu a ficha. TEXTO NOVO: CONFERIR COM O DONO
+  ('d0_sem_ficha', 0, 'd0', null, array[
+     'Oii, {nome}! 💚 Que bom te ver aqui. A partir de agora a gente vai junto, todo dia, até você pegar o jeito.',
+     'Me conta rapidinho: qual o seu objetivo com o ritual? Vou te chamar todo dia {horario}, combinado?',
+     'Pra começar, me manda uma foto de costas do seu dia 0 (de biquíni, calcinha ou legging). É só pra você comparar depois 📸'],
+   true, 'dia 0 de quem não tem ficha (mensagem 2 nova: CONFERIR COM O DONO)'),
   ('foto_d0', 0, 'foto', null, array['Recebi ✅ Amanhã é o seu dia 1. E hoje à noite não esquece do seu Lanche da Cama 🌙'], true, 'foto do dia 0'),
   ('checkin', null, 'checkin', null, array['Bom dia, {nome}! ☀️ Dia {n}. Já fez o seu ritual? Quando terminar, me manda a foto de hoje 📸'], true,
    'lembrete dos dias 1 a 7 (menos 4 e 7) quando a conversa está aberta (24 h); fechada = template eb_acomp_lembrete'),
@@ -247,6 +296,11 @@ create or replace function eb.acomp_dia(p_inicio timestamptz, p_agora timestampt
   select case when p_inicio is null then 0 else greatest(0, eb.local(p_agora)::date - eb.local(p_inicio)::date) end
 $$;
 
+-- dia para as RESPOSTAS: o dia 8 até as 12h ainda é o dia 7 (quem treina à noite responde o lembrete das 21h na manhã seguinte)
+create or replace function eb.acomp_dia_resp(p_inicio timestamptz, p_agora timestamptz default now()) returns int language sql stable as $$
+  select case when x.d = 8 and eb.local(p_agora)::time < time '12:00' then 7 else x.d end from (select eb.acomp_dia(p_inicio, p_agora) d) x
+$$;
+
 -- preenche {nome} {objetivo} {horario} {n} nas mensagens de uma linha do roteiro
 create or replace function eb.acomp_textos(p_chave text, a eb.acompanhamento, p_dia int) returns text[] language plpgsql stable as $$
 declare c eb.contacts; v_f jsonb; v_out text[] := '{}'; x text; r eb.acomp_roteiro; v_h text; v_n int;
@@ -277,20 +331,35 @@ end $$;
 
 -- ---------- Criação pelo pedido (gatilho em eb.orders) ----------
 -- pago (oferta do acompanhamento, depois do lançamento) → cria 'aguardando' (ou reativa um 'pausado'). Idempotente.
+-- 1 acompanhamento por TELEFONE: o mesmo número em 2 contatos (ex.: e-mails diferentes no upsell e no downsell) usa a linha mais antiga
+-- desse número e sobe a oferta para o upsell se uma das compras for o upsell.
 create or replace function eb.acomp_criar(p_order text) returns bigint language plpgsql as $$
-declare o eb.orders; v_f jsonb; v_id bigint; v_tel text;
+declare o eb.orders; v_f jsonb; v_id bigint; v_tel text; e eb.acompanhamento; v_up text := eb.cfg('acomp_oferta_up');
 begin
   select * into o from eb.orders where order_id = p_order;
   if o.order_id is null or o.status <> 'paid' or o.contact_id is null
      or not eb.acomp_pedido(o.oferta_id, coalesce(o.pago_em, o.criado_em)) then return null; end if;
   v_f := eb.acomp_ficha(o.contact_id, o.email);
   v_tel := eb.fone_wa(coalesce(o.telefone, (select telefone from eb.contacts where contact_id = o.contact_id)));
+  if v_tel is not null then
+    select * into e from eb.acompanhamento x where x.telefone = v_tel and x.contact_id <> o.contact_id order by x.id limit 1 for update;
+    if e.id is not null and not exists (select 1 from eb.acompanhamento x where x.contact_id = o.contact_id) then
+      update eb.acompanhamento set
+        pedido = case when e.status = 'pausado' or e.pedido is null or (o.oferta_id = v_up and e.oferta is distinct from v_up) then o.order_id else e.pedido end,
+        oferta = case when o.oferta_id = v_up or e.oferta = v_up then v_up else coalesce(e.oferta, o.oferta_id) end,
+        horario = coalesce(e.horario, nullif(v_f->>'horario', '')),
+        status = case when e.status = 'pausado' then (case when e.inicio is null then 'aguardando' else 'ativo' end) else e.status end,
+        atualizado_em = now()
+      where id = e.id;
+      return e.id;
+    end if;
+  end if;
   insert into eb.acompanhamento as a (contact_id, telefone, pedido, oferta, horario, status)
   values (o.contact_id, v_tel, o.order_id, o.oferta_id, nullif(v_f->>'horario', ''), 'aguardando')
   on conflict (contact_id) do update set
     telefone = coalesce(a.telefone, excluded.telefone),
-    pedido = case when a.status = 'pausado' or a.pedido is null then excluded.pedido else a.pedido end,
-    oferta = case when a.status = 'pausado' or a.oferta is null then excluded.oferta else a.oferta end,
+    pedido = case when a.status = 'pausado' or a.pedido is null or (excluded.oferta = v_up and a.oferta is distinct from v_up) then excluded.pedido else a.pedido end,
+    oferta = case when excluded.oferta = v_up or a.oferta = v_up then v_up when a.status = 'pausado' or a.oferta is null then excluded.oferta else a.oferta end,
     horario = coalesce(a.horario, excluded.horario),
     -- comprou de novo depois de um reembolso: volta de onde parou
     status = case when a.status = 'pausado' then (case when a.inicio is null then 'aguardando' else 'ativo' end) else a.status end,
@@ -301,13 +370,17 @@ end $$;
 
 -- reembolso/chargeback do pedido → pausado (se não sobrou outro pedido pago do acompanhamento)
 create or replace function eb.acomp_pausar(p_order text) returns void language plpgsql as $$
-declare o eb.orders;
+declare o eb.orders; v_tel text; v_cids bigint[];
 begin
   select * into o from eb.orders where order_id = p_order;
   if o.contact_id is null then return; end if;
-  if exists (select 1 from eb.orders x where x.contact_id = o.contact_id and x.order_id <> o.order_id and x.status = 'paid'
+  v_tel := eb.fone_wa(coalesce(o.telefone, (select telefone from eb.contacts where contact_id = o.contact_id)));
+  -- todos os contatos do mesmo número (a linha do acompanhamento é por telefone)
+  v_cids := array(select o.contact_id union select c.contact_id from eb.contacts c where v_tel is not null and eb.fone_wa(c.telefone) = v_tel);
+  if exists (select 1 from eb.orders x where x.contact_id = any (v_cids) and x.order_id <> o.order_id and x.status = 'paid'
              and eb.acomp_pedido(x.oferta_id, coalesce(x.pago_em, x.criado_em))) then return; end if;
-  update eb.acompanhamento set status = 'pausado', atualizado_em = now() where contact_id = o.contact_id and status <> 'pausado';
+  update eb.acompanhamento set status = 'pausado', atualizado_em = now()
+   where (contact_id = any (v_cids) or (v_tel is not null and telefone = v_tel)) and status <> 'pausado';
 end $$;
 
 -- o gatilho nunca derruba a gravação do pedido (webhook da Cakto): erro vira alerta
@@ -330,8 +403,8 @@ create trigger orders_acomp after insert or update of status, oferta_id on eb.or
 --  select eb.acomp_criar(order_id) from eb.orders where status = 'paid' and eb.acomp_pedido(oferta_id, coalesce(pago_em, criado_em));)
 
 -- ---------- Perfil por telefone (triagem do Chatwoot) ----------
--- Junta todos os contatos do número (12 ou 13 dígitos). produtos = pagos (reembolso/chargeback já não estão 'paid'), com o slug
--- 'acompanhamento' pela oferta (eb.slugs_pedido). acompanhamento = null se não tem.
+-- Junta todos os contatos do número (12 ou 13 dígitos). produtos = slugs dos pedidos pagos (reembolso/chargeback já não estão 'paid');
+-- o upsell 'acomp' aparece também como 'acompanhamento' (eb.slugs_pedido). acompanhamento = null se não tem.
 create or replace function eb.wa_perfil(p_telefone text) returns jsonb language plpgsql stable as $$
 declare v_tel text := eb.fone_wa(p_telefone); v_ids bigint[]; v_emails text[]; v_prod text[]; v_ult timestamptz; a eb.acompanhamento; v_hum boolean;
 begin
@@ -370,7 +443,8 @@ create or replace function eb.acomp_robo(p_telefone text) returns boolean langua
 $$;
 
 -- Decide a resposta do robô (o n8n chama DEPOIS do classificador, para mensagem que o eb.wa_entrada devolveu com `acomp`).
---   p_tipo  text | image | button | interactive (ou texto | imagem | botao)
+--   p_tipo  text | audio (texto: o n8n manda ramo 'ajuda') · image | video | document (= foto) · button | interactive (botão)
+--           reaction | sticker | qualquer outro tipo → não responde, não conta falha, não muda nada (só fica no log)
 --   p_texto texto da mensagem; no botão, o payload ("acomp_fiz:123") ou o texto do botão ("Fiz" | "Preciso de ajuda" | "Parar lembretes")
 --   p_ramo  ramo do classificador (só texto): fez, nao_fez, nao_vai_conseguir, bumbum, coxa, lombar_joelho, dor, desanimada, gostando,
 --           duvida, identidade, outro (também aceita humano, nao_entendeu, ajuda). Desconhecido/vazio = nao_entendeu.
@@ -378,9 +452,13 @@ $$;
 -- Devolve { ok, responder, mensagens: [texto], ramo, chave, handoff, novo_status, dia, contact_id, nome, telefone, envio_id, enviar, espelho,
 --           acompanhamento_id, motivo, posthog }. Quando responder: o n8n manda cada texto como mensagem de sessão pela Graph e chama
 --           eb.wa_resultado({envio_id, ok, wamid, wamids}) — sem isso o status da Meta acharia que foi um humano (eb.wa_humano, 7 dias).
--- Regras: só responde aguardando/ativo sem eb.wa_humano; aguardando + 1ª mensagem → ativo, dia 0; foto → confirmação (dia 0: foto_d0);
---   2º "não entendi" seguido e dor/saúde/reclamação/dúvida/"Preciso de ajuda" → status humano (o n8n etiqueta e atribui no Chatwoot);
---   "Parar lembretes" → lembretes = false (o robô continua respondendo); dia 7: a 1ª resposta dela recebe o fechamento.
+-- Regras (passar para a equipe só em último caso — regra do dono):
+--   só responde aguardando/ativo sem eb.wa_humano; aguardando + 1ª mensagem → ativo, dia 0 (sem ficha: d0_sem_ficha); foto → confirmação
+--   (dia 0: foto_d0); várias fotos em 3 min → só a 1ª tem resposta; no dia 0 o "não entendi" não responde nem conta (ela está só
+--   conversando depois das boas-vindas); 2º "não entendi" seguido e dor/saúde/reclamação/dúvida/"Preciso de ajuda" → status humano
+--   (o n8n etiqueta e atribui no Chatwoot; volta sozinho em 24 h sem atendente: eb.acomp_tick); "Parar lembretes" → lembretes = false
+--   (o robô continua respondendo); dia 7 (o dia 8 até as 12h conta como 7): a 1ª resposta DEPOIS do lembrete a7 recebe o fechamento,
+--   e o acompanhamento termina (concluido).
 create or replace function eb.acomp_decidir(p_telefone text, p_tipo text, p_texto text, p_ramo text default null, p_wamid text default null,
                                             p_agora timestamptz default now())
 returns jsonb language plpgsql as $$
@@ -388,11 +466,13 @@ declare
   v_tel text := eb.fone_wa(p_telefone); a eb.acompanhamento; c eb.contacts; v_tipo text; v_ramo text; v_chave text; v_msgs text[] := '{}';
   v_handoff boolean := false; v_status_antes text; v_dia int; v_log bigint; v_envio bigint; v_modo text := eb.cfg('wa_modo'); v_enviar boolean;
   v_btn text; v_nome text; ev jsonb; v_ph jsonb := '[]'::jsonb; v_vid text; v_wamid text := eb.txt(to_jsonb(p_wamid), 200); x text;
-  v_entendeu boolean := true;
+  v_entendeu boolean := true; v_tipo_in text := lower(btrim(coalesce(p_tipo, 'texto'))); v_novo text;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'responder', false, 'motivo', 'sem_telefone', 'mensagens', '[]'::jsonb); end if;
-  v_tipo := case lower(coalesce(p_tipo, 'texto')) when 'image' then 'imagem' when 'imagem' then 'imagem'
-              when 'button' then 'botao' when 'interactive' then 'botao' when 'botao' then 'botao' else 'texto' end;
+  v_tipo := case when v_tipo_in in ('image', 'imagem', 'video', 'document', 'documento') then 'imagem'   -- não vemos o mime: vídeo/documento = foto
+                 when v_tipo_in in ('button', 'interactive', 'botao') then 'botao'
+                 when v_tipo_in in ('text', 'texto', 'audio') then 'texto'                                   -- áudio: o n8n manda ramo 'ajuda'
+                 else 'ignorar' end;                                                                         -- reaction, sticker, location…
   select * into a from eb.acomp_do_fone(v_tel);
   if a.id is null then return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'sem_acompanhamento', 'mensagens', '[]'::jsonb); end if;
   select * into a from eb.acompanhamento where id = a.id for update;   -- 2 mensagens seguidas dela não decidem em paralelo
@@ -401,6 +481,13 @@ begin
   v_vid := eb.visitante_de(a.contact_id);
   if v_wamid is not null and exists (select 1 from eb.acomp_log l where l.wamid = v_wamid and l.direcao = 'in') then
     return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'repetido', 'mensagens', '[]'::jsonb, 'contact_id', a.contact_id);
+  end if;
+  -- reação, figurinha, localização…: fica só no log (sem resposta, sem falha, sem mudar status/dia/última resposta)
+  if v_tipo = 'ignorar' then
+    insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, wamid, criado_em)
+    values (a.id, v_tel, 'in', 'texto', 'ignorado_' || left(v_tipo_in, 30), 'aluna', left(p_texto, 1000), v_wamid, p_agora) on conflict do nothing;
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'ignorado', 'tipo', v_tipo_in, 'mensagens', '[]'::jsonb, 'ramo', null,
+      'handoff', false, 'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
   end if;
 
   -- ramo: botão → pelo payload/texto; foto → foto; texto → classificador (sinônimos aceitos)
@@ -445,8 +532,15 @@ begin
       'telefone', v_tel, 'acompanhamento_id', a.id);
   end if;
 
-  v_dia := case when a.status = 'ativo' then eb.acomp_dia(a.inicio, p_agora) else 0 end;
-  if a.status = 'ativo' and v_dia >= 8 then   -- passou do dia 7: encerra (o que ela mandar vai só para a caixa)
+  -- rajada de fotos (várias em 3 min): só a 1ª tem resposta (sem "Recebi!" repetido)
+  if v_ramo = 'foto' and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'in' and l.ramo = 'foto' and l.id <> v_log
+                                  and l.criado_em > p_agora - interval '3 minutes' and l.criado_em <= p_agora) then
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'rajada', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
+      'novo_status', a.status, 'dia', a.dia, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
+  end if;
+
+  v_dia := case when a.status = 'ativo' then eb.acomp_dia_resp(a.inicio, p_agora) else 0 end;
+  if a.status = 'ativo' and v_dia >= 8 then   -- passou do dia 7 (e da manhã do dia 8): encerra (o que ela mandar vai só para a caixa)
     update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now() where id = a.id;
     return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'concluido', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
       'novo_status', 'concluido', 'dia', 7, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
@@ -464,17 +558,21 @@ begin
     v_dia := 0;
     ev := eb.wa_evento('acomp_start_' || a.id, a.contact_id, v_vid, 'acomp_start', jsonb_build_object('oferta', a.oferta, 'tipo', v_tipo), 'whatsapp');
     if ev is not null then v_ph := v_ph || ev; end if;
+    v_chave := case when eb.acomp_ficha(a.contact_id, c.email) is null then 'd0_sem_ficha' else 'd0' end;   -- sem ficha: não finge que leu
     if v_ramo = 'foto' then
-      v_chave := 'd0';
-      v_msgs := (eb.acomp_textos('d0', a, 0))[1:2] || eb.acomp_textos('foto_d0', a, 0);
-    else
-      v_chave := 'd0';
+      v_msgs := (eb.acomp_textos(v_chave, a, 0))[1:2] || eb.acomp_textos('foto_d0', a, 0);
     end if;
+  elsif v_ramo = 'nao_entendeu' and v_dia = 0 then
+    -- dia 0: depois das boas-vindas ela responde "combinado", o objetivo… não é dúvida: sem resposta e sem contar falha (fica na caixa)
+    update eb.acomp_log set ramo = v_ramo where id = v_log;
+    return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'dia0_conversa', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'handoff', false,
+      'novo_status', a.status, 'dia', 0, 'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id);
   elsif v_ramo = 'nao_entendeu' then
     v_entendeu := false;
     update eb.acompanhamento set falhas_entendimento = falhas_entendimento + 1 where id = a.id returning * into a;
     if a.falhas_entendimento >= 2 then v_chave := 'humano_equipe'; v_handoff := true; else v_chave := 'nao_entendeu'; end if;
   elsif v_dia = 7 and v_ramo <> 'identidade'
+        and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'a7_lembrete')   -- só depois do lembrete do dia 7
         and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_fechamento') then
     v_chave := 'dia7_fechamento';
   elsif v_ramo = 'foto' then
@@ -488,7 +586,7 @@ begin
   if v_entendeu and not v_handoff then update eb.acompanhamento set falhas_entendimento = 0 where id = a.id and falhas_entendimento <> 0; end if;
   if a.status = 'ativo' then update eb.acompanhamento set dia = least(7, v_dia) where id = a.id and dia < least(7, v_dia); end if;
   if v_handoff then
-    update eb.acompanhamento set status = 'humano', atualizado_em = now() where id = a.id;
+    update eb.acompanhamento set status = 'humano', humano_desde = p_agora, alerta_humano_em = null, atualizado_em = now() where id = a.id;
     ev := eb.wa_evento('acomp_humano_' || v_log, a.contact_id, v_vid, 'acomp_humano', jsonb_build_object('ramo', v_ramo, 'dia', v_dia), 'whatsapp');
     if ev is not null then v_ph := v_ph || ev; end if;
   end if;
@@ -498,10 +596,14 @@ begin
   end if;
   if cardinality(v_msgs) = 0 then v_msgs := eb.acomp_textos(v_chave, a, v_dia); end if;
   update eb.acomp_log set ramo = v_ramo where id = v_log;
+  v_novo := case when v_handoff then 'humano' when v_chave = 'dia7_fechamento' then 'concluido' else a.status end;
+  if v_chave = 'dia7_fechamento' then   -- fechou a semana: termina (o depoimento dela cai na caixa)
+    update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now() where id = a.id;
+  end if;
 
   if cardinality(v_msgs) = 0 then   -- linha desligada/sem texto: fica só na caixa
     return jsonb_build_object('ok', true, 'responder', false, 'motivo', 'sem_texto', 'mensagens', '[]'::jsonb, 'ramo', v_ramo, 'chave', v_chave,
-      'handoff', v_handoff, 'novo_status', case when v_handoff then 'humano' else a.status end, 'dia', v_dia, 'contact_id', a.contact_id,
+      'handoff', v_handoff, 'novo_status', v_novo, 'dia', v_dia, 'contact_id', a.contact_id,
       'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id, 'posthog', eb.posthog_lote(v_ph));
   end if;
 
@@ -524,7 +626,7 @@ begin
   if ev is not null then v_ph := v_ph || ev; end if;
 
   return jsonb_build_object('ok', true, 'responder', true, 'mensagens', to_jsonb(v_msgs), 'ramo', v_ramo, 'chave', v_chave, 'handoff', v_handoff,
-    'status_antes', v_status_antes, 'novo_status', case when v_handoff then 'humano' else 'ativo' end, 'dia', v_dia,
+    'status_antes', v_status_antes, 'novo_status', v_novo, 'dia', v_dia,
     'contact_id', a.contact_id, 'nome', v_nome, 'telefone', v_tel, 'acompanhamento_id', a.id, 'lembretes', a.lembretes,
     'envio_id', v_envio, 'enviar', v_enviar and v_envio is not null, 'espelho', eb.wa_espelho(a.contact_id, c.email), 'posthog', eb.posthog_lote(v_ph));
 end $$;
@@ -540,7 +642,7 @@ begin
   if a.id is null then return jsonb_build_object('ok', true, 'acompanhamento', false); end if;
   if a.telefone is not null and a.telefone <> v_tel then delete from eb.wa_humano where telefone = a.telefone; end if;
   v_novo := case when a.status <> 'humano' then a.status when a.inicio is null then 'aguardando'
-                 when eb.acomp_dia(a.inicio) >= 8 then 'concluido' else 'ativo' end;
+                 when eb.acomp_dia_resp(a.inicio) >= 8 then 'concluido' else 'ativo' end;
   update eb.acompanhamento set status = v_novo, falhas_entendimento = 0, atualizado_em = now() where id = a.id;
   insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto)
   values (a.id, v_tel, 'out', 'texto', 'devolvido', 'humano', 'conversa resolvida no Chatwoot: ' || a.status || ' → ' || v_novo);
@@ -562,10 +664,11 @@ end $$;
 -- ---------- Textos dos templates (corpo = igual ao enviado à Meta em 22/12) ----------
 insert into eb.wa_textos (chave, categoria, header, header_cfg, corpo, vars, botoes, email_assunto, liberado, essencial,
                           email_titulo, email_corpo, email_cta, email_ajuda) values
-  -- UTILITY, id 2031085848164509
-  ('eb_acomp_boas_vindas', 'utility', null, null,
+  -- MARKETING (enviado como UTILITY; a Meta recategorizou em 22/12), id 2031085848164509. Respeita o "Não quero receber" (optout),
+  -- mas não conta no teto nem no espaçamento de marketing da régua (eb.acomp_tick).
+  ('eb_acomp_boas_vindas', 'marketing', null, null,
    E'Olá, {{1}}. Seu acompanhamento do Efeito Biquíni foi ativado. Para começar, responda esta mensagem com uma foto de costas do seu dia 0.',
-   '{nome}', '[]', null, true, true, null, null, null, null),
+   '{nome}', '[]', null, true, false, null, null, null, null),
   -- UTILITY, id 2361483774634865 (o botão na Meta é "Fiz", sem emoji)
   ('eb_acomp_lembrete', 'utility', null, null,
    E'Olá, {{1}}. Lembrete do seu acompanhamento Efeito Biquíni: hoje é o dia {{2}}. Quando fizer o seu ritual, responda esta mensagem com a sua foto.',
@@ -586,9 +689,11 @@ on conflict (chave) do update set categoria = excluded.categoria, corpo = exclud
 
 -- ---------- Passos da régua `acompanhamento` (TODOS DESLIGADOS) ----------
 -- Quem monta é eb.acomp_tick (não o público do eb.regua_tick): a hora é a de cada aluna (eb.acomp_hora), não a coluna `hora`.
---   a0_boas_vindas: pagou e não escreveu (aguardando): `apos` depois do pagamento, na janela 08–22h. Conversa aberta → o mesmo texto como sessão.
---   a1..a7: dia N às eb.acomp_hora(horario) (06:30 / 12:00 / 21:00 / 09:00), só status ativo e lembretes = true. Essenciais: não contam no teto
---           de marketing e saem mesmo depois de "Não quero receber" (optout), mas respeitam "Parar lembretes".
+--   a0_boas_vindas: pagou e não escreveu (aguardando): `apos` depois do pagamento, só entre 08:00 e 21:30, até 3 dias depois do pagamento.
+--           Template de MARKETING: respeita o "Não quero receber" (optout), sem teto/espaçamento. Conversa aberta → o mesmo texto como sessão.
+--   a1..a7: dia N às eb.acomp_hora(horario) (06:30 / 12:00 / 21:00 / 09:00), só status ativo e lembretes = true (tolerância de 3 h). Essenciais
+--           (utilidade): não contam no teto de marketing e saem mesmo depois de "Não quero receber" (optout), mas respeitam "Parar lembretes".
+--   Ninguém recebe lembrete enquanto um atendente estiver falando com ela (eb.wa_humano ativo). 1 lembrete por TELEFONE.
 --           Conversa aberta (24 h) → texto do roteiro (checkin; dia 4 = dia4; dia 7 = dia7) como sessão; fechada → template eb_acomp_lembrete.
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ignora_janela, email, whatsapp, ativo) values
   ('acompanhamento', 'a0_boas_vindas', 0, '30 min', null, null, 'eb_acomp_boas_vindas', 'sessao', false, null, null, false, false, false, false),
@@ -611,51 +716,89 @@ create or replace function eb.acomp_tick(p_agora timestamptz default now(), p_li
 declare
   v_modo text := eb.cfg('wa_modo'); a record; ps eb.wa_passos; t eb.wa_textos; v_passo text; v_due timestamptz; v_n int; v_tel text;
   v_motivo text; v_tipo text; v_status text; v_id bigint; v_msgs jsonb; v_vals text[]; v_nome text; v_ret jsonb := '[]'::jsonb;
-  v_ph jsonb := '[]'::jsonb; ev jsonb; v_cont int := 0; v_tol interval; v_janela boolean; v_txt text[]; v_chave text;
+  v_ph jsonb := '[]'::jsonb; ev jsonb; v_cont int := 0; v_tol interval; v_janela boolean; v_txt text[]; v_chave text; h record;
+  v_hora time;
 begin
   if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
   if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;   -- a mesma trava da régua
   begin v_tol := coalesce(nullif(eb.cfg('acomp_tolerancia'), ''), '3 hours')::interval; exception when others then v_tol := interval '3 hours'; end;
 
-  -- passou do dia 7 → concluído (some da régua e do robô)
+  -- passou do dia 7 (e da manhã do dia 8) → concluído (some da régua e do robô)
   update eb.acompanhamento set status = 'concluido', dia = 7, atualizado_em = now()
-   where status = 'ativo' and inicio is not null and eb.acomp_dia(inicio, p_agora) >= 8;
+   where status = 'ativo' and inicio is not null and eb.acomp_dia_resp(inicio, p_agora) >= 8;
+
+  -- passada para a equipe ('humano'): a equipe pode esquecer. Último recurso, então:
+  --  · alerta 1x por passagem se ninguém respondeu em 2 h;
+  --  · volta sozinha para o robô (e os lembretes) 24 h depois do mais tarde entre a passagem e a última mensagem de atendente
+  --    (eb.acomp_log quem = 'humano' ou eb.wa_humano atualizado), limpando o eb.wa_humano dela.
+  for h in
+    select x.*, coalesce(x.humano_desde, x.atualizado_em) desde,
+           greatest(coalesce(x.humano_desde, x.atualizado_em),
+                    (select max(l.criado_em) from eb.acomp_log l where l.acompanhamento_id = x.id and l.quem = 'humano' and l.direcao = 'out'
+                       and coalesce(l.ramo, '') not in ('devolvido', 'devolvido_auto')),
+                    (select max(w.atualizado_em) from eb.wa_humano w where w.telefone = x.telefone)) ultimo
+    from eb.acompanhamento x where x.status = 'humano'
+  loop
+    if h.ultimo <= p_agora - interval '24 hours' then
+      update eb.acompanhamento set status = case when inicio is null then 'aguardando' when eb.acomp_dia_resp(inicio, p_agora) >= 8 then 'concluido' else 'ativo' end,
+             falhas_entendimento = 0, atualizado_em = now()
+       where id = h.id;
+      delete from eb.wa_humano where telefone = h.telefone;
+      insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, criado_em)
+      values (h.id, h.telefone, 'out', 'texto', 'devolvido_auto', 'robo', '24 h sem atendente: voltou para o robô', p_agora);
+    elsif h.desde <= p_agora - interval '2 hours' and h.ultimo = h.desde
+          and (h.alerta_humano_em is null or h.alerta_humano_em < h.desde) then
+      perform eb.alerta('acompanhamento', 'humano_sem_resposta',
+        'aluna do acompanhamento ' || coalesce(h.telefone, '?') || ' está com a equipe há ' || to_char(p_agora - h.desde, 'HH24"h"MI') || ' sem resposta de atendente (Chatwoot)', 'aviso');
+      update eb.acompanhamento set alerta_humano_em = p_agora where id = h.id;
+    end if;
+  end loop;
 
   for a in
-    select x.*, c.email, c.nome cnome, coalesce(x.telefone, eb.fone_wa(c.telefone)) tel,
-           coalesce((select o.is_test from eb.orders o where o.order_id = x.pedido), false) is_test,
-           coalesce((select coalesce(o.pago_em, o.criado_em) from eb.orders o where o.order_id = x.pedido), x.criado_em) pago
-    from eb.acompanhamento x join eb.contacts c using (contact_id)
-    where x.lembretes and x.status in ('aguardando', 'ativo')
-    order by x.id
+    select * from (
+      select distinct on (coalesce(x.telefone, eb.fone_wa(c.telefone), 'c' || x.contact_id))   -- 1 por telefone (a mais antiga)
+             x.*, c.email, c.nome cnome, coalesce(x.telefone, eb.fone_wa(c.telefone)) tel,
+             coalesce((select o.is_test from eb.orders o where o.order_id = x.pedido), false) is_test,
+             coalesce((select coalesce(o.pago_em, o.criado_em) from eb.orders o where o.order_id = x.pedido), x.criado_em) pago
+      from eb.acompanhamento x join eb.contacts c using (contact_id)
+      where x.lembretes and x.status in ('aguardando', 'ativo')
+      order by coalesce(x.telefone, eb.fone_wa(c.telefone), 'c' || x.contact_id), x.id) y
+    order by y.id
   loop
     exit when v_cont >= p_limite;
     v_tel := a.tel;
     if v_modo = 'teste' and not eb.fone_teste(v_tel) then continue; end if;
     if a.is_test and not eb.fone_teste(v_tel) then continue; end if;
+    continue when exists (select 1 from eb.wa_humano h2 where h2.telefone = v_tel and h2.ate > p_agora);   -- um atendente está falando com ela
 
     -- qual passo agora
+    v_hora := eb.local(p_agora)::time;
     if a.status = 'aguardando' then
       v_passo := 'a0_boas_vindas'; v_n := 0;
       select * into ps from eb.wa_passos where regua = 'acompanhamento' and passo = v_passo;
-      v_due := eb.wa_na_janela(a.pago + coalesce(ps.apos, interval '30 min'));   -- conta do pagamento
+      v_due := a.pago + coalesce(ps.apos, interval '30 min');   -- conta do pagamento
+      continue when p_agora < v_due;
+      -- até 3 dias depois do pagamento, só das 08:00 às 21:30 (fora disso espera; depois de 3 dias, pulado)
+      continue when p_agora <= a.pago + interval '3 days' and (v_hora < time '08:00' or v_hora > time '21:30');
     else
       v_n := eb.acomp_dia(a.inicio, p_agora);
       continue when v_n < 1 or v_n > 7;
       v_passo := 'a' || v_n || '_lembrete';
       v_due := ((eb.local(a.inicio)::date + v_n) + eb.acomp_hora(a.horario)) at time zone 'America/Sao_Paulo';
+      continue when p_agora < v_due;
     end if;
-    continue when p_agora < v_due;
     select * into ps from eb.wa_passos where regua = 'acompanhamento' and passo = v_passo;
     continue when ps.passo is null or not ps.ativo or not ps.whatsapp;   -- desligado: não grava nada (sai quando ligar, se ainda no horário)
-    continue when exists (select 1 from eb.wa_envios w where w.contact_id = a.contact_id and w.regua = 'acompanhamento' and w.ref = a.id::text and w.passo = v_passo);
+    continue when exists (select 1 from eb.wa_envios w where w.regua = 'acompanhamento' and w.ref = a.id::text and w.passo = v_passo);
     select * into t from eb.wa_textos where chave = ps.template;
 
     v_motivo := null;
-    if p_agora > v_due + v_tol then v_motivo := 'atrasado';
+    if a.status = 'aguardando' and p_agora > a.pago + interval '3 days' then v_motivo := 'atrasado';
+    elsif a.status <> 'aguardando' and p_agora > v_due + v_tol then v_motivo := 'atrasado';
     elsif v_tel is null then v_motivo := 'sem_telefone';
     elsif not eb.fone_valido(v_tel) then v_motivo := 'telefone_invalido';
-    elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp' and s.motivo <> 'optout') then v_motivo := 'suprimido';   -- essencial: optout não barra
+    elsif exists (select 1 from eb.wa_supressao s where s.chave = v_tel and s.canal = 'whatsapp'
+                  and (s.motivo <> 'optout' or t.categoria = 'marketing')) then v_motivo := 'suprimido';   -- optout barra a boas-vindas (marketing), não o lembrete (utilidade)
     elsif t.chave is null then v_motivo := 'sem_texto';
     end if;
     v_janela := v_motivo is null and eb.wa_janela_aberta(v_tel, p_agora);
@@ -664,7 +807,9 @@ begin
 
     insert into eb.wa_envios (contact_id, visitor_id, telefone, email, regua, passo, ref, tipo, template, categoria, status, motivo, modo, custo, is_test)
     values (a.contact_id, eb.visitante_de(a.contact_id), v_tel, a.email, 'acompanhamento', v_passo, a.id::text, v_tipo, t.chave, t.categoria,
-            v_status, v_motivo, v_modo, case when v_tipo = 'template' and v_status <> 'pulado' then eb.cfg('wa_custo_utilidade')::numeric else 0 end, a.is_test)
+            v_status, v_motivo, v_modo,
+            case when v_tipo = 'template' and v_status <> 'pulado'
+                 then eb.cfg(case when t.categoria = 'marketing' then 'wa_custo_marketing' else 'wa_custo_utilidade' end)::numeric else 0 end, a.is_test)
     on conflict (contact_id, regua, ref, passo) do nothing returning id into v_id;
     continue when v_id is null or v_motivo is not null;
 
@@ -698,19 +843,41 @@ begin
 end $$;
 
 -- ============================================================
--- FUNÇÕES DA 003 SOBRESCRITAS AQUI (cópia da 003 de 22/12 + as mudanças marcadas "(005)")
+-- FUNÇÕES DA 001/003 SOBRESCRITAS AQUI (cópia de 22/12 + as mudanças marcadas "(005)")
 -- ============================================================
+-- (001) eb.produto_slug: o nome do produto novo ("Acelerador Bumbum Cheio") contém "acelerador" e cairia no Sob Medida pelo nome
+-- (só acontece se a Cakto mandar o produto sem o id cadastrado em eb.produtos): "bumbum cheio" / "acompanhamento com a bia" → 'acomp'
+create or replace function eb.produto_slug(p jsonb) returns text language sql stable as $$
+  select coalesce((select slug from eb.produtos where produto_cakto = eb.txt(p->'id', 80)),
+    case
+      when n ~ '(bumbum cheio|acompanhamento com a bia)' then 'acomp'   -- (005) antes do 'acelerador'
+      when n like '%lisinho%' and n like '%cadeira%' then 'dupla'
+      when n ~ '(combo|kit biqu)' then 'combo'
+      when n like '%lisinho%' then 'lisinho'
+      when n like '%cadeira%' then 'cadeira'
+      when n ~ 'v[eé]spera' then 'vespera'
+      when n ~ '(chá|chas|shot ativa)' then 'cha'
+      when n ~ '(acelerador|sob medida)' then 'acelerador'
+      when n like '%barriga%' then 'barriga'
+      when n ~ '(mercado do bumbum)' then 'lista'
+      when n ~ 'efeito biqu' then 'front'
+    end)
+  from (select lower(coalesce(p->>'name', '')) n) x
+$$;
+
 -- A 003 continua intocada. ATENÇÃO: reaplicar a 003 depois desta migração volta as versões antigas → sempre reaplicar a 005 depois
 -- da 001–004. E qualquer mudança futura nestas funções na 003 precisa ser repetida aqui (ou esta cópia apaga a mudança).
 -- Tudo inerte enquanto acomp_desde estiver vazio, os passos `acompanhamento` desligados e não houver linha em eb.acompanhamento:
 --   eb.preco_var   + acomp_preco / acomp_preco_down (número sem "R$ ", para o eb_acomp_oferta)
 --   eb.wa_destino  + oferta downsell_acompanhamento → <site>/anamnese/?e=<email>&etapa=downsell (+ UTMs/src/sck como as outras)
---   eb.wa_tem      + 'acompanhamento' na lista = pedido pago de uma das ofertas a partir de acomp_desde (eb.acomp_pedido)
+--   eb.wa_tem      + pelo conteúdo do pedido (eb.slugs_conteudo): 'acomp' conta como acompanhamento, acelerador, barriga e véspera (ja_tem)
 --   eb.regua_tick  + chama eb.acomp_tick no início da rodada (lembretes no mesmo lote, antes do marketing; 1 mensagem por pessoa por rodada)
---                  + downsell_ficha: oferta vista na ficha depois de acomp_desde → produto 'acompanhamento' (seja qual for o nome que o site
---                    manda: acelerador, bia, acompanhamento) → template eb_acomp_oferta (só e-mail até liberado = true) e link downsell_acompanhamento
---   eb.wa_entrada  + aluna do acompanhamento (aguardando/ativo, sem wa_humano): nenhuma resposta automática, repassar = true e devolve
---                    `acomp: {telefone, tipo, texto, payload, wamid}` para o n8n chamar o classificador e eb.acomp_decidir
+--                  + downsell_ficha: enquanto acomp_vendendo, oferta vista na ficha depois de acomp_desde → produto 'acompanhamento' (seja qual
+--                    for o nome que o site manda: acomp, acelerador, bia…) → template eb_acomp_oferta (só e-mail até liberado = true) e link
+--                    downsell_acompanhamento; no máximo 1x na vida por pessoa; quem já tem o acompanhamento é pulado (ja_tem)
+--   eb.wa_entrada  + aluna do acompanhamento (aguardando/ativo, sem wa_humano; mensagem sem payload ou com payload acomp_*): nenhuma resposta
+--                    automática, repassar = true e devolve `acomp: {telefone, tipo, texto, payload, wamid}` (classificador → eb.acomp_decidir)
+--                  + "sair" digitado (parar/pare/stop/sair) por aluna do acompanhamento: também lembretes = false
 
 create or replace function eb.preco_var(p_nome text) returns text language sql stable as $$
   select case p_nome
@@ -789,11 +956,11 @@ begin
   return base || case when base like '%?%' then '&' else '?' end || q;
 end $$;
 
--- 'acompanhamento' na lista = pedido pago de uma das ofertas do acompanhamento (eb.acomp_pedido), seja qual for o produto da Cakto
+-- (005) o que o pedido dá em conteúdo (eb.slugs_conteudo): quem comprou o upsell do acompanhamento ('acomp') já tem o acelerador (Sob Medida),
+-- a barriga e a véspera → a régua não oferece esses de novo (ja_tem). 'acompanhamento' na lista = upsell ou downsell do acompanhamento.
 create or replace function eb.wa_tem(p_contact bigint, p_email text, p_produtos text[]) returns boolean language sql stable as $$
   select exists (select 1 from eb.orders o where o.status = 'paid'
-                 and (o.produto = any (p_produtos)
-                      or ('acompanhamento' = any (p_produtos) and eb.acomp_pedido(o.oferta_id, coalesce(o.pago_em, o.criado_em))))
+                 and eb.slugs_conteudo(o.produto) && p_produtos
                  and (o.contact_id = p_contact or (p_email is not null and o.email = p_email)))
 $$;
 
@@ -916,10 +1083,17 @@ begin
         -- vira 'acompanhamento' seja qual for o nome que o site manda (acelerador, bia…) → template eb_acomp_oferta e link downsell_acompanhamento
         select distinct on (c.contact_id) c.contact_id, null::text, null::text, null::text, e.visitor_id, 'downsell_ficha',
                'dsf_' || c.contact_id || '_' || eb.local(e.ts)::date, e.ts, false, null::text,
-               case when eb.acomp_desde() is not null and e.ts >= eb.acomp_desde() then 'acompanhamento' else e.props->>'product' end, null::text, null::text
+               case when eb.acomp_vendendo() and eb.acomp_desde() is not null and e.ts >= eb.acomp_desde() then 'acompanhamento' else e.props->>'product' end,
+               null::text, null::text
         from eb.events e join eb.contact_visitors c using (visitor_id)
         where e.name in ('upsell_offer_view', 'downsell_offer_view') and e.props->>'page' = 'anamnese'
-          and e.props->>'product' in ('acelerador', 'barriga', 'acompanhamento', 'bia')
+          and e.props->>'product' in ('acelerador', 'barriga', 'acompanhamento', 'bia', 'acomp')   -- o site manda 'acomp' na oferta nova
+          -- oferta nova só enquanto estiver à venda (acomp_vendendo); fora disso só as antigas (acelerador/barriga) geram downsell
+          and (e.props->>'product' in ('acelerador', 'barriga') or (eb.acomp_vendendo() and eb.acomp_desde() is not null and e.ts >= eb.acomp_desde()))
+          -- (005) eb_acomp_oferta no máximo 1x na vida por pessoa (o site repete o upsell_offer_view a cada visita/recarga)
+          and not (eb.acomp_vendendo() and eb.acomp_desde() is not null and e.ts >= eb.acomp_desde()
+                   and exists (select 1 from eb.wa_envios w where w.contact_id = c.contact_id and w.regua = 'downsell_ficha'
+                               and w.template = 'eb_acomp_oferta' and w.status <> 'pulado'))
           and e.ts > p_agora - interval '1 day'
         order by c.contact_id, e.ts desc) dsf
     ),
@@ -1289,6 +1463,10 @@ begin
   if v_gat = 'sair' then
     insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (v_tel, 'whatsapp', 'optout', 'botão/texto')
     on conflict (chave) do update set motivo = 'optout', criado_em = now();
+    -- (005) aluna do acompanhamento que digitou parar/pare/stop/sair: também para os lembretes (a resposta do "sair" continua a mesma)
+    if to_regclass('eb.acompanhamento') is not null then
+      update eb.acompanhamento set lembretes = false, atualizado_em = now() where id = (eb.acomp_do_fone(v_tel)).id and lembretes;
+    end if;
   end if;
 
   -- p/ o n8n repassar o webhook da Meta ao Chatwoot: desconhecido, compradora, telefone de teste ou número atendido à mão nos últimos 7 dias
@@ -1302,7 +1480,10 @@ begin
   -- (005, DIA DO LANÇAMENTO) aluna do acompanhamento (eb.acompanhamento aguardando/ativo, número não atendido à mão): nenhuma resposta
   -- automática daqui; a mensagem vai à caixa (repassar) e o n8n passa `acomp` ao robô do acompanhamento (classificador → eb.acomp_decidir).
   -- Inerte enquanto não existir linha em eb.acompanhamento.
-  if v_gat <> 'sair' and to_regprocedure('eb.acomp_robo(text)') is not null then v_acomp := eb.acomp_robo(v_tel); end if;
+  -- botão de outra régua (payload que não começa com acomp_) segue o fluxo de sempre
+  if v_gat <> 'sair' and (v_payload = '' or v_payload like 'acomp\_%') and to_regprocedure('eb.acomp_robo(text)') is not null then
+    v_acomp := eb.acomp_robo(v_tel);
+  end if;
   if v_acomp then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph),
       'acomp', jsonb_build_object('telefone', v_tel, 'tipo', eb.txt(p->'tipo', 30), 'texto', v_texto, 'payload', eb.txt(p->'payload', 120),
@@ -1390,31 +1571,19 @@ end $$;
 -- ============================================================
 -- DIA DO LANÇAMENTO (junto com o deploy do site) — NÃO RODAR ANTES
 -- ============================================================
--- Tudo acima é inerte sem eb.config.acomp_desde. O lançamento é UMA chamada: select eb.acomp_lancar();
---   · acomp_desde = agora: compras do 4dks4u3 / x7tv2b3 a partir daqui criam o acompanhamento (gatilho) e contam em eb.tem_acompanhamento;
+-- Tudo acima é inerte sem eb.config.acomp_desde / acomp_vendendo. O lançamento é UMA chamada: select eb.acomp_lancar();
+--   · acomp_desde = agora (se vazio; corte do DIREITO, nunca apagar): compras do qtkoksn / tfjsxbn a partir daqui criam o acompanhamento
+--     (gatilho) e contam em eb.acomp_produtos / eb.tem_acompanhamento;
+--   · acomp_vendendo = true (chave de VENDA; rollback = false): liga a troca do downsell da ficha abaixo;
 --   · régua downsell_ficha (90 min depois de ver a oferta na ficha e não comprar, 1x por dia, vence à meia-noite): quem viu a oferta da
 --     ficha depois do lançamento passa a receber o eb_acomp_oferta (R$ {{2}} = acomp_preco_down, R$ {{3}} = acomp_preco), com o link
 --     /r/<id> → <site>/anamnese/?e=<email>&etapa=downsell&utm…&src=wa_downsell_ficha_d1_downsell&sck=<visitante> (eb.wa_destino,
 --     oferta downsell_acompanhamento). Antes do APPROVED do eb_acomp_oferta: só e-mail. Quem já tem o acompanhamento (ou o kit) é pulado (ja_tem).
---   · renomeia os 2 produtos em eb.produtos (só rótulo: o slug não muda; usado no {{2}} do eb_downsell_ficha antigo e como nome de reserva
---     do pedido). Reaplicar a 001 volta o nome antigo; reaplicar esta 005 depois do lançamento renomeia de novo (bloco abaixo).
-create or replace function eb.acomp_renomear(p_lancado boolean default true) returns void language sql as $$
-  update eb.produtos set nome = case when p_lancado then 'Acelerador Bumbum Cheio' else 'Bumbum Sob Medida' end
-   where produto_cakto = 'b1b5c306-eea0-4e62-abba-77f2e6699758' and slug = 'acelerador';
-  update eb.produtos set nome = case when p_lancado then 'Acompanhamento com a Bia' else 'Mercado do Bumbum' end
-   where produto_cakto = 'cce22fa8-a216-48a3-b8f7-3fdc35ff4640' and slug = 'lista';
-$$;
-
 create or replace function eb.acomp_lancar() returns jsonb language plpgsql as $$
 begin
-  update eb.config set valor = now()::text, atualizado_em = now() where chave = 'acomp_desde' and coalesce(valor, '') = '';
-  perform eb.acomp_renomear(true);
-  return jsonb_build_object('ok', true, 'acomp_desde', eb.acomp_desde(),
+  update eb.config set valor = now()::text, atualizado_em = now() where chave = 'acomp_desde' and coalesce(valor, '') = '';   -- corte do direito (1x)
+  update eb.config set valor = 'true', atualizado_em = now() where chave = 'acomp_vendendo';                                   -- chave de venda
+  return jsonb_build_object('ok', true, 'acomp_desde', eb.acomp_desde(), 'acomp_vendendo', eb.acomp_vendendo(),
     'eb_acomp_oferta_liberado', (select liberado from eb.wa_textos where chave = 'eb_acomp_oferta'),
     'lembretes_ligados', (select count(*) from eb.wa_passos where regua = 'acompanhamento' and ativo and whatsapp));
-end $$;
-
--- reaplicação depois do lançamento: mantém os nomes novos (a 001 reaplicada volta os antigos)
-do $$ begin
-  if eb.acomp_desde() is not null then perform eb.acomp_renomear(true); end if;
 end $$;

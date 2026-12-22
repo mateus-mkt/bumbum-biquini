@@ -17,15 +17,19 @@ create or replace function pg_temp.iso(p interval) returns text language sql sta
 $$ select to_char(pg_temp.at(p) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') $$;
 create or replace function pg_temp.cakto(ev text, d jsonb) returns jsonb language sql as
 $$ select eb.ingest_cakto(jsonb_build_object('secret', 'segredo-teste', 'event', ev, 'data', d)) $$;
--- pedido: tipo front | up (4dks4u3) | down (x7tv2b3) | sob (Sob Medida, 46iuyhf) | lista (lista por outra oferta)
+-- pedido: tipo front | up (qtkoksn) | down (tfjsxbn), os 2 no produto novo 8a20c2b8 "Acelerador Bumbum Cheio"
+--         | sob (Sob Medida, 46iuyhf) | lista (lista por outra oferta) | up_old (4dks4u3, Sob Medida) | down_old (x7tv2b3, Mercado do Bumbum)
 create or replace function pg_temp.pedido(p_id text, p_nome text, p_email text, p_tel text, p_tipo text, p_quando interval, p_status text default 'paid') returns jsonb language sql as $$
   select (pg_temp.cakto(case p_status when 'paid' then 'purchase_approved' when 'refunded' then 'refund' else p_status end, jsonb_build_object('id', p_id,
     'customer', jsonb_build_object('name', p_nome, 'email', p_email, 'phone', p_tel),
-    'offer', jsonb_build_object('id', case p_tipo when 'front' then '6qqyuyb' when 'up' then '4dks4u3' when 'down' then 'x7tv2b3' when 'sob' then '46iuyhf' else 'zzlista' end,
-                                'price', case p_tipo when 'front' then 37 when 'up' then 97 when 'down' then 47 else 67 end),
-    'offer_type', case p_tipo when 'front' then 'main' when 'down' then 'downsell' else 'upsell' end,
-    'product', jsonb_build_object('id', case p_tipo when 'front' then '307c4f62-5de7-4575-b01e-a0a437c0dc6c' when 'up' then 'b1b5c306-eea0-4e62-abba-77f2e6699758'
-                                   when 'sob' then 'b1b5c306-eea0-4e62-abba-77f2e6699758' else 'cce22fa8-a216-48a3-b8f7-3fdc35ff4640' end),
+    'offer', jsonb_build_object('id', case p_tipo when 'front' then '6qqyuyb' when 'up' then 'qtkoksn' when 'down' then 'tfjsxbn' when 'sob' then '46iuyhf'
+                                                  when 'up_old' then '4dks4u3' when 'down_old' then 'x7tv2b3' else 'zzlista' end,
+                                'price', case p_tipo when 'front' then 37 when 'up' then 97 when 'up_old' then 97 when 'down' then 47 when 'down_old' then 47 else 67 end),
+    'offer_type', case p_tipo when 'front' then 'main' when 'down' then 'downsell' when 'down_old' then 'downsell' else 'upsell' end,
+    'product', jsonb_build_object('id', case p_tipo when 'front' then '307c4f62-5de7-4575-b01e-a0a437c0dc6c' when 'up' then '8a20c2b8-1fbb-4fab-af35-942ae815e624'
+                                   when 'down' then '8a20c2b8-1fbb-4fab-af35-942ae815e624'
+                                   when 'sob' then 'b1b5c306-eea0-4e62-abba-77f2e6699758' when 'up_old' then 'b1b5c306-eea0-4e62-abba-77f2e6699758'
+                                   else 'cce22fa8-a216-48a3-b8f7-3fdc35ff4640' end, 'name', case p_tipo when 'up' then 'Acelerador Bumbum Cheio' when 'down' then 'Acelerador Bumbum Cheio' else null end),
     'status', p_status, 'paymentMethod', 'pix', 'amount', 97, 'charged_fees', '0', 'createdAt', pg_temp.iso(p_quando), 'paidAt', pg_temp.iso(p_quando))))->'itens'->0
 $$;
 create or replace function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
@@ -50,23 +54,38 @@ begin
   return j;
 end $$;
 
--- 1) desligado (acomp_desde vazio): a compra do 4dks4u3 / x7tv2b3 não cria acompanhamento nem dá o slug
+-- 0) produto novo: slugs pela oferta; o nome "Acelerador Bumbum Cheio" nunca cai no Sob Medida ('acelerador')
+select pg_temp.ok(eb.produto_slug('{"id": "8a20c2b8-1fbb-4fab-af35-942ae815e624"}') = 'acomp'
+                  and eb.produto_slug('{"id": "id-novo-sem-cadastro", "name": "Acelerador Bumbum Cheio"}') = 'acomp'
+                  and eb.produto_slug('{"name": "Acompanhamento com a Bia"}') = 'acomp'
+                  and eb.produto_slug('{"name": "Bumbum Sob Medida"}') = 'acelerador'
+                  and (select nome from eb.produtos where produto_cakto = '8a20c2b8-1fbb-4fab-af35-942ae815e624') = 'Acelerador Bumbum Cheio'
+                  and (select nome from eb.produtos where slug = 'acelerador') = 'Bumbum Sob Medida'
+                  and (select nome from eb.produtos where slug = 'lista') = 'Mercado do Bumbum', '0) produto_slug do produto novo; nada renomeado');
+
+-- 1) desligado (acomp_desde vazio): compra das ofertas novas (teste do dono) dá o produto, mas não cria acompanhamento nem liga o robô
 select pg_temp.pedido('ac-ana-f', 'Ana Antes', 'ana@exemplo.com', '5511987652008', 'front', '-1 day');
 select pg_temp.pedido('ac-ana-u', 'Ana Antes', 'ana@exemplo.com', '5511987652008', 'up', '-1 day');
 select pg_temp.pedido('ac-ivo-d', 'Ivone Antes', 'ivone@exemplo.com', '5511987652010', 'down', '-1 day');
-select pg_temp.ok((select count(*) from eb.acompanhamento) = 0 and not eb.tem_acompanhamento('ana@exemplo.com')
-                  and eb.acomp_produtos('ivone@exemplo.com') = '{}', '1) desligado: nenhum acompanhamento');
-select pg_temp.ok(not (eb.wa_perfil('5511987652008')->'produtos' ? 'acompanhamento') and eb.wa_perfil('5511987652008')->'acompanhamento' = 'null'::jsonb,
-                  '1) desligado: wa_perfil sem o slug');
+select pg_temp.ok((select produto from eb.orders where order_id = 'ac-ana-u') = 'acomp' and (select produto from eb.orders where order_id = 'ac-ivo-d') = 'acompanhamento',
+                  '1) eb.orders.produto: qtkoksn → acomp, tfjsxbn → acompanhamento');
+select pg_temp.ok((select count(*) from eb.acompanhamento) = 0 and eb.acomp_produtos('ana@exemplo.com') = '{acomp}'
+                  and eb.acomp_produtos('ivone@exemplo.com') = '{acompanhamento}', '1) desligado: nenhum acompanhamento, mas o conteúdo pago vale');
+select pg_temp.ok(eb.wa_perfil('5511987652008')->'acompanhamento' = 'null'::jsonb, '1) desligado: wa_perfil sem acompanhamento');
 select pg_temp.ok(eb.acomp_desde() is null and not eb.acomp_robo('5511987652008'), '1) desligado: robô não age');
 
--- 2) lançamento: acomp_lancar liga e renomeia os produtos (só rótulo). Corte simulado em b0.
+-- 2) lançamento: acomp_lancar liga a venda e grava o corte. Corte simulado em b0.
+-- ofertas antigas (4dks4u3 no Sob Medida, x7tv2b3 no Mercado do Bumbum) antes do lançamento: nunca viram acompanhamento
+select pg_temp.pedido('ac-vel-u', 'Vera Velha', 'vera@exemplo.com', '5511987652014', 'up_old', '-3 hours');
+select pg_temp.pedido('ac-vel-d', 'Vera Velha', 'vera@exemplo.com', '5511987652014', 'down_old', '-2 hours');
 select eb.acomp_lancar();
 update eb.config set valor = pg_temp.iso('0 min') where chave = 'acomp_desde';
-select pg_temp.ok((select nome from eb.produtos where slug = 'acelerador') = 'Acelerador Bumbum Cheio'
-                  and (select nome from eb.produtos where slug = 'lista') = 'Acompanhamento com a Bia', '2) produtos renomeados');
-select pg_temp.ok(not eb.tem_acompanhamento('ana@exemplo.com') and eb.acomp_produtos('ivone@exemplo.com') = '{}'
-                  and (select count(*) from eb.acompanhamento) = 0, '2) compras das 2 ofertas ANTES do lançamento não contam');
+select pg_temp.ok((select nome from eb.produtos where slug = 'acelerador') = 'Bumbum Sob Medida'
+                  and (select nome from eb.produtos where slug = 'lista') = 'Mercado do Bumbum'
+                  and eb.cfg('acomp_oferta_up') = 'qtkoksn' and eb.cfg('acomp_oferta_down') = 'tfjsxbn', '2) nada renomeado; ofertas novas configuradas');
+select pg_temp.ok(eb.acomp_vendendo() and eb.cfg('chatwoot_hook_token') = '' and exists (select 1 from eb.config where chave = 'chatwoot_hook_token'),
+                  '2) lançamento liga a venda (acomp_vendendo) e a chave chatwoot_hook_token existe');
+select pg_temp.ok((select count(*) from eb.acompanhamento) = 0, '2) compras das 2 ofertas ANTES do lançamento não criam acompanhamento');
 -- pedido antigo reprocessado depois do lançamento (webhook de reembolso, conciliação) também não cria
 select pg_temp.pedido('ac-ana-u', 'Ana Antes', 'ana@exemplo.com', '5511987652008', 'up', '-1 day', 'refunded');
 select pg_temp.pedido('ac-ana-u2', 'Ana Antes', 'ana@exemplo.com', '5511987652008', 'up', '-2 days');
@@ -76,6 +95,12 @@ select pg_temp.pedido('ac-old-l', 'Olga Sob', 'olga@exemplo.com', '5511987652009
 select pg_temp.ok((pg_temp.ac('olga@exemplo.com')).id is null and not eb.tem_acompanhamento('olga@exemplo.com'),
                   '2) Sob Medida (46iuyhf) e lista por outra oferta, depois do lançamento: não viram acompanhamento');
 select pg_temp.ok((eb.wa_perfil('5511987652009')->'produtos') = '["acelerador", "lista"]'::jsonb, '2) e continuam com os produtos de sempre');
+-- ofertas antigas DEPOIS do lançamento (a oferta continua à venda no Sob Medida / Mercado do Bumbum): nunca viram acompanhamento
+select pg_temp.pedido('ac-vel-u2', 'Vera Velha', 'vera@exemplo.com', '5511987652014', 'up_old', '7 min');
+select pg_temp.pedido('ac-vel-d2', 'Vera Velha', 'vera@exemplo.com', '5511987652014', 'down_old', '8 min');
+select pg_temp.ok((pg_temp.ac('vera@exemplo.com')).id is null and eb.acomp_produtos('vera@exemplo.com') = '{}' and not eb.tem_acompanhamento('vera@exemplo.com')
+                  and (eb.wa_perfil('5511987652014')->'produtos') = '["acelerador", "lista"]'::jsonb
+                  and not eb.acomp_robo('5511987652014'), '2) 4dks4u3 / x7tv2b3 antes e depois do lançamento: sem acompanhamento');
 
 -- 3) upsell pago depois do lançamento → acompanhamento aguardando, horário da ficha
 select pg_temp.pedido('ac-bru-f', 'Bruna Lima', 'bruna@exemplo.com', '5511987652001', 'front', '10 min');
@@ -83,23 +108,34 @@ select eb.ingest_form(jsonb_build_object('tipo', 'anamnese', 'email', 'bruna@exe
        'objetivo', 'firme', 'horario', 'noite'));
 select pg_temp.pedido('ac-bru-u', 'Bruna Lima', 'bruna@exemplo.com', '5511987652001', 'up', '30 min');
 select pg_temp.ok((pg_temp.ac('bruna@exemplo.com')).status = 'aguardando' and (pg_temp.ac('bruna@exemplo.com')).horario = 'noite'
-                  and (pg_temp.ac('bruna@exemplo.com')).oferta = '4dks4u3' and (pg_temp.ac('bruna@exemplo.com')).telefone = '5511987652001',
+                  and (pg_temp.ac('bruna@exemplo.com')).oferta = 'qtkoksn' and (pg_temp.ac('bruna@exemplo.com')).telefone = '5511987652001',
                   '3) upsell pago: aguardando, horário noite');
 select pg_temp.ok(eb.tem_acompanhamento('BRUNA@exemplo.com') and eb.acomp_produtos('bruna@exemplo.com') = '{acomp}'
                   and eb.wa_tem((pg_temp.ac('bruna@exemplo.com')).contact_id, 'bruna@exemplo.com', '{acompanhamento}'), '3) acomp_produtos = {acomp}, tem e wa_tem');
+-- ja_tem da régua de compra: quem tem o upsell ('acomp') já tem o Sob Medida (b2/b3/b4: {acelerador,combo}), a barriga (b5) e o kit (b6)
+select pg_temp.ok(eb.wa_tem((pg_temp.ac('bruna@exemplo.com')).contact_id, 'bruna@exemplo.com', '{acelerador,combo}')
+                  and eb.wa_tem((pg_temp.ac('bruna@exemplo.com')).contact_id, 'bruna@exemplo.com', '{barriga,combo}')
+                  and eb.wa_tem((pg_temp.ac('bruna@exemplo.com')).contact_id, 'bruna@exemplo.com', '{acelerador,barriga,combo}')
+                  and (select produto from eb.orders where order_id = 'ac-bru-u') = 'acomp', '3) upsell conta como ja_tem do Sob Medida e da barriga');
 -- número sem o 9 (12 dígitos, como o wa_id da Meta às vezes chega)
-select pg_temp.ok(eb.wa_perfil('551187652001')->'produtos' = '["acelerador", "acompanhamento", "front"]'::jsonb
+select pg_temp.ok(eb.wa_perfil('551187652001')->'produtos' = '["acomp", "acompanhamento", "front"]'::jsonb
                   and (eb.wa_perfil('551187652001')->>'comprador')::boolean
                   and eb.wa_perfil('551187652001')->'acompanhamento'->>'status' = 'aguardando'
                   and (eb.wa_perfil('551187652001')->'acompanhamento'->>'robo')::boolean, '3) wa_perfil pelas 2 variantes do número');
 select pg_temp.ok(eb.acomp_hora('noite') = '21:00' and eb.acomp_hora('acordar') = '06:30' and eb.acomp_hora('almoco') = '12:00'
                   and eb.acomp_hora('livre') = '09:00' and eb.acomp_hora(null) = '09:00' and eb.acomp_hora('xyz') = '09:00', '3) horários do lembrete');
 
--- 4) downsell (produto da antiga lista) → só 'acompanhamento', nunca 'lista'
+-- 4) downsell (tfjsxbn, mesmo produto do upsell) → só 'acompanhamento', nunca 'acomp'
 select pg_temp.pedido('ac-car-f', 'Carla Souza', 'carla@exemplo.com', '5511987652002', 'front', '35 min');
 select pg_temp.pedido('ac-car-d', 'Carla Souza', 'carla@exemplo.com', '5511987652002', 'down', '40 min');
-select pg_temp.ok(eb.wa_perfil('5511987652002')->'produtos' = '["acompanhamento", "front"]'::jsonb and (pg_temp.ac('carla@exemplo.com')).oferta = 'x7tv2b3'
+select pg_temp.ok(eb.wa_perfil('5511987652002')->'produtos' = '["acompanhamento", "front"]'::jsonb and (pg_temp.ac('carla@exemplo.com')).oferta = 'tfjsxbn'
                   and eb.acomp_produtos('carla@exemplo.com') = '{acompanhamento}', '4) downsell: produtos [acompanhamento, front]');
+select pg_temp.ok((select produto from eb.orders where order_id = 'ac-car-d') = 'acompanhamento'
+                  and not eb.wa_tem((pg_temp.ac('carla@exemplo.com')).contact_id, 'carla@exemplo.com', '{acelerador,combo}')
+                  and not eb.wa_tem((pg_temp.ac('carla@exemplo.com')).contact_id, 'carla@exemplo.com', '{acomp}'), '4) downsell não tem o Sob Medida nem o acomp');
+-- reclassificação da 001 ("produto pelo id", reaplicada a cada deploy) não volta o downsell para 'acomp'
+update eb.orders o set produto = p.slug from eb.produtos p where p.produto_cakto = o.produto_cakto and o.order_id = 'ac-car-d';
+select pg_temp.ok((select produto from eb.orders where order_id = 'ac-car-d') = 'acompanhamento', '4) reclassificação mantém acompanhamento');
 select pg_temp.ok(eb.wa_perfil('5511999990000')->>'comprador' = 'false' and eb.wa_perfil('5511999990000')->'acompanhamento' = 'null'::jsonb
                   and eb.wa_perfil(null)->>'comprador' = 'false', '4) número desconhecido');
 
@@ -126,8 +162,9 @@ select pg_temp.ok((select count(*) from eb.acomp_log l where l.acompanhamento_id
 -- 7) foto do dia 0
 select pg_temp.ok(pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b2', '2 hours 5 min')->'mensagens'
                   = '["Recebi ✅ Amanhã é o seu dia 1. E hoje à noite não esquece do seu Lanche da Cama 🌙"]'::jsonb, '7) foto do dia 0');
--- 7b) a 1ª coisa é a foto (Carla, sem ficha): boas-vindas + ficha + "recebi"
-select pg_temp.ok((select j->'mensagens'->>0 like 'Oii, Carla!%' and j->'mensagens'->>1 like '%o seu melhor horário é de manhã, às 9h.%'
+-- 7b) a 1ª coisa é a foto (Carla, SEM ficha): boas-vindas + pergunta do objetivo (não finge que leu a ficha) + "recebi"
+select pg_temp.ok((select j->'mensagens'->>0 like 'Oii, Carla!%'
+                     and j->'mensagens'->>1 = 'Me conta rapidinho: qual o seu objetivo com o ritual? Vou te chamar todo dia de manhã, às 9h, combinado?'
                      and j->'mensagens'->>2 like 'Recebi ✅%' and jsonb_array_length(j->'mensagens') = 3
                    from (select pg_temp.dec('5511987652002', 'image', null, null, 'wamid.c1', '3 hours') j) x), '7b) começou pela foto');
 
@@ -209,15 +246,18 @@ select pg_temp.tick('5 days 11 hours 1 min');
 select pg_temp.ok((pg_temp.env('bruna@exemplo.com', 'a5_lembrete')).id is null, '11) sem lembrete do dia 5');
 select pg_temp.ok((pg_temp.dec('5511987652001', 'text', 'tô amando', 'gostando', 'wamid.b16', '5 days 12 hours')->>'responder')::boolean, '11) robô segue respondendo');
 
--- 12) dia 7: lembrete especial, fechamento na 1ª resposta, depois volta ao normal; dia 8 encerra
+-- 12) dia 7: fechamento só DEPOIS do lembrete a7; o dia 8 até as 12h ainda conta como 7; fechou → concluído
 update eb.acompanhamento set lembretes = true where id = (pg_temp.ac('bruna@exemplo.com')).id;
+select pg_temp.ok(pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b17a', '7 days')->>'chave' = 'foto', '12) dia 7 antes do lembrete: foto normal, sem fechamento');
 select pg_temp.entrada('5511987652001', 'wamid.b17', 'text', 'oi', '7 days 10 hours');
 select pg_temp.tick('7 days 11 hours 1 min');
 select pg_temp.ok((pg_temp.env('bruna@exemplo.com', 'a7_lembrete')).payload->'mensagens'->0->'text'->>'body' like 'Dia 7! 🎉%', '12) dia 7 especial');
-select pg_temp.ok(pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b18', '7 days 11 hours 10 min')->>'chave' = 'dia7_fechamento', '12) fechamento do dia 7');
-select pg_temp.ok(pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b19', '7 days 11 hours 11 min')->>'chave' = 'foto', '12) só 1 fechamento');
-select pg_temp.tick('8 days 11 hours 1 min');
-select pg_temp.ok((pg_temp.ac('bruna@exemplo.com')).status = 'concluido' and not eb.acomp_robo('5511987652001'), '12) dia 8: concluído');
+select pg_temp.tick('7 days 23 hours');   -- dia 8, 09:00: ainda não encerra (ela treina à noite e responde de manhã)
+select pg_temp.ok((pg_temp.ac('bruna@exemplo.com')).status = 'ativo', '12) dia 8 de manhã: ainda ativo');
+create temp table t_f7 as select pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b18', '7 days 23 hours 10 min') j;
+select pg_temp.ok((select j->>'chave' = 'dia7_fechamento' and j->>'novo_status' = 'concluido' from t_f7)
+                  and (pg_temp.ac('bruna@exemplo.com')).status = 'concluido' and not eb.acomp_robo('5511987652001'), '12) fechamento na manhã do dia 8 e concluído');
+select pg_temp.ok(pg_temp.dec('5511987652001', 'image', null, null, 'wamid.b19', '7 days 23 hours 15 min')->>'motivo' = 'concluido', '12) depois do fechamento: só a caixa');
 
 -- 13) boas-vindas: pagou e não escreveu → template eb_acomp_boas_vindas em 30 min
 select pg_temp.pedido('ac-eli-f', 'Elisa Rocha', 'elisa@exemplo.com', '5511987652004', 'front', '1 day 9 hours 50 min');
@@ -246,7 +286,7 @@ select pg_temp.pedido('ac-fab-f', 'Fabiana Melo', 'fabi@exemplo.com', '551198765
 insert into eb.contact_visitors (contact_id, visitor_id) select contact_id, 'vis-fabi-0001' from eb.contacts where email = 'fabi@exemplo.com' on conflict do nothing;
 select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
   jsonb_build_object('event_id', 'ac-up-f', 'name', 'upsell_offer_view', 'ts', extract(epoch from pg_temp.at('3 hours 10 min')) * 1000,
-    'visitor_id', 'vis-fabi-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acelerador', 'page', 'anamnese', 'value', 97))
+    'visitor_id', 'vis-fabi-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acomp', 'page', 'anamnese', 'value', 97))
 )), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
 select pg_temp.tick('4 hours 41 min'); select pg_temp.tick('4 hours 47 min'); select pg_temp.tick('4 hours 53 min');
 select pg_temp.ok((pg_temp.env('fabi@exemplo.com', 'd1_downsell')).template = 'eb_acomp_oferta' and (pg_temp.env('fabi@exemplo.com', 'd1_downsell')).tipo = 'email'
@@ -269,14 +309,120 @@ insert into eb.contact_visitors (contact_id, visitor_id) select contact_id, 'vis
 select pg_temp.pedido('ac-han-d', 'Hana Dias', 'hana@exemplo.com', '5511987652007', 'down', '3 hours 12 min');
 select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
   jsonb_build_object('event_id', 'ac-dw-g', 'name', 'downsell_offer_view', 'ts', extract(epoch from pg_temp.at('3 hours 10 min')) * 1000,
-    'visitor_id', 'vis-gabi-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'bia', 'page', 'anamnese', 'value', 47)),
+    'visitor_id', 'vis-gabi-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acomp', 'page', 'anamnese', 'value', 47)),
   jsonb_build_object('event_id', 'ac-dw-h', 'name', 'downsell_offer_view', 'ts', extract(epoch from pg_temp.at('3 hours 10 min')) * 1000,
-    'visitor_id', 'vis-hana-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'bia', 'page', 'anamnese', 'value', 47))
+    'visitor_id', 'vis-hana-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acomp', 'page', 'anamnese', 'value', 47))
 )), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
 select pg_temp.tick('4 hours 41 min'); select pg_temp.tick('4 hours 47 min'); select pg_temp.tick('4 hours 53 min'); select pg_temp.tick('4 hours 59 min');
 select pg_temp.ok((pg_temp.env('gabi@exemplo.com', 'd1_downsell')).tipo = 'template'
                   and (pg_temp.env('gabi@exemplo.com', 'd1_downsell')).payload->'mensagens'->0->'template'->>'name' = 'eb_acomp_oferta', '16) aprovado: template no WhatsApp');
 select pg_temp.ok((pg_temp.env('hana@exemplo.com', 'd1_downsell')).motivo = 'ja_tem', '16) já comprou o downsell: pulado');
+
+-- 16b) o site repete o upsell_offer_view (recarga, volta pelo app): o eb_acomp_oferta sai no máximo 1x na vida por pessoa
+select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
+  jsonb_build_object('event_id', 'ac-up-f2', 'name', 'upsell_offer_view', 'ts', extract(epoch from pg_temp.at('1 day 3 hours')) * 1000,
+    'visitor_id', 'vis-fabi-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acomp', 'page', 'anamnese', 'value', 97))
+)), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+select pg_temp.tick('1 day 4 hours 41 min'); select pg_temp.tick('1 day 4 hours 47 min'); select pg_temp.tick('1 day 4 hours 53 min');
+select pg_temp.ok((select count(*) from eb.wa_envios w join eb.contacts c using (contact_id) where c.email = 'fabi@exemplo.com' and w.template = 'eb_acomp_oferta') = 1,
+                  '16b) oferta vista de novo no dia seguinte: nenhum downsell novo');
+
+-- 17) boas-vindas (agora MARKETING): respeita o optout; só das 08:00 às 21:30; até 3 dias depois do pagamento
+select pg_temp.ok((select categoria = 'marketing' and not essencial from eb.wa_textos where chave = 'eb_acomp_boas_vindas')
+                  and (select categoria = 'utility' and essencial from eb.wa_textos where chave = 'eb_acomp_lembrete'), '17) boas-vindas marketing, lembrete utilidade');
+insert into eb.wa_supressao (chave, canal, motivo) values ('5511987652013', 'whatsapp', 'optout');
+select pg_temp.pedido('ac-nin-f', 'Nina Optout', 'nina@exemplo.com', '5511987652013', 'front', '5 hours');
+select pg_temp.pedido('ac-nin-u', 'Nina Optout', 'nina@exemplo.com', '5511987652013', 'up', '5 hours');
+select pg_temp.tick('5 hours 31 min');
+select pg_temp.ok((pg_temp.env('nina@exemplo.com', 'a0_boas_vindas')).motivo = 'suprimido', '17) optout: sem boas-vindas (marketing)');
+select pg_temp.pedido('ac-pau-f', 'Paula Tarde', 'paula@exemplo.com', '5511987652014', 'front', '1 hour 5 min');
+select pg_temp.pedido('ac-pau-u', 'Paula Tarde', 'paula@exemplo.com', '5511987652014', 'up', '1 hour 5 min');
+select pg_temp.tick('4 days 2 hours');
+select pg_temp.ok((pg_temp.env('paula@exemplo.com', 'a0_boas_vindas')).motivo = 'atrasado', '17) mais de 3 dias depois do pagamento: pulado');
+select pg_temp.pedido('ac-oli-f', 'Olivia Noite', 'olivia@exemplo.com', '5511987652015', 'front', '1 day 11 hours 45 min');
+select pg_temp.pedido('ac-oli-u', 'Olivia Noite', 'olivia@exemplo.com', '5511987652015', 'up', '1 day 11 hours 45 min');   -- 21:45
+select pg_temp.tick('1 day 12 hours 16 min');   -- 22:16
+select pg_temp.ok((pg_temp.env('olivia@exemplo.com', 'a0_boas_vindas')).id is null, '17) pagou às 21h45: nada às 22h16 (depois das 21h30)');
+select pg_temp.tick('2 days 1 min');   -- 10:01 do dia seguinte (mais de 3 h depois: ainda vale)
+select pg_temp.ok((pg_temp.env('olivia@exemplo.com', 'a0_boas_vindas')).tipo = 'template' and (pg_temp.env('olivia@exemplo.com', 'a0_boas_vindas')).categoria = 'marketing'
+                  and (pg_temp.env('olivia@exemplo.com', 'a0_boas_vindas')).custo = eb.cfg('wa_custo_marketing')::numeric,
+                  '17) boas-vindas na manhã seguinte (não atrasado)');
+
+-- 18) Jade: tipos de mensagem, rajada de fotos, botão de outra régua, passagem para a equipe e volta automática, lembrete com atendente, "parar"
+select pg_temp.pedido('ac-jad-f', 'Jade Alves', 'jade@exemplo.com', '5511987652011', 'front', '5 hours');
+select eb.ingest_form(jsonb_build_object('tipo', 'anamnese', 'email', 'jade@exemplo.com', 'nome', 'Jade', 'objetivo', 'empinado', 'horario', 'almoco'));
+select pg_temp.pedido('ac-jad-u', 'Jade Alves', 'jade@exemplo.com', '5511987652011', 'up', '5 hours 5 min');
+select pg_temp.ok(not (pg_temp.entrada('5511987652011', 'wamid.j0', 'button', 'Pode falar', '6 hours', 'falar:1') ? 'acomp'), '18) botão de outra régua: fluxo de sempre');
+select pg_temp.ok(pg_temp.entrada('5511987652011', 'wamid.j0b', 'button', 'Fiz', '6 hours', 'acomp_fiz:1') ? 'acomp', '18) botão acomp_*: vai para o robô');
+select pg_temp.ok(pg_temp.dec('5511987652011', 'text', 'Oi Bia', 'outro', 'wamid.j1', '6 hours')->>'chave' = 'd0', '18) começa o dia 0');
+create temp table t_j2 as select pg_temp.dec('5511987652011', 'text', 'combinado!', 'outro', 'wamid.j2', '6 hours 1 min') j;
+select pg_temp.ok((select j->>'motivo' = 'dia0_conversa' and not (j->>'responder')::boolean from t_j2) and (pg_temp.ac('jade@exemplo.com')).falhas_entendimento = 0,
+                  '18) dia 0: "combinado" não vira "não entendi" nem conta falha');
+select pg_temp.ok(pg_temp.dec('5511987652011', 'image', null, null, 'wamid.j3', '6 hours 2 min')->>'chave' = 'foto_d0', '18) 1ª foto: resposta');
+select pg_temp.ok(pg_temp.dec('5511987652011', 'video', null, null, 'wamid.j4', '6 hours 3 min')->>'motivo' = 'rajada', '18) vídeo 1 min depois (rajada): sem resposta');
+select pg_temp.ok((pg_temp.dec('5511987652011', 'document', null, null, 'wamid.j5', '6 hours 8 min')->>'responder')::boolean, '18) documento 5 min depois: conta como foto');
+select pg_temp.ok(pg_temp.dec('5511987652011', 'reaction', '❤️', null, 'wamid.j6', '6 hours 9 min')->>'motivo' = 'ignorado'
+                  and pg_temp.dec('5511987652011', 'sticker', null, null, 'wamid.j7', '6 hours 9 min')->>'motivo' = 'ignorado'
+                  and pg_temp.dec('5511987652011', 'location', null, null, 'wamid.j8', '6 hours 9 min')->>'motivo' = 'ignorado', '18) reação/figurinha/outros: ignorados');
+select pg_temp.ok((pg_temp.ac('jade@exemplo.com')).ultima_resposta_em = pg_temp.at('6 hours 8 min') and (pg_temp.ac('jade@exemplo.com')).falhas_entendimento = 0,
+                  '18) ignorados não mudam nada');
+create temp table t_j9 as select pg_temp.dec('5511987652011', 'audio', null, 'ajuda', 'wamid.j9', '6 hours 20 min') j;
+select pg_temp.ok((select (j->>'handoff')::boolean from t_j9) and (pg_temp.ac('jade@exemplo.com')).humano_desde = pg_temp.at('6 hours 20 min'), '18) áudio (ajuda) → equipe');
+select pg_temp.tick('8 hours 19 min');
+select pg_temp.ok(not exists (select 1 from eb.alerts where tipo = 'humano_sem_resposta'), '18) antes de 2 h: sem alerta');
+select pg_temp.tick('8 hours 21 min'); select pg_temp.tick('8 hours 27 min');
+select pg_temp.ok((select count(*) from eb.alerts where tipo = 'humano_sem_resposta') = 1, '18) 2 h sem atendente: 1 alerta (uma vez só)');
+-- o atendente respondeu às 9h (Chatwoot): a volta automática conta 24 h a partir daí
+insert into eb.wa_humano (telefone, ate, atualizado_em) values ('5511987652011', pg_temp.at('7 days 9 hours'), pg_temp.at('9 hours'))
+on conflict (telefone) do update set ate = excluded.ate, atualizado_em = excluded.atualizado_em;
+select eb.acomp_registrar('5511987652011', 'out', 'texto', 'humano', 'Oi Jade, aqui é da equipe!');
+update eb.acomp_log set criado_em = pg_temp.at('9 hours') where quem = 'humano' and texto = 'Oi Jade, aqui é da equipe!';
+select pg_temp.tick('1 day 6 hours 21 min');
+select pg_temp.ok((pg_temp.ac('jade@exemplo.com')).status = 'humano', '18) 24 h da passagem, mas atendente falou há menos de 24 h: continua com a equipe');
+select pg_temp.tick('1 day 9 hours 1 min');
+select pg_temp.ok((pg_temp.ac('jade@exemplo.com')).status = 'ativo' and not exists (select 1 from eb.wa_humano where telefone = '5511987652011'),
+                  '18) 24 h sem atendente: volta sozinha para o robô e limpa o wa_humano');
+-- atendente falando com ela (wa_humano ativo): sem lembrete; saiu o atendente → o lembrete do dia sai (dentro da tolerância)
+insert into eb.wa_humano (telefone, ate, atualizado_em) values ('5511987652011', pg_temp.at('3 days'), pg_temp.at('2 days 1 hour'));
+select pg_temp.tick('2 days 2 hours 1 min');   -- 12:01 do dia 2 (almoço)
+select pg_temp.ok((pg_temp.env('jade@exemplo.com', 'a2_lembrete')).id is null, '18) com atendente: sem lembrete');
+delete from eb.wa_humano where telefone = '5511987652011';
+select pg_temp.tick('2 days 2 hours 5 min');
+select pg_temp.ok((pg_temp.env('jade@exemplo.com', 'a2_lembrete')).status = 'dry_run'
+                  and (pg_temp.env('jade@exemplo.com', 'a2_lembrete')).payload->'vals' = '["Jade", "2"]'::jsonb, '18) sem atendente: lembrete do dia 2');
+-- digitou "parar" (gatilho sair da régua): optout de marketing E para os lembretes
+select pg_temp.entrada('5511987652011', 'wamid.j10', 'text', 'parar', '2 days 3 hours');
+select pg_temp.ok(not (pg_temp.ac('jade@exemplo.com')).lembretes and exists (select 1 from eb.wa_supressao where chave = '5511987652011' and motivo = 'optout'),
+                  '18) "parar" digitado: lembretes desligados');
+
+-- 19) mesmo telefone em 2 contatos (e-mails diferentes no downsell e no upsell): 1 acompanhamento, oferta sobe para o upsell
+select pg_temp.pedido('ac-kel-f', 'Kelly Um', 'kelly.um@exemplo.com', '5511987652012', 'front', '5 hours');
+select pg_temp.pedido('ac-kel-d', 'Kelly Um', 'kelly.um@exemplo.com', '5511987652012', 'down', '5 hours 10 min');
+select pg_temp.pedido('ac-kel-u', 'Kelly Dois', 'kelly.dois@exemplo.com', '5511987652012', 'up', '5 hours 20 min');
+select pg_temp.ok((select count(*) from eb.contacts where telefone = '5511987652012') = 2
+                  and (select count(*) from eb.acompanhamento where telefone = '5511987652012') = 1
+                  and (select oferta from eb.acompanhamento where telefone = '5511987652012') = 'qtkoksn'
+                  and eb.acomp_produtos('kelly.dois@exemplo.com') = '{acomp}', '19) 1 acompanhamento por telefone, oferta do upsell');
+select pg_temp.pedido('ac-kel-u', 'Kelly Dois', 'kelly.dois@exemplo.com', '5511987652012', 'up', '5 hours 20 min', 'refunded');
+select pg_temp.ok((select status from eb.acompanhamento where telefone = '5511987652012') <> 'pausado', '19) reembolso do upsell com o downsell pago: continua');
+
+-- 20) parar de vender (rollback): quem pagou mantém o direito; a oferta 'acomp' vista na ficha não gera mais downsell
+update eb.config set valor = 'false' where chave = 'acomp_vendendo';
+select pg_temp.ok(eb.tem_acompanhamento('bruna@exemplo.com') and eb.acomp_produtos('bruna@exemplo.com') = '{acomp}' and eb.acomp_desde() is not null,
+                  '20) rollback da venda não tira o acompanhamento de quem pagou');
+select pg_temp.pedido('ac-lar-f', 'Lara Depois', 'lara@exemplo.com', '5511987652016', 'front', '5 hours');
+insert into eb.contact_visitors (contact_id, visitor_id) select contact_id, 'vis-lara-0001' from eb.contacts where email = 'lara@exemplo.com' on conflict do nothing;
+update eb.orders set metodo = 'credit_card' where order_id = 'ac-lar-f';
+select eb.ingest_events(jsonb_build_object('events', jsonb_build_array(
+  jsonb_build_object('event_id', 'ac-up-l', 'name', 'upsell_offer_view', 'ts', extract(epoch from pg_temp.at('5 hours 10 min')) * 1000,
+    'visitor_id', 'vis-lara-0001', 'page', 'anamnese', 'attribution', '{}'::jsonb, 'props', jsonb_build_object('product', 'acomp', 'page', 'anamnese', 'value', 97))
+)), '200.1.1.9', 'Mozilla/5.0 (iPhone)');
+select pg_temp.tick('6 hours 41 min'); select pg_temp.tick('6 hours 47 min'); select pg_temp.tick('6 hours 53 min');
+select pg_temp.ok((pg_temp.env('lara@exemplo.com', 'd1_downsell')).id is null, '20) fora de venda: sem downsell da oferta nova');
+
+-- 21) acomp_devolver: {ok, acompanhamento: true, status_antes, novo_status, contact_id} só para aluna; {ok, acompanhamento: false} para os outros
+select pg_temp.ok(eb.acomp_devolver('5511987652003') = '{"ok": true, "acompanhamento": false}'::jsonb
+                  and (eb.acomp_devolver('5511987652011')->>'acompanhamento')::boolean, '21) acomp_devolver: acompanhamento true só para aluna');
 
 do $$ begin raise notice 'ACOMPANHAMENTO: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

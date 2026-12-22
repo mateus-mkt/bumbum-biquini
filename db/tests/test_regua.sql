@@ -290,13 +290,13 @@ select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') 
 -- 50/50 pela fórmula do sorteio (sem grupo de controle): 2000 contatos sintéticos ficam perto de 1000/1000
 select pg_temp.ok((select count(*) filter (where get_byte(decode(md5(n::text || '|ganchos'), 'hex'), 0) % 2 = 0) from generate_series(1, 2000) n) between 900 and 1100, 'sorteio ~50/50');
 -- todo template de marketing (A) tem B com as mesmas variáveis e botões, e respeita as regras da Meta (corpo não começa/termina com variável, ≤ 1024)
--- exceção: eb_downsell_ficha (004, ficha de anamnese) e eb_acomp_oferta (005, downsell do acompanhamento) nasceram sem teste A/B
-select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave not in ('eb_downsell_ficha', 'eb_acomp_oferta')) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
+-- exceção: eb_downsell_ficha (004, ficha de anamnese), eb_acomp_oferta e eb_acomp_boas_vindas (005, acompanhamento; a Meta recategorizou a boas-vindas p/ MARKETING) nasceram sem teste A/B
+select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave not in ('eb_downsell_ficha', 'eb_acomp_oferta', 'eb_acomp_boas_vindas')) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
   where b.vars <> a.vars or b.botoes <> a.botoes or b.categoria <> a.categoria or b.header is distinct from a.header or b.chave <> a.chave || 'b'), 'B igual ao A em variáveis, botões, categoria, mídia');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.corpo ~ '^\{\{' or t.corpo ~ '\{\{[0-9]+\}\}\s*$' or length(t.corpo) > 1024), 'corpo: não começa/termina com variável, ≤ 1024');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where (select count(distinct m[1]) from regexp_matches(t.corpo, '\{\{([0-9]+)\}\}', 'g') m) <> cardinality(t.vars)), 'nº de {{n}} = nº de variáveis');
-select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria = 'marketing' and split_part(t.corpo, E'\n', 1) <> upper(split_part(t.corpo, E'\n', 1)) and t.chave not in ('eb_metade_shot')
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.categoria = 'marketing' and split_part(t.corpo, E'\n', 1) <> upper(split_part(t.corpo, E'\n', 1)) and t.chave not in ('eb_metade_shot', 'eb_acomp_boas_vindas')
   and regexp_replace(split_part(t.corpo, E'\n', 1), '\{\{[0-9]+\}\}|R\$ ?[0-9,]+', '', 'g') ~ '[a-zà-ú]'), '1ª linha de todo template de marketing em CAIXA ALTA');
 -- envios: variante coerente, sticky por pessoa e gravada no contato
 select pg_temp.ok(not exists (select 1 from eb.wa_envios w where w.grupo is not null and (w.variante not in ('A', 'B') or w.template <> w.grupo || case w.variante when 'B' then 'b' else '' end)), 'envio: variante e template coerentes');
