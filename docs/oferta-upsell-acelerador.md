@@ -49,7 +49,7 @@ Este documento substitui o "Contexto da VSL de upsell do Efeito Biquíni".
 |---|---|
 | Acompanhamento personalizado com a Bia e equipe | **R$ 297 por mês** |
 | Plano Anti-Desistência (o que fazer no dia em que pensar em largar) | R$ 47 |
-| Lanche da Cama (o lanche de 2 minutos antes de dormir que enche o bumbum enquanto ela dorme) | R$ 47 |
+| Lanche da Cama (21 receitinhas de 2 minutos pra fechar a noite, sem fogão; são só receitas, não é dieta) | R$ 47 |
 | BÔNUS: Barriga de Biquíni (o bumbum cresce, a barriga não) | R$ 67 |
 | BÔNUS: Manhã do Dia Importante (festa, praia ou foto: o bumbum no auge) | R$ 39 |
 | **Tudo isso vale** | **R$ 497** |
@@ -97,7 +97,7 @@ Entre parênteses: o trecho do vídeo original que serve de base.
 - **Imagem:** a apresentadora. A legenda grande "QUANTAS VEZES VOCÊ JÁ PAROU NO MEIO?".
 
 **2. Parabéns, presente e mecanismo (0:20–0:50)** (original 0:24–0:55)
-> "Primeiro: parabéns. Você fez o que a maioria não faz: decidiu. E de presente por ter entrado hoje, eu já liberei no seu app o Lanche da Cama: o lanche de 2 minutos antes de dormir que enche o seu bumbum enquanto você dorme. É seu, comprando qualquer coisa ou não. No teste, você descobriu que o problema nunca foi genética, idade ou falta de agachamento. O seu bumbum está adormecido, de tanto você ficar sentada."
+> "Primeiro: parabéns. Você fez o que a maioria não faz: decidiu. E de presente por ter entrado hoje, eu já liberei no seu app o Lanche da Cama: uma receitinha de 2 minutos pra hoje à noite, pra você não atacar a bolacha do sofá. É seu, comprando qualquer coisa ou não. No teste, você descobriu que o problema nunca foi genética, idade ou falta de agachamento. O seu bumbum está adormecido, de tanto você ficar sentada."
 - **Imagem:** a tela do app com o presente (foto 4, Lanche da Cama) e a animação nova do glúteo "acordando".
 
 **3. A virada: a vida real (0:50–1:35)** (original 0:55–2:03)

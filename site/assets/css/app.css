@@ -700,3 +700,7 @@ a.combo-orange .btn-white { margin-top: 10px; }
 .bia-wa b { display: block; font: 900 16px var(--font-h); color: var(--navy); }
 .bia-wa p { font-size: 14px; }
 .btn.whats { background: #25D366; color: #fff; }
+
+/* Lanche da Cama: nome do lanche sob o gancho e aviso de rodapé */
+.lanche .lanche-nome{margin:-4px 0 6px;font-size:13px;color:var(--muted,#6b7785)}
+.lanche-aviso{font-size:11px;line-height:1.4;color:var(--muted,#7a8794);margin:6px 4px 18px}

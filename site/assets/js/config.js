@@ -91,7 +91,7 @@ export const CONFIG = {
       pilha: [   // [título, linha, valor "de", imagem quadrada, bônus?]
         ['Acompanhamento personalizado com a Bia', 'e a equipe do Efeito Biquíni, no seu WhatsApp', 'R$ 297/mês', '/assets/img/up/06-sq.webp', false],
         ['Plano Anti-Desistência', 'o que fazer no dia em que você pensar em largar', 'R$ 47', '/assets/img/up/13-sq.webp', false],
-        ['Lanche da Cama', 'enche o bumbum enquanto você dorme', 'R$ 47', '/assets/img/up/04-sq.webp', false],
+        ['Lanche da Cama', '21 receitinhas de 2 min pra noite', 'R$ 47', '/assets/img/up/04-sq.webp', false],
         ['Barriga de Biquíni', 'o bumbum cresce, a barriga NÃO', 'R$ 67', '/assets/img/up/05-sq.webp', true],
         ['Manhã do Dia Importante', 'festa, praia ou foto: o bumbum no auge', 'R$ 39', '/assets/img/up/11-sq.webp', true],
       ],

@@ -84,7 +84,7 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
           <li>Por que <b>sentir na coxa</b> é o sinal de que o seu bumbum ainda está dormindo, e a correção de 1 frase que a Bia te manda na hora.</li>
           <li>O que fazer no <b>dia 4</b>, quando a maioria das mulheres larga tudo.</li>
           <li>A <b>foto do dia 7</b> que mostra se está funcionando, e o ajuste se não estiver.</li>
-          <li>O lanche de 2 minutos <b>na cama</b> que enche o bumbum enquanto você dorme.</li>
+          <li><b>21 receitinhas de 2 minutos</b> pra fechar a noite do bumbum cheio, sem atacar a bolacha do sofá.</li>
         </ul>
       </div>
       <div class="up-sob"><span class="t">🧬 A BIA JÁ CONHECE A SUA FICHA${nome ? ', ' + esc(nome).toUpperCase() : ''}</span><ul>${ficha.map(l => `<li>${l}</li>`).join('')}</ul></div>

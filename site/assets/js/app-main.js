@@ -315,9 +315,11 @@ const BIA_WA = () => CONFIG.anamnese?.acomp?.whatsapp || '';
 const linkOfertaBia = () => '/anamnese/?oferta=1' + (userEmail() ? '&e=' + encodeURIComponent(userEmail()) : '');
 function lancheCard(i, aberto) {
   const l = LA.LANCHES[i];
-  return `<div class="card lanche${aberto ? '' : ' tranc'}"><small class="rc-eye">🌙 LANCHE DA CAMA · DIA ${i + 1}</small><h3>${l.ico} ${esc(l.t)}</h3>
+  return `<div class="card lanche${aberto ? '' : ' tranc'}"><small class="rc-eye">🌙 LANCHE DA CAMA · DIA ${i + 1}</small><h3>${l.ico} ${esc(l.g || l.t)}</h3>${l.g ? `<p class="lanche-nome"><b>${esc(l.t)}</b></p>` : ''}
     ${aberto ? `<ul>${l.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(l.como)}</p>${ck('eb_lanche', String(i + 1), 'Comi hoje')}` : ''}</div>`;
 }
+/* rodapé do Lanche da Cama (só receitas, não é dieta: pedido do dono 22/12) */
+const lancheAviso = () => `<p class="lanche-aviso">${esc(LA.INTRO.aviso)}</p>`;
 function biaView() {
   const tem = has('acompanhamento');
   const lanche = has('lanche');
@@ -328,7 +330,7 @@ function biaView() {
     return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia</h1>
       <div class="card bia-presente"><img src="/assets/img/up/04.webp" alt="" width="1344" height="756" loading="lazy"><small class="rc-eye">🎁 PRESENTE LIBERADO · HOJE À NOITE</small>
         <h3>Lanche da Cama do Dia 1</h3><p>${esc(LA.INTRO.porque)}</p></div>
-      ${lancheCard(0, true)}
+      ${lancheCard(0, true)}${lancheAviso()}
       <div class="bia-tranc">
         <div class="it"><span>💬 Dia 1 · primeiro check-in com a Bia</span><span>⏰</span></div>
         <div class="it"><span>💬 Dia 4 · o dia em que todas param</span><span>🛡️</span></div>
@@ -352,7 +354,7 @@ function biaView() {
       <a class="btn whats" id="bia-wa" href="${esc(BIA_WA())}" target="_blank" rel="noopener">Falar com a Bia no WhatsApp</a></div>
     ${lanche ? `<h2 class="sem-h">🌙 Lanche da Cama</h2><p class="pg-sub">${esc(LA.INTRO.sub)} ${esc(LA.INTRO.regra)}</p>
       ${lancheCard(dia - 1, true)}
-      <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => lancheCard(i, true)).join('')}</details>` : lancheCard(0, true)}
+      <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => lancheCard(i, true)).join('')}</details>${lancheAviso()}` : lancheCard(0, true) + lancheAviso()}
     ${extras ? `<h2 class="sem-h">Veio junto</h2>${extras}` : ''}`;
 }
 function biaHome() {
