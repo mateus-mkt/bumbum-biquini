@@ -564,7 +564,9 @@ returns text language sql stable as $$
               and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) ok_hoje,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'out'
               and l.ramo in ('saudacao', 'saudacao_feito', 'saudacao_d0', 'd0', 'd0_sem_ficha')
-              and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora) saud_3h,
+              and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora
+              -- boas-vindas que responderam uma dúvida (d0+acesso…) não pediram a foto: não contam na janela
+              and not (l.ramo in ('d0', 'd0_sem_ficha') and exists (select 1 from eb.wa_envios w where w.id = l.envio_id and w.passo like 'r\_d0%+%'))) saud_3h,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'pergunta'
               and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) perg_hoje,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'in' and l.id <> p_log and l.ramo = 'acesso'
@@ -786,7 +788,9 @@ begin
     -- (contando as boas-vindas); dentro da janela vira o "ok" (💚 1x por dia), depois silêncio. Nunca conta como falha.
     if exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out'
                  and l.ramo in ('d0', 'd0_sem_ficha', 'saudacao_d0', 'saudacao', 'saudacao_feito')
-                 and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora) then
+                 and l.criado_em > p_agora - interval '3 hours' and l.criado_em <= p_agora
+                 -- boas-vindas que responderam uma dúvida (d0+acesso…) não pediram a foto: não contam na janela
+                 and not (l.ramo in ('d0', 'd0_sem_ficha') and exists (select 1 from eb.wa_envios w where w.id = l.envio_id and w.passo like 'r\_d0%+%'))) then
       v_r := eb.acomp_resposta('ok', a.id, v_up, 0, false, v_log, p_agora);
       if v_r = '' then v_motivo := 'dia0_conversa'; else v_chave := v_r; end if;
     else
