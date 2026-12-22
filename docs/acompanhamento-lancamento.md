@@ -40,14 +40,15 @@ Templates enviados à Meta em 22/12 (todos PENDING):
    - `select eb.acomp_lancar();` liga as vendas (`acomp_vendendo = true`) e grava `acomp_desde` = agora. Só conta compra de 4dks4u3/x7tv2b3 a partir daqui.
    - `chatwoot_hook_token` = token novo, aleatório (a linha já existe vazia depois da 005).
    - Anotar o `acomp_desde` devolvido: ele vai no código do Pix (passo 4).
-3. **Cakto:**
-   - renomear o produto lista para "Acompanhamento com a Bia";
-   - **o produto acelerador** também vende o Sob Medida de R$ 67 (ofertas 46iuyhf/p6iomc3: app, chat /upsell, régua de compra b2–b4). Só renomear depois da decisão do dono sobre o Sob Medida;
-   - conferir que a oferta 4dks4u3 custa R$ 97 e a x7tv2b3 custa R$ 47;
-   - capa nova: foto 01, quadrada.
+3. **Cakto** (feito em 22/12, produto próprio, nada antigo foi renomeado):
+   - produto **Acelerador Bumbum Cheio** `8a20c2b8-1fbb-4fab-af35-942ae815e624`: oferta `qtkoksn` R$ 97 (upsell, até 12x) e `tfjsxbn` R$ 47 "Acompanhamento com a Bia" (downsell, até 9x: a Cakto não deixa parcela abaixo de R$ 5). As 2 ofertas copiadas a mais ficaram desativadas;
+   - o produto novo já está nos 2 webhooks (n8n `eb-cakto` e Utmify interno);
+   - n8n "Escola · Cakto → vendas" (publicado): produto `8a20c2b8` → `acomp`, oferta `tfjsxbn` → `acompanhamento`. O login do app lê isso da tabela de vendas, então a aba Bia libera sem mexer no "Acesso ao app";
+   - **falta:** capa do produto (foto 01 quadrada: subir pelo painel ou por link https depois do deploy do site);
+   - **parcelas no 1 clique:** o front tem "upsell segue o parcelamento da compra principal" ligado. Quem pagou o front à vista no cartão paga o upsell à vista, mas a página mostra "12x de R$ 10,02". Decidir no lançamento: desligar essa opção e cobrar o upsell sempre em 12x, ou mudar o texto da versão cartão para "R$ 97 no mesmo cartão".
 4. **n8n "Escola · Pix na tela":** colar os 3 códigos de `docs/n8n-acompanhamento/pix-na-tela/`, trocar `ACOMP_DESDE` (info.js e prep.js) pelo valor do passo 2, e publicar.
-5. **n8n "Escola · Acesso ao app":** a consulta dos brindes passa a somar `eb.acomp_produtos($1)` aos produtos.
-   - **Os passos 4, 5 e 9 vão juntos.** Site sem o código do Pix: todo Pix cai no checkout. Site sem o passo 5: a compradora continua vendo a oferta e a aba Bia fica trancada.
+5. **n8n "Escola · Acesso ao app":** nada a mudar (o produto vem da tabela de vendas, item 3). Conferir no teste real que o login devolve `acomp` (ou `acompanhamento` no downsell).
+   - **Os passos 4 e 9 vão juntos.** Site sem o código do Pix: todo Pix cai no checkout. Site antigo no ar: ele não conhece `acomp` e a aba Bia não existe.
 6. **n8n "Escola · WhatsApp entrada":** novo ramo.
    - Quando `eb.wa_entrada` devolver `acomp`, chamar o sub-workflow da Bia (sem esperar).
    - **Publicar o workflow da Bia** antes: o "Execute Workflow" chama a versão publicada.
