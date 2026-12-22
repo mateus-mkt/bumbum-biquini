@@ -290,8 +290,8 @@ select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') 
 -- 50/50 pela fórmula do sorteio (sem grupo de controle): 2000 contatos sintéticos ficam perto de 1000/1000
 select pg_temp.ok((select count(*) filter (where get_byte(decode(md5(n::text || '|ganchos'), 'hex'), 0) % 2 = 0) from generate_series(1, 2000) n) between 900 and 1100, 'sorteio ~50/50');
 -- todo template de marketing (A) tem B com as mesmas variáveis e botões, e respeita as regras da Meta (corpo não começa/termina com variável, ≤ 1024)
--- exceção: eb_downsell_ficha (004, ficha de anamnese) nasceu sem teste A/B
-select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave <> 'eb_downsell_ficha') = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
+-- exceção: eb_downsell_ficha (004, ficha de anamnese) e eb_acomp_oferta (005, downsell do acompanhamento) nasceram sem teste A/B
+select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave not in ('eb_downsell_ficha', 'eb_acomp_oferta')) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
   where b.vars <> a.vars or b.botoes <> a.botoes or b.categoria <> a.categoria or b.header is distinct from a.header or b.chave <> a.chave || 'b'), 'B igual ao A em variáveis, botões, categoria, mídia');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.corpo ~ '^\{\{' or t.corpo ~ '\{\{[0-9]+\}\}\s*$' or length(t.corpo) > 1024), 'corpo: não começa/termina com variável, ≤ 1024');
@@ -618,13 +618,13 @@ select pg_temp.ok((select count(*) from eb.wa_textos where chave in ('eb_pix_lem
   and not exists (select 1 from eb.wa_textos where chave in ('eb_pix_lembrete', 'eb_cartao_recusado2', 'eb_clique', 'eb_cliqueb') and jsonb_array_length(botoes) > 3), '21g) templates novos existem (≤ 3 botões)');
 
 -- 24) E-MAIL: copy própria (não é o texto do WhatsApp), botão HTML, link próprio (canal email), sem "Me ajuda"/botão de chat
--- 24a) todo template (menos o de acesso, que não sai por e-mail) vira e-mail sem nenhuma referência a botão/chat do WhatsApp e com CTA
+-- 24a) todo template (menos o de acesso e os 2 do acompanhamento da 005, que não saem por e-mail) vira e-mail sem nenhuma referência a botão/chat do WhatsApp e com CTA
 create temp table t24v as
 select t.chave, t.variante_de, j
 from eb.wa_textos t, lateral eb.wa_email_json(t, array_fill('Valor'::text, array[greatest(coalesce(array_length(t.vars, 1), 0), 1)]), 'https://escoladobumbum.com.br/r/abc123', 1) j
-where t.chave <> 'eb_acesso';
+where t.chave not in ('eb_acesso', 'eb_acomp_boas_vindas', 'eb_acomp_lembrete');
 select pg_temp.ok((select count(*) from t24v) >= 30, '24a) todos os templates geram e-mail (' || (select count(*) from t24v) || ')');
-select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave <> 'eb_acesso' and coalesce(t.email_corpo, (select coalesce(a.email_corpo, (select r.email_corpo from eb.wa_textos r where r.chave = a.variante_de)) from eb.wa_textos a where a.chave = coalesce(t.email_de, t.variante_de))) is null),
+select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.chave not in ('eb_acesso', 'eb_acomp_boas_vindas', 'eb_acomp_lembrete') and coalesce(t.email_corpo, (select coalesce(a.email_corpo, (select r.email_corpo from eb.wa_textos r where r.chave = a.variante_de)) from eb.wa_textos a where a.chave = coalesce(t.email_de, t.variante_de))) is null),
   '24a) todo template tem copy de e-mail própria (B herda do A; utilidade usa a do template de reserva)');
 select pg_temp.ok(not exists (select 1 from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'),
   '24a) nenhum e-mail fala em botão/chat do WhatsApp: ' || coalesce((select string_agg(chave, ',') from t24v where j->>'html' ~* 'toca em|toque em|toque no|me ajuda|responda|aqui embaixo|está aí|salve este número|respondendo aqui|neste chat|nesse chat|quick'), ''));
@@ -841,7 +841,7 @@ select pg_temp.ok(eb.local((pg_temp.env('lara@exemplo.com', 'p3_final')).email_e
 -- 29) UTILIDADE EM ESCADA (17/12): eb_u_* só entram liberados; e-mail = o do template de reserva; "não quero receber" e teto valem p/ utilidade de venda
 select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_u\_%' and categoria = 'utility' and not liberado and email_de is not null) = 16, '29) 16 eb_u_* de utilidade, desligados, com e-mail de reserva');
 -- 8 desde 21/12: + eb_anamnese e eb_anamnese_lembrete (convite e lembrete da ficha obrigatória: sem eles a compradora fica sem acesso)
-select pg_temp.ok((select count(*) from eb.wa_textos where essencial) = 8 and (select bool_and(essencial) from eb.wa_textos where chave in ('eb_anamnese', 'eb_anamnese_lembrete')) and (select essencial from eb.wa_textos where chave = 'eb_acesso') and not (select essencial from eb.wa_textos where chave = 'eb_d21'), '29) só os 8 avisos são essenciais');
+select pg_temp.ok((select count(*) from eb.wa_textos where essencial and chave not like 'eb\_acomp\_%') = 8 and (select bool_and(essencial) from eb.wa_textos where chave in ('eb_anamnese', 'eb_anamnese_lembrete')) and (select essencial from eb.wa_textos where chave = 'eb_acesso') and not (select essencial from eb.wa_textos where chave = 'eb_d21'), '29) só os 8 avisos são essenciais');
 select pg_temp.ok((select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '\{\{[0-9]+\}\}$' and (select corpo from eb.wa_textos where chave = 'eb_u_quebra_1') !~ '^\{\{'
                   and not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~ '\}\}\s*\{\{'), '29) formato da Meta: corpo não começa/termina em variável, nem variáveis coladas');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos where chave like 'eb\_u\_%' and corpo ~* 'bumbum'), '29) eb_u_*: "bumbum" virou 🍑');

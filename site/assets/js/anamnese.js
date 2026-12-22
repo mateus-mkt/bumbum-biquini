@@ -392,6 +392,12 @@ export async function run(root, { bar, ajuda }) {
       S.produto = 'acomp'; salvar();
       return oferecer('acomp', 'oferta');
     }
+    /* link da mensagem de 90 min (régua downsell_ficha, 005): /anamnese/?e=…&etapa=downsell → direto no downsell (R$ 47) */
+    if (q.get('etapa') === 'downsell' && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
+      track('anamnese_downsell_da_regua', {});
+      S.produto = 'acomp'; salvar();
+      return oferecer('acomp', 'downsell');
+    }
     if (prod && (etapa === 'oferta' || etapa === 'downsell')) {
       track('anamnese_retomou_oferta', { etapa, product: prod });
       return oferecer(prod, etapa);
