@@ -174,3 +174,12 @@ cakto-upsell-buttons { display: block; }
 .up-pilha li>div{min-width:0}
 /* título da capa do downsell ("ACOMPANHAMENTO") cortava em 360/390 px */
 .up-capa span{font-size:clamp(17px,5.6vw,24px)}
+
+/* revisão visual 22/12 */
+.up-preco .big.parc-big { font-size: clamp(32px, 10vw, 46px); white-space: nowrap; }
+.up-mini { background: #fff; border: 2px solid var(--green); border-radius: 14px; padding: 12px 14px; margin: 6px 0 14px; text-align: center; box-shadow: 0 6px 18px rgba(47,122,74,.14); }
+.up-mini p { margin: 0 0 10px; font: 700 14.5px/1.35 var(--font-h); color: var(--navy); }
+.up-mini p s { color: var(--red); }
+.up-mini p b { color: var(--green); font-size: 17px; white-space: nowrap; }
+.up-capa { aspect-ratio: 16 / 8; }
+.up-capa span small { letter-spacing: .08em; font-size: 10.5px; }

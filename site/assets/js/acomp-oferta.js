@@ -29,16 +29,24 @@ export function htmlDevolutiva(r, nome, quiz) {
       <p class="up-gancho">${d.gancho}</p>
     </article>
     <button class="btn terra pulse" id="ver">VER O QUE EU PRECISO TE MOSTRAR ▶</button>
-    <p class="up-aviso">⏱️ leva menos de 5 minutos · seu acesso já está garantido</p>`;
+    <p class="up-aviso">${videoAcomp() ? '⏱️ leva menos de 5 minutos · ' : ''}seu acesso já está garantido</p>`;
 }
 
 /* ---------- 2/3 · oferta ---------- */
+/* resumo do preço + botão logo abaixo da headline / do vídeo: o bloco completo (capa + 5 itens) empurra o preço ~2 telas pra baixo.
+   O botão rola até o bloco de preço e já começa o pagamento lá (Pix na tela ou 1 clique). */
+function miniCta(metodo) {
+  const of = OF(), p = of.oferta, cartao = metodo === 'cartao';
+  return `<div class="up-mini"><p>Acompanhamento com a Bia + 4 bônus · de <s>${brlInt(of.de)}</s> por <b>${cartao ? `${p.parcela.n}x de ${brl(p.parcela.valor)}` : brl(p.price)}</b></p>
+    <button class="btn pulse" id="sim3">QUERO A BIA COMIGO</button></div>`;
+}
+
 function blocoPreco({ metodo, isenta }) {
   const of = OF(), A1 = A().acomp, p = of.oferta;
   const cartao = metodo === 'cartao';
   const pilha = A1.pilha.map(([t, l, v, img, bonus]) => `<li class="${bonus ? 'bonus' : ''}"><img class="th" src="${img}" alt="" width="52" height="52" loading="lazy"><div><b>${bonus ? 'BÔNUS: ' : ''}${esc(t)}</b><p>${esc(l)}</p></div><span class="v">${esc(v)}</span></li>`).join('');
   const destaque = cartao
-    ? `<span class="big">${p.parcela.n}x ${brl(p.parcela.valor)}</span><p class="parc">ou ${brl(p.price)} à vista</p>`
+    ? `<span class="big parc-big">${p.parcela.n}x de ${brl(p.parcela.valor)}</span><p class="parc">ou ${brl(p.price)} à vista</p>`
     : `<span class="big">${brl(p.price)}</span><span class="dia">☕ ${porDia(p.price)} por dia: menos que um cafezinho</span>`;
   return `<div class="up-preco" id="preco">
       <div class="c"><span class="selo">SÓ NESTA TELA · UMA ÚNICA VEZ</span></div>
@@ -75,10 +83,11 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
   const porFora = A().acomp.porFora.map(([t, v]) => `<tr><td>${esc(t)}</td><td>${brlInt(v)}</td></tr>`).join('');
   return `<div class="up-alerta">⚠️ Não feche esta página<span>${temVideo ? 'Seu acesso já está liberado. Assista até o fim.' : 'Esta condição só existe aqui, uma única vez.'}</span></div>
     <div class="up-hl"><h1>Quantas vezes você já começou animada… <mark>e parou no meio?</mark></h1>
-      <p>Em 5 minutos eu te mostro como chegar no dia 21 com o bumbum cheio, <b>sem largar no dia 4</b> dessa vez.</p></div>
+      <p>${temVideo ? 'Em 5 minutos eu te mostro' : 'Aqui embaixo está'} como chegar no dia 21 com o bumbum cheio, <b>sem largar no dia 4</b> dessa vez.</p></div>
     ${player()}
     ${temVideo ? '<p class="up-aviso" id="espera">🔒 A sua condição especial aparece aqui embaixo durante o vídeo.</p>' : ''}
     <div id="resto" ${temVideo ? 'hidden' : ''}>
+      ${miniCta(metodo)}
       ${blocoPreco({ metodo, isenta })}
       <div class="up-bloco">
         <h2>Você não para por preguiça. Para porque <mark>está sozinha</mark>.</h2>
@@ -199,7 +208,7 @@ export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
         <li class="nao">Plano Anti-Desistência</li><li class="nao">Lanche da Cama</li><li class="nao">Barriga de Biquíni</li><li class="nao">Manhã do Dia Importante</li>
       </ul>
       <p class="de">De <s>${brl(of.oferta.price)}</s> por apenas</p>
-      ${cartao ? `<span class="big">${d.parcela.n}x ${brl(d.parcela.valor)}</span><p class="parc">ou ${brl(d.price)} à vista · a Bia te chama hoje</p>`
+      ${cartao ? `<span class="big parc-big">${d.parcela.n}x de ${brl(d.parcela.valor)}</span><p class="parc">ou ${brl(d.price)} à vista · a Bia te chama hoje</p>`
         : `<span class="big">${brl(d.price)}</span><p class="parc">pagamento único · a Bia te chama hoje</p>`}
       <p class="up-ultima">Se você fechar esta tela, esse preço não volta.</p>
       <div class="an-acoes"><button class="btn pulse" id="sim">QUERO A BIA COMIGO POR ${brl(d.price)}</button></div>

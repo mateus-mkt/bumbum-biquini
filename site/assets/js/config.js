@@ -28,7 +28,7 @@ export const CONFIG = {
     /* Preços avulsos no app: tabela média (decisão 17/12). A Barriga continua R$ 47 só na mensagem D7 da recuperação (link próprio). */
     /* Acelerador Bumbum Cheio (22/12): chave só do site (oferta da ficha). Na Cakto é a oferta 4dks4u3 do produto acelerador
        (+ downsell x7tv2b3 do produto lista). Libera no app: Bia (acompanhamento), Anti-Desistência, Lanche da Cama, Barriga e Véspera. */
-    acomp:     { name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, libera: ['acompanhamento', 'lanche', 'acelerador', 'barriga', 'vespera'] },
+    acomp:     { name: 'Acelerador Bumbum Cheio', price: { '37': 97, '67': 97, '47': 97 }, installments: 12, libera: ['acomp', 'acompanhamento', 'lanche', 'acelerador', 'barriga', 'vespera'] },
     /* Itens do Acelerador (o servidor manda 'acomp' para quem comprou a oferta 4dks4u3 e 'acompanhamento' para o downsell x7tv2b3).
        Não aparecem no catálogo: só liberam a aba Bia (acompanhamento) e os 21 Lanches da Cama (lanche). */
     acompanhamento: { name: 'Acompanhamento com a Bia', price: { '37': 47, '67': 47, '47': 47 }, installments: 12 },
@@ -86,12 +86,12 @@ export const CONFIG = {
       ativo: true,
       timerMin: 15,
       whatsapp: 'https://wa.me/5531936210426?text=' + encodeURIComponent('Oi Bia, quero começar meu acompanhamento'),
-      porFora: [['Personal online te acompanhando por 1 mês', 300], ['Preenchimento no bumbum', 5000]],
+      porFora: [['Personal online te acompanhando por 1 mês', 297], ['Preenchimento no bumbum', 5000]],
       pilha: [   // [título, linha, valor "de", imagem quadrada, bônus?]
         ['Acompanhamento personalizado com a Bia', 'e a equipe do Efeito Biquíni, no seu WhatsApp', 'R$ 297/mês', '/assets/img/up/06-sq.webp', false],
         ['Plano Anti-Desistência', 'o que fazer no dia em que você pensar em largar', 'R$ 47', '/assets/img/up/13-sq.webp', false],
         ['Lanche da Cama', '21 receitinhas de 2 min pra noite', 'R$ 47', '/assets/img/up/04-sq.webp', false],
-        ['Barriga de Biquíni', 'o bumbum cresce, a barriga NÃO', 'R$ 67', '/assets/img/up/05-sq.webp', true],
+        ['Barriga de Biquíni', '14 dias contra o inchaço: o bumbum cresce, a barriga não', 'R$ 67', '/assets/img/up/05-sq.webp', true],
         ['Manhã do Dia Importante', 'festa, praia ou foto: o bumbum no auge', 'R$ 39', '/assets/img/up/11-sq.webp', true],
       ],
     },
@@ -158,7 +158,7 @@ export const CONFIG = {
     ritual: { vturbId: '', mockSeconds: 420, src: '' },
     /* VSL da oferta da ficha (Acelerador Bumbum Cheio, 22/12): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
        src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada. */
-    acomp:  { vturbId: '', src: '', poster: '', mockSeconds: 420, pitchSeconds: 0 },            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
+    acomp:  { vturbId: '', src: '', poster: '', mockSeconds: 420, pitchSeconds: 0 },   // PENDENTE: VSL nova (analisar antes de pôr o src)            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
   },
 
   /* ---------- Checkout (PENDENTE #15) ---------- */

@@ -683,7 +683,7 @@ a.combo-orange .btn-white { margin-top: 10px; }
 
 /* ---------- Aba Bia (acompanhamento + Lanche da Cama, 22/12) ---------- */
 .bia-presente { padding: 0; overflow: hidden; }
-.bia-presente img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.bia-presente img { width: 100%; height: auto; max-height: 190px; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
 .bia-presente small, .bia-presente h3, .bia-presente p { margin-left: 14px; margin-right: 14px; }
 .bia-presente small { display: block; margin-top: 12px; color: var(--green); }
 .bia-presente p { margin-bottom: 14px; font-size: 14px; }

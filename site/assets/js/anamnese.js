@@ -355,7 +355,7 @@ export async function run(root, { bar, ajuda }) {
     root.querySelector('#sim')?.addEventListener('click', () => res('sim'));
     root.querySelector('#nao')?.addEventListener('click', () => res('nao'));
     root.querySelector('#nao2')?.addEventListener('click', () => res('nao'));
-    root.querySelector('#sim2')?.addEventListener('click', () => { root.querySelector('#preco')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); });
+    root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', () => { root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); }));
   });
   /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */
   let metodoCache = null;

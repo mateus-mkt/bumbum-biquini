@@ -329,7 +329,7 @@ function biaView() {
     const of = CONFIG.anamnese.ofertas.acomp;
     return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia</h1>
       <div class="card bia-presente"><img src="/assets/img/up/04.webp" alt="" width="1344" height="756" loading="lazy"><small class="rc-eye">🎁 PRESENTE LIBERADO · HOJE À NOITE</small>
-        <h3>Lanche da Cama do Dia 1</h3><p>${esc(LA.INTRO.porque)}</p></div>
+        <h3>Lanche da Cama do Dia 1</h3><p>O ritual acorda o bumbum de manhã. À noite, o que você come antes de deitar pode ajudar ou atrapalhar. O primeiro dos 21 lanchinhos de 2 minutos é seu, de presente, pra hoje à noite:</p></div>
       ${lancheCard(0, true)}${lancheAviso()}
       <div class="bia-tranc">
         <div class="it"><span>💬 Dia 1 · primeiro check-in com a Bia</span><span>⏰</span></div>
@@ -346,7 +346,7 @@ function biaView() {
   const extras = [
     has('acelerador') && `<a class="tile" href="#plano/constancia"><span class="tile-img"><img src="/assets/img/up/13-sq.webp" alt="" loading="lazy"></span><div><b>Plano Anti-Desistência</b><p>O que fazer no dia em que você pensar em largar.</p></div></a>`,
     has('barriga') && `<a class="tile" href="#barriga"><span class="tile-img"><img src="/assets/img/up/05-sq.webp" alt="" loading="lazy"></span><div><b>Barriga de Biquíni</b><p>14 dias de hábitos contra o inchaço.</p></div></a>`,
-    has('vespera') && `<a class="tile" href="#vespera"><span class="tile-img"><img src="/assets/img/up/11-sq.webp" alt="" loading="lazy"></span><div><b>Manhã do Dia Importante</b><p>Festa, praia ou foto: o bumbum no auge.</p></div></a>`,
+    has('acomp') && has('vespera') && `<a class="tile" href="#vespera"><span class="tile-img"><img src="/assets/img/up/11-sq.webp" alt="" loading="lazy"></span><div><b>Manhã do Dia Importante</b><p>Festa, praia ou foto: o bumbum no auge.</p></div></a>`,
   ].filter(Boolean).join('');
   return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia está com você</h1>
     <div class="card bia-wa"><b>💬 Seu acompanhamento é no WhatsApp</b>
