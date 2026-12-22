@@ -373,12 +373,20 @@ function planoHome() {
 /* feed da Home: cartões escuros dos protocolos que ainda faltam */
 /* Kit Biquíni Completo em destaque ("recomendado pra você"): topo da Home e de Protocolos.
    Só aparece quando o kit compensa (kitVale: falta mais de 1 produto e sai mais barato que os avulsos). */
+/* card da Bia na Home (no lugar do Kit, para quem viu a oferta e não comprou): textos da aba Bia, já aprovados */
+function biaCard() {
+  const of = CONFIG.anamnese.ofertas.acomp;
+  track('bia_card_view', { from: 'home', day: DAY });
+  return `<div class="card bia-home-oferta"><small class="rc-eye">💬 ACOMPANHAMENTO</small><b>A Bia ainda não está com você</b><p>Ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
+    <a class="btn pulse" data-bia-home href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
+    <p class="small">de <s>R$ ${of.de}</s> · + Barriga de Biquíni de bônus</p></div>`;
+}
 function comboCard(from) {
   const f = faltam(has);
   if (!kitVale(f)) return '';
-  // quem viu a oferta da Bia (R$ 97) e ainda não comprou: sem o Kit de R$ 97 na Home, pra não competir com a Bia.
-  // Continua em Protocolos. eb_acomp_timer = começou a contagem do preço da Bia neste aparelho.
-  if (from === 'home' && has('front') && !has('acompanhamento') && store.get('eb_acomp_timer')) return '';
+  // quem viu a oferta da Bia (R$ 97) e ainda não comprou: no lugar do Kit de R$ 97 entra o card da Bia (decisão do dono, 22/12).
+  // O Kit continua em Protocolos. eb_acomp_timer = começou a contagem do preço da Bia neste aparelho.
+  if (from === 'home' && has('front') && !has('acompanhamento') && store.get('eb_acomp_timer')) return biaCard();
   track('combo_card_view', { from, faltam: f.join(','), day: DAY });
   const todos = f.length === CONFIG.products.combo.libera.length;
   return `<a class="combo-orange cb-rec" href="#oferta/combo" data-combo="${from}">
@@ -741,6 +749,7 @@ function bind(v) {
   }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
   $('#bia-oferta', v)?.addEventListener('click', () => track('bia_oferta_click', { page: 'app', day: DAY }));
+  $('[data-bia-home]', v)?.addEventListener('click', () => track('bia_oferta_click', { page: 'app_home', day: DAY }));
   $('#bia-wa', v)?.addEventListener('click', () => track('acomp_start_click', { page: 'app', day: DAY }));
   $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));
   $$('[data-checkout]', v).forEach(b => b.addEventListener('click', () => {
