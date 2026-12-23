@@ -101,3 +101,10 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 - A pendência "vender mais dias" saiu: os 21 dias cobrem o que a VSL promete.
 - **Atenção no fim de semana:** a VSL fala "7 da manhã de um domingo". O robô responde sempre; dor, saúde e reembolso vão para a equipe
   e dependem de alguém olhar o Chatwoot também no fim de semana.
+- **Robô da Bia no n8n (desligado)** atualizado em 23/12: prompt de 21 dias, ramos `festa`, `viagem` e `todo_dia` no Gemini e na reserva por
+  palavras-chave (espelho em `docs/n8n-acompanhamento/bia-robo.js`). Simulação até o dia 23 (353 mensagens): 89,8% respondidas sozinhas pela
+  reserva, 0 "não entendi", 0 caso de saúde ou dinheiro perdido; festa/viagem/todo dia/sem vontade: 100% certos.
+- Ajustes do banco vindos da simulação: no dia do fechamento (7 e 21), "não vi diferença 😔" recebe o texto de desânimo do dia (não o pedido
+  de depoimento); depois do fim, "e agora, como continuo?" recebe o `pos_d21` 1x (antes ia para a equipe).
+- Limite conhecido: o texto especial do dia 14 e do dia 21 só vai quando a conversa está aberta (mensagem dela nas últimas 24 h). Com a
+  conversa fechada, vai o template genérico `eb_acomp_lembrete` ("hoje é o dia 14").

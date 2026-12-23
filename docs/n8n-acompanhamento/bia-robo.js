@@ -37,12 +37,17 @@ const preparar = node({
       mode: 'runOnceForAllItems',
       jsCode: `const m = $('Mensagem da aluna').first().json;
 const c = $input.first().json;
+const ctx = c.ctx || {};
 const tipo = String(m.tipo || '');
-const texto = String(m.texto || '').slice(0, 1000);
-const classificar = (tipo === 'text' || tipo === 'interactive') && !m.payload && texto.trim().length > 0;
-const PROMPT = "Você faz a triagem das mensagens de WhatsApp de um acompanhamento de 7 dias de um ritual de exercícios para o bumbum (glúteo), feito na cama, 7 minutos por dia. A aluna recebe todo dia um lembrete, faz o ritual, manda a foto e conta como foi.\\nClassifique a mensagem dela em UM ramo:\\n- fez: diz que fez o ritual / treinou hoje, sem falar onde sentiu\\n- nao_fez: diz que não fez hoje\\n- nao_vai_conseguir: diz que hoje não vai dar / está sem tempo / cansada demais\\n- bumbum: sentiu no bumbum / glúteo\\n- coxa: sentiu mais na coxa / perna do que no bumbum\\n- lombar_joelho: incômodo LEVE na lombar, costas ou joelho\\n- dor: dor forte, lesão, machucou, dor que não passa, qualquer problema de saúde, gravidez, remédio, médico\\n- desanimada: desânimo, não vê resultado, quer desistir, triste com o corpo\\n- gostando: elogio, está gostando, agradecimento, animada\\n- identidade: pergunta se é robô, se é a Bia de verdade, se é uma pessoa, quem está respondendo\\n- duvida: pergunta sobre pagamento, reembolso, acesso ao app, reclamação, ou pede para falar com uma pessoa/atendente\\n- outro: qualquer outra coisa ou mensagem que não dá para entender\\nSe a mensagem tiver mais de um assunto, escolha o mais importante nesta ordem: dor, duvida, identidade, nao_vai_conseguir, coxa, lombar_joelho, bumbum, desanimada, nao_fez, fez, gostando, outro.\\nResponda só com JSON: {\\"ramo\\": \\"<ramo>\\"}";
-const pedido = { systemInstruction: { parts: [{ text: PROMPT }] }, contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } };
-return [{ json: { telefone: String(m.telefone || ''), tipo, texto, payload: String(m.payload || ''), wamid: String(m.wamid || ''), classificar, gv: c.gv, phone_id: c.phone_id, modelo: c.modelo, pedido } }];`,
+const bruto = String(m.texto || '').slice(0, 1000);
+// legenda de foto/vídeo: a entrada manda "[image]" quando não há legenda
+const texto = /^\\[(image|video|audio|document|sticker)\\]$/i.test(bruto.trim()) ? '' : bruto;
+// ramo que a entrada já decidiu (hoje só 'parar', quando ela digita "sair"): usa sem classificar
+const ramoEntrada = String(m.ramo || (m.acomp || {}).ramo || '');
+const classificar = !ramoEntrada && ((tipo === 'text' || tipo === 'interactive') && !m.payload || tipo === 'image' || tipo === 'video') && texto.trim().length > 0;
+const PROMPT = "Você faz a triagem das mensagens de WhatsApp de um acompanhamento de 21 dias de um ritual de exercícios para o bumbum (glúteo), feito na cama, 7 minutos por dia. A aluna recebe todo dia um lembrete, faz o ritual, manda a foto e conta como foi. Você recebe a última mensagem que a equipe mandou pra ela (contexto) e a mensagem dela.\\nClassifique a mensagem dela em UM ramo:\\n- saudacao: só um cumprimento ou chamado (\\"oi\\", \\"bom dia\\", \\"Bia?\\", \\"tem alguém aí?\\")\\n- ok: só uma confirmação curta sem conteúdo (\\"ok\\", \\"tá\\", \\"blz\\", \\"combinado\\", \\"kkk\\", \\"👍\\", \\"amém\\")\\n- comecar: quer começar o acompanhamento / \\"quero começar\\" / acabou de comprar e chegou agora\\n- fez: diz que fez o ritual hoje, sem falar onde sentiu. \\"sim\\"/\\"já\\" respondendo \\"Já fez o ritual?\\" também é fez\\n- vai_fazer: vai fazer agora ou mais tarde hoje\\n- nao_fez: diz que não fez hoje (\\"não\\"/\\"ainda não\\" respondendo \\"Já fez?\\" também)\\n- nao_vai_conseguir: hoje não vai dar / sem tempo / cansada demais / sem vontade ou com preguiça hoje\\n- nao_sentiu: fez mas não sentiu nada / não sente o bumbum trabalhar\\n- bumbum: sentiu no bumbum / glúteo\\n- coxa: sentiu mais na coxa / perna do que no bumbum\\n- caimbra: deu câimbra\\n- outra_regiao: sentiu em outro lugar que não é bumbum, coxa, lombar ou joelho (virilha, panturrilha, pé, ombro, pescoço, braço, barriga)\\n- lombar_joelho: incômodo LEVE na lombar, costas, quadril ou joelho\\n- dolorido: músculo dolorido / dor muscular leve de treino nos dias seguintes\\n- menstruada: está menstruada, com cólica, TPM, e pergunta se pode fazer\\n- dor: dor forte, pontada, dor que não passa, lesão, machucou, travou, cirurgia, hérnia, diástase, tontura, desmaio, falta de ar\\n- saude: gravidez, pós-parto, amamentando, remédio, médico mandou repouso, pressão, outro problema de saúde sem dor\\n- desanimada: desânimo, não vê resultado, quer desistir, triste com o corpo\\n- gostando: elogio, agradecimento, está gostando, animada, depoimento de resultado\\n- horario: pergunta sobre horário ou quer fazer em outro horário (manhã/noite)\\n- recomecar: perdeu dias / sumiu / pergunta se precisa recomeçar do zero\\n- resultado: pergunta quando vai ver resultado / se funciona\\n- atividade: pergunta se pode fazer academia, caminhada, pilates ou outro exercício junto\\n- festa: vai a uma festa, aniversário, casamento, evento ou dia importante hoje/amanhã, quer o bumbum \\"no auge\\" (sem falar de comida)\\n- viagem: está viajando, em hotel, fora de casa ou num colchão diferente\\n- todo_dia: pergunta se a Bia vai mesmo ajudar/acompanhar todo dia ou se responde sempre\\n- dieta: pergunta o que comer, dieta, alimentação, calorias\\n- lanche: pergunta sobre o Lanche da Cama (o bônus de receitinhas)\\n- foto_duvida: dúvida ou vergonha sobre a foto, quem vê a foto, privacidade, não quer mandar foto\\n- acesso: app, aplicativo, login, senha, link, e-mail de acesso, onde ficam os vídeos ou os bônus\\n- identidade: pergunta se é robô, IA, se é a Bia de verdade, se é uma pessoa, quem está respondendo\\n- golpe: desconfia que é golpe / pergunta se é confiável\\n- golpe_nao_comprou: diz que não comprou ou não lembra de ter comprado\\n- parar: quer parar de receber os lembretes / mensagens\\n- voltar_lembretes: quer voltar a receber os lembretes\\n- ajuda: pede ajuda sem dizer com o quê (\\"preciso de ajuda\\", \\"me ajuda\\")\\n- duvida: pagamento, cobrança, parcela, reembolso, cancelar, reclamação, ou pede para falar com uma pessoa/atendente\\n- pergunta: qualquer outra pergunta sobre o ritual, os movimentos, quantas repetições, onde fazer, preço\\n- outro: qualquer outra coisa ou mensagem que não dá para entender\\nSe a mensagem tiver mais de um assunto, escolha o mais importante nesta ordem: dor, saude, duvida, golpe_nao_comprou, golpe, identidade, parar, voltar_lembretes, ajuda, acesso, todo_dia, festa, viagem, nao_vai_conseguir, menstruada, dolorido, nao_sentiu, caimbra, coxa, outra_regiao, lombar_joelho, bumbum, desanimada, recomecar, horario, resultado, atividade, lanche, dieta, foto_duvida, pergunta, nao_fez, vai_fazer, fez, comecar, gostando, saudacao, ok, outro.\\nResponda só com JSON: {\\"ramo\\": \\"<ramo>\\"}";
+const pedido = { systemInstruction: { parts: [{ text: PROMPT }] }, contents: [{ role: 'user', parts: [{ text: 'Última mensagem da equipe: ' + (String(ctx.ultima_bia || '').slice(0, 400) || '(nenhuma)') + '\\nMensagem dela: ' + texto }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } };
+return [{ json: { telefone: String(m.telefone || ''), tipo, texto, payload: String(m.payload || ''), wamid: String(m.wamid || ''), classificar, ramo_entrada: ramoEntrada, ultima_bia: String(ctx.ultima_bia || ''), gv: c.gv, phone_id: c.phone_id, modelo: c.modelo, pedido } }];`,
     },
   },
 });
@@ -112,7 +117,7 @@ const lerRamo = node({
     parameters: {
       mode: 'runOnceForAllItems',
       jsCode: `const p = $('Preparar').first().json;
-const OK = ['fez', 'nao_fez', 'nao_vai_conseguir', 'bumbum', 'coxa', 'lombar_joelho', 'dor', 'desanimada', 'gostando', 'identidade', 'duvida', 'outro'];
+const OK = ["saudacao", "ok", "comecar", "fez", "vai_fazer", "nao_fez", "nao_vai_conseguir", "nao_sentiu", "bumbum", "coxa", "lombar_joelho", "caimbra", "outra_regiao", "dolorido", "menstruada", "dor", "saude", "desanimada", "gostando", "horario", "recomecar", "resultado", "atividade", "festa", "viagem", "todo_dia", "dieta", "lanche", "foto_duvida", "acesso", "identidade", "golpe", "golpe_nao_comprou", "parar", "voltar_lembretes", "ajuda", "duvida", "pergunta", "outro"];
 let ramo = '', fonte = 'gemini';
 try {
   const t = (((($input.first().json.candidates || [])[0] || {}).content || {}).parts || [])[0].text || '';
@@ -120,23 +125,92 @@ try {
   if (OK.includes(r)) ramo = r;
 } catch (e) { ramo = ''; }
 // Reserva sem IA (Gemini fora do ar ou chave inválida): palavras-chave, na mesma ordem de prioridade do prompt.
+// Testada em 22/12 nas 271 frases da simulação: 1 sem ramo (a versão anterior deixava 169).
+function base(texto) {
+  let t = String(texto || '').slice(0, 1000).toLowerCase();
+  t = t.replace(/🍑/g, ' bumbum ').replace(/(💚|❤️|❤|🥰|😍|💖|💕|😘|👏|🙌|🤩)/g, ' coracao ').replace(/(👍|👌|🆗)/g, ' ok ')
+       .replace(/(😢|😭|😔|😞|💔)/g, ' tristeza ').replace(/🙏/g, ' amem ');
+  const s = ' ' + t.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ?]/g, ' ').replace(/\\?/g, ' ? ').replace(/\\s+/g, ' ').trim() + ' ';
+  const so = s.replace(/ \\? /g, ' ').trim();           // sem "?"
+  const pergunta = / \\? /.test(s) || /^(posso|pode|tem como|como|qual|quais|quanto|quantas|quantos|quando|onde|preciso|precisa|e normal|da pra|devo) /.test(so);
+  const tem = re => re.test(s);
+  // 0) mensagem que é só cumprimento / só "ok"
+  if (/^(oi+|ola|oie+|bom dia+|boa tarde|boa noite|bia|oi bia|ola bia|tudo bem|td bem|e ai|alo|ei|tem alguem ai|alguem ai)( bia)?( tudo bem| td bem)?( bia)?$/.test(so) || /^\\?+$/.test(so) || so === '') return so === '' ? 'ok' : 'saudacao';
+  if (/^(ok+|okay|blz|beleza|ta|tah|ta bom|tabom|ta certo|certo|combinado|entendi|sim|siim|uhum|aham|k+|rs+|haha+|amem|ok coracao|coracao( coracao)*|show|joia|pronto mandei|mandei|ja mandei|pode ser|fechou)( (ok+|amem|coracao|k+|rs+))*$/.test(so))
+    return /coracao/.test(so) ? 'gostando' : 'ok';
+  if (/^(parar|pare|sair|stop|chega)$/.test(so)) return 'parar';
+  if (/^mandei /.test(so)) return 'ok';
+  if (tem(/ (quero comecar|ja posso comecar|posso comecar|como funciona|como comeco|recebi a mensagem|comecar meu acompanhamento) /)) return 'comecar';
+  // 1) dor / saúde (equipe)
+  if (tem(/ (gravid\\w*|gestante|gestacao|gestacional|pos parto|cesarea|cesaria|tive bebe|tive nenem|amament\\w*|resguardo|remedio\\w*|medic\\w*|hospital|pressao alta) /) && !tem(/ (dor (muito )?forte|muita dor|nao passa|doi muito|doeu muito|pontada|machu(c|q)\\w*|lesao|cirurgi\\w*|operei|hernia\\w*|diastase|tontura|desmai\\w*) /)) return 'saude';
+  if (tem(/ (dor (muito )?forte|muita dor|a dor nao passa|dor que nao passa|nao passa|doendo muito|doi muito|doeu muito|doem muito|doi demais|pontada|fisgada|machu(c|q)\\w*|lesao|lesionei|inchou|inchado|inflam\\w*|gravid\\w*|gestante|gestacao|gestacional|pos parto|parto|cesarea|cesaria|tive bebe|tive nenem|amament\\w*|resguardo|remedio\\w*|medic\\w*|hospital|cirurgi\\w*|operei|operad\\w*|hernia\\w*|diastase|tontura|tonta|desmai\\w*|falta de ar|pressao alta|torci|torceu|trav\\w*|nao consigo (andar|abaixar|levantar|mexer|sentar)|sangr\\w*|formigament\\w*|dormente) /)) return 'dor';
+  // 2) dinheiro, pessoa, reclamação (equipe)
+  if (tem(/ (reembolso|dinheiro de volta|devolv\\w*|devolucao|cancel\\w*|estorn\\w*|cobran\\w*|cobrad\\w*|cobraram|paguei|pagamento|boleto|cartao|nota fiscal|reclam\\w*|absurdo|procon|enganad\\w*|atendente|falar com (alguem|uma pessoa|humano|voce de verdade|a equipe|um humano)|pessoa real|disse que nao ia) /)) return 'duvida';
+  if (tem(/ (nao lembro de ter comprado|nao comprei|nao fiz (essa|nenhuma) compra|nunca comprei) /)) return 'golpe_nao_comprou';
+  if (tem(/ (golpe|e confiavel|e seguro|fraude) /)) return 'golpe';
+  if (tem(/ (parcel\\w*|quanto custa|qual o valor|qual valor|preco) /)) return 'pergunta';
+  // 3) identidade
+  if (tem(/ (robo|bot|automatic\\w*|automatizad\\w*|e voce mesm\\w*|e a bia mesmo|e a bia de verdade|bia (existe|e real|de verdade)|quem e a bia|quem e voce|quem ta falando|quem esta falando|quem fala|quem responde|pessoa de verdade|pessoa ou|uma pessoa|quem me responde|uma ia|e ia|inteligencia artificial|chatgpt|maquina) /)) return 'identidade';
+  // 3b) "vai me ajudar todo dia mesmo?" (VSL, 23/12)
+  if (tem(/ (todo dia mesmo|todos os dias mesmo|vai me ajudar todo|vai me acompanhar todo|voce responde sempre|responde todo dia|vai falar comigo todo dia|me ajudar todos os dias|vai estar comigo todo) /)) return 'todo_dia';
+  // 4) lembretes
+  if (tem(/ (volta\\w* a (me )?lembrar|quero (os )?lembretes|liga\\w* (os )?lembretes|pode voltar a mandar|voltar os lembretes) /)) return 'voltar_lembretes';
+  if (tem(/ (parar (os |de )?(lembretes?|mandar)|para de (me )?mandar|pare de|nao quero mais (receber|lembrete|mensage\\w*)|chega de mensage\\w*) /)) return 'parar';
+  if (tem(/ (preciso de ajuda|me ajuda|socorro) /)) return 'ajuda';
+  // pergunta do Lanche da Cama vem antes de acesso ("tenho acesso ao lanche?")
+  if (tem(/ lanche\\w* /) && !tem(/ (dieta|emagrec\\w*|calori\\w*|senha|login|nao abre|nao consigo) /)) return 'lanche';
+  // 5) acesso / app
+  if (tem(/ (app|aplicativo|acess\\w*|login|senha|link|site|nao abre|nao carrega|nao entra|nao consigo entrar|email|e mail|bonus|barriga de biquini|aula\\w*|onde (ficam|estao|vejo) os videos|video \\d+) /)) return 'acesso';
+  if (tem(/ (que horas|qual horario|melhor horario|mudar o horario|trocar o horario|outro horario|de manha eu nao consigo|a noite eu consigo) /)) return 'horario';
+  // 5b) festa / dia importante e viagem (VSL, 23/12): resposta própria, antes do "hoje não dá" (comida na festa fica com a dieta)
+  if (tem(/ (festa\\w*|aniversario|niver|casamento|formatura|balada|evento|no auge|dia importante|encontro hoje|vou sair hoje|vou sair a noite|ensaio|sessao de fotos) /)
+      && !tem(/ (comer|comida|beber|bebida|doce\\w*|alcool|cerveja|drink\\w*) /)) return 'festa';
+  if (tem(/ (viag\\w*|viajando|viajar|viajo|hotel|pousada|airbnb|fora de casa|casa da (minha )?(mae|sogra|amiga|vo|avo)|colchao) /)
+      && !tem(/ (nao vou conseguir|nao vai dar|nao consigo|sem tempo|nao da) /)) return 'viagem';
+  // 6) hoje não dá
+  if (tem(/ (nao vou conseguir|nao vai dar|nao vai rolar|nao consigo hoje|hoje nao consigo|hj nao consigo|nao (tenho|tive) tempo|sem tempo|hoje nao da|hj nao da|plantao|cansad\\w* demais|mto cansada|muito cansada|exaust\\w*|correria|corrido|nao da|faco amanha|amanha eu faco|ta doente|sem vontade|preguic\\w*|sem animo|sem pique|desmotivad\\w* hoje) /)) return 'nao_vai_conseguir';
+  // 7) negação antes das regiões ("não senti nada no bumbum")
+  if (tem(/ (nao senti nada|nao sinto nada|nao senti o bumbum|nao sinto o bumbum trabalhar$|nao to sentindo nada|nao sentir nada) /) && !tem(/ (coxa\\w*|perna\\w*) /)) return 'nao_sentiu';
+  if (tem(/ (dolorid\\w*|dor muscular|dor de treino) /)) return 'dolorido';
+  if (tem(/ (menstru\\w*|colica|regras|tpm) /)) return 'menstruada';
+  if (tem(/ (caimbra\\w*|caibra\\w*|caimbras) /)) return 'caimbra';
+  if (tem(/ (virilha|panturrilha\\w*|batata da perna|(no|nos|o|os|meu|meus|do|dos|dedo do|sola do) pes?|tornozel\\w*|ombro\\w*|pescoco|braco\\w*|nuca|costela\\w*|barriga|abdomen|adutor\\w*) /) && !tem(/ (coxa\\w*|bumbum|gluteo\\w*|bunda\\w*) /)) return 'outra_regiao';
+  if (tem(/ (coxa\\w*|perna\\w*|quadriceps|posterior) /)) return 'coxa';
+  if (tem(/ (lombar|costas|coluna|joelh\\w*|quadril) /) && !tem(/ (nao doeu|nao doi|sem dor) /)) return 'lombar_joelho';
+  if (tem(/ (fazendo certo|fazendo errado|jeito certo|e assim mesmo|to fazendo direito|se to fazendo|fazendo a ponte certo) /)) return 'pergunta';
+  if (tem(/ (quanto tempo|quando vou ver|em quantos dias|quando (comeca|aparece)|ver resultado|da resultado|funciona mesmo|sera que funciona) /)) return 'resultado';
+  if (tem(/ (bumbum|bumbu\\w*|gluteo\\w*|bunda\\w*|popo|nadega\\w*) /) && !pergunta) return 'bumbum';
+  // 8) desânimo
+  if (tem(/ (desanim\\w*|desist\\w*|nao vejo diferenca|nao notei|nao to vendo|nao estou vendo|nao muda|nada muda|nada funciona|nao funciona|nao vai funcionar|feia|nao adianta|triste|tristeza|cansei|horrivel|me odeio|vale a pena|deixa pra la) /)) return 'desanimada';
+  if (tem(/ (continuar|continua|continuo|mais (7|sete) dias|depois do dia 7) /)) return 'pergunta';
+  // 9) perguntas frequentes
+  if (tem(/ (recome\\w*|do zero|perdi (o|um|uns|dois|2) dias?|sumi|pulei) /)) return 'recomecar';
+  if (pergunta && tem(/ (que horas|qual horario|melhor horario|horario|a noite|de noite|a tarde|de manha|antes de dormir|almoco|depois do trabalho) /) && !tem(/ (como|comer|comida|lanche) /)) return 'horario';
+  if (tem(/ (academia|caminh\\w*|correr|corrida|pilates|muscula\\w*|crossfit|danca|natacao|bike|bicicleta|yoga) /)) return 'atividade';
+  if (tem(/ lanche\\w* /) && !tem(/ (dieta|emagrec\\w*|calori\\w*) /)) return 'lanche';
+  if (tem(/ (dieta|comer|como antes|comida|doce|calori\\w*|alimenta\\w*|jejum|lanche|receita|cardapio) /)) return 'dieta';
+  if (tem(/ (foto|vergonha|quem ve|postar|publicar|minha imagem) /)) return pergunta || tem(/ (vergonha|nao mandei|sem foto) /) ? 'foto_duvida' : 'fez';
+  // 10) fez / não fez / vai fazer
+  if (pergunta && tem(/ (tem problema|pode|posso|e normal|faz mal) /)) return 'pergunta';
+  if (tem(/ (nao fiz|n fiz|nao deu|esqueci(?! de tirar)|faltei|ia fazer|nao consegui) /)) return 'nao_fez';
+  if (tem(/ (vou fazer|vou fazer agora|faco mais tarde|mais tarde eu faco|ja vou fazer|indo fazer) /)) return 'vai_fazer';
+  if (tem(/ (fiz|feito|feitoo+|concluido|conclui|terminei|treinei|acabei|ja fiz|pronto|cumprido|fizemos) /)) return 'fez';
+  if (tem(/ (amei|amando|adorei|adorando|gostando|gostei|obrigad\\w*|obg|brigad\\w*|grata|maravilh\\w*|perfeito|top|incrivel|muito bom|otimo|demais|vendo diferenca|vendo resultado|coracao|feliz|animad\\w*|nem acredito|mais justa|redondinho|durinho|dor nenhuma|sem dor|tranquil\\w*|de boa|que bom) /)) return 'gostando';
+  if (/^(bom dia|boa tarde|boa noite|oi+|ola) /.test(so)) return 'saudacao';
+  if (pergunta) return 'pergunta';
+  return 'outro';
+};
 if (!ramo) {
   fonte = 'palavras';
-  const s = ' ' + p.texto.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ') + ' ';
-  const tem = re => re.test(s);
-  if (tem(/ (dor forte|doendo muito|doi muito|machuquei|machucou|lesao|inchou|inflam|gravida|gestante|remedio|medic|hospital|torci|estalou|nao consigo andar) /)) ramo = 'dor';
-  else if (tem(/ (reembolso|dinheiro de volta|cancelar|estorno|cobran|paguei|pagamento|nao consigo acessar|acesso|senha|reclama|atendente|falar com (alguem|uma pessoa|humano|voce de verdade)|pessoa real) /)) ramo = 'duvida';
-  else if (tem(/ (robo|bot|automatic|e voce mesmo|e a bia mesmo|pessoa de verdade|quem ta falando|quem esta falando|ia |inteligencia artificial) /)) ramo = 'identidade';
-  else if (tem(/ (nao vou conseguir|nao vai dar|sem tempo|hoje nao da|plantao|cansada demais|exausta|correria) /)) ramo = 'nao_vai_conseguir';
-  else if (tem(/ (coxa|perna|quadriceps) /)) ramo = 'coxa';
-  else if (tem(/ (lombar|costas|coluna|joelho) /)) ramo = 'lombar_joelho';
-  else if (tem(/ (bumbum|gluteo|bunda|popo) /)) ramo = 'bumbum';
-  else if (tem(/ (desanim|desistir|nao vejo diferenca|nao to vendo|nao estou vendo|nao muda|nada muda|triste|cansei) /)) ramo = 'desanimada';
-  else if (tem(/ (nao fiz|esqueci|nao deu) /)) ramo = 'nao_fez';
-  else if (tem(/ (fiz|feito|concluido|terminei|treinei) /)) ramo = 'fez';
-  else if (tem(/ (amei|adorei|gostando|obrigad|maravilh|perfeito|top|incrivel) /)) ramo = 'gostando';
-  else ramo = 'outro';
+  ramo = base(p.texto);
+  const so = String(p.texto || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\\s+/g, ' ').trim();
+  const u = String(p.ultima_bia || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const perguntouFez = /(ja fez|fez o (seu )?ritual|fez hoje|conseguiu fazer)/.test(u);
+  if ((ramo === 'ok' || ramo === 'outro') && perguntouFez && /^(sim|siim+|s|ja|jaa+|ja sim|sim ja|ja fiz|fiz sim|simm+)$/.test(so)) ramo = 'fez';
+  if ((ramo === 'ok' || ramo === 'outro') && perguntouFez && /^(nao|n|ainda nao|nao ainda|naum)$/.test(so)) ramo = 'nao_fez';
 }
+// legenda de foto/vídeo que é só "ok"/cumprimento não muda nada: o banco trata como a foto do dia
+if ((p.tipo === 'image' || p.tipo === 'video') && ['ok', 'saudacao', 'outro', 'fez'].includes(ramo)) ramo = '';
 return [{ json: { ...p, ramo, fonte } }];`,
     },
   },

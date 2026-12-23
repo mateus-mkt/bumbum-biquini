@@ -751,5 +751,29 @@ select pg_temp.ok((select j->>'chave' = 'd0+todo_dia' and jsonb_array_length(j->
 select pg_temp.ok(pg_temp.dec('5511987652024', 'text', 'oi', 'saudacao', 'wamid.u2', '50 days 1 hour 5 min')->>'chave' = 'saudacao_d0',
                   '25) depois do d0+todo_dia (sem pedir a foto): o "oi" pede a foto');
 
+-- 26) Vera: no dia do fechamento (dia 7 e dia 21), "não vi diferença 😔" recebe o texto de desânimo do dia (não o pedido de depoimento);
+--     depois do fim, "e agora, como continuo?" recebe o pos_d21 (1x), e a pergunta seguinte vai para a equipe
+select pg_temp.pedido('ac-ver-f', 'Vera Dias', 'vera@exemplo.com', '5511987652025', 'front', '59 days 23 hours');
+select eb.ingest_form(jsonb_build_object('tipo', 'anamnese', 'email', 'vera@exemplo.com', 'nome', 'Vera', 'objetivo', 'firme', 'horario', 'livre'));
+select pg_temp.pedido('ac-ver-u', 'Vera Dias', 'vera@exemplo.com', '5511987652025', 'up', '60 days');
+select pg_temp.ok(pg_temp.dec('5511987652025', 'text', 'oi', 'saudacao', 'wamid.v1', '60 days 1 hour')->>'chave' = 'd0', '26) Vera: dia 0');
+insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, criado_em)
+values ((pg_temp.ac('vera@exemplo.com')).id, '5511987652025', 'out', 'texto', 'a7_lembrete', 'robo', 'lembrete do dia 7', pg_temp.at('67 days 1 hour'));
+create temp table t_v7 as select pg_temp.dec('5511987652025', 'text', 'não vi muita diferença 😔', 'desanimada', 'wamid.v7', '67 days 1 hour 10 min') j;
+select pg_temp.ok((select j->>'chave' = 'dia7_fechamento' and j->>'novo_status' = 'ativo'
+                     and j->'mensagens' = '["Ei, é normal sentir isso agora. O espelho é o último a mudar: primeiro o bumbum acorda, depois enche. Você fez 7 dias, mais do que a maioria. Bora pra semana 2 💚"]'::jsonb
+                   from t_v7), '26) dia 7 (depois do a7): desanimada recebe o desanimada_d7, e o fechamento da semana conta');
+insert into eb.acomp_log (acompanhamento_id, telefone, direcao, tipo, ramo, quem, texto, criado_em)
+values ((pg_temp.ac('vera@exemplo.com')).id, '5511987652025', 'out', 'texto', 'a21_lembrete', 'robo', 'lembrete do dia 21', pg_temp.at('81 days 1 hour'));
+create temp table t_v21 as select pg_temp.dec('5511987652025', 'text', 'não vi muita diferença 😔', 'desanimada', 'wamid.v21', '81 days 1 hour 10 min') j;
+select pg_temp.ok((select j->>'chave' = 'dia21_fechamento' and j->>'novo_status' = 'concluido'
+                     and j->'mensagens' = '["Ei, é normal sentir isso. O espelho é o último a mudar. Você fez 21 dias, mais do que quase todo mundo. Continua com o ritual no app, que o bumbum segue enchendo 💚"]'::jsonb
+                   from t_v21) and (pg_temp.ac('vera@exemplo.com')).status = 'concluido', '26) dia 21: desanimada recebe o desanimada_d21 e conclui');
+select pg_temp.ok(pg_temp.dec('5511987652025', 'text', 'e agora, como continuo?', 'pergunta', 'wamid.v22', '82 days 3 hours')->>'chave' = 'pos_d21',
+                  '26) depois do fim: "e agora, como continuo?" → pos_d21');
+select pg_temp.ok((select (j->>'handoff')::boolean and j->>'chave' = 'humano_equipe'
+                   from (select pg_temp.dec('5511987652025', 'text', 'e depois disso, posso fazer com peso?', 'pergunta', 'wamid.v23', '82 days 4 hours') j) x),
+                  '26) a pergunta seguinte (pos_d21 já foi): equipe');
+
 do $$ begin raise notice 'ACOMPANHAMENTO: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

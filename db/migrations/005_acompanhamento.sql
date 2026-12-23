@@ -804,7 +804,10 @@ begin
     end if;
 
   elsif a.status = 'concluido' then
-    if v_eff in ('pergunta', 'ajuda') then
+    if v_eff = 'pergunta' and v_norm ~ '(continu|e agora|acabou|termin|proxim|próxim|depois)'
+       and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'pos_d21') then
+      v_chave := 'pos_d21';   -- "e agora, como continuo?" depois do fim: o pos_d21 (o ritual e os bônus seguem no app) responde 1x
+    elsif v_eff in ('pergunta', 'ajuda') then
       v_chave := 'humano_equipe'; v_handoff := true;   -- dúvida depois do fim: equipe (com etiqueta)
     elsif v_fech is not null   -- teve o fechamento do dia 21
           and not (v_eff = any (v_fixas))
@@ -833,6 +836,10 @@ begin
         and exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'a' || v_dia || '_lembrete' and l.criado_em <= p_agora)
         and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia' || v_dia || '_fechamento') then
     v_chave := 'dia' || v_dia || '_fechamento';   -- dia 7: fecha a 1ª semana (segue ativo) · dia 21: encerra (concluido, abaixo)
+    if v_eff = 'desanimada' and v_midia is null then
+      -- "não vi diferença 😔" no dia do fechamento: acolhe com o texto de desânimo do dia (não pede depoimento); o fechamento conta igual
+      v_msgs := eb.acomp_textos('desanimada_d' || v_dia, a, v_dia);
+    end if;
   elsif v_dia = 7 and v_fech is not null   -- a mensagem logo depois do fechamento da 1ª semana (o relato): agradece 1x
         and not (v_eff = any (v_fixas)) and v_eff not in ('pergunta', 'ajuda', 'audio') and v_midia is distinct from 'documento'
         and not exists (select 1 from eb.acomp_log l where l.acompanhamento_id = a.id and l.direcao = 'out' and l.ramo = 'dia7_depoimento')
