@@ -19,7 +19,7 @@ export const CONFIG = {
      Recuperação: cada pessoa recebe o preço do próprio braço (eb.front_preco/front_link por contato, db/migrations/006_preco_ab.sql).
      Ler o teste por RECEITA POR VISITANTE (front + bumps + upsell + recuperação), quebrada por arm, não por taxa de conversão. ---------- */
   ab: {
-    arms: { '37': 80, '47': 20, '67': 0 },   // peso de cada braço
+    arms: { '37': 100, '47': 0, '67': 0 },   // peso de cada braço. TESTE 80/20 PRONTO: liga com { '37': 80, '47': 20 } quando o "Checkout R$ 47" da Cakto estiver com o banner de R$ 47
     defaultArm: '37',
   },
 

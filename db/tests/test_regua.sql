@@ -1069,6 +1069,18 @@ select pg_temp.ok(eb.precos_txt('de {preco_cheio} por {preco_metade}, kit {preco
 select pg_temp.ok(eb.wa_destino('metade', clara, null, 'Clara Quarenta', 'clara47@exemplo.com', '5511987650147', 'pix', 'p1_pix', 'rt-p47') like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&%'
                   and eb.wa_destino('cheio', lia, null, 'Lia Trinta', 'lia37@exemplo.com', '5511987650137', 'pix', 'p1_pix', 'rt-p37') like 'https://pay.cakto.com.br/6qqyuyb?%',
                   '33) link rastreado da recuperação vai pra oferta do braço') from t33;
+-- venda paga → evento 'purchase' p/ o PostHog (1x), com o braço pela oferta e o valor
+select pg_temp.cakto('purchase_approved', jsonb_build_object('id', 'rt-p47', 'customer', jsonb_build_object('name', 'Clara Quarenta', 'email', 'clara47@exemplo.com', 'phone', '5511987650147'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'paid', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('150 days'), 'paidAt', pg_temp.iso('150 days 5 min')));
+create temp table t33t as select eb.regua_tick(pg_temp.at('150 days 6 min')) r;
+select pg_temp.ok(exists (select 1 from t33t, jsonb_array_elements(r->'posthog'->'batch') e
+                          where e->>'event' = 'purchase' and e->'properties'->>'order_id' = 'rt-p47' and e->'properties'->>'arm' = '47'
+                            and (e->'properties'->>'value')::numeric = 47 and e->'properties'->>'product' = 'front'),
+                  '33) venda paga vira purchase no PostHog (braço 47, R$ 47)');
+create temp table t33u as select eb.regua_tick(pg_temp.at('150 days 7 min')) r;
+select pg_temp.ok(not exists (select 1 from t33u, jsonb_array_elements(coalesce(r->'posthog'->'batch', '[]')) e where e->'properties'->>'order_id' = 'rt-p47'),
+                  '33) purchase sai 1 vez só');
 -- visitante 47 de antes do teste não conta
 update eb.visitors set last_seen = pg_temp.at('50 days') where visitor_id = 'v-bruna47';
 select pg_temp.ok(eb.front_arm(bruna) = '37', '33) visitante 47 visto antes do início do teste → 37') from t33;

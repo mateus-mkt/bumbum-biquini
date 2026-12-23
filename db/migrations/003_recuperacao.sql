@@ -1378,6 +1378,31 @@ create or replace function eb.email_suprimido(p_mail text, p_essencial boolean) 
                                         and (s.motivo <> 'optout' or not coalesce(p_essencial, false)))
 $$;
 
+-- Evento de venda p/ o PostHog (e eb.events, id determinístico: 1x por pedido). distinct_id = visitante do site (sck do checkout) ou o
+-- visitante do contato; sem nenhum, pessoa própria por contato. arm: front pela oferta (z3eh8ft = 47); o resto pelo braço da pessoa.
+create or replace function eb.venda_evento(p_order text, p_nome text, p_ts timestamptz) returns jsonb language plpgsql as $$
+declare o eb.orders; v_vid text; v_arm text; v_props jsonb; v_ins int;
+begin
+  select * into o from eb.orders where order_id = p_order;
+  if o.order_id is null then return null; end if;
+  v_vid := coalesce(o.visitor_id, eb.visitante_de(o.contact_id));
+  v_arm := case when o.produto = 'front' and o.oferta_id = coalesce(nullif(eb.cfg('front_oferta_47'), ''), 'z3eh8ft') then '47'
+                when o.produto = 'front' and o.oferta_id is not null then '37'
+                else coalesce((select v.arm from eb.visitors v where v.visitor_id = v_vid and v.arm in ('37', '47')), eb.front_arm(o.contact_id)) end;
+  v_props := jsonb_build_object('order_id', o.order_id, 'product', o.produto, 'offer_type', coalesce(o.offer_type, 'main'), 'oferta_id', o.oferta_id,
+    'value', coalesce(o.valor_venda, o.amount), 'amount', o.amount, 'net', o.net, 'currency', 'BRL', 'method', o.metodo, 'coupon', o.cupom,
+    'arm', v_arm, 'status', o.status, 'side', 'server', 'contact_id', o.contact_id,
+    '$set', jsonb_build_object('comprou_' || coalesce(o.produto, 'x'), p_nome = 'purchase'));
+  insert into eb.events (event_id, visitor_id, name, ts, page, props, is_bot, capi, arm)
+  values (left(p_nome || '_' || o.order_id, 80), v_vid, p_nome, p_ts, 'servidor', v_props, false, false, v_arm)
+  on conflict (event_id) do nothing;
+  get diagnostics v_ins = row_count;
+  if v_ins = 0 then return null; end if;
+  return jsonb_build_object('event', p_nome, 'distinct_id', coalesce(v_vid, 'contact_' || o.contact_id),
+    'timestamp', to_char(p_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'properties', v_props || jsonb_build_object('page', 'servidor', '$lib', 'eb-server', '$insert_id', left(p_nome || '_' || o.order_id, 80)));
+end $$;
+
 create or replace function eb.regua_tick(p_agora timestamptz default now(), p_limite int default 200)
 returns jsonb language plpgsql as $$
 declare
@@ -1777,6 +1802,24 @@ begin
       'envio_id', w2.id, 'modo', v_modo, 'enviar', v_modo <> 'dry_run' and w2.modo <> 'dry_run', 'so_email', true, 'cascata', true,
       'espelho', false, 'telefone', null, 'nome', eb.primeiro_nome(v_quem), 'texto', null, 'regua', w2.regua, 'passo', w2.passo,
       'variante', w2.variante, 'tipo', 'email', 'template', t.chave, 'categoria', t.categoria, 'mensagens', '[]'::jsonb, 'email', v_em);
+  end loop;
+
+  -- (23/12) venda paga e reembolso → PostHog ('purchase' / 'refund', 1x por pedido, ligados ao visitante do site): fecha os funis do
+  -- front e do upsell (o 1 clique nem volta à página) e dá a RECEITA POR VISITANTE quebrada por braço de preço (teste 37 × 47).
+  for i in select o.order_id, o.pago_em, o.criado_em from eb.orders o
+            where o.status in ('paid', 'refunded', 'chargedback') and coalesce(o.pago_em, o.criado_em) > p_agora - interval '3 days'
+              and coalesce(o.produto, 'desconhecido') <> 'desconhecido'
+              and not exists (select 1 from eb.events e where e.event_id = left('purchase_' || o.order_id, 80))
+            order by coalesce(o.pago_em, o.criado_em) limit 300 loop
+    ev := eb.venda_evento(i.order_id, 'purchase', coalesce(i.pago_em, i.criado_em));
+    if ev is not null then v_ph := v_ph || jsonb_build_array(ev); end if;
+  end loop;
+  for i in select o.order_id, coalesce(o.reembolsado_em, o.chargeback_em, o.atualizado_em) quando from eb.orders o
+            where o.status in ('refunded', 'chargedback') and coalesce(o.reembolsado_em, o.chargeback_em, o.atualizado_em) > p_agora - interval '3 days'
+              and not exists (select 1 from eb.events e where e.event_id = left('refund_' || o.order_id, 80))
+            limit 100 loop
+    ev := eb.venda_evento(i.order_id, 'refund', coalesce(i.quando, p_agora));
+    if ev is not null then v_ph := v_ph || jsonb_build_array(ev); end if;
   end loop;
 
   return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', v_ret, 'posthog', eb.posthog_lote(v_ph));
