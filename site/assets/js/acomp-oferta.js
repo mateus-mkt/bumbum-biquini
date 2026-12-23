@@ -85,9 +85,9 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
   const porFora = A().acomp.porFora.map(([t, v]) => `<tr><td>${esc(t)}</td><td>${brlInt(v)}</td></tr>`).join('');
   return `<div class="up-alerta">⚠️ Não feche esta página<span>${temVideo ? 'Seu acesso já está liberado. Assista até o fim.' : 'Esta condição só existe aqui, uma única vez.'}</span></div>
     <div class="up-hl"><h1>Quantas vezes você já começou animada… <mark>e parou no meio?</mark></h1>
-      <p>${temVideo ? 'Em 5 minutos eu te mostro' : 'Aqui embaixo está'} como chegar no dia 21 com o bumbum cheio, <b>sem largar no dia 4</b> dessa vez.</p></div>
+      <p>${temVideo ? 'Neste vídeo eu te mostro' : 'Aqui embaixo está'} como chegar no dia 21 com o bumbum cheio, <b>sem largar no dia 4</b> dessa vez.</p></div>
     ${player()}
-    ${temVideo ? '<p class="up-aviso" id="espera">🔒 A sua condição especial aparece aqui embaixo durante o vídeo.</p>' : ''}
+    ${temVideo ? '<div id="espera"><p class="up-aviso">🔒 A sua condição especial aparece aqui embaixo durante o vídeo.</p><button class="up-recusa" id="nao0">Não, prefiro tentar sozinha de novo</button></div>' : ''}
     <div id="resto" ${temVideo ? 'hidden' : ''}>
       ${miniCta(metodo)}
       ${blocoPreco({ metodo, isenta })}

@@ -305,7 +305,7 @@ export async function run(root, { bar, ajuda }) {
       if (!email) { irCheckout('sem_email'); return; }
       const ac = acoes();
       /* os "Não, prefiro…" de fora da caixa de pagamento ficariam mortos (o clique já foi usado): some com eles; a recusa fica dentro da caixa */
-      root.querySelectorAll('#nao, #nao2').forEach(b => { if (!ac.contains(b)) b.hidden = true; });
+      root.querySelectorAll('#nao0, #nao, #nao2').forEach(b => { if (!ac.contains(b)) b.hidden = true; });
       ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
       const { metodo } = metodoCache && metodoCache.p === produto ? metodoCache : await metodoDoFront({ email, vid: visitorId(), p: produto });
       if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
@@ -353,7 +353,7 @@ export async function run(root, { bar, ajuda }) {
   }
 
   /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem */
-  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao: 'preco', nao2: 'final' };
+  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao0: 'durante_video', nao: 'preco', nao2: 'final' };
   const telaEvt = () => root.classList.contains('an-downsell') ? 'downsell' : 'upsell';
   const marca = (id, r) => track(telaEvt() + (r === 'sim' ? '_cta_click' : '_nao_click'),
     { posicao: POS[id] || id, page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000), metodo_front: metodoCache?.metodo || 'desconhecido' });
@@ -362,6 +362,7 @@ export async function run(root, { bar, ajuda }) {
     root.querySelector('#sim')?.addEventListener('click', () => { marca('sim', 'sim'); res('sim'); });
     root.querySelector('#nao')?.addEventListener('click', () => { marca('nao', 'nao'); res('nao'); });
     root.querySelector('#nao2')?.addEventListener('click', () => { marca('nao2', 'nao'); res('nao'); });
+    root.querySelector('#nao0')?.addEventListener('click', () => { marca('nao0', 'nao'); res('nao'); });   // recusa embaixo do vídeo, antes do preço
     root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', () => { marca(b.id, 'sim'); root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); }));
   });
   /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */

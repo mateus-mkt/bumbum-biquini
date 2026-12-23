@@ -160,7 +160,7 @@ export const CONFIG = {
     ritual: { vturbId: '', mockSeconds: 420, src: '' },
     /* VSL da oferta da ficha (Acelerador Bumbum Cheio, 22/12): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
        src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada. */
-    acomp:  { vturbId: '', src: '', poster: '', mockSeconds: 420, pitchSeconds: 0 },   // PENDENTE: VSL nova (analisar antes de pôr o src)            // PENDENTE #39 — src = .mp4 em loop no player guiado (opcional)
+    acomp:  { vturbId: '', src: '/assets/video/acomp.mp4?v=1', poster: '/assets/video/acomp-poster.jpg?v=1', mockSeconds: 540, pitchSeconds: 350, horizontal: true },   // VSL do Acelerador (v2, 23/12): 8:59, horizontal 16:9 (player na largura toda); pitch = "de R$ 497 por R$ 97" (5:50) — a página da oferta abre aí
   },
 
   /* ---------- Checkout (PENDENTE #15) ---------- */

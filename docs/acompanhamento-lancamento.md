@@ -87,3 +87,17 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 - **1 clique no cartão:** a Cakto repete o parcelamento do front (`upsellInstallmentsFollowMain`, decisão do dono). A tela mostra o valor cheio + "no mesmo cartão e no mesmo parcelamento da sua compra".
 - **Home do app:** quem viu a oferta da Bia e não comprou vê o card da Bia no lugar do Kit de R$ 97. O Kit continua em Protocolos.
 - **Pendência futura (dono, 22/12):** vender mais dias de acompanhamento depois do dia 7. Hoje "quero continuar"/"quanto custa" cai em `pergunta`; quando houver preço e texto, criar o ramo `mais_dias` e a oferta.
+
+## Decisões de 23/12 (VSL v2)
+
+- **VSL nova** (`VSL_Acelerador_Bumbum_Cheio_v2.mp4`, 8:59, horizontal 16:9): `site/assets/video/acomp.mp4` (960×540, 25,5 MB, faststart) e poster.
+  Player 16:9 na largura toda só nesta oferta (`horizontal: true`). A página abre no preço, aos 5:50 ("de R$ 497 por R$ 97"); rede de
+  segurança 60 s depois. Link "Não, prefiro tentar sozinha de novo" visível embaixo do vídeo enquanto a oferta não abre.
+- **Acompanhamento de 21 dias** (a VSL promete "até o fim dos 21 dias"): lembretes a1..a21; marcos dia 4, dia 7 (fim da 1ª semana, não encerra),
+  dia 14 e dia 21 (fechamento, depoimento, `pos_d21`). Dia 22 até 12h ainda conta como 21. Custo: até 21 lembretes por aluna (template utility
+  quando a conversa está fechada há mais de 24 h). Eventos `acomp_lembrete`, `acomp_dia14`, `acomp_dia21`.
+- **Ramos novos do robô** (respostas que aparecem na VSL): `festa` / `festa_down`, `viagem`, `todo_dia`. "Sem vontade / preguiça" cai na versão
+  curta (`nao_vai_conseguir`). A versão curta segue "de 1 minuto" (a VSL fala em 3; decisão do dono).
+- A pendência "vender mais dias" saiu: os 21 dias cobrem o que a VSL promete.
+- **Atenção no fim de semana:** a VSL fala "7 da manhã de um domingo". O robô responde sempre; dor, saúde e reembolso vão para a equipe
+  e dependem de alguém olhar o Chatwoot também no fim de semana.

@@ -100,6 +100,7 @@ cakto-upsell-buttons { display: block; }
 /* VSL da oferta: o mesmo player 9:16 do quiz e da oferta do front; o vídeo inteiro cabe na 1ª dobra, abaixo da headline */
 .up-player { margin: 0 0 12px; }
 .up-player .native-player, .up-player .mock-player { width: min(100%, 340px, calc((100svh - 330px) * 9 / 16)); min-width: 200px; box-shadow: var(--shadow); }
+.up-player .native-player.h169 { width: 100%; min-width: 0; }   /* VSL horizontal (23/12): a legenda lê na largura toda */
 .up-bloco { background: #fff; border-radius: var(--r); padding: 20px 16px; box-shadow: var(--shadow); margin: 16px 0; }
 .up-bloco h2 { font-size: 23px; line-height: 1.15; }
 .up-bloco p { font-size: 15.5px; }

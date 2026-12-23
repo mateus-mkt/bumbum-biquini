@@ -84,7 +84,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
    <video> nativo, 9:16, sem controles nem seek (estilo VSL), com a barra de progresso inteligente embaixo (só exibe).
    Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
 function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }) {
-  el.innerHTML = `<div class="native-player"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
+  el.innerHTML = `<div class="native-player${v.horizontal ? ' h169' : ''}"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
   const box = el.querySelector('.native-player');
   const video = el.querySelector('video');
   const bar = el.querySelector('.np-bar i');
