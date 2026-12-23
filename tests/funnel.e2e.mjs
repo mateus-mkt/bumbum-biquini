@@ -44,7 +44,7 @@ const browser = await chromium.launch();
 const ctxOpts = { ...devices['iPhone 13'], reducedMotion: 'reduce' };
 delete ctxOpts.defaultBrowserType;
 
-async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } = {}) {
+async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, arm = '37' } = {}) {
   const ctx = await browser.newContext(opts);
   /* Produção usa só o braço 'quiz' da captura (20/12, compra = 0). O código dos 2 braços continua e o teste cobre os dois:
      aqui o peso do 'quiz' volta a valer, e cada cenário fixa o seu braço. configReal = config como está no ar. */
@@ -56,6 +56,8 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false } 
   // sendBeacon não passa pelo ctx.route: desliga p/ o postJSON cair no fetch (interceptado) e nada de teste vazar pro n8n real
   await ctx.addInitScript(() => { try { Object.defineProperty(navigator, 'sendBeacon', { value: () => false }); } catch (e) { /* ok */ } });
   if (captura) await ctx.addInitScript(c => { if (!localStorage.getItem('eb_cap')) localStorage.setItem('eb_cap', JSON.stringify(c)); }, captura);
+  /* preço: no ar é sorteio 80/20 (37 × 47, 23/12). Cada cenário roda num braço fixo (padrão 37); o cenário 8 cobre o 47. arm: null = sorteio */
+  if (arm) await ctx.addInitScript(a => { if (!localStorage.getItem('eb_arm')) localStorage.setItem('eb_arm', JSON.stringify(a)); }, arm);
   /* tracking 'live': nada de teste pode chegar no Pixel, no PostHog nem no n8n de produção (nem no smoke do CI) */
   await ctx.route(/connect\.facebook\.net|facebook\.com\/tr|posthog\.com|caktoscripts\.nyc3/, r => r.abort());
   await ctx.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout cakto (stub)</h1>' }));
@@ -474,7 +476,7 @@ async function scenarioVoltaCheckout() {
   await p.waitForSelector('.price .cta');
   await p.click('.price .cta');
   await p.waitForURL(/pay\.cakto\.com\.br/);
-  ok(/^https:\/\/pay\.cakto\.com\.br\/[a-z0-9]+\?/.test(p.url()), 'CTA abre o checkout da Cakto (pay.cakto.com.br/<oferta>)');
+  ok(/^https:\/\/pay\.cakto\.com\.br\/[a-z0-9]+(_\d+)?\?/.test(p.url()), 'CTA abre o checkout da Cakto (pay.cakto.com.br/<oferta>[_<checkout>])');
   await p.goBack();
   await p.waitForSelector('#exit-pop:not(.hidden)', { timeout: 4000 }).catch(() => {});
   ok(await p.$eval('#exit-pop', e => !e.classList.contains('hidden')), 'voltar do checkout abre o pop-up de 50% sem precisar de outro voltar');
@@ -516,7 +518,7 @@ async function scenarioCakto() {
   ok(u.searchParams.get('sck') === JSON.parse(url.vid), 'sck = visitor_id (n8n liga venda ao clique)');
   ok(!u.searchParams.has('callback'), 'não manda callback (precisa de liberação do Compliance)');
   ok(!new URL(url.plain).searchParams.has('coupon'), 'sem cupom quando não pedido');
-  // preço do front (19/12): sem ?arm= o visitante cai no braço 37 → oferta R$37 da Cakto (6qqyuyb), Sob Medida R$67 (decisão 14/12)
+  // preço do front: braço 37 → oferta R$37 da Cakto (6qqyuyb), Sob Medida R$67 (decisão 14/12). No ar é sorteio 80/20 (37 × 47, 23/12)
   const p47 = await newPage();
   await p47.goto(`${BASE}/oferta/?${UTM}`);
   await p47.waitForSelector('.price .cta');
@@ -531,13 +533,22 @@ async function scenarioCakto() {
   ok(def.arm === '37' && def.front === 37 && def.up === 67 && def.down === 67, `braço padrão 37: front R$${def.front}, Sob Medida R$${def.up}, Barriga R$${def.down}`);
   ok(def.offer === '6qqyuyb' && def.url.startsWith('https://pay.cakto.com.br/6qqyuyb?'), 'CTA do braço 37 aponta para a oferta R$37 da Cakto (6qqyuyb)');
   ok(/R\$\s*37(,00)?\b/.test(def.now) && /até 8x de R\$\s*5,47/.test(def.inst), `bloco de preço: R$ 37,00 e "até 8x de R$ 5,47" (${def.now} · ${def.inst})`);
-  // quem visitou com o braço 47 gravado (antes de 19/12) é sorteado de novo e cai no 37
+  // braço 47 (teste 80/20 de 23/12): fica no 47 (sticky), R$ 47 em até 11x de R$ 5,24, checkout próprio (z3eh8ft no checkout 1532179, banner de R$ 47)
   const ctx47 = p47.context();
   await ctx47.addInitScript(() => { try { localStorage.setItem('eb_arm', JSON.stringify('47')); } catch (e) {} });
   const p47b = await ctx47.newPage();
   await p47b.goto(`${BASE}/oferta/?${UTM}`);
   await p47b.waitForSelector('.price .cta');
-  ok(await p47b.evaluate(async () => (await import('/assets/js/ab.js')).getArm()) === '37', 'braço 47 gravado no aparelho (peso 0) → volta pro 37');
+  const b47 = await p47b.evaluate(async () => {
+    sessionStorage.setItem('eb_ck', 'cakto');
+    const ab = await import('/assets/js/ab.js'); const ck = await import('/assets/js/checkout.js');
+    return { arm: ab.getArm(), front: ab.price('front'), url: ck.buildCheckoutUrl('front', {}), metade: ck.buildCheckoutUrl('front', { coupon: 'METADE' }),
+      inst: document.querySelector('.price [data-inst="front"]')?.textContent, now: document.querySelector('.price .now')?.textContent };
+  });
+  ok(b47.arm === '47' && b47.front === 47, `braço 47 gravado no aparelho fica no 47 (R$${b47.front})`);
+  ok(b47.url.startsWith('https://pay.cakto.com.br/z3eh8ft_1532179?') && new URL(b47.metade).searchParams.get('coupon') === 'METADE',
+     'CTA do braço 47 abre o checkout de R$ 47 (z3eh8ft_1532179), com METADE quando pedido');
+  ok(/R\$\s*47(,00)?\b/.test(b47.now) && /até 11x de R\$\s*5,24/.test(b47.inst), `bloco de preço do 47: R$ 47,00 e "até 11x de R$ 5,24" (${b47.now} · ${b47.inst})`);
   await p47b.close();
   await p47.close();
   // hash do WhatsApp (user_data.ph) não pode vazar p/ PostHog/GTM
