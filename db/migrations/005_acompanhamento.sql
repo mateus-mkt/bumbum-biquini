@@ -19,9 +19,10 @@
 --     classificador: última fala da Bia, dia, foto de hoje), eb.acomp_decidir(...) (o n8n chama depois do classificador),
 --     eb.acomp_devolver(telefone) (conversa resolvida no Chatwoot), eb.acomp_registrar(...) (log da resposta humana).
 --     Rodada 2 (22/12, textos aprovados): responde sozinho o máximo possível; equipe só em último caso (ver eb.acomp_decidir).
---     Contrato com o n8n (rodada 2): `acomp.ramo` fica null (o "sair"/"Não quero receber" da régua é optout de MARKETING e não vai ao
---     robô desde 23/12; só "Parar lembretes" desliga os lembretes); áudio → ramo 'audio'; foto/vídeo/arquivo COM legenda → tipo da
---     mídia + ramo da legenda; ramos novos em eb.acomp_ramo.
+--     Contrato com o n8n (rodada 2): `acomp.ramo` = 'parar' quando a aluna aguardando/ativa DIGITOU parar/sair (optout de marketing +
+--     lembretes desligados; usar no lugar do classificador), senão null; o BOTÃO "Não quero receber" de outra régua é só optout de
+--     marketing e não vai ao robô; áudio → ramo 'audio'; foto/vídeo/arquivo COM legenda → tipo da mídia + ramo da legenda; ramos novos
+--     em eb.acomp_ramo.
 --   · conteúdo como dado: eb.acomp_roteiro (textos aprovados, com {nome} {objetivo} {horario} {n} {app_url}) e eb.acomp_rotulos (rótulos
 --     e o HORÁRIO DO LEMBRETE de cada resposta da ficha: um lugar só; sem ficha = 'sem_ficha' 8h até ela preencher, eb.acomp_horario).
 --   · lembretes: régua `acompanhamento` em eb.wa_passos (a0 boas-vindas, a1..a7 lembrete do dia) montada por eb.acomp_tick(p_agora),
@@ -208,7 +209,7 @@ alter table eb.acompanhamento add column if not exists alerta_humano_em timestam
 -- (23/12) por que passou para a equipe: dor | saude | duvida/reembolso/cobranca/pagamento/golpe_nao_comprou (dinheiro) | nao_entendeu |
 -- audio | acesso | pergunta | equipe… Dor, saúde e dinheiro NÃO voltam sozinhos ao robô em 24 h (eb.acomp_motivo_fixo): só pela equipe.
 alter table eb.acompanhamento add column if not exists humano_motivo text;
--- (23/12) horário do lembrete trocado pelo chat (resposta manhã/almoço/noite ao texto do horario): vale a partir do dia seguinte ao
+-- (23/12) horário do lembrete trocado pelo chat (resposta manhã/almoço/noite ao texto do horario/horario_d0): vale a partir do dia seguinte ao
 -- horario_chat_em; horario_ant = o que valia antes (para o resto do dia da troca). Ver eb.acomp_horario_vigente.
 alter table eb.acompanhamento add column if not exists horario_chat text;
 alter table eb.acompanhamento add column if not exists horario_chat_em timestamptz;
@@ -372,9 +373,12 @@ insert into eb.acomp_roteiro (chave, dia, momento, ramo, mensagens, ativo, obs) 
    '2ª mensagem de nao_vai_conseguir e recomecar, só no upsell'),
   ('oi_pergunta', null, 'ramo', 'saudacao', array['Tô aqui, {nome} 💚 Me conta, o que você precisa?'], true,
    '"oi??" (com ?) que ficaria sem resposta pela regra do ok/saudação 1x por dia; no máximo 1x a cada 3 h'),
-  -- PENDENTE DE APROVAÇÃO DO DONO (23/12): confirmação da troca de horário pelo chat ({horario} = rótulo do horário NOVO)
+  -- confirmação da troca de horário pelo chat ({horario} = rótulo do horário NOVO). Aprovado pelo dono em 23/12
   ('horario_ok', null, 'ramo', 'horario', array['Combinado 💚 A partir de amanhã eu te chamo {horario}.'], true,
-   'PENDENTE DE APROVAÇÃO: resposta manhã/almoço/noite logo depois do texto do horario → grava o horário novo (vale no dia seguinte)')
+   'resposta manhã/almoço/noite logo depois do texto do horario (ou horario_d0) → grava o horário novo (vale no dia seguinte)'),
+  -- dia 0 (antes do 1º lembrete): "Amanhã eu te chamo". Aprovado pelo dono em 23/12
+  ('horario_d0', 0, 'ramo', 'horario', array['Pode sim 💚 O que importa é fazer todo dia. Amanhã eu te chamo {horario}. Se quiser outro horário, me responde: manhã, almoço ou noite.'], true,
+   'horario no dia 0 (o 1º lembrete é amanhã); nos outros dias, o horario')
 on conflict (chave) do update set dia = excluded.dia, momento = excluded.momento, ramo = excluded.ramo, mensagens = excluded.mensagens,
   ativo = excluded.ativo, obs = excluded.obs;
 -- linhas que saíram: dia7_continuar (venda de "mais dias": pendência futura do dono) e as da versão de 21 dias (23/12, desfeita na VSL v3)
@@ -666,7 +670,8 @@ returns text language sql stable as $$
     when 'lanche' then case when p_up then 'lanche' else 'lanche_down' end   -- (23/12) downsell: lanche_down (texto aprovado)
     when 'pergunta' then case when x.perg_hoje then '!equipe' else 'pergunta' end
     -- (23/12) a 2ª pergunta de horário no dia não repete o texto: segue como pergunta
-    when 'horario' then case when not x.horario_hoje then 'horario' when x.perg_hoje then '!equipe' else 'pergunta' end
+    when 'horario' then case when not x.horario_hoje then (case when p_dia = 0 then 'horario_d0' else 'horario' end)
+                             when x.perg_hoje then '!equipe' else 'pergunta' end
     when 'acesso' then case when x.acesso_24h then '!equipe' else 'acesso' end
     when 'caimbra' then case when x.caimbra_3d then '!humano' else 'caimbra' end   -- "se ela voltar sempre": a 2ª em 3 dias vai para a equipe
     when 'audio' then case when x.audio_24h then '!equipe' else 'audio' end
@@ -693,7 +698,7 @@ returns text language sql stable as $$
     exists (select 1 from eb.acomp_log l join eb.wa_envios w on w.id = l.envio_id
              where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.quem = 'robo' and w.passo ~ '^r_(.*\+)?coxa$' and l.criado_em <= p_agora) coxa_antes,
     exists (select 1 from eb.acomp_log l join eb.wa_envios w on w.id = l.envio_id
-             where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.quem = 'robo' and w.passo ~ '^r_(.*\+)?horario$'
+             where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.quem = 'robo' and w.passo ~ '^r_(.*\+)?horario(_d0)?$'
                and eb.local(l.criado_em)::date = eb.local(p_agora)::date and l.criado_em <= p_agora) horario_hoje,
     exists (select 1 from eb.acomp_log l where l.acompanhamento_id = p_acomp and l.direcao = 'out' and l.ramo = 'a7_lembrete' and l.criado_em <= p_agora) a7_out) x
 $$;
@@ -760,12 +765,13 @@ end $$;
 --   · festa (upsell / festa_down no downsell), festa_comida, viagem, todo_dia, tecnica, acolher: respostas fixas em qualquer dia (até o 0);
 --     nunca contam como falha · coxa 2ª vez → coxa_2 · gostando dias 4–6 → gostando_d4 (gostando_d7 só depois do a7) · desânimo 2º em
 --     24 h → equipe com o desanimada_equipe · nao_vai_conseguir / recomecar no upsell + Plano Anti-Desistência
---   · horario: "Hoje eu te chamo {horario}… me responde: manhã, almoço ou noite"; a resposta logo depois (manhã/almoço/noite/acordar) grava
---     o horário novo (horario_chat, vale a partir de amanhã, eb.acomp_horario_vigente) e confirma com o horario_ok (PENDENTE de aprovação);
+--   · horario: "Hoje eu te chamo {horario}… me responde: manhã, almoço ou noite" (dia 0: horario_d0, "Amanhã eu te chamo"); a resposta logo
+--     depois (manhã/almoço/noite/acordar) grava o horário novo (horario_chat, vale a partir de amanhã, eb.acomp_horario_vigente) e confirma
+--     com o horario_ok;
 --     a 2ª pergunta de horário no dia segue como pergunta
---   · "Parar lembretes" (botão acomp_parar, o texto "parar lembretes" ou o ramo 'parar' do classificador) → lembretes = false; "voltar" →
---     lembretes = true (o robô sempre responde). O "sair"/"Não quero receber" de outra régua é optout de marketing (eb.wa_entrada) e não
---     chega aqui nem mexe nos lembretes.
+--   · "Parar lembretes" (botão acomp_parar, o texto "parar lembretes", parar/sair digitado sozinho ou o ramo 'parar') → lembretes = false
+--     e parar_lembretes; "voltar" → lembretes = true (o optout de marketing continua). O BOTÃO "Não quero receber" de outra régua é só
+--     optout de marketing (eb.wa_entrada) e não chega aqui.
 create or replace function eb.acomp_decidir(p_telefone text, p_tipo text, p_texto text, p_ramo text default null, p_wamid text default null,
                                             p_agora timestamptz default now())
 returns jsonb language plpgsql as $$
@@ -816,8 +822,10 @@ begin
   else
     v_ramo := eb.acomp_ramo(p_ramo);
     if v_tipo_in = 'audio' then v_ramo := 'audio';
-    elsif v_midia is null and v_norm in ('parar lembretes', 'parar os lembretes') then
-      v_ramo := 'parar';   -- o texto do botão "Parar lembretes" digitado (parar/sair/stop soltos são o optout de marketing: eb.wa_entrada)
+    elsif v_midia is null and v_norm in ('parar lembretes', 'parar os lembretes', 'parar', 'pare', 'stop', 'sair', 'descadastrar', 'não quero receber', 'nao quero receber') then
+      -- "Parar lembretes" digitado, ou (23/12, dono) o "parar"/"sair" digitado sozinho (a mesma lista do "sair" da eb.wa_entrada, que já gravou
+      -- o optout de marketing): para os lembretes e responde o parar_lembretes. O BOTÃO "Não quero receber" do marketing não chega aqui.
+      v_ramo := 'parar';
     end if;
     if v_midia = 'documento' and coalesce(v_ramo, 'nao_entendeu') <> 'nao_entendeu' then v_midia := null; v_tipo := 'texto'; end if;   -- arquivo com legenda: vale o texto
     if v_midia is not null then
@@ -958,10 +966,10 @@ begin
 
   -- ativo
   -- (23/12) resposta manhã/almoço/noite (ou acordar) logo depois do texto do horario ("Se quiser outro horário, me responde…"): grava o
-  -- horário novo do lembrete (vale a partir de amanhã) e confirma com o horario_ok (texto PENDENTE de aprovação do dono)
+  -- horário novo do lembrete (vale a partir de amanhã) e confirma com o horario_ok (também depois do horario_d0)
   elsif v_tipo = 'texto' and v_midia is null
         and v_novo_h is not null
-        and coalesce((select w.passo ~ '^r_(.*\+)?horario$' and l.criado_em > p_agora - interval '24 hours'
+        and coalesce((select w.passo ~ '^r_(.*\+)?horario(_d0)?$' and l.criado_em > p_agora - interval '24 hours'
                       from eb.acomp_log l left join eb.wa_envios w on w.id = l.envio_id
                       where l.acompanhamento_id = a.id and l.direcao = 'out' and l.quem = 'robo' and l.criado_em <= p_agora
                         and coalesce(l.ramo, '') not in ('devolvido', 'devolvido_auto')
@@ -1443,8 +1451,9 @@ $$;
 --                  + teto/espaçamento de marketing não contam a régua 'acompanhamento'
 --   eb.wa_entrada  + aluna do acompanhamento (aguardando/ativo, sem wa_humano; mensagem sem payload ou com payload acomp_*): nenhuma resposta
 --                    automática, repassar = true e devolve `acomp: {telefone, tipo, texto, payload, wamid}` (classificador → eb.acomp_decidir)
---                  + (23/12) o "sair" (botão "Não quero receber" de outra régua, ou parar/pare/stop/sair digitado) da aluna é só o optout de
---                    marketing, com a resposta de sempre: não vai ao robô e NÃO mexe nos lembretes (só "Parar lembretes" mexe)
+--                  + (23/12) BOTÃO "Não quero receber" de outra régua: só o optout de marketing, com a resposta de sempre (não vai ao robô).
+--                    parar/pare/stop/sair DIGITADO pela aluna aguardando/ativa: optout de marketing + lembretes = false + vai ao robô
+--                    (ramo 'parar' → parar_lembretes). Concluída ou sem acompanhamento: o "sair" de sempre
 
 create or replace function eb.preco_var(p_nome text) returns text language sql stable as $$
   select case p_nome
@@ -1990,7 +1999,7 @@ declare
   v_texto text := eb.txt(p->'texto', 2000); v_gat text; v_envio bigint; v_cid bigint; c eb.contacts; v_ent bigint;
   r eb.wa_respostas; v_msgs jsonb := '[]'::jsonb; v_comp boolean; v_oferta text; v_link text; v_url text; v_vid text; v_var text;
   v_body text; v_dor eb.dor_textos; v_id bigint; ev jsonb; v_ph jsonb := '[]'::jsonb; v_preco numeric; v_vence timestamptz;
-  v_norm text; v_rep boolean; v_grp text; v_obj text; v_orig text; v_pix text; v_hum boolean; v_acomp boolean := false;
+  v_norm text; v_rep boolean; v_grp text; v_obj text; v_orig text; v_pix text; v_hum boolean; v_acomp boolean := false; v_sair_acomp boolean := false;
 begin
   if v_tel is null then return jsonb_build_object('ok', false, 'motivo', 'sem_telefone'); end if;
   -- gatilho: payload do botão ("falar:123"), id da linha da lista ou o texto do botão (Chatwoot só repassa o texto)
@@ -2051,8 +2060,14 @@ begin
   if v_gat = 'sair' then
     insert into eb.wa_supressao (chave, canal, motivo, detalhe) values (v_tel, 'whatsapp', 'optout', 'botão/texto')
     on conflict (chave) do update set motivo = 'optout', criado_em = now();
-    -- (005, 23/12) aluna do acompanhamento: é só o optout de MARKETING (os lembretes e a boas-vindas são utilidade e seguem; só
-    -- "Parar lembretes" os desliga, no robô). A resposta é a de sempre do "sair", abaixo.
+    -- (005, 23/12, dono) "parar"/"sair" DIGITADO (sem payload) por aluna com acompanhamento aguardando/ativo: além do optout de marketing,
+    -- para os lembretes (como o "Parar lembretes") e vai ao robô (ramo 'parar' → parar_lembretes, sem o "Pronto. Não te mando mais…").
+    -- O BOTÃO "Não quero receber" (payload sair:<envio>) de outra régua continua parando só o marketing. Concluída / sem acompanhamento: como sempre.
+    if v_payload = '' and to_regclass('eb.acompanhamento') is not null
+       and (eb.acomp_do_fone(v_tel)).status in ('aguardando', 'ativo') then
+      v_sair_acomp := true;
+      update eb.acompanhamento set lembretes = false, atualizado_em = now() where id = (eb.acomp_do_fone(v_tel)).id and lembretes;
+    end if;
   end if;
 
   -- p/ o n8n repassar o webhook da Meta ao Chatwoot: desconhecido, compradora, telefone de teste ou número atendido à mão nos últimos 7 dias
@@ -2060,15 +2075,16 @@ begin
            or exists (select 1 from eb.wa_humano h where h.telefone = v_tel and h.ate > now());
   -- (005) aluna do acompanhamento (eb.acomp_robo: aguardando/ativo ou concluída há pouco, sem atendente à mão nas últimas 12 h): nenhuma
   -- resposta automática daqui; a mensagem vai à caixa (repassar) e o n8n passa `acomp` ao robô (classificador → eb.acomp_decidir).
-  -- (23/12) O "sair" dela (botão "Não quero receber" de outra régua ou parar/sair digitado) NÃO vai ao robô: optout de marketing com a
-  -- resposta de sempre (abaixo), sem mexer nos lembretes. Botão de outra régua (payload que não começa com acomp_) segue o fluxo de sempre.
-  if v_gat <> 'sair' and (v_payload = '' or v_payload like 'acomp\_%') and to_regprocedure('eb.acomp_robo(text)') is not null then
+  -- (23/12) O BOTÃO "Não quero receber" de outra régua NÃO vai ao robô: optout de marketing com a resposta de sempre (abaixo), sem mexer nos
+  -- lembretes. O "parar"/"sair" DIGITADO pela aluna aguardando/ativa vai ao robô como 'parar' (lembretes já desligados acima).
+  -- Botão de outra régua (payload que não começa com acomp_) segue o fluxo de sempre.
+  if (v_gat <> 'sair' or v_sair_acomp) and (v_payload = '' or v_payload like 'acomp\_%') and to_regprocedure('eb.acomp_robo(text)') is not null then
     v_acomp := eb.acomp_robo(v_tel);
   end if;
   if v_acomp then
     return jsonb_build_object('ok', true, 'chatwoot', true, 'repassar', true, 'acoes', '[]'::jsonb, 'posthog', eb.posthog_lote(v_ph),
       'acomp', jsonb_build_object('telefone', v_tel, 'tipo', eb.txt(p->'tipo', 30), 'texto', v_texto, 'payload', eb.txt(p->'payload', 120),
-                                  'wamid', eb.txt(p->'wamid', 200), 'ramo', null));   -- ramo: sempre null desde 23/12 (o "sair" não vem mais)
+                                  'wamid', eb.txt(p->'wamid', 200), 'ramo', case when v_gat = 'sair' then 'parar' end));   -- "parar"/"sair" digitado → 'parar'
   end if;
   -- compradora: só o "sair" e o "Me explica" do downsell são automáticos; o resto vai pro Chatwoot (humano)
   -- número atendido à mão (7 dias): só o "sair" é automático; o resto é conversa com o atendente
