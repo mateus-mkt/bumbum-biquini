@@ -1039,5 +1039,40 @@ select pg_temp.ok((select (e->'mensagens'->0->'template'->'components')::text li
 update eb.wa_textos set liberado = false where substitui is not null;
 update eb.wa_passos set ativo = false where regua = 'compra' and passo = 'b1b_bumps';
 
+-- 33) teste de preço 37 × 47 (23/12): cada pessoa recebe o preço do próprio braço
+update eb.config set valor = '' where chave = 'ab47_desde';
+-- Clara: Pix pendente na oferta de R$ 47 (z3eh8ft) · Bruna: só passou pelo site, no braço 47 · Lia: Pix na oferta de R$ 37
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-p47', 'customer', jsonb_build_object('name', 'Clara Quarenta', 'email', 'clara47@exemplo.com', 'phone', '5511987650147'),
+  'offer', jsonb_build_object('id', 'z3eh8ft', 'price', 47), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 47.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('150 days'), 'pix', jsonb_build_object('qrCode', '000201PIXCLARA')));
+select pg_temp.cakto('pix_gerado', jsonb_build_object('id', 'rt-p37', 'customer', jsonb_build_object('name', 'Lia Trinta', 'email', 'lia37@exemplo.com', 'phone', '5511987650137'),
+  'offer', jsonb_build_object('id', '6qqyuyb', 'price', 37), 'offer_type', 'main', 'product', jsonb_build_object('id', '307c4f62-5de7-4575-b01e-a0a437c0dc6c', 'name', 'Efeito Biquíni'),
+  'status', 'waiting_payment', 'paymentMethod', 'pix', 'amount', 37.99, 'charged_fees', '0.99', 'createdAt', pg_temp.iso('150 days'), 'pix', jsonb_build_object('qrCode', '000201PIXLIA')));
+insert into eb.contacts (nome, email, telefone) values ('Bruna Site', 'bruna47@exemplo.com', '5511987650247');
+insert into eb.visitors (visitor_id, first_seen, last_seen, arm) values ('v-bruna47', pg_temp.at('150 days'), pg_temp.at('150 days'), '47');
+insert into eb.contact_visitors (contact_id, visitor_id) select contact_id, 'v-bruna47' from eb.contacts where email = 'bruna47@exemplo.com';
+create temp table t33 as select (select contact_id from eb.contacts where email = 'clara47@exemplo.com') clara,
+  (select contact_id from eb.contacts where email = 'bruna47@exemplo.com') bruna, (select contact_id from eb.contacts where email = 'lia37@exemplo.com') lia;
+select pg_temp.ok(eb.front_arm(clara) = '37' and eb.front_arm(bruna) = '37' and eb.front_link(false, clara) = 'https://pay.cakto.com.br/6qqyuyb',
+                  '33) teste desligado (ab47_desde vazio): todo mundo no 37') from t33;
+update eb.config set valor = (pg_temp.at('100 days'))::text where chave = 'ab47_desde';
+select pg_temp.ok(eb.front_arm(clara) = '47' and eb.front_arm(bruna) = '47' and eb.front_arm(lia) = '37' and eb.front_arm(null) = '37',
+                  '33) braço: pedido z3eh8ft → 47, visitante 47 → 47, pedido 6qqyuyb → 37') from t33;
+select pg_temp.ok(eb.front_preco(false, clara) = 47 and eb.front_preco(true, clara) = 23.5 and eb.front_preco(false, lia) = 37 and eb.front_preco(true, lia) = 18.5,
+                  '33) preço por braço: 47 / 23,50 e 37 / 18,50') from t33;
+select pg_temp.ok(eb.front_link(true, clara) = 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE' and eb.front_link(false, lia) = 'https://pay.cakto.com.br/6qqyuyb',
+                  '33) link por braço') from t33;
+select pg_temp.ok(eb.preco_var('preco_cheio', bruna) = 'R$ 47' and eb.preco_var('preco_metade', bruna) = 'R$ 23,50' and eb.preco_var('preco_metade', lia) = 'R$ 18,50'
+                  and eb.preco_var('preco_kit', bruna) = 'R$ 97' and eb.preco_var('preco_cheio') = 'R$ 37',
+                  '33) variáveis dos templates por braço') from t33;
+select pg_temp.ok(eb.precos_txt('de {preco_cheio} por {preco_metade}, kit {preco_kit}', clara) = 'de R$ 47 por R$ 23,50, kit R$ 97', '33) marcadores do e-mail por braço') from t33;
+select pg_temp.ok(eb.wa_destino('metade', clara, null, 'Clara Quarenta', 'clara47@exemplo.com', '5511987650147', 'pix', 'p1_pix', 'rt-p47') like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&%'
+                  and eb.wa_destino('cheio', lia, null, 'Lia Trinta', 'lia37@exemplo.com', '5511987650137', 'pix', 'p1_pix', 'rt-p37') like 'https://pay.cakto.com.br/6qqyuyb?%',
+                  '33) link rastreado da recuperação vai pra oferta do braço') from t33;
+-- visitante 47 de antes do teste não conta
+update eb.visitors set last_seen = pg_temp.at('50 days') where visitor_id = 'v-bruna47';
+select pg_temp.ok(eb.front_arm(bruna) = '37', '33) visitante 47 visto antes do início do teste → 37') from t33;
+update eb.config set valor = '' where chave = 'ab47_desde';
+
 do $$ begin raise notice 'RÉGUA: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;

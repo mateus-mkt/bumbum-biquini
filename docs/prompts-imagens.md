@@ -267,3 +267,25 @@ Checks: "4 programas, 1 pagamento só" · "Libera tudo no app na hora" · "Garan
 ```
 
 Quando mandar os arquivos (1600×627), eu confiro preço e acentos, ajusto e subo no checkout de cada produto. Se o Gemini errar uma letra: "refaça o banner idêntico, só corrigindo o texto X para Y".
+
+---
+
+# Banner do checkout do front a R$ 47 (teste de preço 37 × 47, 23/12)
+
+Mesmo banner do de R$ 37 (`site/assets/img/checkout/banner-front-37.jpg`), anexado como referência; muda só o preço.
+Arquivo final: `site/assets/img/checkout/banner-front-47.jpg` (gerado pelo dono, recortado para 1600×627). Vai no "Checkout R$ 47"
+da Cakto (só a oferta `z3eh8ft`), no celular e no computador.
+
+```
+Crie um banner horizontal de checkout 1600x627 px (proporção ~2,55:1), IDÊNTICO em layout, estilo, cores, fundo e selo ao banner de referência anexado (Efeito Biquíni). Mude SÓ os textos indicados abaixo.
+Fundo: pôr do sol de praia em degradê pêssego/creme, palmeira desfocada no canto superior esquerdo, mar e areia ao fundo.
+À ESQUERDA, o mesmo selo/escudo azul-marinho #1F3A4D com borda dourada: ícone 3D de biquíni laranja com ondas azuis e faíscas amarelas; fita terracota #C4664A cruzando o selo, escrito "PRONTA PRO BIQUÍNI"; texto grande em creme embaixo: "OFERTA ESPECIAL".
+À DIREITA, de cima para baixo:
+1. Título pequeno em azul-marinho, CAIXA ALTA: "OFERTA DE LANÇAMENTO • EFEITO BIQUÍNI • APP"
+2. Linha grande preta em itálico extra-bold, riscada por um traço terracota: "DE R$ 245,00"
+3. "POR APENAS" em azul-marinho extra-bold, em duas linhas, ao lado de uma GRANDE etiqueta inclinada terracota/laranja com faíscas amarelas, com o texto em branco, enorme: "11x5,24"
+4. Pílula azul-marinho com texto creme: "Pagamento único de R$ 47,00, sem mensalidade"
+5. Na base, 3 itens com ícone de check verde, cada um em duas linhas: "Acesso na hora no seu e-mail" · "Mais de 4.000 alunas" · "Garantia de 7 dias"
+Tipografia: sans-serif extra-bold, limpa e muito legível (estilo Montserrat). O preço "11x5,24" ocupa ~35% da largura. Todos os textos precisam ficar legíveis com o banner reduzido a 340 px de largura (celular).
+TEXTOS: escreva EXATAMENTE os textos acima, com acentos corretos em português do Brasil. Não invente nenhum outro texto, número, selo ou logotipo. Paleta: azul-marinho #1F3A4D, terracota #C4664A, creme #F5EFE7, verde dos checks, amarelo #FFD54A só nas faíscas.
+```

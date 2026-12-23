@@ -78,6 +78,47 @@ $$;
 create or replace function eb.front_link(p_metade boolean default false) returns text language sql stable as $$
   select 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta'), ''), '6qqyuyb') || case when p_metade then '?coupon=METADE' else '' end
 $$;
+
+-- ---------- Teste de preço 37 × 47 (23/12, 80/20 no site) ----------
+-- Cada pessoa recebe na recuperação o preço do PRÓPRIO braço: R$ 47 / METADE R$ 23,50 (oferta z3eh8ft) ou R$ 37 / R$ 18,50.
+-- Braço da pessoa (eb.front_arm): 1º o pedido do front dela (oferta z3eh8ft = 47), 2º o braço gravado no visitante (eb.visitors.arm,
+-- vindo do site), senão 37. Só vale do início do teste em diante (ab47_desde); vazio = teste desligado, todo mundo no 37.
+-- Desligar o teste: site (CONFIG.ab.arms) + update eb.config set valor = '' where chave = 'ab47_desde';
+insert into eb.config (chave, valor, descricao) values
+  ('ab47_desde', '', 'início do teste de preço 37 × 47 (ISO). Vazio = desligado: a recuperação usa só o braço 37'),
+  ('front_oferta_47', 'z3eh8ft', 'oferta da Cakto do braço R$ 47 do front (no "Checkout R$ 47", com banner próprio)'),
+  ('front_preco_47', '47', 'preço do front no braço 47 (sem o cupom)'),
+  ('front_metade_47', '23.50', 'preço do front no braço 47 com o cupom METADE')
+on conflict (chave) do nothing;
+
+create or replace function eb.front_arm(p_contact bigint) returns text language plpgsql stable as $$
+declare v_desde timestamptz; v_arm text;
+begin
+  if p_contact is null or nullif(eb.cfg('ab47_desde'), '') is null then return '37'; end if;
+  v_desde := eb.cfg('ab47_desde')::timestamptz;
+  select case when o.oferta_id = coalesce(nullif(eb.cfg('front_oferta_47'), ''), 'z3eh8ft') then '47' else '37' end into v_arm
+    from eb.orders o
+   where o.contact_id = p_contact and o.produto = 'front' and coalesce(o.offer_type, 'main') = 'main' and o.oferta_id is not null
+     and o.criado_em >= v_desde
+   order by o.criado_em desc limit 1;
+  if v_arm is null then
+    select v.arm into v_arm from eb.contact_visitors cv join eb.visitors v using (visitor_id)
+     where cv.contact_id = p_contact and not v.is_bot and v.arm in ('37', '47') and v.last_seen >= v_desde
+     order by v.last_seen desc limit 1;
+  end if;
+  return coalesce(v_arm, '37');
+end $$;
+-- com o contato: preço/link do braço dela (as versões sem contato acima seguem valendo para o braço 37)
+create or replace function eb.front_preco(p_metade boolean, p_contact bigint) returns numeric language sql stable as $$
+  select case when eb.front_arm(p_contact) = '47'
+    then coalesce(nullif(eb.cfg(case when p_metade then 'front_metade_47' else 'front_preco_47' end), '')::numeric, case when p_metade then 23.5 else 47 end)
+    else eb.front_preco(p_metade) end
+$$;
+create or replace function eb.front_link(p_metade boolean, p_contact bigint) returns text language sql stable as $$
+  select case when eb.front_arm(p_contact) = '47'
+    then 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta_47'), ''), 'z3eh8ft') || case when p_metade then '?coupon=METADE' else '' end
+    else eb.front_link(p_metade) end
+$$;
 -- ---------- Preços dos bumps e do app (19/12: caíram junto com o front) ----------
 -- O preço de cada produto avulso no app (oferta da Cakto de mesmo id; site: site/assets/js/config.js). Alimenta os marcadores
 -- do e-mail e as variáveis dos templates novos (eb_v3_bumps, eb_v3_kit5, eb_v4_metade_*): trocar o preço = mudar a chave.
@@ -110,6 +151,13 @@ create or replace function eb.preco_var(p_nome text) returns text language sql s
               then eb.reais(eb.preco(substr(p_nome, 7))) end
   end
 $$;
+-- com o contato: preco_cheio / preco_metade no braço de preço dela (teste 37 × 47)
+create or replace function eb.preco_var(p_nome text, p_contact bigint) returns text language sql stable as $$
+  select case p_nome
+    when 'preco_cheio' then eb.reais(eb.front_preco(false, p_contact))
+    when 'preco_metade' then eb.reais(eb.front_preco(true, p_contact))
+    else eb.preco_var(p_nome) end
+$$;
 -- marcadores do e-mail (o e-mail não passa pela Meta, então o preço entra direto no texto): {preco_cheio}, {preco_lisinho}, {kit5_de}…
 create or replace function eb.precos_txt(p text) returns text language plpgsql stable as $$
 declare r text := p; x text;
@@ -120,6 +168,13 @@ begin
     if position('{' || x || '}' in r) > 0 then r := replace(r, '{' || x || '}', eb.preco_var(x)); end if;
   end loop;
   return r;
+end $$;
+create or replace function eb.precos_txt(p text, p_contact bigint) returns text language plpgsql stable as $$
+declare r text := p;
+begin
+  if r is null or position('{' in r) = 0 then return r; end if;
+  r := replace(replace(r, '{preco_cheio}', eb.preco_var('preco_cheio', p_contact)), '{preco_metade}', eb.preco_var('preco_metade', p_contact));
+  return eb.precos_txt(r);
 end $$;
 -- 17/12: teto da compradora 4 → 5 (entrou o D1 da Dupla). Só troca se ainda estiver no valor antigo (ajuste manual é respeitado).
 update eb.config set valor = '5', descricao = 'máx. templates de marketing por compradora em 21 dias (5 desde 17/12: entrou o D1 da Dupla)' where chave = 'wa_teto_b' and valor = '4';
@@ -953,10 +1008,10 @@ begin
   select ps.template || case when p_variante = 'B' then 'b' else '' end into v_tpl from eb.wa_passos ps where ps.regua = p_regua and ps.passo = p_passo;
   v_tpl := coalesce(v_tpl, p_passo);
   base := case p_oferta
-    when 'cheio'      then eb.front_link()        -- oferta do front em eb.config (front_oferta)
-    when 'metade'     then eb.front_link(true)
-    when 'metade_shot'then eb.front_link(true)
-    when 'metade_lisinho' then eb.front_link(true)
+    when 'cheio'      then eb.front_link(false, p_contact)   -- oferta do front em eb.config (front_oferta; braço 47: front_oferta_47)
+    when 'metade'     then eb.front_link(true, p_contact)
+    when 'metade_shot'then eb.front_link(true, p_contact)
+    when 'metade_lisinho' then eb.front_link(true, p_contact)
     when 'dupla'      then 'https://pay.cakto.com.br/34bzue3'
     when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
     when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
@@ -1052,7 +1107,7 @@ end $$;
 -- Monta o e-mail de um template. Copy própria (email_titulo/corpo/cta/ajuda); a versão B herda corpo/cta/ajuda do A e tem o próprio título (o gancho do teste A/B).
 -- p_vals = mesmas variáveis do template ({{1}}…); p_cta_url = link rastreado do e-mail (/r/<id>, canal email); null = e-mail sem botão.
 create or replace function eb.wa_email_json(t eb.wa_textos, p_vals text[], p_cta_url text, p_envio bigint) returns jsonb language plpgsql stable as $$
-declare a eb.wa_textos; v_tit text; v_corpo text; v_cta text; v_ajuda text; v_par jsonb := '[]'::jsonb; raw text; v_pixn int;
+declare a eb.wa_textos; v_cid bigint; v_tit text; v_corpo text; v_cta text; v_ajuda text; v_par jsonb := '[]'::jsonb; raw text; v_pixn int;
         v_img text; v_imgl text; v_pre text; v_j jsonb; v_primeira text;
 begin
   -- utilidade (eb_u_*): o e-mail é o do template de reserva (`email_de`), com as variáveis remapeadas por nome
@@ -1067,7 +1122,8 @@ begin
   v_cta := coalesce(t.email_cta, a.email_cta);
   v_ajuda := coalesce(t.email_ajuda, a.email_ajuda);
   v_tit := t.email_titulo;
-  v_corpo := eb.precos_txt(v_corpo); v_tit := eb.precos_txt(v_tit); v_cta := eb.precos_txt(v_cta);   -- {preco_cheio}, {preco_lisinho}, {kit5_de}… (19/12)
+  v_cid := (select w.contact_id from eb.wa_envios w where w.id = p_envio);   -- braço de preço dela (teste 37 × 47)
+  v_corpo := eb.precos_txt(v_corpo, v_cid); v_tit := eb.precos_txt(v_tit, v_cid); v_cta := eb.precos_txt(v_cta, v_cid);   -- {preco_cheio}, {preco_lisinho}, {kit5_de}… (19/12)
   if v_corpo is null then   -- sem copy de e-mail: cai no texto do WhatsApp (o teste garante que nenhum template chega aqui)
     v_primeira := split_part(t.corpo, E'\n', 1);
     v_tit := coalesce(v_tit, v_primeira);
@@ -1650,7 +1706,7 @@ begin
         when 'complemento' then (select p.nome from eb.produtos p where p.slug = i.produto limit 1)
         when 'preco_ficha' then replace(eb.reais(eb.cfg('anamnese_preco_oferta')::numeric), 'R$ ', '')
         when 'preco_ficha_down' then replace(eb.reais(eb.cfg('anamnese_preco_down')::numeric), 'R$ ', '')
-        else coalesce(eb.preco_var(x), '') end order by n)   -- preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de… (eb.config)
+        else coalesce(eb.preco_var(x, i.contact_id), '') end order by n)   -- preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de… (eb.config)
       into v_vals from unnest(t.vars) with ordinality u(x, n);
 
     if not v_wa then
@@ -1960,7 +2016,7 @@ begin
       v_vence := (select max(l.vence_em) from eb.wa_links l where l.contact_id = v_cid and l.oferta = v_oferta and l.vence_em > now());
     end if;
   end if;
-  v_preco := case when v_oferta = 'cheio' then eb.front_preco() when v_oferta in ('metade', 'metade_shot', 'metade_lisinho') then eb.front_preco(true) end;
+  v_preco := case when v_oferta = 'cheio' then eb.front_preco(false, v_cid) when v_oferta in ('metade', 'metade_shot', 'metade_lisinho') then eb.front_preco(true, v_cid) end;
 
   v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
   v_grp := (select w.grupo from eb.wa_envios w where w.contact_id = v_cid and w.grupo is not null and w.status <> 'pulado' order by w.id desc limit 1);   -- e o par A/B (receita das quebras passa pela conversa)

@@ -14,10 +14,12 @@ export const CONFIG = {
   compliance: { strict: false },
 
   /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 19/12: vender só a R$37 (braço '37', oferta Cakto 6qqyuyb).
-     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). Os braços '47' e '67' ficam com peso 0: ?arm=47 / ?arm=67 ainda os forçam, só em QA (qa.js).
-     Quem tem o '47' gravado no aparelho é sorteado de novo (ab.js descarta braço com peso 0) e cai no '37'. ---------- */
+     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). 23/12: teste 80/20 — 80% R$ 37, 20% R$ 47 (oferta z3eh8ft, no "Checkout R$ 47"
+     da Cakto, com banner próprio). Quem já tem braço gravado fica nele; só visitantes novas são sorteadas. '67' tem peso 0: ?arm=67 só em QA (qa.js).
+     Recuperação: cada pessoa recebe o preço do próprio braço (eb.front_preco/front_link por contato, db/migrations/006_preco_ab.sql).
+     Ler o teste por RECEITA POR VISITANTE (front + bumps + upsell + recuperação), quebrada por arm, não por taxa de conversão. ---------- */
   ab: {
-    arms: { '37': 100, '67': 0, '47': 0 },   // peso de cada braço
+    arms: { '37': 80, '47': 20, '67': 0 },   // peso de cada braço
     defaultArm: '37',
   },
 
