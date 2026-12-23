@@ -313,6 +313,7 @@ export async function run(root, { bar, ajuda }) {
         const volta = `${location.origin}/anamnese/?comprou=${produto}&e=${encodeURIComponent(email)}`;
         ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
         ac.append(nao());
+        ac.addEventListener('click', e => { if (e.target.closest('cakto-upsell-accept')) track(evt + '_1clique_confirmar', { product: produto, value, page: 'anamnese' }); });
         if (!document.getElementById('cakto-upsell-js')) { const sc = document.createElement('script'); sc.id = 'cakto-upsell-js'; sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc); }
         setTimeout(() => { if (!customElements.get('cakto-upsell-accept') && ac.isConnected) { track('cakto_upsell_fallback', { page: 'anamnese', kind }); irCheckout('fallback_1clique'); } }, 5000);
         return;
@@ -351,11 +352,17 @@ export async function run(root, { bar, ajuda }) {
     });
   }
 
+  /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem */
+  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao: 'preco', nao2: 'final' };
+  const telaEvt = () => root.classList.contains('an-downsell') ? 'downsell' : 'upsell';
+  const marca = (id, r) => track(telaEvt() + (r === 'sim' ? '_cta_click' : '_nao_click'),
+    { posicao: POS[id] || id, page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000), metodo_front: metodoCache?.metodo || 'desconhecido' });
   const clique = () => new Promise(res => {
-    root.querySelector('#sim')?.addEventListener('click', () => res('sim'));
-    root.querySelector('#nao')?.addEventListener('click', () => res('nao'));
-    root.querySelector('#nao2')?.addEventListener('click', () => res('nao'));
-    root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', () => { root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); }));
+    S.telaEm = Date.now();
+    root.querySelector('#sim')?.addEventListener('click', () => { marca('sim', 'sim'); res('sim'); });
+    root.querySelector('#nao')?.addEventListener('click', () => { marca('nao', 'nao'); res('nao'); });
+    root.querySelector('#nao2')?.addEventListener('click', () => { marca('nao2', 'nao'); res('nao'); });
+    root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', () => { marca(b.id, 'sim'); root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); }));
   });
   /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */
   let metodoCache = null;
@@ -476,7 +483,7 @@ export async function run(root, { bar, ajuda }) {
       if (alvo === 'oferta') return;
       const r = await clique();
       if (r === 'sim' && await comprar('acomp', 'oferta', recusa) === true) { comprou = 'acomp'; return fim(); }
-      track('upsell_decline', { product: 'acomp', page: 'anamnese' });
+      track('upsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
     }
 
     /* 5 · downsell: só a Bia */
@@ -489,7 +496,7 @@ export async function run(root, { bar, ajuda }) {
     if (alvo === 'downsell') return;
     const r2 = await clique();
     if (r2 === 'sim' && await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo') === true) comprou = 'acomp';
-    else track('downsell_decline', { product: 'acomp', page: 'anamnese' });
+    else track('downsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
     fim();
   }
 }

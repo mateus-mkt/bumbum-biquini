@@ -174,6 +174,22 @@ function ligarVisto(root) {
   if (!el || !('IntersectionObserver' in window)) { track('upsell_offer_seen', { product: 'acomp', value: OF().oferta.price, page: 'anamnese' }); return; }
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); track('upsell_offer_seen', { product: 'acomp', value: OF().oferta.price, page: 'anamnese' }); } }, { threshold: 0.4 });
   io.observe(el);
+  ligarRolagem(root);
+}
+
+/* até onde ela rolou a página (1x por seção por tela): dor → ficha → por fora → dois caminhos → perguntas → botão final */
+function ligarRolagem(root) {
+  if (!('IntersectionObserver' in window)) return;
+  const blocos = [...root.querySelectorAll('#resto .up-bloco')];
+  const alvos = [[blocos[0], 'dor_chat'], [root.querySelector('.up-sob'), 'ficha'], [blocos[1], 'por_fora'], [blocos[2], 'caminhos'],
+                 [root.querySelector('.up-faq'), 'perguntas'], [root.querySelector('#sim2'), 'botao_final']].filter(([el]) => el);
+  const nome = new Map(alvos);
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    track('upsell_scroll', { secao: nome.get(e.target), page: 'anamnese' });
+  }), { threshold: 0.5 });
+  alvos.forEach(([el]) => io.observe(el));
 }
 
 /* contagem de 15 min por aparelho (começa na 1ª vez que o preço aparece); zerou → some */
@@ -185,7 +201,10 @@ function ligarTimer(root) {
   const b = el.querySelector('b');
   const tick = () => {
     const s = Math.round((ini + min * 60000 - Date.now()) / 1000);
-    if (s <= 0 || !el.isConnected) { el.hidden = true; clearInterval(t); return; }
+    if (s <= 0 || !el.isConnected) {
+      if (s <= 0 && el.isConnected && !el.hidden && !store.get('eb_acomp_timer_fim')) { store.set('eb_acomp_timer_fim', 1); track('upsell_timer_fim', { page: 'anamnese' }); }
+      el.hidden = true; clearInterval(t); return;
+    }
     el.hidden = false;
     b.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
