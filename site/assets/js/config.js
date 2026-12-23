@@ -14,12 +14,12 @@ export const CONFIG = {
   compliance: { strict: false },
 
   /* ---------- Preço: braços de preço do front (sticky por visitante). Decisão 19/12: vender só a R$37 (braço '37', oferta Cakto 6qqyuyb).
-     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). 23/12: teste 80/20 — 80% R$ 37, 20% R$ 47 (oferta z3eh8ft, no "Checkout R$ 47"
-     da Cakto, com banner próprio). Quem já tem braço gravado fica nele; só visitantes novas são sorteadas. '67' tem peso 0: ?arm=67 só em QA (qa.js).
-     Recuperação: cada pessoa recebe o preço do próprio braço (eb.front_preco/front_link por contato, db/migrations/006_preco_ab.sql).
+     Antes (13/12 a 19/12): só R$47 (braço '47', oferta z3eh8ft). 23/12: teste 80/20 — 80% R$ 37, 20% R$ 47 (oferta z3eh8ft, no "Checkout Principal 47"
+     da Cakto, id 1532179, com banner próprio: link pay.cakto.com.br/z3eh8ft_1532179; o z3eh8ft sozinho abre o Checkout Principal, com o banner de R$ 37). Quem já tem braço gravado fica nele; só visitantes novas são sorteadas. '67' tem peso 0: ?arm=67 só em QA (qa.js).
+     Recuperação: cada pessoa recebe o preço do próprio braço (eb.front_preco/front_link por contato, db/migrations/003_recuperacao.sql).
      Ler o teste por RECEITA POR VISITANTE (front + bumps + upsell + recuperação), quebrada por arm, não por taxa de conversão. ---------- */
   ab: {
-    arms: { '37': 100, '47': 0, '67': 0 },   // peso de cada braço. TESTE 80/20 PRONTO: liga com { '37': 80, '47': 20 } quando o "Checkout R$ 47" da Cakto estiver com o banner de R$ 47
+    arms: { '37': 80, '47': 20, '67': 0 },   // peso de cada braço. Teste 80/20 ligado em 23/12. Desligar: { '37': 100, '47': 0, '67': 0 } + ab47_desde vazio no banco
     defaultArm: '37',
   },
 
@@ -170,7 +170,7 @@ export const CONFIG = {
     links: {
       // Cakto: link = https://pay.cakto.com.br/<ID DA OFERTA> (aba Links do produto; ID curto, ex.: 3a8cueo).
       // 1 produto por item (front/acelerador/barriga) e 1 oferta por braço de preço. Cupom METADE precisa existir no produto.
-      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft' }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '35jo33w', '67': '35jo33w', '47': '35jo33w' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
+      cakto:   { front: { '37': '6qqyuyb', '67': '3e5gaxo', '47': 'z3eh8ft_1532179' /* oferta z3eh8ft no checkout 1532179 (banner R$ 47) */ }, acelerador: { '37': '46iuyhf', '67': '46iuyhf', '47': '46iuyhf' },   /* oferta R$ 67 (a antiga 4dks4u3 = R$ 97 e gqnkamg = R$ 167 ficam na Cakto, sem uso) */ barriga: { '37': '35jo33w', '67': '35jo33w', '47': '35jo33w' },   /* oferta R$ 67 da Barriga (app). A 34vuznk (R$ 47) fica só pro D7 da recuperação */
                cha:   { '37': 't4ueqns', '67': 't4ueqns', '47': 't4ueqns' },     // oferta R$ 19,90 do Shot (app; R$ 27 até 19/12). A 36otkm7 (R$ 9,90; R$ 14,90 até 19/12) segue só como order bump do front (bump B45yTT3)
                lisinho: { '37': 'd5ff54e', '67': 'd5ff54e', '47': 'd5ff54e' },   // oferta R$ 37 do Bumbum Lisinho (app; R$ 47 até 19/12)
                cadeira: { '37': '382kqbj', '67': '382kqbj', '47': '382kqbj' },   // oferta R$ 27 do Bumbum na Cadeira (app; R$ 37 até 19/12)
