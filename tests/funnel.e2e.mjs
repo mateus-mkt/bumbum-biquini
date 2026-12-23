@@ -118,6 +118,7 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, a
 async function scenarioFicha() {
   console.log('\n— Cenário 14: ficha de anamnese → devolutiva com o quiz do servidor → Pix do complemento → acesso; bloqueio e cartão no app');
   let p = await newPage();
+  await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());   // vídeo da oferta falha → a página abre na hora (video_fail), sem esperar os 5:50
   await p.goto(`${BASE}/upsell/?email=ficha%40teste.com`);
   await p.waitForURL(/\/anamnese\/\?email=ficha%40teste\.com/);
   ok(true, '/upsell/ (vindo da Cakto) leva à ficha com a mesma query');
@@ -133,17 +134,26 @@ async function scenarioFicha() {
   ok(await p.$('#em') === null, 'e-mail já conhecido: a ficha não pede e-mail');
   await p.fill('#tx', 'quero me sentir bonita'); await p.check('#ok'); await p.click('#go');
   await p.waitForSelector('.an-carta', { timeout: 15000 });
+  /* 22/12: devolutiva curta → oferta do Acelerador Bumbum Cheio (acompanhamento com a Bia) para todas */
   const carta = await p.textContent('.an-carta');
-  ok(carta.includes('achatado') && carta.includes('tirar a canga') && carta.includes('almoço de família'), 'devolutiva cita as respostas do quiz (vindas do servidor)');
-  ok((await p.textContent('.an-oferta')).includes('Bumbum Sob Medida'), 'objetivo bumbum → oferta do Sob Medida');
+  ok(carta.includes('Ana') && carta.includes('achatado') && carta.includes('quero me sentir bonita'), 'devolutiva curta cita o quiz (servidor) e o que ela escreveu');
+  ok(await p.$('#ver') !== null, 'devolutiva curta → botão "ver o que eu preciso te mostrar"');
   const form = p.ext.find(x => x.path.endsWith('/eb-form') && x.body.includes('"tipo":"anamnese"'));
   ok(form && form.body.includes('"email":"ficha@teste.com"') && form.body.includes('"altura":161'), 'ficha enviada ao n8n com e-mail e altura');
   { const ev = await events(p); ok(ev.some(e => e.name === 'anamnese_complete' && e.props.altura === undefined && e.props.texto === undefined && e.props.email === undefined), 'anamnese_complete sem texto, e-mail nem medidas'); }
-  await p.click('#sim', { force: true });
+  await p.click('#ver');
+  await p.waitForSelector('.an-oferta-acomp #sim3', { timeout: 15000 });
+  ok((await p.textContent('.up-mini')).includes('R$ 97'), 'oferta do acompanhamento: R$ 97 logo abaixo do vídeo');
+  await p.waitForSelector('#preco', { state: 'visible', timeout: 5000 });
+  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'video_fail'), 'vídeo com falha: o resto da página (preço e botões) abre na hora'); }
+  const preco = await p.textContent('#preco');
+  ok(preco.includes('Acelerador') && preco.includes('nos 7 dias que decidem tudo') && preco.includes('R$ 497'), 'bloco de preço: pilha com os 7 dias e âncora R$ 497');
+  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.product === 'acomp') && ev.some(e => e.name === 'devolutiva_ver_oferta'), 'eventos devolutiva_ver_oferta e upsell_offer_view (acomp)'); }
+  await p.click('#preco #sim', { force: true });
   await p.waitForSelector('.an-pix svg', { timeout: 10000 });
-  ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acelerador') && x.q.includes('o=oferta')), 'Pix do Sob Medida gerado na tela (p=acelerador)');
+  ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acomp') && x.q.includes('o=oferta')), 'Pix do acompanhamento gerado na tela (p=acomp)');
   await p.waitForSelector('text=Seu acesso está liberado', { timeout: 20000 });
-  ok((await p.textContent('#ficha')).includes('Bumbum Sob Medida'), 'Pix pago → acesso liberado com o complemento');
+  ok(await p.$('#bia') !== null && (await p.textContent('#ficha')).includes('A Bia está te esperando'), 'Pix pago → acesso liberado e botão para começar com a Bia');
   ok((await p.textContent('#ficha')).includes('1,61 m'), 'tela final com o dia 0 (altura e peso)');
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
@@ -750,7 +760,7 @@ async function scenarioApp() {
   await p.click('[data-next]', { force: true });
   await p.waitForSelector('#start');
   ok((await p.textContent('#view')).includes('Dia 1 de 21'), 'Home: treino do dia = Dia 1 de 21');
-  ok((await p.$$('#tabbar button:not(.hidden)')).length === 4, 'barra com 4 abas (Ofertas só aparece se houver itens em config.ofertasApp)');
+  ok((await p.$$('#tabbar button:not(.hidden)')).length === 5, 'barra com 5 abas: Home, Treinos, Bia, Protocolos e Perfil (Ofertas só aparece se houver itens em config.ofertasApp)');
   await shot(p, '12-app-home');
 
   /* revogação: o n8n passa a responder ok:false e o app tira o acesso na próxima validação */
