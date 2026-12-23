@@ -119,7 +119,7 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
       <div class="up-bloco up-faq">
         <h2>Perguntas</h2>
         <details open><summary>Quem vai me acompanhar?</summary><p>A Bia e a equipe do Efeito Biquíni. O acompanhamento segue o método, montado em cima da sua ficha, no seu horário. Dúvida fora do comum? Uma pessoa da equipe responde.</p></details>
-        <details><summary>Vai lotar o meu WhatsApp?</summary><p>Não. Uma conversa curta por dia, no horário que você escolheu na ficha.</p></details>
+        <details><summary>Vai lotar o meu WhatsApp?</summary><p>Não. Uma conversa curta por dia, durante os seus 7 dias de acompanhamento, no horário que você escolheu na ficha.</p></details>
         <details><summary>E se eu falhar um dia?</summary><p>É pra isso que a Bia existe: ela te manda a versão de 1 minuto e o Plano Anti-Desistência. Você não volta pro zero.</p></details>
       </div>
       <button class="btn pulse" id="sim2">SIM! QUERO A BIA COMIGO POR ${brl(of.oferta.price)}</button>

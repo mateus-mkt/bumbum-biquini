@@ -88,23 +88,28 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 - **Home do app:** quem viu a oferta da Bia e não comprou vê o card da Bia no lugar do Kit de R$ 97. O Kit continua em Protocolos.
 - **Pendência futura (dono, 22/12):** vender mais dias de acompanhamento depois do dia 7. Hoje "quero continuar"/"quanto custa" cai em `pergunta`; quando houver preço e texto, criar o ramo `mais_dias` e a oferta.
 
-## Decisões de 23/12 (VSL v2)
+## Decisões de 23/12 (VSL v3)
 
-- **VSL nova** (`VSL_Acelerador_Bumbum_Cheio_v2.mp4`, 8:59, horizontal 16:9): `site/assets/video/acomp.mp4` (960×540, 25,5 MB, faststart) e poster.
-  Player 16:9 na largura toda só nesta oferta (`horizontal: true`). A página abre no preço, aos 5:50 ("de R$ 497 por R$ 97"); rede de
-  segurança 60 s depois. Link "Não, prefiro tentar sozinha de novo" visível embaixo do vídeo enquanto a oferta não abre.
-- **Acompanhamento de 21 dias** (a VSL promete "até o fim dos 21 dias"): lembretes a1..a21; marcos dia 4, dia 7 (fim da 1ª semana, não encerra),
-  dia 14 e dia 21 (fechamento, depoimento, `pos_d21`). Dia 22 até 12h ainda conta como 21. Custo: até 21 lembretes por aluna (template utility
-  quando a conversa está fechada há mais de 24 h). Eventos `acomp_lembrete`, `acomp_dia14`, `acomp_dia21`.
+- **VSL v3** (`Drive 1HxDkcMa66gwpaAsPmga02inIhAkxFaiW`, 8:59, horizontal 16:9): `site/assets/video/acomp.mp4?v=2` (960×540, 24,9 MB,
+  faststart) e poster. Em relação à v2, a única fala nova é aos 6:24: "Quando o acompanhamento termina, você não fica de mãos vazias"
+  (antes: "no fim dos 21 dias"). Imagens trocadas aos ~4:53 (tela do app), 6:07 (praia) e 6:24 (legenda). O preço segue aos 5:50
+  ("de R$ 497 por R$ 97"), então a página continua abrindo aos 350 s.
+- **Acompanhamento volta a 7 dias** (a VSL v3 não promete mais 21; o dono escolheu "7 de forma contida na página"). Lembretes a1..a7; dia 4 e
+  dia 7 especiais; a 1ª resposta depois do lembrete a7 recebe o fechamento e conclui (o dia 8 até as 12h ainda conta como 7); depois,
+  depoimento ou `pos_d7` ("o ritual e os bônus continuam no app") 1x. A versão de 21 dias, feita na mesma noite pela VSL v2, foi desfeita
+  no 005, que apaga as linhas `dia7_depoimento`, `dia14`, `dia21*`, `*_d21` e os passos a8..a21 se estiverem no banco.
+- **Texto na página da oferta** (aprovado: "lista + pergunta"): na pilha, "e a equipe do Efeito Biquíni, no seu WhatsApp, nos 7 dias que
+  decidem tudo"; no FAQ, "Uma conversa curta por dia, durante os seus 7 dias de acompanhamento, no horário que você escolheu na ficha".
+  As frases "dia 21" da página e da VSL falam do ritual (que é de 21 dias), não do acompanhamento.
 - **Ramos novos do robô** (respostas que aparecem na VSL): `festa` / `festa_down`, `viagem`, `todo_dia`. "Sem vontade / preguiça" cai na versão
-  curta (`nao_vai_conseguir`). A versão curta segue "de 1 minuto" (a VSL fala em 3; decisão do dono).
-- A pendência "vender mais dias" saiu: os 21 dias cobrem o que a VSL promete.
+  curta (`nao_vai_conseguir`). A versão curta segue "de 1 minuto" (a VSL fala em 3; decisão do dono). Depois do fim, "vai me ajudar todo
+  dia?" recebe o `pos_d7`.
+- Ajustes vindos da simulação: no fechamento do dia 7, "não vi diferença 😔" recebe o `desanimada_d7` (não o pedido de depoimento) e
+  conclui igual; depois do fim, "e agora, como continuo?" recebe o `pos_d7` 1x (antes ia para a equipe).
+- Eventos: `acomp_lembrete {dia, canal}` em cada lembrete do dia; `acomp_dia7` no fechamento (os `acomp_dia14`/`acomp_dia21` saíram).
 - **Atenção no fim de semana:** a VSL fala "7 da manhã de um domingo". O robô responde sempre; dor, saúde e reembolso vão para a equipe
   e dependem de alguém olhar o Chatwoot também no fim de semana.
-- **Robô da Bia no n8n (desligado)** atualizado em 23/12: prompt de 21 dias, ramos `festa`, `viagem` e `todo_dia` no Gemini e na reserva por
-  palavras-chave (espelho em `docs/n8n-acompanhamento/bia-robo.js`). Simulação até o dia 23 (353 mensagens): 89,8% respondidas sozinhas pela
-  reserva, 0 "não entendi", 0 caso de saúde ou dinheiro perdido; festa/viagem/todo dia/sem vontade: 100% certos.
-- Ajustes do banco vindos da simulação: no dia do fechamento (7 e 21), "não vi diferença 😔" recebe o texto de desânimo do dia (não o pedido
-  de depoimento); depois do fim, "e agora, como continuo?" recebe o `pos_d21` 1x (antes ia para a equipe).
-- Limite conhecido: o texto especial do dia 14 e do dia 21 só vai quando a conversa está aberta (mensagem dela nas últimas 24 h). Com a
-  conversa fechada, vai o template genérico `eb_acomp_lembrete` ("hoje é o dia 14").
+- **Robô da Bia no n8n (desligado)**: prompt de 7 dias, ramos `festa`, `viagem` e `todo_dia` no Gemini e na reserva por palavras-chave
+  (espelho em `docs/n8n-acompanhamento/bia-robo.js`).
+- **Pendência futura (dono, 22/12) volta a valer:** vender mais dias de acompanhamento depois do dia 7.
+- A VSL (2:20) diz "minha clone pessoal, treinada por mim"; se perguntarem "é robô?", a resposta segue "Aqui é a equipe da Bia 💚".
