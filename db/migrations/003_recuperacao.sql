@@ -86,7 +86,8 @@ $$;
 -- Desligar o teste: site (CONFIG.ab.arms) + update eb.config set valor = '' where chave = 'ab47_desde';
 insert into eb.config (chave, valor, descricao) values
   ('ab47_desde', '', 'início do teste de preço 37 × 47 (ISO). Vazio = desligado: a recuperação usa só o braço 37'),
-  ('front_oferta_47', 'z3eh8ft', 'oferta da Cakto do braço R$ 47 do front (no "Checkout R$ 47", com banner próprio)'),
+  ('front_oferta_47', 'z3eh8ft', 'oferta da Cakto do braço R$ 47 do front (reconhece o braço pelo pedido)'),
+  ('front_checkout_47', '1532179', 'checkout da Cakto do braço 47 ("Checkout Principal 47", banner de R$ 47): link pay.cakto.com.br/<oferta>_<checkout>. Vazio = checkout padrão da oferta'),
   ('front_preco_47', '47', 'preço do front no braço 47 (sem o cupom)'),
   ('front_metade_47', '23.50', 'preço do front no braço 47 com o cupom METADE')
 on conflict (chave) do nothing;
@@ -116,7 +117,8 @@ create or replace function eb.front_preco(p_metade boolean, p_contact bigint) re
 $$;
 create or replace function eb.front_link(p_metade boolean, p_contact bigint) returns text language sql stable as $$
   select case when eb.front_arm(p_contact) = '47'
-    then 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta_47'), ''), 'z3eh8ft') || case when p_metade then '?coupon=METADE' else '' end
+    then 'https://pay.cakto.com.br/' || coalesce(nullif(eb.cfg('front_oferta_47'), ''), 'z3eh8ft') || coalesce('_' || nullif(eb.cfg('front_checkout_47'), ''), '')
+         || case when p_metade then '?coupon=METADE' else '' end
     else eb.front_link(p_metade) end
 $$;
 -- ---------- Preços dos bumps e do app (19/12: caíram junto com o front) ----------
