@@ -1060,13 +1060,13 @@ select pg_temp.ok(eb.front_arm(clara) = '47' and eb.front_arm(bruna) = '47' and 
                   '33) braço: pedido z3eh8ft → 47, visitante 47 → 47, pedido 6qqyuyb → 37') from t33;
 select pg_temp.ok(eb.front_preco(false, clara) = 47 and eb.front_preco(true, clara) = 23.5 and eb.front_preco(false, lia) = 37 and eb.front_preco(true, lia) = 18.5,
                   '33) preço por braço: 47 / 23,50 e 37 / 18,50') from t33;
-select pg_temp.ok(eb.front_link(true, clara) = 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE' and eb.front_link(false, lia) = 'https://pay.cakto.com.br/6qqyuyb',
+select pg_temp.ok(eb.front_link(true, clara) = 'https://pay.cakto.com.br/z3eh8ft_1532179?coupon=METADE' and eb.front_link(false, lia) = 'https://pay.cakto.com.br/6qqyuyb',
                   '33) link por braço') from t33;
 select pg_temp.ok(eb.preco_var('preco_cheio', bruna) = 'R$ 47' and eb.preco_var('preco_metade', bruna) = 'R$ 23,50' and eb.preco_var('preco_metade', lia) = 'R$ 18,50'
                   and eb.preco_var('preco_kit', bruna) = 'R$ 97' and eb.preco_var('preco_cheio') = 'R$ 37',
                   '33) variáveis dos templates por braço') from t33;
 select pg_temp.ok(eb.precos_txt('de {preco_cheio} por {preco_metade}, kit {preco_kit}', clara) = 'de R$ 47 por R$ 23,50, kit R$ 97', '33) marcadores do e-mail por braço') from t33;
-select pg_temp.ok(eb.wa_destino('metade', clara, null, 'Clara Quarenta', 'clara47@exemplo.com', '5511987650147', 'pix', 'p1_pix', 'rt-p47') like 'https://pay.cakto.com.br/z3eh8ft?coupon=METADE&%'
+select pg_temp.ok(eb.wa_destino('metade', clara, null, 'Clara Quarenta', 'clara47@exemplo.com', '5511987650147', 'pix', 'p1_pix', 'rt-p47') like 'https://pay.cakto.com.br/z3eh8ft_1532179?coupon=METADE&%'
                   and eb.wa_destino('cheio', lia, null, 'Lia Trinta', 'lia37@exemplo.com', '5511987650137', 'pix', 'p1_pix', 'rt-p37') like 'https://pay.cakto.com.br/6qqyuyb?%',
                   '33) link rastreado da recuperação vai pra oferta do braço') from t33;
 -- venda paga → evento 'purchase' p/ o PostHog (1x), com o braço pela oferta e o valor
