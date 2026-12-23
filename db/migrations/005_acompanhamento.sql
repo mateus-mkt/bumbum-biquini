@@ -1211,10 +1211,10 @@ begin
   select ps.template || case when p_variante = 'B' then 'b' else '' end into v_tpl from eb.wa_passos ps where ps.regua = p_regua and ps.passo = p_passo;
   v_tpl := coalesce(v_tpl, p_passo);
   base := case p_oferta
-    when 'cheio'      then eb.front_link()        -- oferta do front em eb.config (front_oferta)
-    when 'metade'     then eb.front_link(true)
-    when 'metade_shot'then eb.front_link(true)
-    when 'metade_lisinho' then eb.front_link(true)
+    when 'cheio'      then eb.front_link(false, p_contact)   -- oferta do front em eb.config (front_oferta; braço 47: front_oferta_47)
+    when 'metade'     then eb.front_link(true, p_contact)
+    when 'metade_shot'then eb.front_link(true, p_contact)
+    when 'metade_lisinho' then eb.front_link(true, p_contact)
     when 'dupla'      then 'https://pay.cakto.com.br/34bzue3'
     when 'sob_medida' then 'https://pay.cakto.com.br/46iuyhf'
     when 'downsell'   then 'https://pay.cakto.com.br/p6iomc3'
@@ -1625,7 +1625,7 @@ begin
         when 'complemento' then (select p.nome from eb.produtos p where p.slug = i.produto limit 1)
         when 'preco_ficha' then replace(eb.reais(eb.cfg('anamnese_preco_oferta')::numeric), 'R$ ', '')
         when 'preco_ficha_down' then replace(eb.reais(eb.cfg('anamnese_preco_down')::numeric), 'R$ ', '')
-        else coalesce(eb.preco_var(x), '') end order by n)   -- preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de… (eb.config)
+        else coalesce(eb.preco_var(x, i.contact_id), '') end order by n)   -- preco_cheio, preco_metade, preco_<produto>, dupla_de, kit5_de… (eb.config)
       into v_vals from unnest(t.vars) with ordinality u(x, n);
 
     if not v_wa then
@@ -1696,6 +1696,24 @@ begin
       'envio_id', w2.id, 'modo', v_modo, 'enviar', v_modo <> 'dry_run' and w2.modo <> 'dry_run', 'so_email', true, 'cascata', true,
       'espelho', false, 'telefone', null, 'nome', eb.primeiro_nome(v_quem), 'texto', null, 'regua', w2.regua, 'passo', w2.passo,
       'variante', w2.variante, 'tipo', 'email', 'template', t.chave, 'categoria', t.categoria, 'mensagens', '[]'::jsonb, 'email', v_em);
+  end loop;
+
+  -- (23/12) venda paga e reembolso → PostHog ('purchase' / 'refund', 1x por pedido, ligados ao visitante do site): fecha os funis do
+  -- front e do upsell (o 1 clique nem volta à página) e dá a RECEITA POR VISITANTE quebrada por braço de preço (teste 37 × 47).
+  for i in select o.order_id, o.pago_em, o.criado_em from eb.orders o
+            where o.status in ('paid', 'refunded', 'chargedback') and coalesce(o.pago_em, o.criado_em) > p_agora - interval '3 days'
+              and coalesce(o.produto, 'desconhecido') <> 'desconhecido'
+              and not exists (select 1 from eb.events e where e.event_id = left('purchase_' || o.order_id, 80))
+            order by coalesce(o.pago_em, o.criado_em) limit 300 loop
+    ev := eb.venda_evento(i.order_id, 'purchase', coalesce(i.pago_em, i.criado_em));
+    if ev is not null then v_ph := v_ph || jsonb_build_array(ev); end if;
+  end loop;
+  for i in select o.order_id, coalesce(o.reembolsado_em, o.chargeback_em, o.atualizado_em) quando from eb.orders o
+            where o.status in ('refunded', 'chargedback') and coalesce(o.reembolsado_em, o.chargeback_em, o.atualizado_em) > p_agora - interval '3 days'
+              and not exists (select 1 from eb.events e where e.event_id = left('refund_' || o.order_id, 80))
+            limit 100 loop
+    ev := eb.venda_evento(i.order_id, 'refund', coalesce(i.quando, p_agora));
+    if ev is not null then v_ph := v_ph || jsonb_build_array(ev); end if;
   end loop;
 
   return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', v_ret, 'posthog', eb.posthog_lote(v_ph));
@@ -1823,7 +1841,7 @@ begin
       v_vence := (select max(l.vence_em) from eb.wa_links l where l.contact_id = v_cid and l.oferta = v_oferta and l.vence_em > now());
     end if;
   end if;
-  v_preco := case when v_oferta = 'cheio' then eb.front_preco() when v_oferta in ('metade', 'metade_shot', 'metade_lisinho') then eb.front_preco(true) end;
+  v_preco := case when v_oferta = 'cheio' then eb.front_preco(false, v_cid) when v_oferta in ('metade', 'metade_shot', 'metade_lisinho') then eb.front_preco(true, v_cid) end;
 
   v_var := (select wa_variante from eb.contacts where contact_id = v_cid);   -- herda o gancho com que a pessoa foi abordada
   v_grp := (select w.grupo from eb.wa_envios w where w.contact_id = v_cid and w.grupo is not null and w.status <> 'pulado' order by w.id desc limit 1);   -- e o par A/B (receita das quebras passa pela conversa)
