@@ -1,4 +1,5 @@
--- Quem o robô da Bia atende (22/12): imprime uma tabela por tipo de compradora. Esperado: robo/recebe_bot = t só para upsell e downsell novos, pagos e sem reembolso.
+-- Quem o robô da Bia atende (22/12): imprime uma tabela por tipo de compradora e CONFERE (23/12): robo/recebe_bot = t só para upsell e
+-- downsell novos, pagos e sem reembolso.
 -- Teste do acompanhamento com a Bia (005). Banco DESCARTÁVEL com 001 → 005 aplicados:
 --   psql -d eb_teste -v ON_ERROR_STOP=1 -f db/tests/test_acompanhamento.sql
 -- Transação desfeita no fim; relógio simulado (eb.regua_tick(p_agora), eb.acomp_decidir(..., p_agora)).
@@ -72,16 +73,31 @@ select pg_temp.pedido('ped-ref', 'Rita Reemb', 'rita@exemplo.com', '551190000000
 select pg_temp.pedido('ped-ref', 'Rita Reemb', 'rita@exemplo.com', '5511900000007', 'up', '30 min', 'refunded');
 select pg_temp.pedido('ped-pix', 'Paula Pix', 'paula@exemplo.com', '5511900000008', 'up', '5 min', 'waiting_payment');
 
+-- resultado por tipo de compradora (impresso e conferido)
+create temp table t_bl as
+select 1 n, 'Lead (nunca comprou)' quem, eb.acomp_robo('5511900000009') robo, (pg_temp.entrada('5511900000009','w9','text','oi bia, quero começar', '1 hour')) ? 'acomp' recebe_bot, coalesce(array_to_string(eb.acomp_produtos('lead@exemplo.com'),','),'') app
+union all select 2, 'Só front', eb.acomp_robo('5511900000001'), pg_temp.entrada('5511900000001','w1','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('fernanda@exemplo.com'),',')
+union all select 3, 'Front + Sob Medida 67', eb.acomp_robo('5511900000002'), pg_temp.entrada('5511900000002','w2','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('sofia@exemplo.com'),',')
+union all select 4, 'Oferta antiga 4dks4u3', eb.acomp_robo('5511900000003'), pg_temp.entrada('5511900000003','w3','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('olga@exemplo.com'),',')
+union all select 5, 'Oferta antiga x7tv2b3', eb.acomp_robo('5511900000004'), pg_temp.entrada('5511900000004','w4','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('dalva@exemplo.com'),',')
+union all select 6, 'Upsell novo R$97', eb.acomp_robo('5511900000005'), pg_temp.entrada('5511900000005','w5','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('ursula@exemplo.com'),',')
+union all select 7, 'Downsell novo R$47', eb.acomp_robo('5511900000006'), pg_temp.entrada('5511900000006','w6','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('diana@exemplo.com'),',')
+union all select 8, 'Upsell reembolsado', eb.acomp_robo('5511900000007'), pg_temp.entrada('5511900000007','w7','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('rita@exemplo.com'),',')
+union all select 9, 'Pix gerado, não pago', eb.acomp_robo('5511900000008'), pg_temp.entrada('5511900000008','w8','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('paula@exemplo.com'),',');
+
 \pset format unaligned
 \pset fieldsep ' | '
-select 'Lead (nunca comprou)' quem, eb.acomp_robo('5511900000009') robo, (pg_temp.entrada('5511900000009','w9','text','oi bia, quero começar', '1 hour')) ? 'acomp' recebe_bot, coalesce(array_to_string(eb.acomp_produtos('lead@exemplo.com'),','),'') app
-union all select 'Só front', eb.acomp_robo('5511900000001'), pg_temp.entrada('5511900000001','w1','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('fernanda@exemplo.com'),',')
-union all select 'Front + Sob Medida 67', eb.acomp_robo('5511900000002'), pg_temp.entrada('5511900000002','w2','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('sofia@exemplo.com'),',')
-union all select 'Oferta antiga 4dks4u3', eb.acomp_robo('5511900000003'), pg_temp.entrada('5511900000003','w3','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('olga@exemplo.com'),',')
-union all select 'Oferta antiga x7tv2b3', eb.acomp_robo('5511900000004'), pg_temp.entrada('5511900000004','w4','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('dalva@exemplo.com'),',')
-union all select 'Upsell novo R$97', eb.acomp_robo('5511900000005'), pg_temp.entrada('5511900000005','w5','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('ursula@exemplo.com'),',')
-union all select 'Downsell novo R$47', eb.acomp_robo('5511900000006'), pg_temp.entrada('5511900000006','w6','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('diana@exemplo.com'),',')
-union all select 'Upsell reembolsado', eb.acomp_robo('5511900000007'), pg_temp.entrada('5511900000007','w7','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('rita@exemplo.com'),',')
-union all select 'Pix gerado, não pago', eb.acomp_robo('5511900000008'), pg_temp.entrada('5511900000008','w8','text','oi bia', '1 hour') ? 'acomp', array_to_string(eb.acomp_produtos('paula@exemplo.com'),',');
+select quem, robo, recebe_bot, app from t_bl order by n;
 select 'produto gravado nos pedidos:' x, string_agg(order_id || '=' || produto, ', ' order by order_id) from eb.orders where order_id like 'ped-%';
+\pset format aligned
+
+-- esperado: robô e `acomp` só para upsell e downsell novos, pagos e sem reembolso; o app recebe acomp (upsell) / acompanhamento (downsell)
+select pg_temp.ok(not robo and not recebe_bot and app = '', quem || ': robô fora') from t_bl where n in (1, 2, 3, 4, 5, 8, 9);
+select pg_temp.ok(robo and recebe_bot and app = 'acomp', quem || ': robô atende, app acomp') from t_bl where n = 6;
+select pg_temp.ok(robo and recebe_bot and app = 'acompanhamento', quem || ': robô atende, app acompanhamento') from t_bl where n = 7;
+select pg_temp.ok((select count(*) from t_bl) = 9, 'as 9 linhas');
+select pg_temp.ok((select string_agg(order_id || '=' || produto, ',' order by order_id) from eb.orders where order_id like 'ped-%')
+                  = 'ped-dn=front,ped-dn2=acompanhamento,ped-dold=lista,ped-front=front,ped-old=front,ped-old2=acelerador,ped-pix=acomp,ped-ref=acomp,ped-sob=front,ped-sob2=acelerador,ped-up=front,ped-up2=acomp',
+                  'slug gravado em cada pedido');
+do $$ begin raise notice 'BLOQUEIO DO ROBÔ: TODAS AS ASSERÇÕES OK'; end $$;
 rollback;
