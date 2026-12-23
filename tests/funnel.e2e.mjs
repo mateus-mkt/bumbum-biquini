@@ -100,6 +100,7 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, a
       if (!u.pathname.endsWith('/eb-pix-info') && !['oferta', 'downsell'].includes(oN8n)) return j({ ok: false, reason: 'oferta_invalida' });   // como o n8n real: só 'oferta' e 'downsell'
       if (u.pathname.endsWith('/eb-pix-criar')) return j(em === 'pixfalha@teste.com' ? { ok: false, reason: 'cakto' } : { ok: true, qr: '00020126580014BR.GOV.BCB.PIX0136aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee5204000053039865406' + (u.searchParams.get('o') === 'downsell' ? '33.50' : '67.00') + '5802BR5909EFEITOBIQ6009SAO PAULO62070503***6304ABCD', expira: new Date(Date.now() + 1800000).toISOString(), valor: u.searchParams.get('o') === 'downsell' ? 33.5 : 67, oferta: u.searchParams.get('o'), desde: new Date(Date.now() - 120000).toISOString() });
       if (globalThis.__soDownsellPaga && u.searchParams.get('o') !== 'downsell') return j({ ok: true, pago: false });
+      if (globalThis.__pixNaoPaga) return j({ ok: true, pago: false });   // Pix aberto e ainda não pago (ex.: recarregar com o Pix na tela)
       globalThis.__pixPolls = (globalThis.__pixPolls || 0) + 1;
       return j({ ok: true, pago: globalThis.__pixPolls >= 2 });   // 1º conferência: ainda não; 2ª: pago
     }
@@ -119,10 +120,16 @@ async function scenarioFicha() {
   console.log('\n— Cenário 14: ficha de anamnese → devolutiva com o quiz do servidor → Pix do complemento → acesso; bloqueio e cartão no app');
   let p = await newPage();
   await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());   // vídeo da oferta falha → a página abre na hora (video_fail), sem esperar os 5:50
+  const navs = [];
+  p.on('framenavigated', f => { if (f === p.mainFrame()) navs.push(f.url()); });
   await p.goto(`${BASE}/upsell/?email=ficha%40teste.com`);
-  await p.waitForURL(/\/anamnese\/\?email=ficha%40teste\.com/);
-  ok(true, '/upsell/ (vindo da Cakto) leva à ficha com a mesma query');
+  await p.waitForURL(/\/anamnese\//);
+  ok(navs.some(u => /\/anamnese\/\?email=ficha%40teste\.com/.test(u)), '/upsell/ (vindo da Cakto) leva à ficha com a mesma query');
   await p.waitForSelector('#go');
+  /* e-mail sai da URL antes do rastreamento (Meta Pixel/PostHog levam a URL da página) */
+  { const ev = await events(p); const sujos = ev.filter(e => e.url.includes('/anamnese/') && /ficha(%40|@)/.test(e.url));
+    ok(!/ficha(%40|@)/.test(p.url()) && ev.some(e => e.name === 'page_view' && e.url.includes('/anamnese/')) && !sujos.length,
+      'ficha: e-mail tirado da URL antes do page_view (nenhum evento da ficha leva o e-mail na URL) ' + sujos.map(e => e.name).join(',')); }
   ok((await p.textContent('h1')).includes('Ana'), 'abertura com o nome da compra (servidor)');
   await p.click('#go');
   ok(await p.$('.an-regua') !== null && (await p.textContent('#val')) === '160', 'altura em régua (padrão 160 cm)');
@@ -130,7 +137,7 @@ async function scenarioFicha() {
   ok((await p.textContent('#val')) === '161', 'botão + ajusta a régua');
   await p.click('#go'); await p.click('#go');
   for (const v of ['empinado', '5mais', 'desanimo', 'acordar']) { await p.click(`.opt[data-v="${v}"]`); await p.waitForTimeout(350); }
-  await p.click('.opt[data-v="nenhuma"]'); await p.click('#go');
+  await p.click('.opt[data-v="lombar"]'); await p.click('#go');
   ok(await p.$('#em') === null, 'e-mail já conhecido: a ficha não pede e-mail');
   await p.fill('#tx', 'quero me sentir bonita'); await p.check('#ok'); await p.click('#go');
   await p.waitForSelector('.an-carta', { timeout: 15000 });
@@ -141,6 +148,11 @@ async function scenarioFicha() {
   const form = p.ext.find(x => x.path.endsWith('/eb-form') && x.body.includes('"tipo":"anamnese"'));
   ok(form && form.body.includes('"email":"ficha@teste.com"') && form.body.includes('"altura":161'), 'ficha enviada ao n8n com e-mail e altura');
   { const ev = await events(p); ok(ev.some(e => e.name === 'anamnese_complete' && e.props.altura === undefined && e.props.texto === undefined && e.props.email === undefined), 'anamnese_complete sem texto, e-mail nem medidas'); }
+  { const ev = await events(p);
+    const passo = ev.find(e => e.name === 'anamnese_step' && e.props.step === 'saude'), fim = ev.find(e => e.name === 'anamnese_complete');
+    ok(form && form.body.includes('"saude":["lombar"]'), 'ficha no n8n leva a lista de saúde (lombar)');
+    ok(passo && passo.props.tem_restricao === true && passo.props.value === undefined && fim && fim.props.tem_restricao === true && fim.props.saude === undefined
+      && !ev.some(e => JSON.stringify(e.props).includes('lombar')), 'saúde nos eventos só como tem_restricao (sem a lista "lombar")'); }
   await p.click('#ver');
   await p.waitForSelector('.an-oferta-acomp #sim3', { timeout: 15000 });
   ok((await p.textContent('.up-mini')).includes('R$ 97'), 'oferta do acompanhamento: R$ 97 logo abaixo do vídeo');
@@ -149,12 +161,40 @@ async function scenarioFicha() {
   const preco = await p.textContent('#preco');
   ok(preco.includes('Acelerador') && preco.includes('nos 7 dias que decidem tudo') && preco.includes('R$ 497'), 'bloco de preço: pilha com os 7 dias e âncora R$ 497');
   { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.product === 'acomp') && ev.some(e => e.name === 'devolutiva_ver_oferta'), 'eventos devolutiva_ver_oferta e upsell_offer_view (acomp)'); }
+  globalThis.__pixNaoPaga = true;   // segura o Pix como "não pago" até o recarregar abaixo
   await p.click('#preco #sim', { force: true });
   await p.waitForSelector('.an-pix svg', { timeout: 10000 });
   ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acomp') && x.q.includes('o=oferta')), 'Pix do acompanhamento gerado na tela (p=acomp)');
+  const naosVisiveis = () => p.$$eval('#ficha button', bs => bs.filter(b => /^Não/.test(b.textContent.trim()) && b.getClientRects().length > 0).length);
+  ok(await naosVisiveis() === 1, `Pix aberto: só um "Não…" visível, o da caixa de pagamento (${await naosVisiveis()})`);
+  await p.click('#sim3', { force: true }); await p.click('#sim2', { force: true });
+  await p.waitForTimeout(300);
+  { const ev = await events(p);
+    ok(ev.filter(e => e.name === 'upsell_cta_click').length === 1 && !ev.some(e => e.name === 'upsell_nao_click'), `outros botões com o Pix aberto não geram clique de novo (${ev.filter(e => e.name === 'upsell_cta_click').length} upsell_cta_click)`); }
+  /* voltou do app do banco e a aba recarregou: reabre o MESMO Pix, com o preço aberto e a conferência rodando */
+  const qr1 = await p.$eval('.an-qr svg path', e => e.getAttribute('d'));
+  const criados = p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length;
+  await p.reload();
+  await p.waitForSelector('.an-pix svg', { timeout: 10000 });
+  ok(await p.$eval('.an-qr svg path', e => e.getAttribute('d')) === qr1 && p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length === criados,
+    'recarregar com o Pix aberto: reabre o mesmo Pix, sem gerar outro');
+  ok(await p.$eval('#resto', e => !e.hidden) && (await events(p)).some(e => e.name === 'pix_chat_retomado') && (await events(p)).some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'retomou_pix'),
+    'recarregar com o Pix aberto: preço já aberto (sem esperar o vídeo) e pix_chat_retomado');
+  ok(await naosVisiveis() === 1, 'Pix reaberto: só um "Não…" visível');
+  ok(!/ficha(%40|@)/.test(p.url()), 'recarregar sem o e-mail na URL continua achando a compradora');
+  const pollsAntes = p.ext.filter(x => x.path.endsWith('/eb-pix-status')).length;
+  globalThis.__pixNaoPaga = false;
   await p.waitForSelector('text=Seu acesso está liberado', { timeout: 20000 });
   ok(await p.$('#bia') !== null && (await p.textContent('#ficha')).includes('A Bia está te esperando'), 'Pix pago → acesso liberado e botão para começar com a Bia');
   ok((await p.textContent('#ficha')).includes('1,61 m'), 'tela final com o dia 0 (altura e peso)');
+  ok(p.ext.filter(x => x.path.endsWith('/eb-pix-status')).length > pollsAntes, 'Pix reaberto: a conferência do pagamento continuou depois de recarregar');
+  { const ev = await events(p); ok(!ev.some(e => /ficha(%40|@)/.test(e.url)), 'nenhum evento da ficha (nem depois de recarregar) leva o e-mail na URL'); }
+  /* app → "Chamar a Bia" (?oferta=1): a oferta abre com o preço visível; e o app ganha a marca "viu a oferta da Bia" */
+  ok(await p.evaluate(() => !!localStorage.getItem('eb_acomp_viu')), 'oferta vista: marca eb_acomp_viu gravada (card da Bia na Home do app)');
+  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
+  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
+  ok((await events(p)).some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'do_app') && !(await p.$('#nao0')),
+    'vindo do app (?oferta=1): preço aberto de cara, sem o "Não" de antes do preço');
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 

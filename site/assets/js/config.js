@@ -90,7 +90,7 @@ export const CONFIG = {
       whatsapp: 'https://wa.me/5531936210426?text=' + encodeURIComponent('Oi Bia, quero começar meu acompanhamento'),
       porFora: [['Personal online te acompanhando por 1 mês', 297], ['Preenchimento no bumbum', 5000]],
       pilha: [   // [título, linha, valor "de", imagem quadrada, bônus?]
-        ['Acompanhamento personalizado com a Bia', 'e a equipe do Efeito Biquíni, no seu WhatsApp, nos 7 dias que decidem tudo', 'R$ 297/mês', '/assets/img/up/06-sq.webp', false],
+        ['Acompanhamento personalizado com a Bia', 'e a equipe do Efeito Biquíni, no seu WhatsApp, nos 7 dias que decidem tudo', 'R$ 297', '/assets/img/up/06-sq.webp', false],
         ['Plano Anti-Desistência', 'o que fazer no dia em que você pensar em largar', 'R$ 47', '/assets/img/up/13-sq.webp', false],
         ['Lanche da Cama', '21 receitinhas de 2 min pra noite', 'R$ 47', '/assets/img/up/04-sq.webp', false],
         ['Barriga de Biquíni', '14 dias contra o inchaço: o bumbum cresce, a barriga não', 'R$ 67', '/assets/img/up/05-sq.webp', true],

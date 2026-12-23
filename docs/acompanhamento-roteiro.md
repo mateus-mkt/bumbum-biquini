@@ -33,9 +33,9 @@ Bia: Dia 4, {nome}. Vou te contar um segredo: é hoje que a maioria desiste, por
 - Bia: Dia 7! 🎉 Manda a foto de hoje do mesmo ângulo da do dia 0 e compara as duas: você nota alguma diferença?
 - [resposta]
 - Bia: Você chegou até aqui, e isso já muda tudo. Me conta em uma frase como foi essa semana? (Se você deixar, vira depoimento.)
-- [depois: oferta de continuar até o dia 21; texto e preço a definir]
+- [depois: agradecimento (depoimento) ou o `pos_d7` 1x; vender mais dias fica como pendência futura do dono]
 
-## Templates (enviar à Meta como utilidade)
+## Templates (aprovados em 23/12: boas-vindas e lembrete como utility, oferta como marketing)
 - **eb_acomp_boas_vindas:** Olá, {{1}}. Seu acompanhamento do Efeito Biquíni foi ativado. Para começar, responda esta mensagem com uma foto de costas do seu dia 0.
 - **eb_acomp_lembrete** (só quando a janela de 24 h fechou): Olá, {{1}}. Lembrete do seu acompanhamento Efeito Biquíni: hoje é o dia {{2}}. Quando fizer o seu ritual, responda esta mensagem com a sua foto.
   - Botões: "Fiz ✅" · "Preciso de ajuda" · "Parar lembretes"

@@ -1,85 +1,88 @@
 # Lançamento do Acelerador Bumbum Cheio (acompanhamento com a Bia)
 
-Tudo abaixo está pronto no branch `claude/upsell-acompanhamento` e **desligado**. Só vira no dia do lançamento, depois de:
-- a VSL nova pronta e revisada;
-- os templates `eb_acomp_boas_vindas`, `eb_acomp_lembrete` e `eb_acomp_oferta` aprovados pela Meta.
+Tudo abaixo está pronto no branch `claude/upsell-acompanhamento` e **desligado**. A VSL v3 já está no site da branch e os 3 templates foram
+aprovados pela Meta em 23/12. Só vira no dia do lançamento, com o "pode lançar" do dono.
 
-## O que existe hoje (22/12)
+## O que existe hoje (23/12, depois da revisão)
 
 | Peça | Onde | Estado |
 |---|---|---|
-| Telas da ficha: devolutiva curta, oferta, downsell, final | `site/assets/js/acomp-oferta.js`, `anamnese.js`, `anamnese.css` | branch, sem deploy |
+| Telas da ficha: devolutiva curta, oferta com a VSL v3, downsell, final | `site/assets/js/acomp-oferta.js`, `anamnese.js`, `anamnese.css` | branch, sem deploy |
 | Aba Bia no app + Lanche da Cama | `app-main.js`, `produtos/lanche.js`, `app.css`, `app/index.html` | branch, sem deploy |
-| Banco: acompanhamento, roteiro, decisão do robô, lembretes | `db/migrations/005_acompanhamento.sql` | não aplicado |
-| Robô da Bia | n8n `Escola · Bia (robô do acompanhamento)` (YSL2MtZRs969ZHqh), cópia em `docs/n8n-acompanhamento/bia-robo.js` | criado, ninguém chama |
+| Banco: acompanhamento, roteiro, decisão do robô, lembretes | `db/migrations/005_acompanhamento.sql` | não aplicado (é inerte até o `eb.acomp_lancar()`) |
+| Robô da Bia | n8n `Escola · Bia (robô do acompanhamento)` (YSL2MtZRs969ZHqh), cópia em `docs/n8n-acompanhamento/bia-robo.json` | criado, desligado, ninguém chama |
 | Etiquetas no Chatwoot | n8n `Escola · Chatwoot triagem (etiquetas)` (tGs1IbpZ6KulKTJB), cópia em `docs/n8n-acompanhamento/chatwoot-triagem.js` | criado, desativado |
 | Pix na tela com `?p=acomp` | código em `docs/n8n-acompanhamento/pix-na-tela/` | não aplicado no n8n |
 
-Templates enviados à Meta em 22/12 (todos PENDING):
+Templates (APPROVED pela Meta em 23/12):
 
-| Template | Id | Categoria |
+| Template | Id | Categoria na Meta |
 |---|---|---|
-| `eb_acomp_boas_vindas` | 2031085848164509 | utility |
+| `eb_acomp_boas_vindas` | 2031085848164509 | utility (a Meta trocou de marketing para utility) |
 | `eb_acomp_lembrete` | 2361483774634865 | utility |
 | `eb_acomp_oferta` | 1874904006875283 | marketing (mensagem de 90 min) |
 
 ## Antes do dia (dono)
-1. **Chave do Gemini no n8n.** A credencial "Google Gemini(PaLM) Api account" está com uma chave inválida (o Google respondeu `API_KEY_INVALID` em 22/12).
-   - Troque a chave dentro do n8n. Não cole no chat.
-   - **Obrigatório antes de ligar** (revisão 22/12): a reserva por palavras-chave erra frases comuns e só serve de rede de segurança.
-2. **VSL.** Mandar o arquivo do vídeo (9:16), igual aos vídeos do quiz e da oferta do front. Ele vai para `site/assets/video/acomp.mp4`, com um quadro de capa (`acomp-poster.jpg`), e entra em `CONFIG.videos.acomp`:
-   - `src` e `poster`;
-   - `pitchSeconds`: o segundo em que o preço aparece no vídeo. Eu meço quando analisar a VSL.
-   - Arquivos grandes deixam o site pesado: comprimir como os outros (os do front têm ~1–2 min). Se ela tiver 7 min, conferir o tamanho final.
-3. **Quem atende a fila `humano` no Chatwoot** e em quanto tempo.
-4. **Foto do perfil do WhatsApp:** um quadro da Bia dos vídeos.
+1. **Chave do Gemini no n8n** (credencial "Google Gemini(PaLM) Api account", hoje inválida). Trocar dentro do n8n, nunca no chat.
+   Sem ela o robô funciona pela reserva por palavras-chave (toda mensagem é respondida), mas erra mais frases. Recomendado trocar antes.
+2. **Quem atende a fila `humano` no Chatwoot**, em quanto tempo e no fim de semana (a VSL fala em "7 da manhã de um domingo").
+3. **Foto do perfil do WhatsApp:** um quadro da Bia dos vídeos.
+4. **Capa do produto na Cakto** (hoje é cópia da do Sob Medida).
 
 ## No dia (eu, nesta ordem)
-1. Aplicar `005_acompanhamento.sql` no banco pelo workflow "Escola · Migração do banco", depois do merge.
-2. **Banco:**
-   - `select eb.acomp_lancar();` liga as vendas (`acomp_vendendo = true`) e grava `acomp_desde` = agora. Só conta compra de 4dks4u3/x7tv2b3 a partir daqui.
+A ordem importa: o banco e o n8n vão primeiro; o site novo entra por último, quando tudo que ele chama já existe.
+
+1. **Banco: aplicar a 005 da branch, antes do merge.**
+   - O workflow "Escola · Migração do banco" (UyfMUJQFsreEchGM) só tem os nós 001→004, baixados da `main`.
+     Acrescentar "Baixar 005" + "Aplicar 005" apontando para o commit da branch e rodar. A 005 não muda nada visível enquanto o `acomp_lancar()` não roda.
+   - Conferir: `select eb.acomp_lancar` existe; `eb.wa_textos` tem os 3 `eb_acomp_*`; `eb.wa_passos` tem a0..a7 (desligados).
+   - **Por que antes:** a 005 redefine `eb.wa_entrada` e `eb.regua_tick`. Depois do merge, trocar a URL do nó para a `main` e deixar o nó 005
+     no workflow de vez; senão uma reexecução dele volta essas funções às versões da 003 e a Bia e os lembretes param sem erro.
+2. **Banco: ligar.**
+   - `select eb.acomp_lancar();` grava `acomp_desde` = agora e `acomp_vendendo = true`. Anotar o retorno.
+     (A régua `downsell_ficha` só trata como acompanhamento a oferta com produto `acomp`/`acompanhamento`/`bia`; quem viu o Sob Medida no site antigo
+     neste intervalo continua recebendo o downsell certo.)
+   - `update eb.wa_textos set liberado = true where chave in ('eb_acomp_boas_vindas', 'eb_acomp_lembrete', 'eb_acomp_oferta');` (os 3 aprovados).
    - `chatwoot_hook_token` = token novo, aleatório (a linha já existe vazia depois da 005).
-   - Anotar o `acomp_desde` devolvido: ele vai no código do Pix (passo 4).
-3. **Cakto** (feito em 22/12, produto próprio, nada antigo foi renomeado):
-   - produto **Acelerador Bumbum Cheio** `8a20c2b8-1fbb-4fab-af35-942ae815e624`: oferta `qtkoksn` R$ 97 (upsell, até 12x) e `tfjsxbn` R$ 47 "Acompanhamento com a Bia" (downsell, até 9x: a Cakto não deixa parcela abaixo de R$ 5). As 2 ofertas copiadas a mais ficaram desativadas;
-   - o produto novo já está nos 2 webhooks (n8n `eb-cakto` e Utmify interno);
-   - n8n "Escola · Cakto → vendas" (publicado): produto `8a20c2b8` → `acomp`, oferta `tfjsxbn` → `acompanhamento`. O login do app lê isso da tabela de vendas, então a aba Bia libera sem mexer no "Acesso ao app";
-   - **falta:** capa do produto (foto 01 quadrada: subir pelo painel ou por link https depois do deploy do site);
-   - **parcelas no 1 clique:** o front tem "upsell segue o parcelamento da compra principal" ligado. Quem pagou o front à vista no cartão paga o upsell à vista, mas a página mostra "12x de R$ 10,02". Decidir no lançamento: desligar essa opção e cobrar o upsell sempre em 12x, ou mudar o texto da versão cartão para "R$ 97 no mesmo cartão".
-4. **n8n "Escola · Pix na tela":** colar os 3 códigos de `docs/n8n-acompanhamento/pix-na-tela/`, trocar `ACOMP_DESDE` (info.js e prep.js) pelo valor do passo 2, e publicar.
-5. **n8n "Escola · Acesso ao app":** nada a mudar (o produto vem da tabela de vendas, item 3). Conferir no teste real que o login devolve `acomp` (ou `acompanhamento` no downsell).
-   - **Os passos 4 e 9 vão juntos.** Site sem o código do Pix: todo Pix cai no checkout. Site antigo no ar: ele não conhece `acomp` e a aba Bia não existe.
-6. **n8n "Escola · WhatsApp entrada":** novo ramo.
-   - Quando `eb.wa_entrada` devolver `acomp`, chamar o sub-workflow da Bia (sem esperar).
-   - **Publicar o workflow da Bia** antes: o "Execute Workflow" chama a versão publicada.
-   - "Separar mensagens e status": guardar a legenda da foto (`m.image.caption`) em `texto`, hoje ela se perde como `[image]`.
-   - Espelho no Chatwoot (`g7QuFoq7whrUIp2Y`): buscar o contato pelos 8 últimos dígitos, como o handoff da Bia já faz. Sem isso, número de 12 dígitos vira contato duplicado.
+3. **Cakto** (feito em 22/12): produto **Acelerador Bumbum Cheio** `8a20c2b8-1fbb-4fab-af35-942ae815e624`, ofertas `qtkoksn` R$ 97 (upsell, até 12x) e
+   `tfjsxbn` R$ 47 (downsell, até 9x). Já nos 2 webhooks; o n8n "Escola · Cakto → vendas" mapeia `8a20c2b8` → `acomp` e `tfjsxbn` → `acompanhamento`.
+   - **Parcelas no 1 clique:** o front segue o parcelamento da compra principal (até 12x), e a `tfjsxbn` aceita no máximo 9x. Quem pagou o front em
+     10x/11x pode ter o 1 clique do downsell recusado. Testar no teste real (passo 9) e, se recusar, desligar "upsell segue o parcelamento".
+4. **n8n "Escola · Pix na tela":** colar os 3 códigos de `docs/n8n-acompanhamento/pix-na-tela/` e publicar (o `ACOMP_DESDE` já está fixo em 22/12).
+5. **n8n "Escola · WhatsApp entrada":** novo ramo, só depois de **publicar o workflow da Bia** (o Execute Workflow chama a versão publicada).
+   - Quando `eb.wa_entrada` devolver `acomp`, chamar a Bia **uma execução por mensagem** (Execute Workflow com "Run once for each item", sem esperar):
+     a Bia lê só o primeiro item (`$('Mensagem da aluna').first()`).
+   - Passar `telefone`, `tipo`, `texto`, `payload`, `wamid`, `ramo` (o que a entrada já decidiu, ex. "sair").
+   - "Separar mensagens e status": guardar a legenda da foto (`m.image.caption`) em `texto` (hoje ela se perde como `[image]`).
+   - Espelho no Chatwoot (`g7QuFoq7whrUIp2Y`): buscar o contato pelos 8 últimos dígitos, como o handoff da Bia já faz. Sem isso, número de 12 dígitos
+     vira contato duplicado e a passagem para a equipe não acha a conversa.
    - Testar primeiro com o número de teste.
-7. **Chatwoot:**
-   - criar as etiquetas;
-   - criar os atributos de contato;
+6. **Chatwoot:**
+   - criar as etiquetas e os atributos de contato;
    - criar o webhook de conta `https://n8n.automato.pro/webhook/eb-chatwoot?k=<token>` (conversation_created, message_created, conversation_status_changed);
    - publicar o workflow de triagem.
-   - **Nunca** ligar agent bot ou AutomatoAgents na caixa 2.
-   - **Não salvar de novo** a caixa 2.
-8. **Régua:**
-   - ligar os passos `acompanhamento` (WhatsApp) só com os templates aprovados;
-   - trocar o `downsell_ficha` para `eb_acomp_oferta` (bloco "dia do lançamento" da 005).
-9. **Site:**
-   - colar a VSL no config;
-   - merge do PR;
-   - deploy no Easypanel.
-10. **Teste real com o número de teste:**
-    - ficha → oferta → Pix de R$ 97 → acesso com a aba Bia liberada;
+   - **Nunca** ligar agent bot ou AutomatoAgents na caixa 2. **Não salvar de novo** a caixa 2.
+7. **Régua:** ligar os passos `acompanhamento` (WhatsApp) e trocar o `downsell_ficha` para `eb_acomp_oferta` (bloco "dia do lançamento" da 005).
+8. **Site:** merge do PR #58 e deploy no Easypanel (`deployAppService sites/bumbum-biquini`). Conferir o `config.js` publicado e a página `/anamnese/`.
+   Depois do merge: trocar a URL do nó 005 do workflow de migração para a `main` (passo 1) e reaplicar a 002 (painel) pelo mesmo workflow.
+9. **Teste real com o número de teste:**
+    - ficha → oferta → Pix de R$ 97 → acesso com a aba Bia liberada; recarregar a página com o Pix aberto (volta o Pix, não o vídeo);
     - "Oi Bia" → dia 0 → foto → "senti na coxa" → ramo coxa;
-    - "meu joelho está doendo muito" → humano no Chatwoot;
-    - resolver a conversa → volta pro robô.
-    - Reembolsar o Pix pelo painel da Cakto.
+    - "meu joelho está doendo muito" → humano no Chatwoot (etiqueta e conversa aberta);
+    - resolver a conversa → volta pro robô;
+    - conferir em `eb.wa_envios` que a resposta da Bia ficou `enviado` (não `pendente`): é o registro que impede o robô de se calar.
+    - Reembolsar o Pix pelo painel da Cakto e conferir que a Bia pausa e o app tira o acesso.
 
 ## Voltar atrás
-- **Site:** `CONFIG.anamnese.acomp.ativo = false` volta para o complemento único (Sob Medida/Barriga a R$ 67) sem mexer no resto.
-- **Robô:** tirar o ramo novo da entrada; as mensagens voltam a ir só pro Chatwoot.
-- **Banco:** `update eb.config set valor = 'false' where chave = 'acomp_vendendo'` para de vender (troca do downsell de 90 min volta ao normal). **Não** limpar `acomp_desde`: isso tiraria a aba Bia de quem já pagou.
+Do mais rápido ao completo:
+1. **Parar de vender:** `update eb.config set valor = 'false' where chave = 'acomp_vendendo'` e `CONFIG.anamnese.acomp.ativo = false` no site
+   (volta para o complemento único Sob Medida/Barriga a R$ 67) + deploy. Os dois juntos: um sem o outro manda oferta e downsell que não combinam.
+   **Não** limpar `acomp_desde`: isso tiraria a aba Bia de quem já pagou.
+2. **Parar os lembretes:** `update eb.wa_passos set ativo = false where regua = 'acompanhamento'`.
+3. **Parar o robô:** tirar o ramo `acomp` da entrada (as mensagens voltam a ir só pro Chatwoot) e despublicar a Bia e a triagem do Chatwoot;
+   apagar o webhook de conta do Chatwoot.
+4. **Cakto:** desativar as ofertas `qtkoksn` e `tfjsxbn`.
+Quem já pagou continua com o direito: atender pelo Chatwoot.
 
 ## Decisões de 22/12 (tarde) e pendências futuras
 - **Robô:** 34 ramos no classificador (textos aprovados pelo dono). A reserva por palavras-chave foi reescrita e testada nas 271 frases da simulação: deixa 1 sem ramo (a anterior deixava 169). O robô recebe a última mensagem da Bia como contexto (`eb.acomp_contexto`), então "sim"/"já" depois de "Já fez?" conta como fez. A legenda de foto/vídeo é classificada (depende da entrada mandar a legenda: passo 6). Áudio pede por escrito e só passa para a equipe no 2º.
@@ -94,7 +97,8 @@ Templates enviados à Meta em 22/12 (todos PENDING):
   faststart) e poster. Em relação à v2, a única fala nova é aos 6:24: "Quando o acompanhamento termina, você não fica de mãos vazias"
   (antes: "no fim dos 21 dias"). Imagens trocadas aos ~4:53 (tela do app), 6:07 (praia) e 6:24 (legenda). O preço segue aos 5:50
   ("de R$ 497 por R$ 97"), então a página continua abrindo aos 350 s.
-- **Acompanhamento volta a 7 dias** (a VSL v3 não promete mais 21; o dono escolheu "7 de forma contida na página"). Lembretes a1..a7; dia 4 e
+- **Acompanhamento volta a 7 dias** (o dono escolheu "7 de forma contida na página"). A revisão de 23/12 mostrou que a VSL v3 ainda diz "todo dia até
+  o seu bumbum encher" (2:27, 6:07), "a qualquer hora" (5:24) e "daqui a 21 dias… alguém ao seu lado" (8:25); o dono decidiu manter a VSL e os 7 dias assim. Lembretes a1..a7; dia 4 e
   dia 7 especiais; a 1ª resposta depois do lembrete a7 recebe o fechamento e conclui (o dia 8 até as 12h ainda conta como 7); depois,
   depoimento ou `pos_d7` ("o ritual e os bônus continuam no app") 1x. A versão de 21 dias, feita na mesma noite pela VSL v2, foi desfeita
   no 005, que apaga as linhas `dia7_depoimento`, `dia14`, `dia21*`, `*_d21` e os passos a8..a21 se estiverem no banco.
@@ -110,6 +114,6 @@ Templates enviados à Meta em 22/12 (todos PENDING):
 - **Atenção no fim de semana:** a VSL fala "7 da manhã de um domingo". O robô responde sempre; dor, saúde e reembolso vão para a equipe
   e dependem de alguém olhar o Chatwoot também no fim de semana.
 - **Robô da Bia no n8n (desligado)**: prompt de 7 dias, ramos `festa`, `viagem` e `todo_dia` no Gemini e na reserva por palavras-chave
-  (espelho em `docs/n8n-acompanhamento/bia-robo.js`).
+  (espelho em `docs/n8n-acompanhamento/bia-robo.json`).
 - **Pendência futura (dono, 22/12) volta a valer:** vender mais dias de acompanhamento depois do dia 7.
 - A VSL (2:20) diz "minha clone pessoal, treinada por mim"; se perguntarem "é robô?", a resposta segue "Aqui é a equipe da Bia 💚".

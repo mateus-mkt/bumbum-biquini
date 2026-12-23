@@ -150,6 +150,7 @@ cakto-upsell-buttons { display: block; }
 .up-faq summary { font: 800 15px var(--font-h); color: var(--navy); cursor: pointer; }
 .up-faq p { margin: 8px 0 0; font-size: 14.5px; }
 .up-recusa { display: block; width: 100%; background: none; border: 0; text-align: center; color: var(--muted); font: 400 13.5px var(--font-b); text-decoration: underline; margin: 10px 0 26px; cursor: pointer; padding: 6px; }
+.up-recusa[hidden] { display: none; }   /* o display:block acima venceria o atributo hidden (recusas de fora da caixa de pagamento) */
 .up-chat { background: #E8DDD3; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); margin: 4px 0 12px; }
 .up-chat .top { background: #075E54; color: #fff; padding: 10px 12px; display: flex; gap: 10px; align-items: center; font: 700 14px var(--font-b); }
 .up-chat .top .av { width: 34px; height: 34px; border-radius: 50%; background: var(--terra); display: grid; place-items: center; font: 900 16px var(--font-h); flex: none; }

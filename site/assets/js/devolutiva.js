@@ -94,9 +94,10 @@ export function devolutiva(r = {}, nome = '', produto = null, q = {}) {
   const med = gravida ? '' : medidas(r);
   const plano = [
     med && `<li><b>Seu dia 0:</b> ${med}. Fica salvo no seu Perfil, só pra você. No dia 21 quem fala é a foto e a roupa, não a balança.</li>`,
-    `<li><b>Horário:</b> o seu ritual vai ser ${esc(hor.ritual)}.</li>`,
+    /* sem a resposta neste aparelho (ficha feita em outro aparelho): não inventa horário nem dica */
+    r.horario && `<li><b>Horário:</b> o seu ritual vai ser ${esc(hor.ritual)}.</li>`,
     '<li><b>Dia 1:</b> ritual de 7 minutos e a foto do dia 1 no diário. Ninguém vê, só você.</li>',
-    `<li><b>A sua dica:</b> ${esc(mot.dica)}</li>`,
+    r.motivo && `<li><b>A sua dica:</b> ${esc(mot.dica)}</li>`,
     saude.includes('joelho') && '<li><b>Joelho:</b> faça só a amplitude que não doer, sem forçar.</li>',
     saude.includes('lombar') && '<li><b>Lombar:</b> mantenha a lombar apoiada e pare se doer.</li>',
     gravida && '<li><b>Gravidez ou bebê com menos de 6 meses:</b> só comece depois de mostrar o programa ao seu médico.</li>',

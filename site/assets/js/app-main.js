@@ -338,7 +338,7 @@ function biaView() {
         <div class="it"><span>🌙 Lanche da Cama · 21 opções</span><span>🔒</span></div>
         <div class="it"><span>🎁 Barriga de Biquíni</span><span>14 dias</span></div>
         <div class="it"><span>💬 Correções no seu movimento</span><span>✍️</span></div>
-        <div class="bia-cad"><div class="card"><span class="ic">🔒</span><b>A Bia ainda não está com você</b><p>Ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
+        <div class="bia-cad"><div class="card"><span class="ic">🔒</span><b>A Bia ainda não está com você</b><p>Nos 7 dias que decidem tudo, ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
           <a class="btn pulse" id="bia-oferta" href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
           <p class="small">de <s>R$ ${of.de}</s> · + Barriga de Biquíni de bônus</p></div></div>
       </div>`;
@@ -350,15 +350,22 @@ function biaView() {
   ].filter(Boolean).join('');
   return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia está com você</h1>
     <div class="card bia-wa"><b>💬 Seu acompanhamento é no WhatsApp</b>
-      <p>Todo dia, no horário da sua ficha, a Bia te chama. Mande a foto do dia, conte onde sentiu, e ela te responde. Ainda não falou com ela? Toque no botão e mande a mensagem que já vai escrita.</p>
+      <p>${biaAcabou() ? 'Seu acompanhamento de 7 dias terminou 💚 O ritual e os bônus continuam aqui. Se tiver dor ou alguma dúvida de saúde, fala com a gente no WhatsApp.' : 'Todo dia, no horário da sua ficha, a Bia te chama. Mande a foto do dia, conte onde sentiu, e ela te responde. Ainda não falou com ela? Toque no botão e mande a mensagem que já vai escrita.'}</p>
       <a class="btn whats" id="bia-wa" href="${esc(BIA_WA())}" target="_blank" rel="noopener">Falar com a Bia no WhatsApp</a></div>
     ${lanche ? `<h2 class="sem-h">🌙 Lanche da Cama</h2><p class="pg-sub">${esc(LA.INTRO.sub)} ${esc(LA.INTRO.regra)}</p>
       ${lancheCard(dia - 1, true)}
       <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => i === dia - 1 ? '' : lancheCard(i, true)).join('')}</details>${lancheAviso()}` : lancheCard(0, true) + lancheAviso()}
     ${extras ? `<h2 class="sem-h">Veio junto</h2>${extras}` : ''}`;
 }
+/* Depois dos 7 dias (dono, 23/12): a aba Bia para de prometer "te chama todo dia". O app não sabe o dia em que ela começou no WhatsApp:
+   conta a partir da liberação do acompanhamento neste aparelho (compra + até 1 dia de folga para o "Oi Bia"), ou seja, 9 dias. */
+function biaAcabou() {
+  const p = entitlements().products, at = Date.parse((p.acompanhamento || p.acomp || {}).at || '');
+  return !isNaN(at) && Date.now() - at > 9 * 864e5;
+}
 function biaHome() {
   if (!has('front')) return '';
+  if (has('acompanhamento') && biaAcabou()) return has('lanche') ? `<a class="dark-card sm" href="#bia"><div><span class="chip-o">🌙 LANCHE DA CAMA</span><h3>Seu Lanche da Cama de hoje</h3><p>2 minutos antes de dormir. Liberado pra você.</p><span class="btn-white sm">Ver ${IC.arrow}</span></div></a>` : '';   // acabou: sem "mande a foto de hoje"
   if (has('acompanhamento')) return `<a class="dark-card sm" href="#bia"><div><span class="chip-o">💬 ACOMPANHAMENTO</span><h3>A Bia está com você</h3><p>Mande a foto de hoje pra ela no WhatsApp${has('lanche') ? ' e veja o Lanche da Cama da noite' : ''}.</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>`;
   return `<a class="dark-card sm" href="#bia"><div><span class="chip-o">🎁 PRESENTE</span><h3>Seu Lanche da Cama de hoje</h3><p>2 minutos antes de dormir. Liberado pra você.</p><span class="btn-white sm">Ver ${IC.arrow}</span></div></a>`;
 }
@@ -377,7 +384,7 @@ function planoHome() {
 function biaCard() {
   const of = CONFIG.anamnese.ofertas.acomp;
   track('bia_card_view', { from: 'home', day: DAY });
-  return `<div class="card bia-home-oferta"><small class="rc-eye">💬 ACOMPANHAMENTO</small><b>A Bia ainda não está com você</b><p>Ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
+  return `<div class="card bia-home-oferta"><small class="rc-eye">💬 ACOMPANHAMENTO</small><b>A Bia ainda não está com você</b><p>Nos 7 dias que decidem tudo, ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
     <a class="btn pulse" data-bia-home href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
     <p class="small">de <s>R$ ${of.de}</s> · + Barriga de Biquíni de bônus</p></div>`;
 }
@@ -385,8 +392,9 @@ function comboCard(from) {
   const f = faltam(has);
   if (!kitVale(f)) return '';
   // quem viu a oferta da Bia (R$ 97) e ainda não comprou: no lugar do Kit de R$ 97 entra o card da Bia (decisão do dono, 22/12).
-  // O Kit continua em Protocolos. eb_acomp_timer = começou a contagem do preço da Bia neste aparelho.
-  if (from === 'home' && has('front') && !has('acompanhamento') && store.get('eb_acomp_timer')) return biaCard();
+  // O Kit continua em Protocolos. eb_acomp_viu = abriu a oferta (ou o downsell) da Bia neste aparelho, mesmo sem chegar no preço;
+  // eb_acomp_timer = começou a contagem do preço (aparelhos que viram a oferta antes da marca eb_acomp_viu existir).
+  if (from === 'home' && has('front') && !has('acompanhamento') && (store.get('eb_acomp_viu') || store.get('eb_acomp_timer'))) return biaCard();
   track('combo_card_view', { from, faltam: f.join(','), day: DAY });
   const todos = f.length === CONFIG.products.combo.libera.length;
   return `<a class="combo-orange cb-rec" href="#oferta/combo" data-combo="${from}">

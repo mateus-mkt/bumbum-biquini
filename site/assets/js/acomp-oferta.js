@@ -14,7 +14,7 @@ const A = () => CONFIG.anamnese;
 const OF = () => CONFIG.anamnese.ofertas.acomp;
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
 const brlInt = v => 'R$ ' + Number(v).toLocaleString('pt-BR');
-const porDia = v => brl(Math.round((v / 30) * 100) / 100);
+const porDia = v => brl(Math.round((v / 21) * 100) / 100);   // nos 21 dias do ritual (dono, 23/12)
 
 /* ---------- 1 · devolutiva curta + presente ---------- */
 export function htmlDevolutiva(r, nome, quiz) {
@@ -39,7 +39,7 @@ export function htmlDevolutiva(r, nome, quiz) {
    O botão rola até o bloco de preço e já começa o pagamento lá (Pix na tela ou 1 clique). */
 function miniCta(metodo) {
   const of = OF(), p = of.oferta, cartao = metodo === 'cartao';
-  return `<div class="up-mini"><p>Acompanhamento com a Bia + 4 bônus · de <s>${brlInt(of.de)}</s> por <b>${brl(p.price)}</b></p>
+  return `<div class="up-mini"><p>Acompanhamento com a Bia + Plano, Lanche da Cama e 2 bônus · de <s>${brlInt(of.de)}</s> por <b>${brl(p.price)}</b></p>
     <button class="btn pulse" id="sim3">QUERO A BIA COMIGO</button></div>`;
 }
 
@@ -49,7 +49,7 @@ function blocoPreco({ metodo, isenta }) {
   const pilha = A1.pilha.map(([t, l, v, img, bonus]) => `<li class="${bonus ? 'bonus' : ''}"><img class="th" src="${img}" alt="" width="52" height="52" loading="lazy"><div><b>${bonus ? 'BÔNUS: ' : ''}${esc(t)}</b><p>${esc(l)}</p></div><span class="v">${esc(v)}</span></li>`).join('');
   const destaque = cartao
     ? `<span class="big">${brl(p.price)}</span><p class="parc">no mesmo cartão e no mesmo parcelamento da sua compra, sem digitar nada</p>`
-    : `<span class="big">${brl(p.price)}</span><span class="dia">☕ ${porDia(p.price)} por dia: menos que um cafezinho</span>`;
+    : `<span class="big">${brl(p.price)}</span><span class="dia">☕ ${porDia(p.price)} por dia nos 21 dias do ritual: menos que um cafezinho</span>`;
   return `<div class="up-preco" id="preco">
       <div class="c"><span class="selo">SÓ NESTA TELA · UMA ÚNICA VEZ</span></div>
       <div class="up-capa"><img src="/assets/img/up/01.webp" alt="" width="1344" height="756"><span><small>ACOMPANHAMENTO PERSONALIZADO NO SEU WHATSAPP</small>Acelerador<br>Bumbum Cheio</span></div>
@@ -99,7 +99,7 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
         <ul class="up-fasc">
           <li>Por que <b>sentir na coxa</b> é o sinal de que o seu bumbum ainda está dormindo, e a correção de 1 frase que a Bia te manda na hora.</li>
           <li>O que fazer no <b>dia 4</b>, quando a maioria das mulheres larga tudo.</li>
-          <li>A <b>foto do dia 7</b> que mostra se está funcionando, e o ajuste se não estiver.</li>
+          <li>A <b>foto do dia 7</b>, lado a lado com a do dia 0, pra você ver o que o espelho ainda não mostra.</li>
           <li><b>21 receitinhas de 2 minutos</b> pra fechar a noite do bumbum cheio, sem atacar a bolacha do sofá.</li>
         </ul>
       </div>
@@ -113,7 +113,7 @@ export function htmlOferta(r, nome, { metodo, isenta }) {
         <h2>Daqui a 21 dias, só existem dois caminhos</h2>
         <div class="up-caminhos">
           <div class="ruim"><b>❌ SOZINHA, DE NOVO</b>Você começa animada, falha um dia, falha dois… e no dia 21 está no mesmo lugar. Mais um verão de canga amarrada e foto só de frente.</div>
-          <div class="bom"><b>✅ COM A BIA</b>Ela te acompanha, corrige o movimento e te segura no dia 4. No dia 21 você <b>tira a canga sem pensar duas vezes</b>.</div>
+          <div class="bom"><b>✅ COM A BIA</b>Ela te acompanha nos 7 dias em que todo mundo larga, te segura no dia 4, e você segue sozinha até o dia 21 sabendo o que fazer. No dia 21 você <b>tira a canga sem pensar duas vezes</b>.</div>
         </div>
       </div>
       <div class="up-bloco up-faq">
@@ -143,18 +143,22 @@ function chatDemo(nome) {
     </div>`;
 }
 
-/* Vídeo: revela o resto da página no segundo do pitch (mesmos eventos vsl_* dos outros vídeos, com vsl: 'acomp'). Sem vídeo: nada a fazer. */
-export function ligarOferta(root) {
+/* Vídeo: revela o resto da página no segundo do pitch (mesmos eventos vsl_* dos outros vídeos, com vsl: 'acomp'). Sem vídeo: nada a fazer.
+   aberto = abre o preço de cara, com o vídeo ainda disponível (motivo: 'retomou_pix' | 'do_app' | 'ja_viu').
+   aoRevelar = chamado quando o preço aparece (anamnese.js guarda no aparelho que ela já viu o preço).
+   Devolve a função que desliga a página, com .segurar() para pausar e segurar o vídeo enquanto o pagamento está aberto. */
+export function ligarOferta(root, { aberto = false, motivo = '', aoRevelar } = {}) {
   const resto = root.querySelector('#resto');
   const v = videoAcomp();
   let revelado = !resto.hidden;
-  const revela = motivo => {
+  const revela = m => {
     if (revelado) return; revelado = true;
     resto.hidden = false; root.querySelector('#espera')?.remove();
-    track('upsell_pitch_reveal', { motivo, page: 'anamnese' });
+    track('upsell_pitch_reveal', { motivo: m, page: 'anamnese' });
+    try { aoRevelar && aoRevelar(); } catch (e) { /* só a marca no aparelho */ }
     ligarVisto(root); ligarTimer(root);
   };
-  if (revelado || !v) { resto.hidden = false; ligarVisto(root); ligarTimer(root); return () => {}; }   // sem vídeo: página inteira
+  if (revelado || !v) { resto.hidden = false; ligarVisto(root); ligarTimer(root); const nada = () => {}; nada.segurar = () => {}; return nada; }   // sem vídeo: página inteira
   if (DEMO_VIDEO()) CONFIG.videos.acomp = { ...CONFIG.videos.acomp, ...v };
   const pl = mountPlayer(root.querySelector('#pl-acomp'), 'acomp', {
     label: 'VSL da oferta da ficha',
@@ -164,8 +168,11 @@ export function ligarOferta(root) {
   });
   /* rede de segurança: se o vídeo travar ou ela pausar, a página abre 60 s depois do pitch (mín. 90 s) contados de quando a tela abriu */
   const pitch = +v.pitchSeconds || 0;
-  const seguro = setTimeout(() => revela(pitch ? 'seguranca' : 'sem_pitch'), pitch ? Math.max(pitch * 1000 + 60000, 90000) : 1000);
-  return () => { clearTimeout(seguro); try { pl.destroy(); } catch (e) {} };
+  const seguro = aberto ? 0 : setTimeout(() => revela(pitch ? 'seguranca' : 'sem_pitch'), pitch ? Math.max(pitch * 1000 + 60000, 90000) : 1000);
+  if (aberto) revela(motivo || 'aberto');
+  const desligar = () => { clearTimeout(seguro); try { pl.destroy(); } catch (e) {} };
+  desligar.segurar = () => { try { pl.hold(true); } catch (e) {} };
+  return desligar;
 }
 
 /* "oferta vista" = o bloco de preço apareceu na tela (não só a página abriu) */

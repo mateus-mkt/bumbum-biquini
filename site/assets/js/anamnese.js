@@ -20,6 +20,22 @@ import { MOTIVO } from './anamnese-data.js';
 const A = CONFIG.anamnese;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const q = new URLSearchParams(location.search);
+/* e-mail na URL (?email= da Cakto/upsell, ?e= da régua, do app e da volta do 1 clique): lido aqui e tirado da barra de endereço
+   ANTES de o rastreamento começar (o index.html só chama initTracking depois que este módulo carrega), pra ele não ir na URL
+   dos eventos (Meta Pixel, PostHog). Fica no sessionStorage desta aba: recarregar (voltou do app do banco) continua tratando
+   o e-mail como "veio do link" (confiável), sem ele na URL. */
+const EMAIL_URL = (() => {
+  const e = (q.get('email') || q.get('e') || '').trim();
+  const valido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
+  try {
+    if (valido) sessionStorage.setItem('eb_an_email', valido);
+    if (q.has('email') || q.has('e')) {
+      const u = new URL(location.href); u.searchParams.delete('email'); u.searchParams.delete('e');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+    return valido || sessionStorage.getItem('eb_an_email') || '';
+  } catch (err) { return valido; }
+})();
 const DEMO = q.get('demo') || '';
 const FAST = q.has('fast') || !!DEMO;
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
@@ -57,10 +73,11 @@ async function doServidor(email, confiavel) {
   return { email, products: j.products || [], nome: j.nome || '', status: j.anamnese?.status || '', quiz: j.anamnese?.quiz || null };
 }
 
-function emailDaUrl() {
-  const e = (q.get('email') || q.get('e') || '').trim();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
-}
+function emailDaUrl() { return EMAIL_URL; }
+
+/* saúde é dado sensível (LGPD): nos eventos de analytics vai só "tem alguma restrição?"; a lista vai só na ficha (n8n) */
+const temRestricao = v => Array.isArray(v) && v.some(x => x && x !== 'nenhuma');
+const brlNb = v => brl(v).replace(' ', '\u00a0');   // "R$ 97" sem quebrar entre o R$ e o valor
 
 /* ficha enviada que não chegou (sem rede): reenvia até o navegador confirmar a entrega. Sem a ficha no servidor o acesso não sai. */
 async function entregar(payload) {
@@ -122,7 +139,12 @@ export async function run(root, { bar, ajuda }) {
     root.className = 'screen an-' + t.tipo;
     track('anamnese_step_view', { step: t.id, n: i });
     return new Promise(resolve => {
-      const done = v => { if (v !== undefined) S.r[t.id] = v; track('anamnese_step', { step: t.id, value: t.id === 'texto' ? (v ? 'escreveu' : 'vazio') : t.tipo === 'medida' ? 'ok' : v }); S.i = i + 1; salvar(); resolve(); };
+      const done = v => {
+        if (v !== undefined) S.r[t.id] = v;
+        track('anamnese_step', t.id === 'saude' ? { step: t.id, tem_restricao: temRestricao(v) }
+          : { step: t.id, value: t.id === 'texto' ? (v ? 'escreveu' : 'vazio') : t.tipo === 'medida' ? 'ok' : v });
+        S.i = i + 1; salvar(); resolve();
+      };
       const head = `<h2 class="q">${t.q || ''}</h2>${t.sub ? `<p class="sub">${t.sub}</p>` : ''}`;
 
       if (t.tipo === 'abertura') {
@@ -209,8 +231,8 @@ export async function run(root, { bar, ajuda }) {
     store.set('eb_anamnese_ok', { at: payload.at, complemento: produto || '', email });
     outbox('anamnese', payload);
     entregar(payload);
-    const { texto, nome: _n, email: _e, altura: _a, peso: _p, ...semPii } = payload;   // texto livre, medidas e PII nunca vão pro analytics
-    track('anamnese_complete', { ...semPii, escreveu: !!texto });
+    const { texto, nome: _n, email: _e, altura: _a, peso: _p, saude: _s, ...semPii } = payload;   // texto livre, medidas, saúde e PII nunca vão pro analytics
+    track('anamnese_complete', { ...semPii, escreveu: !!texto, tem_restricao: temRestricao(_s) });
   }
 
   /* ---------- análise ---------- */
@@ -291,26 +313,72 @@ export async function run(root, { bar, ajuda }) {
      Cartão logo depois do front no cartão → 1-clique da Cakto (volta para /anamnese/?comprou=). Sem e-mail → checkout.
      Devolve true (pagou aqui), false (recusou) ou fica pendente enquanto o navegador vai para o checkout. */
   const acoes = () => root.querySelector('.an-acoes');
-  function comprar(produto, kind, recusa) {
+  /* oferta com vídeo: segura (pausa) a VSL enquanto a caixa de pagamento está aberta. Trocado em oferecerAcomp. */
+  let segurarVideo = () => {};
+  /* Pix gerado nesta compra que ainda vale (recarregou a página: voltou do app do banco) → reabre a mesma caixa, sem gerar outro */
+  const pixVivo = (produto, kind) => (S.pix && S.pix.qr && S.pix.kind === kind && (S.pix.produto || produto) === produto
+    && Date.parse(S.pix.expira || '') > Date.now() ? S.pix : null);
+  /* retomar = S.pix guardado (pixVivo): reabre direto a caixa do Pix, com a conferência do pagamento rodando */
+  function comprar(produto, kind, recusa, retomar = null) {
     const of = A.ofertas[produto][kind];
     const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
     const nomeP = produto === 'acomp' && kind === 'downsell' ? 'Acompanhamento com a Bia' : CONFIG.products[produto].name;
     const irCheckout = source => {   // o evento <evt>_checkout é registrado pelo goCheckout (eventName), não aqui de novo
       goCheckout(produto, { source: 'anamnese_' + kind + '_' + source, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
-    track(evt + '_accept', { product: produto, value, page: 'anamnese' });
+    if (!retomar) track(evt + '_accept', { product: produto, value, page: 'anamnese' });
     return new Promise(async res => {
       if (DEMO || platform() !== 'cakto') return res(false);
       const nao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = recusa; b.onclick = () => { parar(); S.pix = null; salvar(); res(false); }; return b; };
+      const cartao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = 'Prefiro pagar no cartão'; b.onclick = () => { parar(); irCheckout('prefere_cartao'); }; return b; };
       let parar = () => {};
       if (!email) { irCheckout('sem_email'); return; }
       const ac = acoes();
       /* os "Não, prefiro…" de fora da caixa de pagamento ficariam mortos (o clique já foi usado): some com eles; a recusa fica dentro da caixa */
       root.querySelectorAll('#nao0, #nao, #nao2').forEach(b => { if (!ac.contains(b)) b.hidden = true; });
+      segurarVideo();
+
+      const mostrarPix = j => {
+        const geradoEm = j.em || Date.now();
+        ac.innerHTML = `<div class="an-pix"><small>PIX · ${esc(nomeP)} · ${brlNb(j.valor || value)}</small><div class="an-qr">${qrSvg(j.qr)}</div>
+          <p>Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código.</p><p class="an-pix-st" aria-live="polite">⏳ Aguardando o pagamento…</p></div>`;
+        const copia = document.createElement('button'); copia.className = 'btn'; copia.textContent = '📋 Copiar código Pix';
+        copia.onclick = async () => { const ok = await copiar(j.qr); track('pix_chat_copiar', { kind, ok, page: 'anamnese' }); copia.textContent = ok ? '✅ Copiado! Cole no app do banco' : 'Segure no código e copie'; };
+        ac.append(copia, cartao(), nao());
+        let vivo = true, busy = false;
+        const expira = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
+        const confere = async () => {
+          if (!vivo || busy) return; busy = true;
+          const pago = await pixPago(email, kind, j.desde, produto); busy = false;
+          if (!vivo) return;
+          if (pago) { parar(); S.pix = null; salvar(); track(evt + '_pix_pago', { product: produto, value, page: 'anamnese', seg_ate_pagar: Math.round((Date.now() - geradoEm) / 1000), ...(retomar ? { retomou: true } : {}) }); res(true); }
+          else if (Date.now() > expira) { parar(); track('pix_chat_expirou', { kind, page: 'anamnese' });
+            ac.innerHTML = '<p class="an-pix-st">⌛ Esse Pix expirou.</p>'; const novo = document.createElement('button'); novo.className = 'btn'; novo.textContent = 'Gerar um novo Pix'; novo.onclick = () => { novo.disabled = true; pix(); }; ac.append(novo, cartao(), nao()); }
+        };
+        const volta = () => { if (document.visibilityState === 'visible') confere(); };
+        const timer = setInterval(confere, 4000);
+        document.addEventListener('visibilitychange', volta);
+        parar = () => { vivo = false; clearInterval(timer); document.removeEventListener('visibilitychange', volta); };
+        if (retomar) confere();   // voltou do banco: confere já, sem esperar os 4 s
+      };
+      const pix = async () => {
+        ac.innerHTML = '<button class="btn" disabled>Gerando o seu Pix…</button>';
+        const j = await pixCriar(email, kind, produto);
+        if (!j.ok) { track('pix_chat_falha', { kind, page: 'anamnese' }); irCheckout('pix_falhou'); return; }
+        track('pix_chat_gerado', { kind, value, page: 'anamnese' });
+        /* recarregou a página (voltou do app do banco)? reabre este mesmo Pix e confere o pagamento */
+        S.pix = { kind, desde: j.desde, produto, qr: j.qr, valor: j.valor || value, expira: j.expira || new Date(Date.now() + 30 * 60 * 1000).toISOString(), em: Date.now() };
+        salvar();
+        retomar = null;
+        mostrarPix(S.pix);
+      };
+
+      if (retomar) { track('pix_chat_retomado', { kind, product: produto, page: 'anamnese' }); return mostrarPix(retomar); }
       ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
       const { metodo } = metodoCache && metodoCache.p === produto ? metodoCache : await metodoDoFront({ email, vid: visitorId(), p: produto });
       if (metodo === 'cartao') {                                     // 1-clique da Cakto (só funciona logo depois do checkout)
         track(evt + '_botao', { rota: 'cakto_1clique', page: 'anamnese' });
-        const volta = `${location.origin}/anamnese/?comprou=${produto}&e=${encodeURIComponent(email)}`;
+        /* o=oferta|downsell: na volta (upsell_volta_1clique) dá pra saber se foi o R$ 97 ou o R$ 47 */
+        const volta = `${location.origin}/anamnese/?comprou=${produto}&o=${kind === 'downsell' ? 'downsell' : 'oferta'}&e=${encodeURIComponent(email)}`;
         ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
         ac.append(nao());
         ac.addEventListener('click', e => { if (e.target.closest('cakto-upsell-accept')) track(evt + '_1clique_confirmar', { product: produto, value, page: 'anamnese' }); });
@@ -319,51 +387,27 @@ export async function run(root, { bar, ajuda }) {
         return;
       }
       track(evt + '_botao', { rota: 'pix_na_tela', metodo_front: metodo || 'desconhecido', page: 'anamnese' });
-      const pix = async () => {
-        ac.innerHTML = '<button class="btn" disabled>Gerando o seu Pix…</button>';
-        const j = await pixCriar(email, kind, produto);
-        if (!j.ok) { track('pix_chat_falha', { kind, page: 'anamnese' }); irCheckout('pix_falhou'); return; }
-        track('pix_chat_gerado', { kind, value, page: 'anamnese' });
-        S.pix = { kind, desde: j.desde, produto }; salvar();      // recarregou a página (voltou do app do banco)? confere este Pix
-        const geradoEm = Date.now();
-        ac.innerHTML = `<div class="an-pix"><small>PIX · ${esc(nomeP)} · ${brl(j.valor || value)}</small><div class="an-qr">${qrSvg(j.qr)}</div>
-          <p>Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código.</p><p class="an-pix-st" aria-live="polite">⏳ Aguardando o pagamento…</p></div>`;
-        const copia = document.createElement('button'); copia.className = 'btn'; copia.textContent = '📋 Copiar código Pix';
-        copia.onclick = async () => { const ok = await copiar(j.qr); track('pix_chat_copiar', { kind, ok, page: 'anamnese' }); copia.textContent = ok ? '✅ Copiado! Cole no app do banco' : 'Segure no código e copie'; };
-        const cartao = document.createElement('button'); cartao.className = 'btn ghost'; cartao.textContent = 'Prefiro pagar no cartão';
-        cartao.onclick = () => { parar(); irCheckout('prefere_cartao'); };
-        ac.append(copia, cartao, nao());
-        let vivo = true, busy = false;
-        const expira = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
-        const confere = async () => {
-          if (!vivo || busy) return; busy = true;
-          const pago = await pixPago(email, kind, j.desde, produto); busy = false;
-          if (!vivo) return;
-          if (pago) { parar(); S.pix = null; salvar(); track(evt + '_pix_pago', { product: produto, value, page: 'anamnese', seg_ate_pagar: Math.round((Date.now() - geradoEm) / 1000) }); res(true); }
-          else if (Date.now() > expira) { parar(); track('pix_chat_expirou', { kind, page: 'anamnese' });
-            ac.innerHTML = '<p class="an-pix-st">⌛ Esse Pix expirou.</p>'; const novo = document.createElement('button'); novo.className = 'btn'; novo.textContent = 'Gerar um novo Pix'; novo.onclick = () => { novo.disabled = true; pix(); }; ac.append(novo, nao()); }
-        };
-        const volta = () => { if (document.visibilityState === 'visible') confere(); };
-        const timer = setInterval(confere, 4000);
-        document.addEventListener('visibilitychange', volta);
-        parar = () => { vivo = false; clearInterval(timer); document.removeEventListener('visibilitychange', volta); };
-      };
       pix();
     });
   }
 
-  /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem */
+  /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem.
+     Só a 1ª resposta conta: depois dela, os outros botões não geram evento (sim2/sim3 só rolam até a caixa de pagamento). */
   const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao0: 'durante_video', nao: 'preco', nao2: 'final' };
   const telaEvt = () => root.classList.contains('an-downsell') ? 'downsell' : 'upsell';
   const marca = (id, r) => track(telaEvt() + (r === 'sim' ? '_cta_click' : '_nao_click'),
     { posicao: POS[id] || id, page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000), metodo_front: metodoCache?.metodo || 'desconhecido' });
+  const rolarAtePreco = () => root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const soRolar = () => root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', rolarAtePreco));   // Pix reaberto: sem clique() nesta tela
   const clique = () => new Promise(res => {
     S.telaEm = Date.now();
-    root.querySelector('#sim')?.addEventListener('click', () => { marca('sim', 'sim'); res('sim'); });
-    root.querySelector('#nao')?.addEventListener('click', () => { marca('nao', 'nao'); res('nao'); });
-    root.querySelector('#nao2')?.addEventListener('click', () => { marca('nao2', 'nao'); res('nao'); });
-    root.querySelector('#nao0')?.addEventListener('click', () => { marca('nao0', 'nao'); res('nao'); });   // recusa embaixo do vídeo, antes do preço
-    root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', () => { marca(b.id, 'sim'); root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); res('sim'); }));
+    let respondeu = false;
+    [['sim', 'sim'], ['sim2', 'sim'], ['sim3', 'sim'], ['nao', 'nao'], ['nao2', 'nao'], ['nao0', 'nao']].forEach(([id, r]) =>   // nao0: embaixo do vídeo, antes do preço
+      root.querySelector('#' + id)?.addEventListener('click', () => {
+        if (id === 'sim2' || id === 'sim3') rolarAtePreco();
+        if (respondeu) return;
+        respondeu = true; marca(id, r); res(r);
+      }));
   });
   /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */
   let metodoCache = null;
@@ -376,6 +420,7 @@ export async function run(root, { bar, ajuda }) {
 
   /* ---------- roteiro ---------- */
   const alvo = q.get('tela');
+  let precoAberto = '';   // motivo para abrir a oferta já com o preço visível ('do_app'); ver oferecerAcomp
   /* ficha já enviada (neste aparelho, pelo mesmo e-mail, ou no servidor). Etapa guardada em S.etapa: quem recarregou a página
      na oferta, no downsell ou no Pix (voltou do app do banco) continua de onde parou; só vai direto pro acesso quem já passou da oferta. */
   let ok = DEMO ? null : store.get('eb_anamnese_ok');
@@ -389,7 +434,11 @@ export async function run(root, { bar, ajuda }) {
   /* já tem? o acompanhamento vem do servidor como 'acompanhamento' (ofertas qtkoksn/tfjsxbn), não pelo produto da Cakto */
   const jaTem = p => (p === 'acomp' ? tem.includes('acompanhamento') || tem.includes('acomp') : tem.includes(p));
   if (feita && !DEMO) {
-    if (comprouQ) { track('upsell_volta_1clique', { product: comprouQ, page: 'anamnese' }); S.etapa = 'final'; S.pix = null; salvar(); }
+    if (comprouQ) {
+      const o = q.get('o');   // o=oferta|downsell vem na URL de volta do 1 clique (comprar)
+      track('upsell_volta_1clique', { product: comprouQ, oferta: o === 'oferta' || o === 'downsell' ? o : 'desconhecida', page: 'anamnese' });
+      S.etapa = 'final'; S.pix = null; salvar();
+    }
     let etapa = ok && !comprouQ ? S.etapa : '';
     const prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
     if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, S.pix.produto || prod)) {
@@ -401,6 +450,7 @@ export async function run(root, { bar, ajuda }) {
     if (q.has('oferta') && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
       track('anamnese_oferta_do_app', {});
       S.produto = 'acomp'; salvar();
+      precoAberto = 'do_app';   // ela tocou no preço no app: a oferta abre com o preço visível (o vídeo continua ali)
       return oferecer('acomp', 'oferta');
     }
     /* link da mensagem de 90 min (régua downsell_ficha, 005): /anamnese/?e=…&etapa=downsell → direto no downsell (R$ 47) */
@@ -410,7 +460,7 @@ export async function run(root, { bar, ajuda }) {
       return oferecer('acomp', 'downsell');
     }
     if (prod && (etapa === 'oferta' || etapa === 'downsell')) {
-      track('anamnese_retomou_oferta', { etapa, product: prod });
+      track('anamnese_retomou_oferta', { etapa, product: prod, pix: !!pixVivo(prod, etapa) });
       return oferecer(prod, etapa);
     }
     bar.parentElement.classList.add('hidden');
@@ -435,15 +485,18 @@ export async function run(root, { bar, ajuda }) {
     if (alvo === 'devolutiva') return;
     let comprou = '';
     if (produto) {
-      let r = desde === 'downsell' || alvo === 'downsell' || alvo === 'final' ? 'nao' : await clique();
-      if (r === 'sim' && await comprar(produto, 'oferta', 'Não, quero só o Efeito Biquíni') === true) comprou = produto;
+      const pixO = desde === 'oferta' && !alvo ? pixVivo(produto, 'oferta') : null;
+      if (pixO) soRolar();
+      let r = desde === 'downsell' || alvo === 'downsell' || alvo === 'final' ? 'nao' : pixO ? 'sim' : await clique();
+      if (r === 'sim' && await comprar(produto, 'oferta', 'Não, quero só o Efeito Biquíni', pixO) === true) comprou = produto;
       if (!comprou) {
         if (desde !== 'downsell') track('upsell_decline', { product: produto, page: 'anamnese' });
         S.etapa = 'downsell'; salvar();
         window.scrollTo(0, 0); mostrarDownsell(produto, d);
         if (alvo === 'downsell') return;
-        r = alvo === 'final' ? 'nao' : await clique();
-        if (r === 'sim' && await comprar(produto, 'downsell', isenta ? 'Não, voltar pro meu app' : 'Não, liberar meu acesso') === true) comprou = produto;
+        const pixD = !alvo ? pixVivo(produto, 'downsell') : null;
+        r = alvo === 'final' ? 'nao' : pixD ? 'sim' : await clique();
+        if (r === 'sim' && await comprar(produto, 'downsell', isenta ? 'Não, voltar pro meu app' : 'Não, liberar meu acesso', pixD) === true) comprou = produto;
       }
     } else if (alvo !== 'final') await clique();
     S.etapa = 'final'; salvar();
@@ -479,24 +532,36 @@ export async function run(root, { bar, ajuda }) {
       root.className = 'screen an-oferta-acomp up';
       root.innerHTML = htmlOferta(S.r, S.r.nome || '', { metodo, isenta });
       window.scrollTo(0, 0);
-      parar.push(ligarOferta(root));
-      track('upsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.oferta.price, page: 'anamnese', metodo_front: metodo || 'desconhecido', video: !!CONFIG.videos.acomp?.src });
+      /* preço aberto de cara (o vídeo continua ali): Pix desta oferta ainda vale (recarregou: voltou do app do banco), veio do app
+         ("Chamar a Bia") ou ela já viu o preço neste aparelho (não esconde de novo a cada recarregar) */
+      const pixO = alvo ? null : pixVivo('acomp', 'oferta');
+      const quem = email || '1';
+      const abrir = pixO ? 'retomou_pix' : precoAberto || (!DEMO && store.get('eb_acomp_revelado') === quem ? 'ja_viu' : '');
+      const lig = ligarOferta(root, { aberto: !!abrir, motivo: abrir, aoRevelar: () => { if (!DEMO) store.set('eb_acomp_revelado', quem); } });
+      parar.push(lig);
+      segurarVideo = () => lig.segurar();
+      if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());   // app: card da Bia na Home no lugar do Kit
+      track('upsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.oferta.price, page: 'anamnese', metodo_front: metodo || 'desconhecido', video: !!CONFIG.videos.acomp?.src, ...(abrir ? { preco_aberto: abrir } : {}) });
       if (alvo === 'oferta') return;
-      const r = await clique();
-      if (r === 'sim' && await comprar('acomp', 'oferta', recusa) === true) { comprou = 'acomp'; return fim(); }
+      if (pixO) soRolar();
+      const r = pixO ? 'sim' : await clique();
+      if (r === 'sim' && await comprar('acomp', 'oferta', recusa, pixO) === true) { comprou = 'acomp'; return fim(); }
       track('upsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
     }
 
     /* 5 · downsell: só a Bia */
     parar.forEach(f => f());
+    segurarVideo = () => {};
     S.etapa = 'downsell'; salvar();
+    if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());
     root.className = 'screen an-downsell up';
     root.innerHTML = htmlDownsell(S.r, S.r.nome || '', MOTIVO[S.r.motivo]?.m || '', { metodo });
     window.scrollTo(0, 0);
     track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese' });
     if (alvo === 'downsell') return;
-    const r2 = await clique();
-    if (r2 === 'sim' && await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo') === true) comprou = 'acomp';
+    const pixD = pixVivo('acomp', 'downsell');
+    const r2 = pixD ? 'sim' : await clique();
+    if (r2 === 'sim' && await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo', pixD) === true) comprou = 'acomp';
     else track('downsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
     fim();
   }

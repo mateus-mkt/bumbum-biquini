@@ -42,7 +42,7 @@ Este documento substitui o "Contexto da VSL de upsell do Efeito Biquíni".
 - **Acompanhamento montado em cima da ficha:** horário, motivo de ter parado antes, joelho/lombar e objetivo.
 
 **Quem acompanha:** "a Bia e a equipe do Efeito Biquíni".
-- **Duração:** 7 dias (23/12: a VSL v3 tirou a promessa dos 21 dias e o dono voltou para 7). Marcos: dia 4 (o dia em que a maioria larga) e dia 7 (foto comparando com o dia 0, fechamento e depoimento). Depois do fim, o ritual (21 dias) e os bônus seguem no app. Na página: "nos 7 dias que decidem tudo" (pilha) e "durante os seus 7 dias de acompanhamento" (FAQ).
+- **Duração:** 7 dias (23/12: o dono voltou para 7 e manteve a VSL v3 como está, mesmo com as falas "todo dia até o seu bumbum encher"). Marcos: dia 4 (o dia em que a maioria larga) e dia 7 (foto comparando com o dia 0, fechamento e depoimento). Depois do fim, o ritual (21 dias) e os bônus seguem no app. Na página: "nos 7 dias que decidem tudo" (pilha) e "durante os seus 7 dias de acompanhamento" (FAQ).
 
 **O que vem junto (pilha de valor, ancoragem forte):**
 | Item | Valor falado |
