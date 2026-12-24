@@ -4,7 +4,7 @@ d0 as (select (date_trunc('day', now() at time zone 'America/Sao_Paulo')) at tim
 ev as (select e.name, e.ts, e.props from eb.events e, t where e.name in ('ia_resposta', 'ia_limite') and e.props->>'telefone' = t.tel and e.ts > now() - interval '2 days')
 select jsonb_build_object(
   'gv', coalesce(nullif(eb.cfg('graph_version'), ''), 'v23.0'), 'phone_id', eb.cfg('wa_phone_id'), 'app_url', coalesce(nullif(eb.cfg('app_url'), ''), 'https://escoladobumbum.com.br/app/'),
-  'modelo', coalesce(nullif(eb.cfg('ia_modelo'), ''), 'google/gemini-3.1-flash-lite'), 'modelo_reserva', coalesce(nullif(eb.cfg('ia_modelo_reserva'), ''), 'google/gemini-2.5-flash-lite'),
+  'modelo', coalesce(nullif(eb.cfg('ia_modelo'), ''), 'google/gemini-2.5-flash-lite'), 'modelo_reserva', coalesce(nullif(eb.cfg('ia_modelo_reserva'), ''), 'google/gemini-3.1-flash-lite'),
   'max_dia', coalesce(nullif(eb.cfg('ia_max_respostas_dia'), '')::int, 20), 'max_brl_dia', coalesce(nullif(eb.cfg('ia_max_brl_dia'), '')::numeric, 2),
   'max_5min', coalesce(nullif(eb.cfg('ia_max_5min'), '')::int, 5), 'teto_brl_dia', coalesce(nullif(eb.cfg('ia_teto_brl_dia'), '')::numeric, 30), 'cambio', coalesce(nullif(eb.cfg('ia_cambio'), '')::numeric, 6),
   'bia_vendendo', coalesce(eb.cfg('acomp_vendendo'), '') = 'true',

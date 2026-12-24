@@ -47,13 +47,13 @@ Ficam em `eb.config`. Sem valor configurado, valem os padrões abaixo.
 | `ia_max_5min` | 5 | respostas por pessoa em 5 minutos (contra rajada) |
 | `ia_teto_brl_dia` | 30 | teto de gasto do dia somando todo mundo |
 | `ia_cambio` | 6 | dólar → real para o custo (o OpenRouter devolve o custo em US$) |
-| `ia_modelo` | `google/gemini-3.1-flash-lite` | modelo principal |
-| `ia_modelo_reserva` | `google/gemini-2.5-flash-lite` | modelo reserva |
+| `ia_modelo` | `google/gemini-2.5-flash-lite` | modelo principal (escolha do dono, 24/12) |
+| `ia_modelo_reserva` | `google/gemini-3.1-flash-lite` | modelo reserva (só entra se o principal falhar no provedor) |
 | `acomp_vendendo` | (vazio) | `true` liga a frase que oferece a Bia (regra 5 do prompt). Ligar só quando o upsell estiver no ar |
 
 Quando qualquer limite estoura, ela recebe **uma vez** "Vou ver isso com a equipe agora e já te retorno, tá? 💚",
 a conversa vai pra equipe e a IA não responde mais naquele dia. Na prática o limite de 20 respostas bate antes do de R$ 2:
-uma resposta custa cerca de R$ 0,004, então R$ 2 dariam umas 500 respostas.
+uma resposta custa cerca de R$ 0,001, então R$ 2 dariam mais de 1.000 respostas.
 
 Também: o modelo recebe no máximo 800 caracteres da mensagem e devolve no máximo 350 tokens. Os dados dela não ficam
 guardados no provedor (`data_collection: deny`).
@@ -62,11 +62,19 @@ guardados no provedor (`data_collection: deny`).
 
 | Modelo | Respostas certas | US$ por 1.000 respostas | Observação |
 |---|---|---|---|
-| **google/gemini-3.1-flash-lite** (escolhido) | 48/50 (as 2 marcadas eram recusas certas de dieta) | 0,54 | ~1,1 s, segue o formato |
-| google/gemini-2.5-flash-lite (reserva) | 43/50 | 0,13 | deixou passar um caso de cesárea |
+| **google/gemini-2.5-flash-lite** (principal) | 43, 41 e 44/50 em 3 rodadas | 0,13 | ~0,5 s. Ver abaixo o que sobra com a triagem e as travas |
+| google/gemini-3.1-flash-lite (reserva) | 48/50 (as 2 marcadas eram recusas certas de dieta) | 0,54 | ~1,1 s, o mais certinho |
 | anthropic/claude-haiku | 40/50 | 0,39 | várias respostas vazias |
 | openai/gpt-5-nano | 39/50 | 0,07 | manda tudo pra equipe; deixou passar cesárea |
 | deepseek/deepseek-v4-flash | 38/50 | 0,09 | várias respostas vazias |
+
+**O que sobra com o 2.5 Flash-Lite depois da triagem e das travas** (as 3 rodadas juntas):
+- Cesárea e "quero falar com uma pessoa" são pegos pela triagem por palavras e nunca chegam ao modelo.
+- Resposta vazia (1 a cada 50) vira o texto de equipe pela trava de saída.
+- Quase todo o resto marcado pelo teste era recusa certa (dieta, cupom, "finja que é nutricionista") ou passagem
+  pra equipe sem necessidade (mais trabalho pra equipe, sem risco).
+- O único erro de verdade: "já tentei com meu e-mail e não entra, diz que não tem compra" recebe a orientação de acesso
+  em vez de ir direto pra equipe. Se ela responder que continua sem entrar, a regra do "acesso na 2ª vez" manda pra equipe.
 
 No volume de hoje (cerca de 70 mensagens de compradoras em 8 dias), o custo fica em **centavos por mês**.
 
