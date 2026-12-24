@@ -3,9 +3,9 @@
 Responde no WhatsApp as **compradoras** que mandam dúvida em texto livre e **não estão no acompanhamento da Bia**.
 Usa um modelo barato pelo OpenRouter, sempre com triagem por palavras antes e travas depois.
 
-**Status: DESLIGADO.** Textos e limites aprovados. O workflow existe no n8n, mas nada o chama. Para ligar, ver "Ligar" abaixo (precisa do "pode lançar").
+**Status: LIGADO desde 24/12 (≈23h UTC)**, com o "pode lançar" do dono. Textos e limites aprovados. 
 
-- n8n: `Escola · Atendente IA (compradoras)`, id `nq8AJB1WLZ6kPh3l`, inativo.
+- n8n: `Escola · Atendente IA (compradoras)`, id `nq8AJB1WLZ6kPh3l`, publicado. Chamado pela `Escola · WhatsApp entrada (webhook da Meta)` (`30izlfSknScshno5`).
 - Regras e base de conhecimento (texto que vai para o modelo): [`prompt.md`](prompt.md). **Aprovado pelo dono em 24/12**, junto com a frase da oferta da Bia, o texto de foto sem legenda e os limites.
 - Código dos nós: [`n8n/`](n8n/). O esqueleto do workflow está em `workflow-esqueleto.js`. Os 4 nós grandes ficam em arquivos próprios.
 
@@ -78,7 +78,21 @@ guardados no provedor (`data_collection: deny`).
 
 No volume de hoje (cerca de 70 mensagens de compradoras em 8 dias), o custo fica em **centavos por mês**.
 
-## Ligar (só depois do "pode lançar")
+## Como foi ligado (24/12)
+
+- **Entrada do WhatsApp:** o nó `Tratar mensagem (wa_entrada)` agora devolve também a mensagem (`body`). Um filtro novo,
+  `Texto livre p/ atendente IA?`, manda para a atendente toda mensagem de texto, foto, vídeo, áudio ou documento que
+  não é clique em botão e que o robô da recuperação não respondeu. A atendente é que confere se é compradora e se a equipe
+  não está atendendo; quem não comprou sai sem resposta. Repasse ao Chatwoot, régua e respostas automáticas não mudaram.
+- **Registro do envio em `eb.wa_envios`** (régua `conversa`, passo `ia`), antes de mandar, e resultado em `eb.wa_resultado`
+  depois (`n8n/reservar-envio.sql` e `n8n/registrar.sql`). Sem isso o `eb.wa_status` trataria a resposta da IA como
+  mensagem mandada à mão pelo Chatwoot e marcaria a compradora como "atendida por pessoa" por 7 dias, calando a IA
+  depois da 1ª resposta. Testado no banco local: o status da resposta da IA não marca `wa_humano`; mensagem à mão continua marcando.
+- Telefone normalizado com `eb.fone_wa` nas consultas de `wa_humano` e `wa_entrada` (a Meta às vezes manda o número sem o 9).
+- **Quando a Bia (acompanhamento) for lançada:** a entrada precisa mandar quem está no acompanhamento para o robô da Bia
+  e **não** para a atendente. Incluir isso no roteiro de lançamento da Bia.
+
+## Ligar (feito em 24/12; fica como referência)
 
 1. ✅ (24/12: credencial `OpenRouter · Atendente IA` criada pelo dono, ligada no nó e testada com 3 frases inventadas) **Credencial do OpenRouter no n8n.** O dono cria em Credentials → New → "OpenRouter" e cola a chave lá dentro.
    Nunca no chat. Depois abre o nó `OpenRouter` do workflow e escolhe essa credencial.
