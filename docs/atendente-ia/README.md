@@ -80,7 +80,7 @@ No volume de hoje (cerca de 70 mensagens de compradoras em 8 dias), o custo fica
 
 ## Ligar (só depois do "pode lançar")
 
-1. **Credencial do OpenRouter no n8n.** O dono cria em Credentials → New → "OpenRouter" e cola a chave lá dentro.
+1. ✅ (24/12: credencial `OpenRouter · Atendente IA` criada pelo dono, ligada no nó e testada com 3 frases inventadas) **Credencial do OpenRouter no n8n.** O dono cria em Credentials → New → "OpenRouter" e cola a chave lá dentro.
    Nunca no chat. Depois abre o nó `OpenRouter` do workflow e escolhe essa credencial.
    Recomendado: no site do OpenRouter, colocar um limite de gasto mensal na chave (ex.: US$ 10).
 2. Conferir no workflow que os nós do WhatsApp usam `WhatsApp · Efeito Biquíni` e os do Chatwoot `Chatwoot · API`.
