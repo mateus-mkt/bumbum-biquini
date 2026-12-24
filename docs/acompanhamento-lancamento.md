@@ -57,6 +57,10 @@ A ordem importa: o banco e o n8n vão primeiro; o site novo entra por último, q
    - Espelho no Chatwoot (`g7QuFoq7whrUIp2Y`): buscar o contato pelos 8 últimos dígitos, como o handoff da Bia já faz. Sem isso, número de 12 dígitos
      vira contato duplicado e a passagem para a equipe não acha a conversa.
    - Testar primeiro com o número de teste.
+   - **Atendente IA (ligada em 24/12):** a entrada já tem o filtro `Texto livre p/ atendente IA?`, que chama a atendente das compradoras.
+     Ele já ignora `r.acomp`, então quem está no acompanhamento não recebe resposta dupla. O ramo novo da Bia sai do mesmo
+     `Tratar mensagem (wa_entrada)` (que agora devolve `r` e `body`). Conferir no teste real que a aluna recebe só a resposta da Bia.
+     Depois de lançar, `eb.config acomp_vendendo = true` também liga na atendente a frase que oferece a Bia (aprovada em 24/12).
 6. **Chatwoot:**
    - criar as etiquetas e os atributos de contato;
    - criar o webhook de conta `https://n8n.automato.pro/webhook/eb-chatwoot?k=<token>` (conversation_created, message_created, conversation_status_changed);
