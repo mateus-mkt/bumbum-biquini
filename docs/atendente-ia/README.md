@@ -3,10 +3,10 @@
 Responde no WhatsApp as **compradoras** que mandam dúvida em texto livre e **não estão no acompanhamento da Bia**.
 Usa um modelo barato pelo OpenRouter, sempre com triagem por palavras antes e travas depois.
 
-**Status: DESLIGADO.** O workflow existe no n8n, mas nada o chama. Para ligar, ver "Ligar" abaixo (precisa do "pode lançar").
+**Status: DESLIGADO.** Textos e limites aprovados. O workflow existe no n8n, mas nada o chama. Para ligar, ver "Ligar" abaixo (precisa do "pode lançar").
 
 - n8n: `Escola · Atendente IA (compradoras)`, id `nq8AJB1WLZ6kPh3l`, inativo.
-- Regras e base de conhecimento (texto que vai para o modelo): [`prompt.md`](prompt.md). **Aguardando aprovação do dono.**
+- Regras e base de conhecimento (texto que vai para o modelo): [`prompt.md`](prompt.md). **Aprovado pelo dono em 24/12**, junto com a frase da oferta da Bia, o texto de foto sem legenda e os limites.
 - Código dos nós: [`n8n/`](n8n/). O esqueleto do workflow está em `workflow-esqueleto.js`. Os 4 nós grandes ficam em arquivos próprios.
 
 ## Como funciona
