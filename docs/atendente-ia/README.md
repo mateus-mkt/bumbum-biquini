@@ -89,8 +89,8 @@ No volume de hoje (cerca de 70 mensagens de compradoras em 8 dias), o custo fica
   mensagem mandada à mão pelo Chatwoot e marcaria a compradora como "atendida por pessoa" por 7 dias, calando a IA
   depois da 1ª resposta. Testado no banco local: o status da resposta da IA não marca `wa_humano`; mensagem à mão continua marcando.
 - Telefone normalizado com `eb.fone_wa` nas consultas de `wa_humano` e `wa_entrada` (a Meta às vezes manda o número sem o 9).
-- **Quando a Bia (acompanhamento) for lançada:** a entrada precisa mandar quem está no acompanhamento para o robô da Bia
-  e **não** para a atendente. Incluir isso no roteiro de lançamento da Bia.
+- **Bia (acompanhamento):** o filtro já ignora quem a `eb.wa_entrada` marcar como acompanhamento (`r.acomp`, que só existe
+  depois da 005). Anotado no roteiro de lançamento da Bia (`docs/acompanhamento-lancamento.md`, branch do upsell).
 
 ## Ligar (feito em 24/12; fica como referência)
 
