@@ -29,6 +29,20 @@ Templates (APPROVED pela Meta em 23/12):
 3. **Foto do perfil do WhatsApp:** um quadro da Bia dos vídeos.
 4. **Capa do produto na Cakto** (hoje é cópia da do Sob Medida).
 
+## Lançado em 25/12 (≈11h40–12h00 de Brasília), com o "pode lançar" do dono
+
+| Passo | Feito |
+|---|---|
+| Robô da Bia trocado do Gemini para o OpenRouter (Gemini 2.5 Flash-Lite, reserva 3.1), mesma credencial da atendente IA | ✅ (8/8 frases de teste no ramo certo) |
+| 1. Banco: 005 aplicada (workflow de migração, agora 001→005 da `main`) e 002 reaplicada | ✅ |
+| 2. `eb.acomp_lancar()`: `acomp_desde` = 2026-12-25 14:43:21 UTC, `acomp_vendendo` = true; 3 templates `eb_acomp_*` liberados; 8 passos da régua `acompanhamento` ligados; `chatwoot_hook_token` gerado no banco | ✅ |
+| 4. Pix na tela com `?p=acomp` (3 códigos) publicado | ✅ |
+| 5. Entrada do WhatsApp: ramo `r.acomp` → robô da Bia (uma execução por mensagem); legenda de foto/vídeo em `texto`; espelho no Chatwoot busca pelos 8 últimos dígitos | ✅ |
+| 6. Chatwoot: 15 etiquetas, 5 atributos de contato, webhook de conta → triagem (publicada). Caixa 2 sem mudança, sem agent bot | ✅ |
+| 8. Merge do #58 + deploy pelo GitHub Actions (teste, imagem, Easypanel) | ✅ |
+| Oferta: o "voltar" do celular vale como "Não" e abre o downsell (pedido do dono, 25/12) | ✅ |
+| 9. Teste real com compra de verdade (Pix de R$ 97 pelo número de teste) | ⏳ depende de uma compra real (dono ou a primeira compradora) |
+
 ## No dia (eu, nesta ordem)
 A ordem importa: o banco e o n8n vão primeiro; o site novo entra por último, quando tudo que ele chama já existe.
 

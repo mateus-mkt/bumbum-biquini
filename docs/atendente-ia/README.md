@@ -49,7 +49,7 @@ Ficam em `eb.config`. Sem valor configurado, valem os padrões abaixo.
 | `ia_cambio` | 6 | dólar → real para o custo (o OpenRouter devolve o custo em US$) |
 | `ia_modelo` | `google/gemini-2.5-flash-lite` | modelo principal (escolha do dono, 24/12) |
 | `ia_modelo_reserva` | `google/gemini-3.1-flash-lite` | modelo reserva (só entra se o principal falhar no provedor) |
-| `acomp_vendendo` | (vazio) | `true` liga a frase que oferece a Bia (regra 5 do prompt). Ligar só quando o upsell estiver no ar |
+| `acomp_vendendo` | `true` desde 25/12 (lançamento da Bia) | `true` liga a frase que oferece a Bia (regra 5 do prompt). Ligar só quando o upsell estiver no ar |
 
 Quando qualquer limite estoura, ela recebe **uma vez** "Vou ver isso com a equipe agora e já te retorno, tá? 💚",
 a conversa vai pra equipe e a IA não responde mais naquele dia. Na prática o limite de 20 respostas bate antes do de R$ 2:
