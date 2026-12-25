@@ -228,7 +228,7 @@ export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
       <p>${motivoTexto ? `Você me contou que das outras vezes <b>parou no meio, por ${esc(motivoTexto)}</b>.` : 'Das outras vezes, você <b>parou no meio</b>.'} Se nada mudar, o dia 4 vai chegar de novo.</p>
       <p class="m0">Então eu tirei todos os bônus e deixei <b>só a Bia com você</b>, pela metade do preço:</p>
     </div>
-    <div class="up-preco c">
+    <div class="up-preco c" id="preco">
       <span class="selo">ÚLTIMA CHANCE · 50% OFF</span>
       <div class="up-capa"><img src="/assets/img/up/06.webp" alt="" width="1344" height="756"><span><small>SÓ O ESSENCIAL</small>Acompanhamento<br>com a Bia</span></div>
       <ul class="up-ds">
@@ -251,4 +251,36 @@ export function htmlComecar(nome) {
       <p>Toque no botão, mande a mensagem que já vai escrita e ela começa o seu acompanhamento <b>hoje</b>.</p>
       <a class="btn whats" id="bia" href="${esc(A().acomp.whatsapp)}" target="_blank" rel="noopener">Começar meu acompanhamento</a>
     </div>`;
+}
+
+/* ---------- botão fixo no rodapé (25/12, dono) ----------
+   Aparece (desliza de baixo) só quando nenhum botão de ação da tela está visível; some quando algum aparece, ou a caixa de pagamento.
+   alvos = seletor dos botões/caixas de ação desta tela; pronto() = já pode aparecer (na oferta: só depois que o preço é revelado,
+   pra não furar o vídeo); atraso = ms até a 1ª aparição (dá tempo de ler o título). Devolve { desligar, atualizar }. */
+export function ligarFixo(root, { id, texto, terra = false, alvos, pronto = () => true, atraso = 0, aoTocar }) {
+  document.querySelectorAll('.an-fixo').forEach(e => e.remove());
+  const bar = document.createElement('div');
+  bar.className = 'an-fixo wait'; bar.setAttribute('aria-hidden', 'true');
+  bar.innerHTML = `<button class="btn${terra ? ' terra' : ''}" id="${id}" type="button" tabindex="-1">${texto}</button>`;
+  document.body.appendChild(bar); document.body.classList.add('tem-fixo');
+  const btn = bar.querySelector('button');
+  btn.addEventListener('click', () => { try { aoTocar && aoTocar(); } catch (e) { /* o clique em si já foi registrado */ } });
+  const vis = new Set();
+  let liberado = !atraso, vivo = true;
+  const atualizar = () => {
+    if (!vivo) return;
+    const mostra = liberado && pronto() && !vis.size;
+    bar.classList.toggle('wait', !mostra);
+    bar.setAttribute('aria-hidden', mostra ? 'false' : 'true');
+    btn.tabIndex = mostra ? 0 : -1;
+  };
+  /* rootMargin: o que está atrás do próprio botão fixo (faixa de baixo) não conta como "visível" */
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+    es.forEach(e => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))); atualizar();
+  }, { threshold: 0, rootMargin: '0px 0px -96px 0px' }) : null;
+  if (io) root.querySelectorAll(alvos).forEach(el => io.observe(el));
+  const t = atraso ? setTimeout(() => { liberado = true; atualizar(); }, atraso) : 0;
+  atualizar();
+  const desligar = () => { vivo = false; clearTimeout(t); io && io.disconnect(); bar.remove(); if (!document.querySelector('.an-fixo')) document.body.classList.remove('tem-fixo'); };
+  return { desligar, atualizar };
 }

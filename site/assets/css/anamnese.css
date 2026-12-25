@@ -185,3 +185,17 @@ cakto-upsell-buttons { display: block; }
 .up-mini p b { color: var(--green); font-size: 17px; white-space: nowrap; }
 .up-capa { aspect-ratio: 16 / 8; }
 .up-capa span small { letter-spacing: .08em; font-size: 10.5px; }
+
+/* botão fixo no rodapé (25/12): desliza de baixo quando nenhum botão de ação está na tela (acomp-oferta.js, ligarFixo) */
+.an-fixo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 22px 14px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(245, 239, 231, 0), rgba(245, 239, 231, .97) 42%);
+  transition: transform .34s cubic-bezier(.2, .8, .2, 1), opacity .26s ease; will-change: transform; }
+.an-fixo.wait { transform: translateY(115%); opacity: 0; pointer-events: none; }
+.an-fixo .btn { max-width: 460px; margin: 0 auto; min-height: 54px; font-size: 15px; padding: 10px 12px; }
+.an-fixo .nw { white-space: nowrap; }
+.an-fixo .btn.terra { font-size: 14px; letter-spacing: 0; }   /* devolutiva: o texto cabe em 1 linha no celular de 390 px */
+.an-fixo .btn { flex-direction: column; gap: 2px; line-height: 1.15; }
+.an-fixo .btn small { font: 600 12.5px var(--font-b); text-transform: none; opacity: .95; }
+.an-fixo .btn small[hidden] { display: none; }
+body.tem-fixo .an-ajuda { margin-bottom: calc(100px + env(safe-area-inset-bottom)); }   /* o fim da página não fica atrás do botão */
+@media (prefers-reduced-motion: reduce) { .an-fixo { transition: opacity .2s ease; } .an-fixo.wait { transform: none; } }
