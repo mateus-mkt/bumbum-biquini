@@ -14,7 +14,7 @@ import { answers } from './ui.js';
 import { TELAS } from './anamnese-data.js';
 import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
 import { gateHtml, cardHtml } from './anamnese-app.js';
-import { htmlDevolutiva, htmlOferta, ligarOferta, htmlDownsell, htmlComecar, ligarFixo } from './acomp-oferta.js';
+import { htmlDevolutiva, htmlOferta, ligarOferta, htmlDownsell, htmlComecar, ligarFixo, aquecerVideo } from './acomp-oferta.js';
 import { MOTIVO } from './anamnese-data.js';
 
 const A = CONFIG.anamnese;
@@ -565,6 +565,7 @@ export async function run(root, { bar, ajuda }) {
       parar.push(fx.desligar);
       if (alvo === 'devolutiva') return;
       metodoDe('acomp').catch(() => {});   // já busca como ela pagou o front, pra oferta abrir sem espera
+      aquecerVideo();                        // e já começa a baixar o vídeo da oferta (abre sem a espera de ~1 s)
       await new Promise(res => root.querySelector('#ver').addEventListener('click', res, { once: true }));
       fx.desligar();
       track('devolutiva_ver_oferta', { botao });
