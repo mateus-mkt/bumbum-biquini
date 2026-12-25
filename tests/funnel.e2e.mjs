@@ -195,6 +195,11 @@ async function scenarioFicha() {
   await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
   ok((await events(p)).some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'do_app') && !(await p.$('#nao0')),
     'vindo do app (?oferta=1): preço aberto de cara, sem o "Não" de antes do preço');
+  /* 25/12: o "voltar" do celular na oferta vale como "Não" e abre o downsell (em vez de sair da página) */
+  await p.goBack();
+  await p.waitForSelector('.an-downsell', { timeout: 5000 });
+  ok(p.url().includes('/anamnese/') && (await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar') && (await events(p)).some(e => e.name === 'downsell_offer_view'),
+    'voltar na oferta → downsell na mesma página (upsell_nao_click posicao voltar)');
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 

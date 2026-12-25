@@ -393,20 +393,27 @@ export async function run(root, { bar, ajuda }) {
 
   /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem.
      Só a 1ª resposta conta: depois dela, os outros botões não geram evento (sim2/sim3 só rolam até a caixa de pagamento). */
-  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao0: 'durante_video', nao: 'preco', nao2: 'final' };
+  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao0: 'durante_video', nao: 'preco', nao2: 'final', voltar: 'voltar' };
   const telaEvt = () => root.classList.contains('an-downsell') ? 'downsell' : 'upsell';
   const marca = (id, r) => track(telaEvt() + (r === 'sim' ? '_cta_click' : '_nao_click'),
     { posicao: POS[id] || id, page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000), metodo_front: metodoCache?.metodo || 'desconhecido' });
   const rolarAtePreco = () => root.querySelector('#preco .an-acoes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const soRolar = () => root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', rolarAtePreco));   // Pix reaberto: sem clique() nesta tela
+  /* 25/12 (dono): o "voltar" do celular na oferta vale como "Não" → abre o downsell (no downsell, leva à tela final).
+     Uma entrada extra no histórico por vez: se ela já foi gasta (voltou com o Pix aberto, por ex.), a próxima tela arma outra. */
+  let armado = false;
+  window.addEventListener('popstate', () => { armado = false; });
   const clique = () => new Promise(res => {
     S.telaEm = Date.now();
     let respondeu = false;
+    const responder = (id, r) => { if (respondeu) return; respondeu = true; window.removeEventListener('popstate', voltou); marca(id, r); res(r); };
+    const voltou = () => responder('voltar', 'nao');
+    if (!armado) { try { history.pushState({ eb: 'oferta' }, ''); armado = true; } catch (e) { /* sem histórico: só os botões */ } }
+    window.addEventListener('popstate', voltou);
     [['sim', 'sim'], ['sim2', 'sim'], ['sim3', 'sim'], ['nao', 'nao'], ['nao2', 'nao'], ['nao0', 'nao']].forEach(([id, r]) =>   // nao0: embaixo do vídeo, antes do preço
       root.querySelector('#' + id)?.addEventListener('click', () => {
         if (id === 'sim2' || id === 'sim3') rolarAtePreco();
-        if (respondeu) return;
-        respondeu = true; marca(id, r); res(r);
+        responder(id, r);
       }));
   });
   /* como ela pagou o front (cartão recente → 12x em destaque e 1 clique; senão Pix) e se já tem o acompanhamento */
