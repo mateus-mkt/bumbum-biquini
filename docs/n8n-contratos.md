@@ -172,6 +172,15 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
 - **Na Cakto** o upsell no Pix aparece como **venda normal** do produto (a API só aceita `offerType: main`), não como "upsell" no relatório. O webhook `purchase_approved` desse Pix alimenta `Vendas` (acesso por e-mail, CAPI).
 - **QR no navegador:** `site/assets/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) desenha o SVG a partir do copia-e-cola; nenhum serviço externo.
 
+- **Acompanhamento (23/12, branch do upsell):** os 3 endpoints aceitam `p` = `acelerador` (padrão) \| `barriga` \| `acomp`. Com `p=acomp` a oferta é
+  `qtkoksn` (R$ 97) ou `tfjsxbn` (R$ 47, `o=downsell`); código em `docs/n8n-acompanhamento/pix-na-tela/`.
+
+## 5e. Acompanhamento com a Bia (23/12, branch do upsell)
+- **Robô:** a entrada do WhatsApp chama `Escola · Bia (robô do acompanhamento)` (YSL2MtZRs969ZHqh) uma execução por mensagem com
+  `{telefone, tipo, texto, payload, wamid, ramo}`. A Bia chama `eb.acomp_decidir(telefone, tipo, texto, ramo, wamid)` e, depois de cada
+  mensagem enviada pela Graph, `eb.wa_resultado({envio_id, ok, wamid, wamids, erro})`. Espelho em `docs/n8n-acompanhamento/bia-robo.json`.
+- **Chatwoot:** webhook de conta → `eb-chatwoot?k=<chatwoot_hook_token>` (triagem de etiquetas, `docs/n8n-acompanhamento/chatwoot-triagem.js`).
+
 ## 5d. Ficha de anamnese obrigatória (21/12)
 Página `/anamnese/` (`anamnese.js`, `anamnese-data.js`, `devolutiva.js`; o app usa `anamnese-app.js`). `/upsell/` manda para lá quem chega da Cakto (`?ck=` e `?chat=1` mantêm o chat).
 - `eb-form` (`G0drJAI2haaGZUfq`) aceita `tipo: 'anamnese'` (exige e-mail): `{tipo, versao: 2, email, visitor_id, pedido, nome, idade, altura, peso, objetivo, tempo, motivo, horario, saude[], texto, complemento, at}` → `eb.forms`. Texto livre, altura e peso nunca vão ao PostHog/Meta.

@@ -29,6 +29,7 @@ import * as BA from './produtos/barriga.js';
 import * as CH from './produtos/chas.js';
 import * as CA from './produtos/cadeira.js';
 import * as LI from './produtos/lisinho.js';
+import * as LA from './produtos/lanche.js';
 import { planoView, bindPlano } from './plano-ui.js';
 import { termometroHTML, bindTermometro, respiracaoHTML, pausaHTML, bindCorpo, chaCardsHTML, chaReceitasHTML, agendaVisualHTML } from './corpo-ui.js';
 import { $, $$, answers, nome } from './ui.js';
@@ -130,6 +131,7 @@ const VIEWS = {
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
       ${anamneseCard()}
+      ${biaHome()}
       ${comboCard('home')}
       ${planoHome()}
       ${cadeiraHome()}
@@ -206,6 +208,7 @@ const VIEWS = {
       }).join('')}`;
   },
   vespera() { return VIEWS.bonusDetail('vespera'); },
+  bia() { return biaView(); },
   bonusDetail(key) {
     if (key === 'vespera' && !has('vespera')) return ofertaTela('vespera');   // bônus de época também é produto: sem ele, vira oferta
     const b = BONUS[key];
@@ -305,6 +308,68 @@ function jornadaCard(seq) {
 /* Home: compra antiga sem ficha de anamnese → convite (some quando ela envia) */
 function anamneseCard() { return convidada() ? cardHtml(linkFicha(userEmail())) : ''; }
 /* Home: atalho do Sob Medida para quem comprou (foto nos dias 1/7/14/21; mensagem de retomada) */
+/* ---------- Bia: acompanhamento no WhatsApp + Lanche da Cama (Acelerador Bumbum Cheio, 22/12) ----------
+   Comprou (acomp ou só o downsell 'acompanhamento'): botão do WhatsApp da Bia + o que veio junto.
+   Não comprou: o Lanche do Dia 1 aberto (presente da ficha) e o resto trancado, com a oferta (/anamnese/?oferta=1). */
+const BIA_WA = () => CONFIG.anamnese?.acomp?.whatsapp || '';
+const linkOfertaBia = () => '/anamnese/?oferta=1' + (userEmail() ? '&e=' + encodeURIComponent(userEmail()) : '');
+function lancheCard(i, aberto) {
+  const l = LA.LANCHES[i];
+  return `<div class="card lanche${aberto ? '' : ' tranc'}"><small class="rc-eye">🌙 LANCHE DA CAMA · DIA ${i + 1}</small><h3>${l.ico} ${esc(l.g || l.t)}</h3>${l.g ? `<p class="lanche-nome"><b>${esc(l.t)}</b></p>` : ''}
+    ${aberto ? `<ul>${l.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(l.como)}</p>${ck('eb_lanche', String(i + 1), 'Comi hoje')}` : ''}</div>`;
+}
+/* rodapé do Lanche da Cama (só receitas, não é dieta: pedido do dono 22/12) */
+const lancheAviso = () => `<p class="lanche-aviso">${esc(LA.INTRO.aviso)}</p>`;
+function biaView() {
+  const tem = has('acompanhamento');
+  const lanche = has('lanche');
+  const dia = Math.min(Math.max(DAY, 1), LA.LANCHES.length);
+  track('bia_view', { tem, lanche, day: DAY });
+  if (!tem) {
+    const of = CONFIG.anamnese.ofertas.acomp;
+    return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia</h1>
+      <div class="card bia-presente"><img src="/assets/img/up/04.webp" alt="" width="1344" height="756" loading="lazy"><small class="rc-eye">🎁 PRESENTE LIBERADO · HOJE À NOITE</small>
+        <h3>Lanche da Cama do Dia 1</h3><p>O ritual acorda o bumbum de manhã. À noite, o que você come antes de deitar pode ajudar ou atrapalhar. O primeiro dos 21 lanchinhos de 2 minutos é seu, de presente, pra hoje à noite:</p></div>
+      ${lancheCard(0, true)}${lancheAviso()}
+      <div class="bia-tranc">
+        <div class="it"><span>💬 Dia 1 · primeiro check-in com a Bia</span><span>⏰</span></div>
+        <div class="it"><span>💬 Dia 4 · o dia em que todas param</span><span>🛡️</span></div>
+        <div class="it"><span>📸 Dia 7 · foto de comparação</span><span>📷</span></div>
+        <div class="it"><span>🌙 Lanche da Cama · 21 opções</span><span>🔒</span></div>
+        <div class="it"><span>🎁 Barriga de Biquíni</span><span>14 dias</span></div>
+        <div class="it"><span>💬 Correções no seu movimento</span><span>✍️</span></div>
+        <div class="bia-cad"><div class="card"><span class="ic">🔒</span><b>A Bia ainda não está com você</b><p>Nos 7 dias que decidem tudo, ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
+          <a class="btn pulse" id="bia-oferta" href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
+          <p class="small">de <s>R$ ${of.de}</s> · + Barriga de Biquíni de bônus</p></div></div>
+      </div>`;
+  }
+  const extras = [
+    has('acelerador') && `<a class="tile" href="#plano/constancia"><span class="tile-img"><img src="/assets/img/up/13-sq.webp" alt="" loading="lazy"></span><div><b>Plano Anti-Desistência</b><p>O que fazer no dia em que você pensar em largar.</p></div></a>`,
+    has('barriga') && `<a class="tile" href="#barriga"><span class="tile-img"><img src="/assets/img/up/05-sq.webp" alt="" loading="lazy"></span><div><b>Barriga de Biquíni</b><p>14 dias de hábitos contra o inchaço.</p></div></a>`,
+    has('acomp') && has('vespera') && `<a class="tile" href="#vespera"><span class="tile-img"><img src="/assets/img/up/11-sq.webp" alt="" loading="lazy"></span><div><b>Manhã do Dia Importante</b><p>Festa, praia ou foto: o bumbum no auge.</p></div></a>`,
+  ].filter(Boolean).join('');
+  return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia está com você</h1>
+    <div class="card bia-wa"><b>💬 Seu acompanhamento é no WhatsApp</b>
+      <p>${biaAcabou() ? 'Seu acompanhamento de 7 dias terminou 💚 O ritual e os bônus continuam aqui. Se tiver dor ou alguma dúvida de saúde, fala com a gente no WhatsApp.' : 'Todo dia, no horário da sua ficha, a Bia te chama. Mande a foto do dia, conte onde sentiu, e ela te responde. Ainda não falou com ela? Toque no botão e mande a mensagem que já vai escrita.'}</p>
+      <a class="btn whats" id="bia-wa" href="${esc(BIA_WA())}" target="_blank" rel="noopener">Falar com a Bia no WhatsApp</a></div>
+    ${lanche ? `<h2 class="sem-h">🌙 Lanche da Cama</h2><p class="pg-sub">${esc(LA.INTRO.sub)} ${esc(LA.INTRO.regra)}</p>
+      ${lancheCard(dia - 1, true)}
+      <details class="card"><summary><b>Ver os 21 lanches</b></summary>${LA.LANCHES.map((_, i) => i === dia - 1 ? '' : lancheCard(i, true)).join('')}</details>${lancheAviso()}` : lancheCard(0, true) + lancheAviso()}
+    ${extras ? `<h2 class="sem-h">Veio junto</h2>${extras}` : ''}`;
+}
+/* Depois dos 7 dias (dono, 23/12): a aba Bia para de prometer "te chama todo dia". O app não sabe o dia em que ela começou no WhatsApp:
+   conta a partir da liberação do acompanhamento neste aparelho (compra + até 1 dia de folga para o "Oi Bia"), ou seja, 9 dias. */
+function biaAcabou() {
+  const p = entitlements().products, at = Date.parse((p.acompanhamento || p.acomp || {}).at || '');
+  return !isNaN(at) && Date.now() - at > 9 * 864e5;
+}
+function biaHome() {
+  if (!has('front')) return '';
+  if (has('acompanhamento') && biaAcabou()) return has('lanche') ? `<a class="dark-card sm" href="#bia"><div><span class="chip-o">🌙 LANCHE DA CAMA</span><h3>Seu Lanche da Cama de hoje</h3><p>2 minutos antes de dormir. Liberado pra você.</p><span class="btn-white sm">Ver ${IC.arrow}</span></div></a>` : '';   // acabou: sem "mande a foto de hoje"
+  if (has('acompanhamento')) return `<a class="dark-card sm" href="#bia"><div><span class="chip-o">💬 ACOMPANHAMENTO</span><h3>A Bia está com você</h3><p>Mande a foto de hoje pra ela no WhatsApp${has('lanche') ? ' e veja o Lanche da Cama da noite' : ''}.</p><span class="btn-white sm">Abrir ${IC.arrow}</span></div></a>`;
+  return `<a class="dark-card sm" href="#bia"><div><span class="chip-o">🎁 PRESENTE</span><h3>Seu Lanche da Cama de hoje</h3><p>2 minutos antes de dormir. Liberado pra você.</p><span class="btn-white sm">Ver ${IC.arrow}</span></div></a>`;
+}
+
 function planoHome() {
   if (!has('acelerador')) return '';
   const seq = sequencia('ritual', DIAS);
@@ -315,9 +380,21 @@ function planoHome() {
 /* feed da Home: cartões escuros dos protocolos que ainda faltam */
 /* Kit Biquíni Completo em destaque ("recomendado pra você"): topo da Home e de Protocolos.
    Só aparece quando o kit compensa (kitVale: falta mais de 1 produto e sai mais barato que os avulsos). */
+/* card da Bia na Home (no lugar do Kit, para quem viu a oferta e não comprou): textos da aba Bia, já aprovados */
+function biaCard() {
+  const of = CONFIG.anamnese.ofertas.acomp;
+  track('bia_card_view', { from: 'home', day: DAY });
+  return `<div class="card bia-home-oferta"><small class="rc-eye">💬 ACOMPANHAMENTO</small><b>A Bia ainda não está com você</b><p>Nos 7 dias que decidem tudo, ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
+    <a class="btn pulse" data-bia-home href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
+    <p class="small">de <s>R$ ${of.de}</s> · + Barriga de Biquíni de bônus</p></div>`;
+}
 function comboCard(from) {
   const f = faltam(has);
   if (!kitVale(f)) return '';
+  // quem viu a oferta da Bia (R$ 97) e ainda não comprou: no lugar do Kit de R$ 97 entra o card da Bia (decisão do dono, 22/12).
+  // O Kit continua em Protocolos. eb_acomp_viu = abriu a oferta (ou o downsell) da Bia neste aparelho, mesmo sem chegar no preço;
+  // eb_acomp_timer = começou a contagem do preço (aparelhos que viram a oferta antes da marca eb_acomp_viu existir).
+  if (from === 'home' && has('front') && !has('acompanhamento') && (store.get('eb_acomp_viu') || store.get('eb_acomp_timer'))) return biaCard();
   track('combo_card_view', { from, faltam: f.join(','), day: DAY });
   const todos = f.length === CONFIG.products.combo.libera.length;
   return `<a class="combo-orange cb-rec" href="#oferta/combo" data-combo="${from}">
@@ -622,7 +699,7 @@ function ritualBloqueado() {
 }
 
 /* ---------------- roteador ---------------- */
-const TAB_DE = { hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', cadeira: 'protocolos', lisinho: 'protocolos', vespera: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
+const TAB_DE = { bia: 'bia', hoje: 'hoje', treinos: 'treinos', protocolos: 'protocolos', oferta: 'protocolos', plano: 'protocolos', bonus: 'protocolos', barriga: 'protocolos', cha: 'protocolos', cadeira: 'protocolos', lisinho: 'protocolos', vespera: 'protocolos', ofertas: 'ofertas', perfil: 'perfil' };
 function render() {
   refreshDay();
   const [tab, subk] = (location.hash.replace('#', '') || 'hoje').split('/');
@@ -679,6 +756,9 @@ function bind(v) {
     track('app_check', { list: k, item: key, on: i.checked });
   }));
   $$('[data-asc]', v).forEach(a => a.addEventListener('click', () => track('app_ascension_click', { product: a.dataset.asc, day: DAY })));
+  $('#bia-oferta', v)?.addEventListener('click', () => track('bia_oferta_click', { page: 'app', day: DAY }));
+  $('[data-bia-home]', v)?.addEventListener('click', () => track('bia_oferta_click', { page: 'app_home', day: DAY }));
+  $('#bia-wa', v)?.addEventListener('click', () => track('acomp_start_click', { page: 'app', day: DAY }));
   $$('[data-prod]', v).forEach(a => a.addEventListener('click', () => track('product_click', { product: a.dataset.prod, owned: has(a.dataset.prod) })));
   $$('[data-checkout]', v).forEach(b => b.addEventListener('click', () => {
     const p = b.dataset.checkout;

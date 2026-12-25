@@ -75,6 +75,8 @@ mark { background: var(--hl); color: var(--ink); padding: .04em .22em; border-ra
 .mock-player { aspect-ratio: 9 / 16; max-height: 68vh; margin: 0 auto; width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: linear-gradient(160deg, #2C5068, #1F3A4D); border-color: #6F8EA3; color: #fff; }
 .native-player { position: relative; aspect-ratio: 9 / 16; margin: 0 auto; width: min(100%, 380px, calc(68vh * 9 / 16)); border-radius: 14px; overflow: hidden; background: #000; cursor: pointer; }
 .native-player video { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* vídeo horizontal (VSL do upsell, 16:9): largura toda da coluna */
+.native-player.h169 { aspect-ratio: 16 / 9; width: 100%; }
 .native-player .np-pause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 78px; height: 78px; border-radius: 50%; background: rgba(196, 102, 74, .92); color: #fff; font-size: 32px; display: none; align-items: center; justify-content: center; padding-left: 6px; box-sizing: border-box; pointer-events: none; }
 .native-player.paused .np-pause { display: flex; }
 .native-player .np-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, .25); pointer-events: none; z-index: 2; }
