@@ -234,8 +234,9 @@ async function scenarioFicha() {
   await p.click('text=Prefiro pagar no cartão');
   await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
   await p.goBack();
-  await p.waitForSelector('text=Seu acesso está liberado', { timeout: 8000 });
-  ok((await events(p)).filter(e => e.name === 'upsell_volta_checkout').some(e => e.props.kind === 'downsell'), 'voltou do checkout do downsell → tela final');
+  await p.waitForSelector('.an-downsell #sim', { timeout: 8000 });
+  ok((await events(p)).filter(e => e.name === 'upsell_volta_checkout').some(e => e.props.kind === 'downsell') && !(await p.$('.an-pix')),
+    'voltou do checkout do downsell → o downsell de novo, com os botões prontos');
   /* iPhone: o "voltar" restaura a página do cache (pageshow persisted), sem recarregar — o caso do print do dono (botão preso em
      "Gerando o seu Pix…"). O Chromium do teste recarrega; aqui o checkout responde 204 (a página fica) e o pageshow é disparado à mão. */
   await p.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 204, body: '' }));
@@ -248,6 +249,13 @@ async function scenarioFicha() {
   await p.waitForSelector('.an-downsell', { timeout: 5000 });
   ok((await events(p)).some(e => e.name === 'upsell_volta_checkout' && e.props.via === 'cache' && e.props.kind === 'oferta') && !(await p.$('text=Gerando o seu Pix')),
     'voltou do checkout pelo cache do navegador (iPhone) → downsell, sem botão preso');
+  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForTimeout(600);
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await p.waitForTimeout(800);
+  ok(await p.$('.an-downsell #sim') !== null && !(await p.$('.an-pix')) && (await events(p)).some(e => e.name === 'downsell_offer_view' && e.props.de_novo),
+    'voltou do checkout do downsell pelo cache → o downsell de novo (de_novo)');
   await p.unroute(/pay\.cakto\.com\.br/);
   globalThis.__pixNaoPaga = false;
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));

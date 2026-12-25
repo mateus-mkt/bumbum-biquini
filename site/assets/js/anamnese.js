@@ -347,7 +347,7 @@ export async function run(root, { bar, ajuda }) {
       const nao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = recusa; b.onclick = () => { parar(); S.pix = null; salvar(); res(false); }; return b; };
       const cartao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = 'Prefiro pagar no cartão'; b.onclick = () => { parar(); irCheckout('prefere_cartao'); }; return b; };
       let parar = () => {};
-      aoVoltarCheckout = () => { parar(); res(false); };   // voltou do checkout sem comprar (pageshow, acima)
+      aoVoltarCheckout = () => { parar(); res(kind === 'downsell' ? 'de_novo' : false); };   // voltou do checkout sem comprar (pageshow, acima): oferta → downsell; downsell → o downsell de novo (dono, 25/12)
       if (!armado) { try { history.pushState({ eb: 'oferta' }, ''); armado = true; } catch (e) { /* sem histórico */ } }   // Pix reaberto depois de recarregar: ainda não tinha a entrada extra
       window.addEventListener('popstate', voltouHist);
       if (!email) { irCheckout('sem_email'); return; }
@@ -477,7 +477,7 @@ export async function run(root, { bar, ajuda }) {
     if (ck && prod && (etapa === 'oferta' || etapa === 'downsell')) {
       track('upsell_volta_checkout', { kind: ck.kind, product: ck.produto, source: ck.source, via: 'recarregou', seg_fora: Math.round((Date.now() - ck.at) / 1000), page: 'anamnese' });
       if (ck.kind === 'oferta') { etapa = 'downsell'; S.etapa = 'downsell'; }
-      else { etapa = 'final'; S.etapa = 'final'; }
+      else { etapa = 'downsell'; S.etapa = 'downsell'; }   // voltou do checkout do downsell: mostra o downsell de novo (dono, 25/12)
       S.pix = null; salvar();
     }
     if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, S.pix.produto || prod)) {
@@ -560,7 +560,7 @@ export async function run(root, { bar, ajuda }) {
       track('devolutiva_view', { product: 'acomp', curta: true });
       /* 25/12 (dono): o botão fica no fim da carta, fora da 1ª tela → botão fixo no rodapé até o botão de verdade aparecer */
       let botao = 'carta';
-      const fx = ligarFixo(root, { id: 'verf', texto: root.querySelector('#ver').innerHTML, terra: true, alvos: '#ver', atraso: 1200,
+      const fx = ligarFixo(root, { id: 'verf', texto: '<span>COMO NÃO PARAR NO DIA 4 <span class="nw">DESSA VEZ ▶</span></span><small>seu acesso já está garantido</small>', terra: true, alvos: '#ver', atraso: 1200,
         aoTocar: () => { botao = 'fixo'; root.querySelector('#ver').click(); } });
       parar.push(fx.desligar);
       if (alvo === 'devolutiva') return;
@@ -583,9 +583,19 @@ export async function run(root, { bar, ajuda }) {
       const quem = email || '1';
       const abrir = pixO ? 'retomou_pix' : precoAberto || (!DEMO && store.get('eb_acomp_revelado') === quem ? 'ja_viu' : '');
       /* botão fixo do rodapé: só depois que o preço aparece (antes disso furaria o vídeo); some perto dos outros botões e da caixa de pagamento */
-      const fx = ligarFixo(root, { id: 'simf', texto: `QUERO A BIA COMIGO POR <span class="nw">${brl(A.ofertas.acomp.oferta.price)}</span>`,
+      const fx = ligarFixo(root, { id: 'simf', texto: `<span>QUERO A BIA COMIGO POR <span class="nw">${brl(A.ofertas.acomp.oferta.price)}</span></span><small class="fixo-timer" hidden></small>`,
         alvos: '#sim3, #preco .an-acoes, #sim2', pronto: () => !root.querySelector('#resto')?.hidden, aoTocar: rolarAtePreco });
       parar.push(fx.desligar);
+      /* 2ª linha: "⏳ esta condição some em mm:ss", o mesmo relógio de 15 min do bloco de preço (eb_acomp_timer, ligarTimer).
+         Só mostra o tempo: ao zerar, a linha some e a oferta continua valendo (dono, 25/12: a contagem não fecha a oferta). */
+      const relogio = setInterval(() => {
+        const el = document.querySelector('.an-fixo .fixo-timer'); if (!el) return;
+        const ini = +store.get('eb_acomp_timer') || 0;
+        const seg = ini ? Math.round((ini + (A.acomp?.timerMin || 15) * 60000 - Date.now()) / 1000) : 0;
+        el.hidden = seg <= 0;
+        if (seg > 0) el.textContent = `⏳ esta condição some em ${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+      }, 1000);
+      parar.push(() => clearInterval(relogio));
       const lig = ligarOferta(root, { aberto: !!abrir, motivo: abrir, aoRevelar: () => { if (!DEMO) store.set('eb_acomp_revelado', quem); setTimeout(fx.atualizar, 50); } });
       parar.push(lig);
       segurarVideo = () => lig.segurar();
@@ -598,22 +608,28 @@ export async function run(root, { bar, ajuda }) {
       track('upsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
     }
 
-    /* 5 · downsell: só a Bia */
+    /* 5 · downsell: só a Bia. Voltou do checkout do downsell sem pagar → mostra o downsell de novo (comprar devolve 'de_novo') */
     parar.splice(0).forEach(f => f());
     segurarVideo = () => {};
-    S.etapa = 'downsell'; salvar();
-    if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());
-    root.className = 'screen an-downsell up';
-    root.innerHTML = htmlDownsell(S.r, S.r.nome || '', MOTIVO[S.r.motivo]?.m || '', { metodo });
-    window.scrollTo(0, 0);
-    track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese' });
-    const fxD = ligarFixo(root, { id: 'simf', texto: `QUERO A BIA COMIGO POR <span class="nw">${brl(A.ofertas.acomp.downsell.price)}</span>`, alvos: '#preco .an-acoes', atraso: 800, aoTocar: rolarAtePreco });
-    parar.push(fxD.desligar);
-    if (alvo === 'downsell') return;
-    const pixD = pixVivo('acomp', 'downsell');
-    const r2 = pixD ? 'sim' : await clique();
-    if (r2 === 'sim' && await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo', pixD) === true) comprou = 'acomp';
-    else track('downsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
+    let deNovo = false;
+    for (;;) {
+      S.etapa = 'downsell'; salvar();
+      if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());
+      root.className = 'screen an-downsell up';
+      root.innerHTML = htmlDownsell(S.r, S.r.nome || '', MOTIVO[S.r.motivo]?.m || '', { metodo });
+      window.scrollTo(0, 0);
+      track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese', ...(deNovo ? { de_novo: true } : {}) });
+      const fxD = ligarFixo(root, { id: 'simf', texto: `<span>QUERO A BIA POR <span class="nw">${brl(A.ofertas.acomp.downsell.price)}</span></span><small>⚠️ se você fechar, esse preço não volta</small>`, alvos: '#preco .an-acoes', atraso: 800, aoTocar: rolarAtePreco });
+      parar.push(fxD.desligar);
+      if (alvo === 'downsell') return;
+      const pixD = deNovo ? null : pixVivo('acomp', 'downsell');
+      const r2 = pixD ? 'sim' : await clique();
+      const v = r2 === 'sim' ? await comprar('acomp', 'downsell', 'Não, vou tentar sozinha de novo', pixD) : false;
+      if (v === true) { comprou = 'acomp'; break; }
+      if (v === 'de_novo') { fxD.desligar(); deNovo = true; continue; }
+      track('downsell_decline', { product: 'acomp', page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000) });
+      break;
+    }
     fim();
   }
 }
