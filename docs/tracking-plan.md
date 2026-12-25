@@ -106,3 +106,35 @@ Leitura: página **`/dash`** (senha), com funil e régua do Ouro VTurb, receita,
 ## App
 
 App: `ritual_start`, `ritual_step` (`step`, `n`, `skipped`), `ritual_pause`/`ritual_resume`, `ritual_abandon`, `ritual_complete` (`how`: player/manual), `checkin_submit`, `reminder_add`, `app_check`, `shopping_list_share`, `app_ascension_view`/`app_ascension_click`, `app_offer_view`, `app_locked_cta`, `app_token_access`.
+
+## Vendas do servidor e teste de preço (23/12)
+
+- **`purchase` / `refund` (servidor)**: `eb.venda_evento`, chamado pela `eb.regua_tick` (a cada 5 min), manda ao PostHog 1 evento por pedido
+  pago e por reembolso/chargeback, ligado ao visitante do site (`sck` do checkout; senão o visitante do contato). Props: `order_id`, `product`,
+  `offer_type` (main | orderbump | upsell | downsell), `oferta_id`, `value` (= valor_venda), `amount`, `net`, `method`, `coupon`, `arm`, `status`,
+  `side: server`. `arm` do front vem da oferta (`z3eh8ft` = 47); o resto, do braço da pessoa. É o único evento de compra no PostHog: o 1 clique
+  da Cakto não volta para a página.
+- **Painel "Teste de preço 37 × 47"**: receita por visitante, funil e receita por dia, por `arm`. Decidir pela receita por visitante.
+
+## Upsell Acelerador (23/12, `/anamnese/`)
+
+| evento | quando | props |
+|---|---|---|
+| `devolutiva_view` / `devolutiva_ver_oferta` | devolutiva curta / botão "ver o que eu preciso te mostrar" | `curta` |
+| `upsell_offer_view` | a oferta abriu | `product: acomp`, `value`, `metodo_front`, `video` |
+| `vsl_play` · `vsl_progress` · `vsl_pitch` · `vsl_end` | vídeo da oferta | `vsl: acomp`, `t` |
+| `upsell_pitch_reveal` | o resto da página apareceu | `motivo`: pitch, fim, video_fail, seguranca |
+| `upsell_offer_seen` | o bloco de preço entrou na tela | `value` |
+| `upsell_scroll` | cada seção vista (1x) | `secao`: dor_chat, ficha, por_fora, caminhos, perguntas, botao_final |
+| `upsell_cta_click` / `upsell_nao_click` | botão tocado | `posicao`: topo (logo depois do vídeo), preco, final; `seg_na_tela`, `metodo_front` |
+| `upsell_accept` → `upsell_botao` | escolheu sim → rota de pagamento | `rota`: cakto_1clique, pix_na_tela |
+| `upsell_1clique_confirmar` | tocou no botão de 1 clique da Cakto | `value` |
+| `pix_chat_gerado` · `pix_chat_copiar` · `upsell_pix_pago` · `pix_chat_expirou` | Pix na tela | `kind`, `value`, `seg_ate_pagar` |
+| `upsell_checkout` | foi para o checkout (sem e-mail, Pix falhou, prefere cartão, 1 clique não carregou) | `source` |
+| `upsell_timer_fim` | a contagem de 15 min zerou com ela na tela (1x por aparelho) | |
+| `upsell_decline` | recusou | `seg_na_tela` |
+| `downsell_*` | mesmos eventos na tela do downsell | |
+| `purchase` (servidor) | pagou | `product: acomp` (upsell) ou `acompanhamento` (downsell) |
+
+Painel **"Upsell Acelerador Bumbum Cheio"**: funil compra → ficha → devolutiva → oferta → preço → sim → pagou (por `arm`), funil do vídeo e
+tabela de etapas do upsell e do downsell (rota de pagamento, 1 clique, Pix pago, recusa).

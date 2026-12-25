@@ -215,6 +215,9 @@ body.app { background: var(--bg); padding-bottom: calc(86px + env(safe-area-inse
 /* ---- barra inferior (ícone + rótulo, indicador no topo da aba ativa) ---- */
 .tabbar { grid-template-columns: repeat(5, 1fr); background: rgba(255, 255, 255, .96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
 .tabbar:has(button.hidden) { grid-template-columns: repeat(4, 1fr); }
+/* 22/12: aba Bia → 6 botões (5 com Ofertas escondida) */
+.tabbar { grid-template-columns: repeat(6, 1fr); }
+.tabbar:has(button.hidden) { grid-template-columns: repeat(5, 1fr); }
 .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 9px; font: 600 12px var(--font-b); color: var(--muted); }
 .tabbar button svg { width: 26px; height: 26px; }
 .tabbar button.on { color: var(--terra); font-weight: 800; }
@@ -677,3 +680,32 @@ a.combo-orange .btn-white { margin-top: 10px; }
 .an-card-ico { font-size: 26px; }
 .an-card b { display: block; color: var(--navy); font: 800 15.5px var(--font-h); margin-bottom: 2px; }
 .an-card em { display: block; margin-top: 6px; font-style: normal; font-weight: 800; color: var(--terra-2); }
+
+/* ---------- Aba Bia (acompanhamento + Lanche da Cama, 22/12) ---------- */
+.bia-presente { padding: 0; overflow: hidden; }
+.bia-presente img { width: 100%; height: auto; max-height: 190px; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.bia-presente small, .bia-presente h3, .bia-presente p { margin-left: 14px; margin-right: 14px; }
+.bia-presente small { display: block; margin-top: 12px; color: var(--green); }
+.bia-presente p { margin-bottom: 14px; font-size: 14px; }
+.card.lanche ul { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+.card.lanche p { font-size: 14px; }
+.bia-tranc { position: relative; display: grid; gap: 8px; margin: 14px 0; min-height: 360px; }
+.bia-tranc > .it { background: #fff; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; font: 800 14px var(--font-h); color: var(--navy); filter: blur(1.6px); opacity: .75; }
+.bia-cad { position: absolute; inset: 0; display: grid; place-items: center; }
+.bia-cad .card { text-align: center; max-width: 300px; padding: 16px; border: 2px solid var(--terra); }
+.bia-cad .card .ic { font-size: 28px; }
+.bia-cad .card b { font: 900 17px/1.2 var(--font-h); color: var(--navy); display: block; margin: 4px 0 6px; }
+.bia-cad .card p { font-size: 13.5px; margin: 0 0 10px; }
+.bia-cad .card .small { margin: 8px 0 0; font-size: 12.5px; }
+.bia-wa b { display: block; font: 900 16px var(--font-h); color: var(--navy); }
+.bia-wa p { font-size: 14px; }
+.btn.whats { background: #25D366; color: #fff; }
+
+/* Lanche da Cama: nome do lanche sob o gancho e aviso de rodapé */
+.lanche .lanche-nome{margin:-4px 0 6px;font-size:13px;color:var(--muted,#6b7785)}
+.lanche-aviso{font-size:11px;line-height:1.4;color:var(--muted,#7a8794);margin:6px 4px 18px}
+/* card da Bia na Home, no lugar do Kit (quem viu a oferta e não comprou) */
+.bia-home-oferta { text-align: center; border: 2px solid var(--terra); }
+.bia-home-oferta b { display: block; font-size: 18px; margin: 4px 0; }
+.bia-home-oferta .btn { margin-top: 10px; width: 100%; }
+.bia-home-oferta .small { margin-top: 14px; }

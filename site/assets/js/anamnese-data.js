@@ -86,9 +86,10 @@ export const MOTIVO = {
   vergonha: { m: 'vergonha de treinar na frente dos outros', t: 'Não por fraqueza: você nunca precisou de academia. Precisou de um lugar onde ninguém te olha.', dica: 'Na cama, de porta fechada. Ninguém precisa saber até o dia em que repararem.',
     ponte: 'você me contou que a vergonha sempre te travou. O que faltava era um plano pra seguir no seu canto, sabendo que está fazendo certo.', fecho: 'Dessa vez você faz certo, no seu canto.' },
 };
+/* hora = quando a Bia chama no WhatsApp (acompanhamento, 22/12). Igual ao banco (005_acompanhamento.sql): mudar os dois juntos. */
 export const HORARIO = {
-  acordar: { ritual: 'logo ao acordar, ainda na cama', amanha: 'ao acordar' },
-  almoco: { ritual: 'na hora do almoço', amanha: 'na hora do almoço' },
-  noite: { ritual: 'à noite, antes de dormir', amanha: 'à noite, antes de dormir' },
-  livre: { ritual: 'no primeiro momento livre do dia (ative o lembrete no app)', amanha: 'no primeiro momento livre' },
+  acordar: { ritual: 'logo ao acordar, ainda na cama', amanha: 'ao acordar', hora: '6h30', chama: 'ao acordar' },
+  almoco: { ritual: 'na hora do almoço', amanha: 'na hora do almoço', hora: '12h', chama: 'na hora do almoço' },
+  noite: { ritual: 'à noite, antes de dormir', amanha: 'à noite, antes de dormir', hora: '21h', chama: 'à noite' },
+  livre: { ritual: 'no primeiro momento livre do dia (ative o lembrete no app)', amanha: 'no primeiro momento livre', hora: '9h', chama: 'de manhã' },
 };
