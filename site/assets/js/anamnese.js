@@ -14,7 +14,7 @@ import { answers } from './ui.js';
 import { TELAS } from './anamnese-data.js';
 import { complementoDe, devolutiva, semOferta, esc } from './devolutiva.js';
 import { gateHtml, cardHtml } from './anamnese-app.js';
-import { htmlDevolutiva, htmlOferta, ligarOferta, htmlDownsell, htmlComecar } from './acomp-oferta.js';
+import { htmlDevolutiva, htmlOferta, ligarOferta, htmlDownsell, htmlComecar, ligarFixo } from './acomp-oferta.js';
 import { MOTIVO } from './anamnese-data.js';
 
 const A = CONFIG.anamnese;
@@ -318,19 +318,38 @@ export async function run(root, { bar, ajuda }) {
   /* Pix gerado nesta compra que ainda vale (recarregou a página: voltou do app do banco) → reabre a mesma caixa, sem gerar outro */
   const pixVivo = (produto, kind) => (S.pix && S.pix.qr && S.pix.kind === kind && (S.pix.produto || produto) === produto
     && Date.parse(S.pix.expira || '') > Date.now() ? S.pix : null);
+  /* 25/12 (teste do dono): foi pro checkout da Cakto e voltou sem comprar → a tela ficava presa em "Gerando o seu Pix…" e o
+     downsell não aparecia. Agora quem vai pro checkout fica marcado (S.checkout) e a volta vale como "Não": oferta → downsell,
+     downsell → tela final. Volta pelo cache do navegador (iPhone, "voltar") = pageshow; volta recarregando = no início (retomada). */
+  let aoVoltarCheckout = null;
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted || !S.checkout) return;
+    const c = S.checkout; S.checkout = null; salvar();
+    track('upsell_volta_checkout', { kind: c.kind, product: c.produto, source: c.source, via: 'cache', seg_fora: Math.round((Date.now() - c.at) / 1000), page: 'anamnese' });
+    const f = aoVoltarCheckout; aoVoltarCheckout = null;
+    if (f) f();
+  });
   /* retomar = S.pix guardado (pixVivo): reabre direto a caixa do Pix, com a conferência do pagamento rodando */
   function comprar(produto, kind, recusa, retomar = null) {
     const of = A.ofertas[produto][kind];
     const value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
     const nomeP = produto === 'acomp' && kind === 'downsell' ? 'Acompanhamento com a Bia' : CONFIG.products[produto].name;
     const irCheckout = source => {   // o evento <evt>_checkout é registrado pelo goCheckout (eventName), não aqui de novo
+      S.checkout = { kind, produto, source, at: Date.now() }; salvar();
       goCheckout(produto, { source: 'anamnese_' + kind + '_' + source, eventName: evt + '_checkout', offer: of.offerId, email, value }); };
     if (!retomar) track(evt + '_accept', { product: produto, value, page: 'anamnese' });
-    return new Promise(async res => {
+    return new Promise(async res0 => {
+      /* "voltar" do celular com a caixa de pagamento aberta (Pix/1 clique) também vale como "Não" (dono, 25/12):
+         oferta → downsell, downsell → tela final. Some quando a compra termina de qualquer jeito. */
+      const res = v => { window.removeEventListener('popstate', voltouHist); aoVoltarCheckout = null; res0(v); };
+      const voltouHist = () => { track(evt + '_nao_click', { posicao: 'voltar_pagamento', page: 'anamnese' }); parar(); S.pix = null; salvar(); res(false); };
       if (DEMO || platform() !== 'cakto') return res(false);
       const nao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = recusa; b.onclick = () => { parar(); S.pix = null; salvar(); res(false); }; return b; };
       const cartao = () => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = 'Prefiro pagar no cartão'; b.onclick = () => { parar(); irCheckout('prefere_cartao'); }; return b; };
       let parar = () => {};
+      aoVoltarCheckout = () => { parar(); res(false); };   // voltou do checkout sem comprar (pageshow, acima)
+      if (!armado) { try { history.pushState({ eb: 'oferta' }, ''); armado = true; } catch (e) { /* sem histórico */ } }   // Pix reaberto depois de recarregar: ainda não tinha a entrada extra
+      window.addEventListener('popstate', voltouHist);
       if (!email) { irCheckout('sem_email'); return; }
       const ac = acoes();
       /* os "Não, prefiro…" de fora da caixa de pagamento ficariam mortos (o clique já foi usado): some com eles; a recusa fica dentro da caixa */
@@ -381,7 +400,11 @@ export async function run(root, { bar, ajuda }) {
         const volta = `${location.origin}/anamnese/?comprou=${produto}&o=${kind === 'downsell' ? 'downsell' : 'oferta'}&e=${encodeURIComponent(email)}`;
         ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
         ac.append(nao());
-        ac.addEventListener('click', e => { if (e.target.closest('cakto-upsell-accept')) track(evt + '_1clique_confirmar', { product: produto, value, page: 'anamnese' }); });
+        ac.addEventListener('click', e => {
+          if (!e.target.closest('cakto-upsell-accept')) return;
+          S.checkout = { kind, produto, source: '1clique', at: Date.now() }; salvar();   // o 1 clique abre a Cakto: voltar sem pagar = "Não"
+          track(evt + '_1clique_confirmar', { product: produto, value, page: 'anamnese' });
+        });
         if (!document.getElementById('cakto-upsell-js')) { const sc = document.createElement('script'); sc.id = 'cakto-upsell-js'; sc.src = 'https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js'; document.body.appendChild(sc); }
         setTimeout(() => { if (!customElements.get('cakto-upsell-accept') && ac.isConnected) { track('cakto_upsell_fallback', { page: 'anamnese', kind }); irCheckout('fallback_1clique'); } }, 5000);
         return;
@@ -393,7 +416,7 @@ export async function run(root, { bar, ajuda }) {
 
   /* qual botão ela tocou (rastreio 23/12): sim3 = logo depois do vídeo, sim = no bloco de preço, sim2 = no fim da página; nao/nao2 idem.
      Só a 1ª resposta conta: depois dela, os outros botões não geram evento (sim2/sim3 só rolam até a caixa de pagamento). */
-  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', nao0: 'durante_video', nao: 'preco', nao2: 'final', voltar: 'voltar' };
+  const POS = { sim3: 'topo', sim: 'preco', sim2: 'final', simf: 'fixo', nao0: 'durante_video', nao: 'preco', nao2: 'final', voltar: 'voltar' };
   const telaEvt = () => root.classList.contains('an-downsell') ? 'downsell' : 'upsell';
   const marca = (id, r) => track(telaEvt() + (r === 'sim' ? '_cta_click' : '_nao_click'),
     { posicao: POS[id] || id, page: 'anamnese', seg_na_tela: Math.round((Date.now() - (S.telaEm || Date.now())) / 1000), metodo_front: metodoCache?.metodo || 'desconhecido' });
@@ -410,8 +433,8 @@ export async function run(root, { bar, ajuda }) {
     const voltou = () => responder('voltar', 'nao');
     if (!armado) { try { history.pushState({ eb: 'oferta' }, ''); armado = true; } catch (e) { /* sem histórico: só os botões */ } }
     window.addEventListener('popstate', voltou);
-    [['sim', 'sim'], ['sim2', 'sim'], ['sim3', 'sim'], ['nao', 'nao'], ['nao2', 'nao'], ['nao0', 'nao']].forEach(([id, r]) =>   // nao0: embaixo do vídeo, antes do preço
-      root.querySelector('#' + id)?.addEventListener('click', () => {
+    [['sim', 'sim'], ['sim2', 'sim'], ['sim3', 'sim'], ['simf', 'sim'], ['nao', 'nao'], ['nao2', 'nao'], ['nao0', 'nao']].forEach(([id, r]) =>   // nao0: embaixo do vídeo, antes do preço; simf: botão fixo do rodapé (rola sozinho, ligarFixo)
+      (root.querySelector('#' + id) || document.getElementById(id))?.addEventListener('click', () => {
         if (id === 'sim2' || id === 'sim3') rolarAtePreco();
         responder(id, r);
       }));
@@ -448,20 +471,29 @@ export async function run(root, { bar, ajuda }) {
     }
     let etapa = ok && !comprouQ ? S.etapa : '';
     const prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
+    /* voltou do checkout recarregando a página (sem o cache do navegador): mesma regra do pageshow (comprar) */
+    const ck = S.checkout && !comprouQ && Date.now() - (S.checkout.at || 0) < 6 * 3600 * 1000 ? S.checkout : null;
+    if (S.checkout) { S.checkout = null; salvar(); }
+    if (ck && prod && (etapa === 'oferta' || etapa === 'downsell')) {
+      track('upsell_volta_checkout', { kind: ck.kind, product: ck.produto, source: ck.source, via: 'recarregou', seg_fora: Math.round((Date.now() - ck.at) / 1000), page: 'anamnese' });
+      if (ck.kind === 'oferta') { etapa = 'downsell'; S.etapa = 'downsell'; }
+      else { etapa = 'final'; S.etapa = 'final'; }
+      S.pix = null; salvar();
+    }
     if (prod && S.pix && await pixPago(email, S.pix.kind, S.pix.desde, S.pix.produto || prod)) {
       track((S.pix.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: prod, page: 'anamnese', retomou: true });
       S.pix = null; S.etapa = 'final'; salvar(); bar.parentElement.classList.add('hidden');
       return mostrarFinal(devolutiva(S.r, S.r.nome || '', null, quiz.r || {}), prod);
     }
     /* veio do app (aba Bia → "Chamar a Bia"): mostra a oferta de novo, sem a devolutiva */
-    if (q.has('oferta') && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
+    if (q.has('oferta') && !ck && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {   // !ck: voltou do checkout = "Não", não reabre a oferta
       track('anamnese_oferta_do_app', {});
       S.produto = 'acomp'; salvar();
       precoAberto = 'do_app';   // ela tocou no preço no app: a oferta abre com o preço visível (o vídeo continua ali)
       return oferecer('acomp', 'oferta');
     }
     /* link da mensagem de 90 min (régua downsell_ficha, 005): /anamnese/?e=…&etapa=downsell → direto no downsell (R$ 47) */
-    if (q.get('etapa') === 'downsell' && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
+    if (q.get('etapa') === 'downsell' && !ck && A.acomp?.ativo && !jaTem('acomp') && !comprouQ) {
       track('anamnese_downsell_da_regua', {});
       S.produto = 'acomp'; salvar();
       return oferecer('acomp', 'downsell');
@@ -518,7 +550,7 @@ export async function run(root, { bar, ajuda }) {
     const recusa = 'Não, prefiro tentar sozinha de novo';
     let comprou = '';
     const parar = [];
-    const fim = () => { parar.forEach(f => f()); S.etapa = 'final'; salvar(); window.scrollTo(0, 0); mostrarFinal(longa, comprou); };
+    const fim = () => { parar.forEach(f => f()); S.etapa = 'final'; S.checkout = null; salvar(); window.scrollTo(0, 0); mostrarFinal(longa, comprou); };
     if (alvo === 'final') { comprou = q.get('comprou') === 'acomp' ? 'acomp' : ''; return fim(); }
 
     /* 1 · devolutiva curta + presente (quem recarregou a página na oferta ou no downsell volta direto pra lá) */
@@ -526,10 +558,16 @@ export async function run(root, { bar, ajuda }) {
       root.className = 'screen an-devolutiva up';
       root.innerHTML = htmlDevolutiva(S.r, S.r.nome || '', quiz.r || {});
       track('devolutiva_view', { product: 'acomp', curta: true });
+      /* 25/12 (dono): o botão fica no fim da carta, fora da 1ª tela → botão fixo no rodapé até o botão de verdade aparecer */
+      let botao = 'carta';
+      const fx = ligarFixo(root, { id: 'verf', texto: root.querySelector('#ver').innerHTML, terra: true, alvos: '#ver', atraso: 1200,
+        aoTocar: () => { botao = 'fixo'; root.querySelector('#ver').click(); } });
+      parar.push(fx.desligar);
       if (alvo === 'devolutiva') return;
       metodoDe('acomp').catch(() => {});   // já busca como ela pagou o front, pra oferta abrir sem espera
       await new Promise(res => root.querySelector('#ver').addEventListener('click', res, { once: true }));
-      track('devolutiva_ver_oferta', {});
+      fx.desligar();
+      track('devolutiva_ver_oferta', { botao });
     }
     const { metodo } = await metodoDe('acomp');
 
@@ -544,7 +582,11 @@ export async function run(root, { bar, ajuda }) {
       const pixO = alvo ? null : pixVivo('acomp', 'oferta');
       const quem = email || '1';
       const abrir = pixO ? 'retomou_pix' : precoAberto || (!DEMO && store.get('eb_acomp_revelado') === quem ? 'ja_viu' : '');
-      const lig = ligarOferta(root, { aberto: !!abrir, motivo: abrir, aoRevelar: () => { if (!DEMO) store.set('eb_acomp_revelado', quem); } });
+      /* botão fixo do rodapé: só depois que o preço aparece (antes disso furaria o vídeo); some perto dos outros botões e da caixa de pagamento */
+      const fx = ligarFixo(root, { id: 'simf', texto: `QUERO A BIA COMIGO POR <span class="nw">${brl(A.ofertas.acomp.oferta.price)}</span>`,
+        alvos: '#sim3, #preco .an-acoes, #sim2', pronto: () => !root.querySelector('#resto')?.hidden, aoTocar: rolarAtePreco });
+      parar.push(fx.desligar);
+      const lig = ligarOferta(root, { aberto: !!abrir, motivo: abrir, aoRevelar: () => { if (!DEMO) store.set('eb_acomp_revelado', quem); setTimeout(fx.atualizar, 50); } });
       parar.push(lig);
       segurarVideo = () => lig.segurar();
       if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());   // app: card da Bia na Home no lugar do Kit
@@ -557,7 +599,7 @@ export async function run(root, { bar, ajuda }) {
     }
 
     /* 5 · downsell: só a Bia */
-    parar.forEach(f => f());
+    parar.splice(0).forEach(f => f());
     segurarVideo = () => {};
     S.etapa = 'downsell'; salvar();
     if (!DEMO && !store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());
@@ -565,6 +607,8 @@ export async function run(root, { bar, ajuda }) {
     root.innerHTML = htmlDownsell(S.r, S.r.nome || '', MOTIVO[S.r.motivo]?.m || '', { metodo });
     window.scrollTo(0, 0);
     track('downsell_offer_view', { product: 'acomp', value: A.ofertas.acomp.downsell.price, page: 'anamnese' });
+    const fxD = ligarFixo(root, { id: 'simf', texto: `QUERO A BIA COMIGO POR <span class="nw">${brl(A.ofertas.acomp.downsell.price)}</span>`, alvos: '#preco .an-acoes', atraso: 800, aoTocar: rolarAtePreco });
+    parar.push(fxD.desligar);
     if (alvo === 'downsell') return;
     const pixD = pixVivo('acomp', 'downsell');
     const r2 = pixD ? 'sim' : await clique();

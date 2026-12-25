@@ -200,6 +200,56 @@ async function scenarioFicha() {
   await p.waitForSelector('.an-downsell', { timeout: 5000 });
   ok(p.url().includes('/anamnese/') && (await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar') && (await events(p)).some(e => e.name === 'downsell_offer_view'),
     'voltar na oferta → downsell na mesma página (upsell_nao_click posicao voltar)');
+  /* 25/12: botão fixo no rodapé (some perto dos outros botões e da caixa de pagamento) */
+  const fixoVisivel = () => p.evaluate(() => { const b = document.querySelector('.an-fixo'); return !!b && !b.classList.contains('wait'); });
+  const centro = sel => p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel).then(() => p.waitForTimeout(700));
+  globalThis.__pixNaoPaga = true;
+  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
+  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
+  await centro('.up-chat'); const fixoMeio = await fixoVisivel();
+  await centro('#preco .an-acoes'); const fixoPreco = await fixoVisivel();
+  await centro('#sim2'); const fixoFim = await fixoVisivel();
+  ok(fixoMeio && !fixoPreco && !fixoFim, `oferta: botão fixo aparece no meio da página e some perto dos botões (meio ${fixoMeio}, preço ${fixoPreco}, fim ${fixoFim})`);
+  await centro('.up-chat');
+  await p.click('#simf');
+  await p.waitForSelector('.an-pix', { timeout: 8000 });
+  await p.waitForTimeout(900);
+  ok((await events(p)).some(e => e.name === 'upsell_cta_click' && e.props.posicao === 'fixo') && !(await fixoVisivel()),
+    'botão fixo abre o pagamento (posicao fixo) e some com a caixa do Pix na tela');
+  /* voltar com a caixa do Pix aberta também vale como "Não" → downsell */
+  await p.goBack();
+  await p.waitForSelector('.an-downsell', { timeout: 6000 });
+  ok((await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar_pagamento'), 'voltar com o Pix aberto → downsell');
+  /* ir pro checkout e voltar sem comprar: oferta → downsell (sem botão preso em "Gerando o seu Pix"); downsell → tela final */
+  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
+  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
+  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
+  await p.goBack();
+  await p.waitForSelector('.an-downsell', { timeout: 8000 });
+  { const vc = (await events(p)).filter(e => e.name === 'upsell_volta_checkout');
+    ok(vc.length && vc[vc.length - 1].props.kind === 'oferta' && !(await p.$('text=Gerando o seu Pix')), `voltou do checkout da oferta → downsell (via ${vc.length ? vc[vc.length - 1].props.via : '-'})`); }
+  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
+  await p.goBack();
+  await p.waitForSelector('text=Seu acesso está liberado', { timeout: 8000 });
+  ok((await events(p)).filter(e => e.name === 'upsell_volta_checkout').some(e => e.props.kind === 'downsell'), 'voltou do checkout do downsell → tela final');
+  /* iPhone: o "voltar" restaura a página do cache (pageshow persisted), sem recarregar — o caso do print do dono (botão preso em
+     "Gerando o seu Pix…"). O Chromium do teste recarrega; aqui o checkout responde 204 (a página fica) e o pageshow é disparado à mão. */
+  await p.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 204, body: '' }));
+  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
+  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
+  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForTimeout(600);
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await p.waitForSelector('.an-downsell', { timeout: 5000 });
+  ok((await events(p)).some(e => e.name === 'upsell_volta_checkout' && e.props.via === 'cache' && e.props.kind === 'oferta') && !(await p.$('text=Gerando o seu Pix')),
+    'voltou do checkout pelo cache do navegador (iPhone) → downsell, sem botão preso');
+  await p.unroute(/pay\.cakto\.com\.br/);
+  globalThis.__pixNaoPaga = false;
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 
