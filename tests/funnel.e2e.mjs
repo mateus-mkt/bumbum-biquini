@@ -156,6 +156,7 @@ async function scenarioFicha() {
   await p.click('#ver');
   await p.waitForSelector('.an-oferta-acomp #sim3', { timeout: 15000 });
   ok((await p.textContent('.up-mini')).includes('R$ 97'), 'oferta do acompanhamento: R$ 97 logo abaixo do vídeo');
+  ok(await p.evaluate(() => !document.querySelector('body > video') && document.querySelectorAll('video').length <= 1), 'vídeo da oferta: o pré-carregamento da devolutiva não deixa <video> sobrando na página');
   await p.waitForSelector('#preco', { state: 'visible', timeout: 5000 });
   { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'video_fail'), 'vídeo com falha: o resto da página (preço e botões) abre na hora'); }
   const preco = await p.textContent('#preco');
@@ -200,6 +201,7 @@ async function scenarioFicha() {
   await p.waitForSelector('.an-downsell', { timeout: 5000 });
   ok(p.url().includes('/anamnese/') && (await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar') && (await events(p)).some(e => e.name === 'downsell_offer_view'),
     'voltar na oferta → downsell na mesma página (upsell_nao_click posicao voltar)');
+  ok(!(await p.$('.up-ds li.nao')) && (await p.$$('.up-ds li.sim')).length === 4, 'downsell: 4 benefícios com ✅, sem itens riscados');
   /* 25/12: botão fixo no rodapé (some perto dos outros botões e da caixa de pagamento) */
   const fixoVisivel = () => p.evaluate(() => { const b = document.querySelector('.an-fixo'); return !!b && !b.classList.contains('wait'); });
   const centro = sel => p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel).then(() => p.waitForTimeout(700));

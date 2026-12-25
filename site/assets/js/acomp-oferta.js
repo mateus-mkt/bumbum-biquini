@@ -74,6 +74,25 @@ export function videoAcomp() {
   if (DEMO_VIDEO()) return { ...CONFIG.videos.vsl2, pitchSeconds: 10 };
   return CONFIG.videos.acomp?.src ? CONFIG.videos.acomp : null;
 }
+/* 26/12 (dono: "o vídeo demora 1 s pra começar"): o vídeo da oferta começa a baixar enquanto ela lê a devolutiva.
+   Um <video> escondido carrega o começo do arquivo (no iPhone, um play mudo + pause força o download); na oferta, o player
+   usa ESSE mesmo elemento (mountPlayer, opção pronto), já com o começo do vídeo na memória. */
+let aquecido = null;
+export function aquecerVideo() {
+  const v = videoAcomp();
+  if (!v || aquecido || DEMO_VIDEO()) return;
+  const el = document.createElement('video');
+  el.muted = true; el.setAttribute('muted', ''); el.playsInline = true; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
+  el.preload = 'auto'; el.src = v.src;
+  el.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
+  el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
+  document.body.appendChild(el);
+  aquecido = el;
+  try { el.load(); } catch (e) { /* ok */ }
+  const p = el.play();
+  if (p && p.then) p.then(() => el.pause()).catch(() => {});
+}
+function pegarAquecido() { const el = aquecido; aquecido = null; return el; }
 function player() {
   return videoAcomp() ? '<div class="player-wrap up-player"><div id="pl-acomp"></div></div>' : '';
 }
@@ -162,6 +181,7 @@ export function ligarOferta(root, { aberto = false, motivo = '', aoRevelar } = {
   if (DEMO_VIDEO()) CONFIG.videos.acomp = { ...CONFIG.videos.acomp, ...v };
   const pl = mountPlayer(root.querySelector('#pl-acomp'), 'acomp', {
     label: 'VSL da oferta da ficha',
+    pronto: pegarAquecido(),
     onPitch: () => revela('pitch'),
     onEnd: () => revela('fim'),
     onError: () => revela('video_fail'),
@@ -232,8 +252,10 @@ export function htmlDownsell(r, nome, motivoTexto, { metodo }) {
       <span class="selo">ÚLTIMA CHANCE · 50% OFF</span>
       <div class="up-capa"><img src="/assets/img/up/06.webp" alt="" width="1344" height="756"><span><small>SÓ O ESSENCIAL</small>Acompanhamento<br>com a Bia</span></div>
       <ul class="up-ds">
-        <li class="sim"><b>Acompanhamento personalizado com a Bia e equipe</b></li>
-        <li class="nao">Plano Anti-Desistência</li><li class="nao">Lanche da Cama</li><li class="nao">Barriga de Biquíni</li><li class="nao">Manhã do Dia Importante</li>
+        <li class="sim"><b>A Bia no seu WhatsApp, todos os dias</b> dos seus 7 dias</li>
+        <li class="sim"><b>Correção do movimento na hora</b> (ex.: “senti na coxa”)</li>
+        <li class="sim"><b>Foto do dia 7</b> lado a lado com a do dia 0</li>
+        <li class="sim"><b>Ela te segura no dia 4</b>, quando todo mundo larga</li>
       </ul>
       <p class="de">De <s>${brl(of.oferta.price)}</s> por apenas</p>
       ${cartao ? `<span class="big">${brl(d.price)}</span><p class="parc">no mesmo cartão e parcelamento da sua compra · a Bia te chama hoje</p>`
