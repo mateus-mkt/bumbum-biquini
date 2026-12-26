@@ -258,6 +258,13 @@ async function scenarioFicha() {
     'voltou do checkout do downsell pelo cache → o downsell de novo (de_novo)');
   await p.unroute(/pay\.cakto\.com\.br/);
   globalThis.__pixNaoPaga = false;
+  /* 26/12: quem parou na oferta ANTIGA (Sob Medida R$ 67) e volta vê a oferta nova do Acelerador, não a antiga */
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('eb_anamnese')); S.produto = 'acelerador'; S.etapa = 'oferta'; S.pix = null; localStorage.setItem('eb_anamnese', JSON.stringify(S));
+    const ok = JSON.parse(localStorage.getItem('eb_anamnese_ok') || '{}'); ok.at = new Date().toISOString(); localStorage.setItem('eb_anamnese_ok', JSON.stringify(ok)); });
+  await p.goto(`${BASE}/anamnese/?e=ficha%40teste.com`);
+  await p.waitForSelector('.an-oferta-acomp', { timeout: 10000 });
+  ok(!(await p.$('.an-oferta')) && (await events(p)).some(e => e.name === 'anamnese_oferta_antiga_trocada' && e.props.de === 'acelerador'),
+    'voltou parada na oferta antiga (Sob Medida R$ 67) → vê a oferta nova do Acelerador');
   ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 
