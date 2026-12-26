@@ -470,7 +470,13 @@ export async function run(root, { bar, ajuda }) {
       S.etapa = 'final'; S.pix = null; salvar();
     }
     let etapa = ok && !comprouQ ? S.etapa : '';
-    const prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
+    let prod = S.produto && A.ofertas[S.produto] && !jaTem(S.produto) ? S.produto : '';
+    /* 26/12: quem parou na oferta antiga (Sob Medida/Barriga R$ 67, antes de 22/12) e volta agora vê a oferta nova do Acelerador
+       (vídeo + R$ 97 → R$ 47), não a antiga. Pix antigo em aberto não é reaberto. */
+    if (prod && prod !== 'acomp' && A.acomp?.ativo && !jaTem('acomp') && (etapa === 'oferta' || etapa === 'downsell')) {
+      track('anamnese_oferta_antiga_trocada', { de: prod, etapa });
+      prod = 'acomp'; S.produto = 'acomp'; S.pix = null; etapa = 'oferta'; S.etapa = 'oferta'; salvar();
+    }
     /* voltou do checkout recarregando a página (sem o cache do navegador): mesma regra do pageshow (comprar) */
     const ck = S.checkout && !comprouQ && Date.now() - (S.checkout.at || 0) < 6 * 3600 * 1000 ? S.checkout : null;
     if (S.checkout) { S.checkout = null; salvar(); }
