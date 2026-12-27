@@ -2,11 +2,12 @@
    Uso:  BASE_URL=http://localhost:8765 node tests/funnel.e2e.mjs
          SHOTS=./shots  → salva screenshot de cada página
    Cenário 1 (checkout 'none'): quiz inteiro → oferta (autoplay, nada trava) → CTA só rastreia → back → popup 50% com vídeo → back → /saida.
-   Cenário 2 (?ck=mock): oferta → checkout simulado → chat de upsell (R$ 67, recusa) → downsell R$ 33,50 (aceita) → obrigado → app.
+   Cenário 2 (?ck=mock): oferta → checkout simulado → chat antigo de upsell em /upsell/chat/ (R$ 67, recusa) → downsell R$ 33,50 (aceita) → obrigado → app.
    Cenário 3: todo PENDENTE #n das páginas existe no PENDENCIAS.md.
    Cenário 5: app — login por e-mail, boas-vindas, 5 abas, catálogo/combo, ritual guiado (?speed), comemoração, produtos liberados.
    Cenário 13: captura (quiz × compra; no ar só 'quiz' desde 20/12) — validação básica, lead no n8n, Cakto pré-preenchida, ninguém preenche 2x.
-   Cenário 14: copy de época por data (?hoje=) e fallback pra copy padrão. Cenário 15: quiz, 1ª dobra e popup cabem no celular sem rolar.
+   Cenário 14: upsell só VSL (vídeo → oferta → downsell → acesso, app e rastreamento).
+   Também: copy de época por data (?hoje=) e fallback pra copy padrão; e quiz, 1ª dobra e popup cabem no celular sem rolar.
    Os outros cenários rodam no braço 'quiz' da captura (fixado no aparelho), salvo quando dizem outro. */
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';

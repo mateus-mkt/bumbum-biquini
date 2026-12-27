@@ -1,4 +1,6 @@
 # Oferta de upsell: Acelerador Bumbum Cheio (briefing para a VSL)
+
+> **27/12:** a ficha e a devolutiva saíram. A compradora cai direto no vídeo em `/upsell/` e o horário da Bia é escolhido depois da compra (ver "Upsell só VSL" em `docs/tracking-plan.md` e `docs/banco-eb.md`). O que este documento diz da ficha é histórico.
 22 de dez. de 2026 · Efeito Biquíni
 
 ## Para que serve

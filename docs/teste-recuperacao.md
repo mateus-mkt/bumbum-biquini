@@ -16,6 +16,10 @@ As migrações são idempotentes: aplicar 2× em banco limpo e rodar de novo.
 sh scripts/homolog/up.sh                 # banco eb_homolog, stub :8787, nginx real :8766 (com /r/)
 SHOTS=/tmp/shots node tests/homolog.e2e.mjs
 sh scripts/homolog/down.sh
+
+# upsell só VSL, do quiz às 48 h de mensagens (10 pessoas)
+UPSELL=1 sh scripts/homolog/up.sh
+node tests/homolog-upsell.e2e.mjs
 ```
 `scripts/homolog/stub.mjs` imita os webhooks do n8n chamando as **mesmas funções SQL** (`eb-collect|form|cakto|dash|r|progresso|whatsapp`) e a Graph (`/graph/*`, falhas simuladas em `/_graph/falhar`). Modo `teste`, só o 31 99481-1420 liberado.
 O script cobre (90 verificações): captura A/B no navegador (celular/e-mail inválidos, 0 na frente, reload, braço no banco), n8n fora, webhooks da Cakto (secret errado, JSON quebrado, dedupe), régua → Graph → resultado, "nenhum envio fora do telefone de teste", status delivered/read, `/r/` (prévia e robô não contam, POST bloqueado, id absurdo), compra atribuída ao passo, entrada (assinatura, verify, botões, objeções, desconhecido, atendimento à mão, sair), Graph 429, descadastro do e-mail em 2 passos, painel (401/200/400) e visual 390 e 1280.
