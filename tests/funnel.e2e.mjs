@@ -296,6 +296,7 @@ async function scenarioUpsellVsl() {
     await visivel(p, '#pl-acomp video[data-cedo]');
     await p.waitForFunction(() => document.querySelector('#pl-acomp video')?.currentTime > 0.2, null, { timeout: 25000 }).catch(() => {});
     ok(await p.$eval('#pl-acomp video', v => v.currentTime > 0.2 && v.muted) && (await p.textContent('#up')).includes('Compra confirmada!'), 'vídeo toca (mudo) antes de o código carregar, com a tela 1 inteira');
+    ok(await p.evaluate(() => { const r = performance.getEntriesByType('resource'), t = n => r.find(x => x.name.includes(n))?.startTime; const js = r.filter(x => /\/assets\/js\//.test(x.name)); return js.length > 0 && js.every(x => x.startTime > (t('acomp-poster') ?? 0)) && document.querySelectorAll('link[rel=modulepreload]').length === 24; }), 'código pedido só depois do vídeo');
     await p.evaluate(() => { window.__v = document.querySelector('#pl-acomp video'); });
     soltar();
     await visivel(p, '.snd-badge.big');
@@ -317,17 +318,26 @@ async function scenarioUpsellVsl() {
       return { igual: l(doc.querySelector('#up').innerHTML) === l(t.innerHTML), src };
     });
     ok(dif.igual && dif.src, 'tela 1 do HTML igual à do código, com o mesmo vídeo e a mesma capa ' + JSON.stringify(dif)); }
+  /* tocou no selo do som antes de o código chegar */
+  { const q = await newPage(); let soltar; const espera = new Promise(r => { soltar = r; });
+    await q.route(/\/assets\/js\/upsell\.js/, async r => { await espera; await r.continue(); });
+    await q.goto(`${BASE}/upsell/?email=vsl%40teste.com`, { waitUntil: 'commit' });
+    await visivel(q, '.snd-badge.big', 25000); await q.click('.snd-badge.big');
+    soltar(); await q.waitForFunction(() => document.querySelector('#selo')?.textContent.includes('Ana')); await q.waitForTimeout(700);
+    ok(await q.$eval('#pl-acomp video', v => !v.muted && !v.paused) && !(await q.$('.snd-badge')) && (await nomes(q, 'vsl_unmute')).length === 1, 'tocou no som antes de o código carregar: segue com som, sem selo de novo, e fica registrado');
+    await q.context().close(); }
   /* continua do meio e quem já viu o preço: a tela do HTML não aparece nem deixa vídeo tocando por trás */
   for (const [nome, st] of [['continuar do meio', { email: 'vsl@teste.com', etapa: 'video', seg: 120 }], ['já recusou tudo', { email: 'vsl@teste.com', etapa: 'final', comprou: false, fim: false }]]) {
     const q = await newPage();
     await q.addInitScript(x => { if (!localStorage.getItem('eb_upsell')) localStorage.setItem('eb_upsell', JSON.stringify(x)); }, st);
     await q.route(/\/assets\/js\/upsell\.js/, async r => { await new Promise(f => setTimeout(f, 700)); await r.continue(); });
+    await q.route(/\/assets\/css\/upsell\.css/, async r => { await new Promise(f => setTimeout(f, 700)); await r.continue(); });   // visual lento (como no ar): a tela 1 fica no HTML até ele chegar, mas escondida
+    /* a cada quadro: a tela 1 do HTML (vídeo data-cedo) chegou a aparecer? */
+    await q.addInitScript(() => { window.__piscou = false; const f = () => { const v = document.querySelector('#up video[data-cedo]'); if (v && v.getClientRects().length) window.__piscou = true; requestAnimationFrame(f); }; f(); });
     await q.goto(`${BASE}/upsell/?email=vsl%40teste.com`, { waitUntil: 'commit' });
-    await q.waitForSelector('#up', { state: 'attached' }); await q.waitForTimeout(200);
-    const antes = await q.$eval('#up', e => e.innerHTML.trim());
-    await q.waitForFunction(() => document.querySelector('#up')?.children.length > 0);
+    await q.waitForFunction(() => [...(document.querySelector('#up')?.children || [])].some(e => e.getClientRects().length > 0), null, { timeout: 20000 });
     await q.waitForTimeout(500);
-    ok(antes === '' && await q.evaluate(f => (f ? !!document.querySelector('#app') && !document.querySelector('video') : document.querySelectorAll('video').length === 1), st.etapa === 'final'), `${nome}: sem piscar a tela 1`);
+    ok(!(await q.evaluate(() => window.__piscou)) && await q.evaluate(f => (f ? !!document.querySelector('#app') && !document.querySelector('video') : document.querySelectorAll('video').length === 1), st.etapa === 'final'), `${nome}: sem piscar a tela 1`);
     await q.context().close();
   }
   await p.context().close();
@@ -392,7 +402,7 @@ async function scenarioUpsellVsl() {
   await visivel(p, '.up-noapp');
   ok((await p.textContent('#view')).includes('Antes do seu app, olha isto, Ana.') && (await p.getAttribute('.up-noapp .btn.pulse', 'href')).startsWith('/upsell/?app=1'), 'app antes dos 15 min → tela 8');
   await shot(p, '14-tela8');
-  await p.click('.up-noapp .btn.pulse'); await visivel(p, '#selo');
+  await p.click('.up-noapp .btn.pulse'); await visivel(p, '#selo'); await p.waitForFunction(() => document.querySelector('#selo')?.textContent.includes('Ana'));   // a tela 1 vem antes do código
   ok((await nomes(p, 'upsell_view')).pop().props.origem === 'app_video', 'ASSISTIR AGORA → o vídeo');
   await p.context().close();
   p = await newPage();
