@@ -99,7 +99,7 @@ Quem já pagou continua com o direito: atender pelo Chatwoot.
 
 ## Decisões de 23/12 (VSL v3)
 
-- **VSL v3** (`Drive 1HxDkcMa66gwpaAsPmga02inIhAkxFaiW`, 8:59, horizontal 16:9): `site/assets/video/acomp.mp4?v=2` (960×540, 24,9 MB,
+- **VSL v3** (`Drive 1HxDkcMa66gwpaAsPmga02inIhAkxFaiW`, 8:59, horizontal 16:9): `site/assets/video/acomp.mp4?v=3` (960×540, 24,9 MB,
   faststart) e poster. Em relação à v2, a única fala nova é aos 6:24: "Quando o acompanhamento termina, você não fica de mãos vazias"
   (antes: "no fim dos 21 dias"). Imagens trocadas aos ~4:53 (tela do app), 6:07 (praia) e 6:24 (legenda). O preço segue aos 5:50
   ("de R$ 497 por R$ 97"), então a página continua abrindo aos 350 s.

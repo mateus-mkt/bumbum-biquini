@@ -132,13 +132,18 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
    <video> nativo, 9:16, sem controles nem seek (estilo VSL), com a barra de progresso inteligente embaixo (só exibe).
    Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
 function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, comecar = 0, retomar = () => {} }) {
-  el.innerHTML = `<div class="native-player${v.horizontal ? ' h169' : ''}"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
+  /* vídeo que já veio escrito no HTML (data-cedo, /upsell/): começou a baixar e a tocar (mudo) antes deste código chegar. Aproveita o mesmo <video> */
+  let cedo = el.querySelector('video[data-cedo]');
+  if (cedo && cedo.getAttribute('src') !== v.src) cedo = null;
+  if (cedo) cedo.removeAttribute('data-cedo');
+  else el.innerHTML = `<div class="native-player${v.horizontal ? ' h169' : ''}"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
   const box = el.querySelector('.native-player');
   let video = el.querySelector('video');
   state.mudo = () => video.muted;
-  /* quanto tempo do vídeo aparecer na tela até começar a andar de verdade (1º 'playing') */
-  const t0 = performance.now();
-  video.addEventListener('playing', () => emit('vsl_inicio', { ms: Math.round(performance.now() - t0), buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }), { once: true });
+  /* ms = do vídeo aparecer na tela até começar a andar de verdade (1º 'playing'); pagina_ms = desde que ela abriu a página */
+  const t0 = cedo ? window.__ebCedo?.dom || 0 : performance.now();
+  video.addEventListener('playing', () => { const em = (cedo && window.__ebCedo?.andou) || performance.now();
+    emit('vsl_inicio', { ms: Math.round(em - t0), pagina_ms: Math.round(em), buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }); }, { once: true });
   /* continua de onde parou: só depois de o vídeo andar (o autoplay e o ▶ de segurança olham o segundo zero) */
   let ir = comecar;
   video.addEventListener('playing', () => { if (!ir) return; const t = ir; ir = 0; if (t === comecar) retomar(t); video.currentTime = t; });
@@ -172,7 +177,11 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
     video.play().catch(() => {});
   });
   const live = register(el, video);
-  if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit, live);
+  if (cedo) {   // o que já aconteceu antes de este código chegar: repete os avisos para os ouvintes de cima
+    if (video.error) video.dispatchEvent(new Event('error'));
+    else if (!video.paused && window.__ebCedo?.tocou) { video.dispatchEvent(new Event('play')); if (window.__ebCedo?.andou) video.dispatchEvent(new Event('playing')); }
+  }
+  if (CONFIG.videos.autoplay !== false) autoplay(el, video, emit, live, !!cedo);
   else box.classList.add('paused');
   const destroy = () => { LIVE.delete(video); try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {} state.playing = false; el.innerHTML = ''; };
   /* hold(true): pausa e segura (nem autoplay, nem nova tentativa, nem toque passam); hold(false): solta, sem dar play sozinho */
@@ -224,7 +233,7 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onE
    3) se recusar até o mudo (iPhone em Modo de Pouca Energia, navegador do Instagram), começa no 1º toque/rolagem/tecla
       em qualquer lugar da página; e em 2,5 s mostra o ▶ "Toque para assistir" (nunca fica só a capa parada).
    Não reinicia vídeo que a pessoa pausou. */
-function autoplay(el, video, emit, live) {
+function autoplay(el, video, emit, live, cedo = false) {
   /* selo de som. restart = veio do autoplay mudo: ao ligar o som, volta pro começo (se ela viu menos de 20 s) pra ouvir o gancho.
      Sem restart = outro vídeo ganhou o som e este ficou mudo no meio: só religa. */
   const badge = (restart = false) => {
@@ -272,7 +281,7 @@ function autoplay(el, video, emit, live) {
   /* Página nova sem nenhum toque nela (ex.: /oferta/ logo depois do quiz): o navegador nunca deixa começar com som.
      Tentar com som primeiro só atrasa e, no iPhone/Instagram, às vezes trava o plano B. Então já começa mudo. */
   const ua = navigator.userActivation;
-  if (ua && !ua.hasBeenActive) {
+  if (cedo || (ua && !ua.hasBeenActive)) {   // cedo: já está tocando mudo desde o HTML, falta só o selo do som
     emit('vsl_autoplay_muted', { direto: true });
     const q = muted();
     (q && q.then ? q : Promise.resolve()).then(() => badge(true)).catch(blocked);

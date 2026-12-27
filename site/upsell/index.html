@@ -10,7 +10,22 @@
     /* O chat antigo segue em /upsell/chat/ para ?ck= (testes de ponta a ponta e o smoke do deploy) e ?chat=1 */
     (function () { var q = new URLSearchParams(location.search); if (q.has('ck') || q.has('chat')) location.replace('/upsell/chat/' + location.search); })();
   </script>
-  <link rel="preload" as="image" href="/assets/video/acomp-poster.jpg?v=2">
+  <script>
+    /* A tela 1 vem escrita no HTML para o vídeo começar a baixar antes do código. Só vale para quem vai cair nela: em qualquer outro caso
+       (já viu o preço, já comprou, voltou do checkout, link do app ou da mensagem, continuar do meio) ela é tirada antes de aparecer e o upsell.js desenha a certa. */
+    (function () {
+      var c = window.__ebCedo = { dom: 0, tocou: 0, andou: 0 }, q = new URLSearchParams(location.search);
+      function ler(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+      var s = ler('eb_upsell') || {}, p = (ler('eb_ent') || {}).products || {};
+      var outra = ['ck', 'chat', 'fast', 'comprou', 'oferta', 'pular', 'etapa'].some(function (k) { return q.has(k); })
+        || (s.etapa && s.etapa !== 'video') || s.comprou || s.checkout || s.pix || s.seg >= 10 || p.acomp || p.acompanhamento || ler('eb_acomp_revelado');
+      if (outra) document.documentElement.classList.add('sem-cedo');
+      document.addEventListener('play', function () { c.tocou = 1; }, true);
+      document.addEventListener('playing', function () { c.andou = c.andou || performance.now(); }, true);
+    })();
+  </script>
+  <style>.sem-cedo #up > * { display: none; }</style>
+  <link rel="preload" as="image" href="/assets/video/acomp-poster.webp">
   <link rel="modulepreload" href="/assets/js/config.js">
   <link rel="modulepreload" href="/assets/js/track.js">
   <link rel="modulepreload" href="/assets/js/player.js">
@@ -36,7 +51,8 @@
   <link rel="modulepreload" href="/assets/js/adapters/utmify.js">
   <link rel="modulepreload" href="/assets/js/vendor/qrcode.js">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <!-- a fonte não segura a página: o texto aparece na fonte do aparelho e troca quando ela chega -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/quiz.css">
   <link rel="stylesheet" href="/assets/css/upsell.css">
@@ -44,7 +60,25 @@
 </head>
 <body class="quiz-body">
   <header class="qhead"><div class="logo"><img src="/assets/img/logo-wordmark.png" alt="Efeito Biquíni" width="66" height="40"></div></header>
-  <main class="wrap"><section id="up" class="screen"></section></main>
+  <main class="wrap"><section id="up" class="screen up an-oferta-acomp">
+    <!-- cópia de htmlVideo() (upsell-telas.js) + o player nativo (player.js): o teste "e1" confere que são iguais. Mudou lá, muda aqui -->
+    <div class="up-alerta" id="alerta">⚠️ Não feche esta página<span>Seu acesso chega logo depois deste vídeo.</span></div>
+    <div id="antes"><div class="pc-selo" id="selo"><span>✓</span>Compra confirmada!</div>
+      <div class="up-hl"><h1>Quantas vezes você já parou <mark>e não contou pra ninguém?</mark></h1>
+        <p>Antes do seu acesso, veja por que você sempre larga no mesmo ponto. <b>E por que a culpa nunca foi sua.</b></p></div></div>
+    <div class="player-wrap up-player"><div id="pl-acomp"><div class="native-player h169"><video data-cedo autoplay muted playsinline webkit-playsinline preload="auto" poster="/assets/video/acomp-poster.webp" src="/assets/video/acomp.mp4?v=3"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div></div></div>
+    <div class="pc-ac" id="acesso"><div class="t"><span>🔓 PREPARANDO O SEU ACESSO</span><b id="ac-pct">9%</b></div><div class="pc-bar"><i id="ac-bar" style="width:9%"></i></div>
+      <ul><li><span>🎁</span><span>Presente liberado: <b>Lanche da Cama de hoje à noite</b></span></li><li><span>⏳</span><span>Seu app: chega no seu <b>e-mail</b> assim que o vídeo terminar</span></li></ul></div>
+    <div id="resto" hidden></div>
+  </section></main>
+  <script>
+    (function () {
+      window.__ebCedo.dom = performance.now();
+      if (!document.documentElement.classList.contains('sem-cedo')) return;
+      var up = document.getElementById('up'), v = up.querySelector('video');
+      v.pause(); v.removeAttribute('src'); v.load(); up.className = 'screen'; up.innerHTML = ''; document.documentElement.classList.remove('sem-cedo');
+    })();
+  </script>
   <a class="an-ajuda" id="ajuda" data-toque="ajuda" href="#" target="_blank" rel="noopener">💬 Preciso de ajuda</a>
   <noscript><p class="wrap">Ative o JavaScript para ver o seu vídeo.</p></noscript>
   <script type="module">
