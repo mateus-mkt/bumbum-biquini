@@ -298,6 +298,7 @@ async function scenarioUpsellVsl() {
     await visivel(p, '#pl-acomp video[data-cedo]');
     await p.waitForFunction(() => document.querySelector('#pl-acomp video')?.currentTime > 0.2, null, { timeout: 25000 }).catch(() => {});
     ok(await p.$eval('#pl-acomp video', v => v.currentTime > 0.2 && v.muted) && (await p.textContent('#up')).includes('Compra confirmada!'), 'vídeo toca (mudo) antes de o código carregar, com a tela 1 inteira');
+    await p.waitForFunction(() => performance.getEntriesByType('resource').some(x => /\/assets\/js\//.test(x.name)), null, { timeout: 12000 }).catch(() => {});   // só entra na lista quando termina de chegar
     ok(await p.evaluate(() => { const r = performance.getEntriesByType('resource'), t = n => r.find(x => x.name.includes(n))?.startTime; const js = r.filter(x => /\/assets\/js\//.test(x.name)); return js.length > 0 && js.every(x => x.startTime > (t('acomp-poster') ?? 0)) && document.querySelectorAll('link[rel=modulepreload]').length === 24; }), 'código pedido só depois do vídeo');
     await p.evaluate(() => { window.__v = document.querySelector('#pl-acomp video'); });
     soltar();
@@ -375,7 +376,7 @@ async function scenarioUpsellVsl() {
     Object.defineProperty(window, 'sessionStorage', { get: erro, configurable: true });
     Object.defineProperty(document, 'cookie', { get: erro, set: erro, configurable: true }); });
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
-  await visivel(p, '#selo').catch(() => {});
+  await visivel(p, '#selo').catch(() => {}); await pronto(p).catch(() => {});
   ok(!!(await p.$('#selo')) && !/vsl(%40|@)/.test(p.url()), 'navegador que bloqueia armazenamento e cookies: a página abre e o e-mail sai da URL');
   await p.context().close();
   /* recarregou no meio do vídeo: continua de onde estava */
