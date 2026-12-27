@@ -758,7 +758,7 @@ async function scenarioPixChat() {
   ok(await p.locator('.chat-actions button', { hasText: 'Copiar código Pix' }).count() === 1, 'botão "Copiar código Pix" disponível');
   ok(await p.locator('.chat-actions button', { hasText: 'Prefiro pagar no checkout' }).count() === 1, 'saída pro checkout normal continua disponível');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
-  ok(p.url().includes('email=pix%40teste.com'), 'Pix pago (conferido pelo n8n) → /obrigado/ com o e-mail');
+  ok(p.url().includes('/obrigado/') && (await p.getAttribute('#open-app', 'href')).includes('pix%40teste.com'), 'Pix pago (conferido pelo n8n) → /obrigado/ com o e-mail');
   { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_botao' && e.props.rota === 'pix_na_tela' && e.props.metodo_front === 'pix') && ev.some(e => e.name === 'upsell_pix_pago' && typeof e.props.seg_ate_pagar === 'number'), 'Pix na tela: rota registrada e tempo até pagar'); }
   await p.context().close();
 
@@ -816,7 +816,7 @@ async function scenarioPixChat() {
   await p.waitForFunction(() => document.querySelectorAll('.pix-card .pix-qr svg').length >= 2, null, { timeout: 10000 });   // o cartão do upsell continua na conversa
   ok((await p.locator('.pix-card').last().textContent()).includes('33,50'), 'QR do downsell (R$ 33,50) aparece depois do "Agora não"');
   await p.waitForURL(/\/obrigado\//, { timeout: 20000 });
-  ok(p.url().includes('email=pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido');
+  ok(p.url().includes('/obrigado/') && !p.url().includes('pix%40') && (await p.getAttribute('#open-app', 'href')).includes('pix%40teste.com'), 'downsell pago → /obrigado/ com o e-mail resolvido, fora do endereço');
   globalThis.__soDownsellPaga = false;
   ok(p.errors.length === 0, 'sem erro de JS (Pix sem e-mail na URL)' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
   await p.context().close();

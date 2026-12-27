@@ -33,29 +33,32 @@ const barPct = p => (1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 1.6)) * 100;
    - vsl_ponto { seg, trecho, mudo }: 1x a cada 15 s de vídeo alcançados. É a curva de retenção (sobrevive a fechamento brusco).
    - vsl_saida { seg, trecho, max_seg, assistido_s, comecou, tocando, mudo, motivo, vez }: o segundo exato em que ela largou. Sai quando a aba
      some ou fecha e quando ela troca de tela (motivo). Se voltar e sair de novo, manda outra: vale a última por pessoa. Depois do fim, não sai.
+     assistido_som_s = parte ouvida com som. Indo pagar (motivo 'pagamento') o vídeo fica parado: ir ao banco e voltar não gera outra saída.
    - vsl_volta { seg, seg_fora }: a aba reapareceu. */
 const PASSO = 15;
 export const trechoDe = (trechos, t) => ((trechos || []).filter(([s]) => t >= s).pop() || [0, ''])[1];
 function retencao(v, state, emit) {
   if (!v.trechos) return { andou() {}, saida() {}, acabou() {}, desligar() {} };
-  let prox = 0, max = 0, assistido = 0, fim = false, saiu = false, vez = 0, fora = 0;
+  let prox = 0, max = 0, som = 0, mudo = 0, fim = false, saiu = false, tSaida = 0, segurado = false, vez = 0, fora = 0;
   const andou = t => {
     const d = t - state.t;
-    if (d > 0 && d < 8) assistido += d;   // 8 s: o passo da simulação (?fast) é de 5 s; pulo maior não conta como assistido
+    const pulou = d >= 8;                                  // 8 s: o passo da simulação (?fast) é de 5 s; pulo maior não conta como assistido
+    if (d > 0 && !pulou) { if (state.mudo()) mudo += d; else som += d; }
     max = Math.max(max, t);
-    for (; prox <= t; prox += PASSO) emit('vsl_ponto', { seg: prox, trecho: trechoDe(v.trechos, prox), mudo: state.mudo() });
-    if (document.visibilityState === 'visible') saiu = false;
+    for (; prox <= t; prox += PASSO) emit('vsl_ponto', { t: prox, seg: prox, trecho: trechoDe(v.trechos, prox), mudo: state.mudo(), ...(pulou ? { pulou: true } : {}) });
+    if (saiu && Math.abs(t - tSaida) > 1) { saiu = false; segurado = false; }   // o vídeo andou depois da última saída (até com a aba escondida): a próxima vale
   };
   const saida = (motivo = 'trocou_de_tela') => {
     if (fim || saiu) return;
-    saiu = true;
-    emit('vsl_saida', { seg: Math.round(state.t), trecho: trechoDe(v.trechos, state.t), max_seg: Math.round(max), assistido_s: Math.round(assistido),
+    saiu = true; tSaida = state.t; segurado = motivo === 'pagamento';
+    emit('vsl_saida', { seg: Math.floor(state.t), trecho: trechoDe(v.trechos, state.t), max_seg: Math.floor(max), assistido_s: Math.round(som + mudo), assistido_som_s: Math.round(som),
       comecou: max > 0, tocando: state.playing, mudo: state.mudo(), motivo, vez: ++vez });
   };
   const vis = () => {
+    if (segurado) return;                                  // pagando, com o vídeo parado: ir ao app do banco não é sair do vídeo
     if (document.visibilityState === 'hidden') { fora = Date.now(); saida('aba_escondida'); return; }
     if (!fora) return;
-    if (!fim) emit('vsl_volta', { seg: Math.round(state.t), seg_fora: Math.round((Date.now() - fora) / 1000) });
+    if (!fim) emit('vsl_volta', { seg: Math.floor(state.t), seg_fora: Math.round((Date.now() - fora) / 1000) });
     fora = 0; saiu = false;
   };
   const fechou = () => saida('fechou');

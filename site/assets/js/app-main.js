@@ -308,7 +308,7 @@ function jornadaCard(seq) {
    Comprou (acomp ou só o downsell 'acompanhamento'): botão do WhatsApp da Bia + o que veio junto.
    Não comprou: o Lanche do Dia 1 aberto (presente da compra) e o resto trancado, com a oferta (/upsell/?oferta=1). */
 const BIA_WA = () => CONFIG.upsell?.acomp?.whatsapp || '';
-const linkOfertaBia = () => '/upsell/?oferta=1' + (userEmail() ? '&e=' + encodeURIComponent(userEmail()) : '');
+const linkOfertaBia = () => { try { if (userEmail()) sessionStorage.setItem('eb_up_email', userEmail()); } catch (e) { /* ok */ } return '/upsell/?oferta=1'; };   // e-mail vai pelo sessionStorage, nunca no link
 function lancheCard(i, aberto) {
   const l = LA.LANCHES[i];
   return `<div class="card lanche${aberto ? '' : ' tranc'}"><small class="rc-eye">🌙 LANCHE DA CAMA · DIA ${i + 1}</small><h3>${l.ico} ${esc(l.g || l.t)}</h3>${l.g ? `<p class="lanche-nome"><b>${esc(l.t)}</b></p>` : ''}

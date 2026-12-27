@@ -8,6 +8,7 @@ import { CONFIG } from './config.js';
 import { push, outbox } from './outbox.js';
 import { captureAttribution, getAttribution, visitorId, sessionId, uuid, decorateInternalLinks } from './attribution.js';
 import { getArm, getAngle, getCaptura } from './ab.js';
+import { limparTexto } from './privado.js';   // tira o e-mail da barra de endereço antes de tudo
 import metaPixel from './adapters/meta-pixel.js';
 import capi from './adapters/capi-n8n.js';
 import gtm from './adapters/gtm.js';
@@ -21,6 +22,12 @@ const ADAPTERS = [gtm, metaPixel, capi, posthog, clarity, utmify, collector];
 export { outbox };
 let PAGE = 'unknown';
 let ready = false;
+/* carga_id: uma por carregamento de página (separa quem recarregou). `sempre`: o que a página quer em todo evento dela (contexto). */
+const CARGA = uuid().slice(0, 8);
+let sempre = {};
+export function comContexto(props) { sempre = { ...sempre, ...props }; }
+/* e-mail ficou conhecido no meio da visita: quem usa (PostHog, só o hash) atualiza */
+export function emailConhecido() { ADAPTERS.forEach(a => { try { a.email && a.email(CONFIG); } catch (e) { /* ok */ } }); }
 
 export function context() {
   return {
@@ -37,11 +44,11 @@ export function track(name, props = {}, opts = {}) {
     event_id: opts.eventId || uuid(),
     name,
     ts: Date.now(),
-    url: location.href.split('#')[0],
-    referrer: document.referrer || '',
+    url: limparTexto(location.href.split('#')[0]),
+    referrer: limparTexto(document.referrer || ''),
     ...context(),
     attribution: getAttribution(),
-    props,
+    props: { ...sempre, ...props, carga_id: CARGA },
   };
   if (opts.private) Object.defineProperty(evt, 'private', { value: opts.private, enumerable: false });   // fora do log local/painel
   push('eb_events', evt);

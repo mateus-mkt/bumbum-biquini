@@ -24,9 +24,9 @@ export function porta() {
 }
 
 export function mostrarPorta(root, qual, { nome = '', email = '' } = {}) {
-  const e = email ? '&e=' + encodeURIComponent(email) : '';
+  try { if (email) sessionStorage.setItem('eb_up_email', email); } catch (err) { /* ok */ }   // o /upsell/ lê daqui: o e-mail não vai no link
   const convite = qual === 'convite';
-  root.innerHTML = htmlNoApp(nome, convite, { video: '/upsell/?app=1' + e, pular: '/upsell/?pular=1' + e, ajuda: CONFIG.upsell.ajuda });
+  root.innerHTML = htmlNoApp(nome, convite, { video: '/upsell/?app=1', pular: '/upsell/?pular=1', ajuda: CONFIG.upsell.ajuda });
   tela(convite ? '9_app_convite' : '8_app_espera');
   ev('upsell_porta_app', { qual });
   if (convite) { store.set('eb_upsell_convite', Date.now()); return; }

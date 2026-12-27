@@ -12,6 +12,8 @@ import { metodoDoFront, pixCriar, pixPago, qrSvg, copiar } from './pix-chat.js';
 import { answers } from './ui.js';
 import { mountPlayer } from './player.js';
 import { ev, tela, telaAtual } from './upsell-rastreio.js';
+import { comContexto, emailConhecido } from './track.js';
+import { daUrl } from './privado.js';
 import { esc, seloCompra, htmlVideo, andarAcesso, htmlModal, ALERTA_OFERTA, htmlOferta, htmlQuiz, ligarOferta, htmlDownsell, htmlComprou, htmlLiberado, ligarFixo } from './upsell-telas.js';
 
 const U = CONFIG.upsell;
@@ -21,24 +23,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const q = new URLSearchParams(location.search);
-const ORIGEM = q.has('comprou') ? 'volta_1clique' : q.has('oferta') ? 'app_oferta' : q.has('pular') ? 'app_pulou' : q.has('app') ? 'app_video'
-  : q.get('etapa') === 'downsell' ? 'mensagem_downsell' : q.has('e') ? 'mensagem' : 'compra';
-/* e-mail na URL (?email= da Cakto, ?e= da régua, do app e da volta do 1 clique): lido aqui e tirado da barra de endereço
-   ANTES de o rastreamento começar (o index.html só chama initTracking depois que este módulo carrega), pra ele não ir na URL
-   dos eventos (Meta Pixel, PostHog). Fica no sessionStorage desta aba: recarregar (voltou do app do banco) continua tratando
-   o e-mail como "veio do link" (confiável), sem ele na URL. */
+/* e-mail na URL (?email= da Cakto, ?e= da régua): o privado.js já tirou da barra de endereço, antes de qualquer rastreamento. Fica no
+   sessionStorage desta aba: recarregar (voltou do app do banco) e vir do app ou do 1 clique continuam tratando o e-mail como confiável. */
+const guarda = { ler: k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }, por: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* ok */ } } };
 const EMAIL_URL = (() => {
-  const e = (q.get('email') || q.get('e') || '').trim().toLowerCase();
-  const valido = EMAIL_RE.test(e) ? e : '';
-  try {
-    if (valido) sessionStorage.setItem('eb_up_email', valido);
-    if (q.has('email') || q.has('e')) {
-      const u = new URL(location.href); u.searchParams.delete('email'); u.searchParams.delete('e');
-      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
-    }
-    return valido || sessionStorage.getItem('eb_up_email') || '';
-  } catch (err) { return valido; }
+  const v = EMAIL_RE.test(daUrl.mail) ? daUrl.mail : '';
+  if (v) guarda.por('eb_up_email', v);
+  return v || guarda.ler('eb_up_email');
 })();
+/* de onde ela veio; guardada na aba, porque a URL perde os parâmetros e recarregar não pode virar 'compra' */
+const ORIGEM = (() => {
+  const o = q.has('comprou') ? 'volta_1clique' : q.has('oferta') ? 'app_oferta' : q.has('pular') ? 'app_pulou' : q.has('app') ? 'app_video'
+    : q.get('etapa') === 'downsell' ? 'mensagem_downsell' : 'e' in daUrl ? 'mensagem' : 'email' in daUrl ? 'compra' : guarda.ler('eb_up_origem') || 'compra';
+  guarda.por('eb_up_origem', o);
+  return o;
+})();
+/* a volta do 1 clique vale uma vez: recarregar não conta outra compra */
+const COMPROU = q.get('comprou'), COMPROU_O = q.get('o');
+if (COMPROU) { try { const u = new URL(location.href); u.searchParams.delete('comprou'); u.searchParams.delete('o'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ok */ } }
 
 async function getJSON(url, ms = 3500) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
@@ -75,9 +77,10 @@ async function mandarHorario(horario, email) {
 }
 
 export function run(root, { ajuda }) {
+  comContexto({ fluxo: 'vsl', origem: ORIGEM });
   if (q.has('refazer')) ['eb_upsell', 'eb_upsell_ok', 'eb_acomp_viu', 'eb_acomp_revelado', 'eb_acomp_timer', 'eb_acomp_timer_fim'].forEach(k => store.set(k, null));   // teste: começar do zero
   let email = EMAIL_URL || String(store.get('eb_email') || '').toLowerCase();
-  if (email) store.set('eb_email', email);
+  if (email) { store.set('eb_email', email); emailConhecido(); }
   let S = store.get('eb_upsell') || {};
   let quiz = answers();                                        // nome e respostas do quiz deste aparelho
   const outraPessoa = () => { S = { email }; quiz = { r: {} }; };   // celular dividido / compra de outra pessoa
@@ -95,7 +98,7 @@ export function run(root, { ajuda }) {
   /* ---------- servidor em paralelo: o vídeo nunca espera ---------- */
   const servidor = doServidor(email, !!EMAIL_URL).then(srv => {
     if (!srv) return;
-    if (srv.email && srv.email !== email) { const antes = email; email = srv.email; store.set('eb_email', email); if (antes && S.email && S.email !== email) outraPessoa(); S.email = email; }
+    if (srv.email && srv.email !== email) { const antes = email; email = srv.email; store.set('eb_email', email); guarda.por('eb_up_email', email); emailConhecido(); if (antes && S.email && S.email !== email) outraPessoa(); S.email = email; }
     if (srv.products) produtos = srv.products;
     if (srv.quiz?.r && !Object.keys(quiz.r || {}).length) quiz = { nome: srv.quiz.nome || '', r: srv.quiz.r };
     if (!nome) nome = primeiro(quiz.nome || srv.nome);
@@ -108,7 +111,11 @@ export function run(root, { ajuda }) {
   const metodoDe = () => (metodoP = metodoP || servidor.then(() => metodoDoFront({ email, vid: visitorId(), p: P })).catch(() => ({ metodo: '' })));
   let metodo = '';
   const metodoLogo = async () => { metodo = (await Promise.race([metodoDe(), sleep(2500).then(() => null)]))?.metodo || metodo; return metodo; };
-  metodoDe().then(m => { metodo = m.metodo || ''; });
+  metodoDe().then(m => {
+    metodo = m.metodo || '';
+    comContexto({ metodo_front: metodo || 'desconhecido' });                 // a partir daqui, em todo evento (inclusive os do vídeo)
+    ev('upsell_metodo', { metodo_front: metodo || 'desconhecido' });           // 1x por carregamento: liga o método a quem saiu antes do preço
+  });
 
   /* ---------- "voltar" do celular: um só lugar ----------
      Uma entrada extra no histórico por vez; cada tela diz o que o "voltar" faz nela. */
@@ -197,7 +204,8 @@ export function run(root, { ajuda }) {
       if (m === 'cartao') {                                         // 1 clique da Cakto (só funciona logo depois do checkout)
         ev(evt + '_botao', { rota: 'cakto_1clique', metodo_front: m });
         tela(kind === 'downsell' ? 'cartao_downsell' : 'cartao_oferta');
-        const volta = `${location.origin}/upsell/?comprou=${P}&o=${kind}&e=${encodeURIComponent(email)}`;
+        const volta = `${location.origin}/upsell/?comprou=${P}&o=${kind}`;   // sem o e-mail: fica na aba (eb_up_email) e no aparelho
+        guarda.por('eb_up_email', email);
         ac.innerHTML = `<cakto-upsell-buttons><cakto-upsell-accept data-toque="confirmar_1clique" bg-color="#1f8a4c" text-color="#ffffff" upsell-accept-url="${esc(volta)}" offer-id="${esc(of.offerId)}" app-base-url="https://app.cakto.com.br" offer-type="${kind === 'downsell' ? 'downsell' : 'upsell'}">Confirmar ${esc(nomeP)} por ${brl(value)}</cakto-upsell-accept></cakto-upsell-buttons>`;
         let noCartao = true;
         ac.querySelector('cakto-upsell-accept').addEventListener('click', () => {
@@ -241,10 +249,10 @@ export function run(root, { ajuda }) {
       scrollTo(0, 0);
       const t0 = Date.now();
       const v = CONFIG.videos.acomp;
-      let revelado = false, fim = false, fx = null, relogio = 0, seguro = 0, pl = null, modal = null;
+      let revelado = false, fim = false, fx = null, relogio = 0, seguro = 0, vistoS = 0, pl = null, modal = null;
       const sair = (r, motivo) => {
         if (fim) return; fim = true;
-        clearTimeout(seguro); clearInterval(relogio); fx?.desligar(); modal?.remove(); segurarVideo = () => {};
+        clearInterval(seguro); clearInterval(relogio); fx?.desligar(); modal?.remove(); segurarVideo = () => {};
         try { pl.destroy(motivo); } catch (e) { /* ok */ }
         resolve(r);
       };
@@ -252,9 +260,12 @@ export function run(root, { ajuda }) {
 
       const revelar = async motivo => {
         if (revelado || fim) return; revelado = true;
-        clearTimeout(seguro);
+        clearInterval(seguro);
+        /* com a aba escondida ninguém viu o preço: espera ela voltar (nem conta como oferta vista, nem começa a contagem, nem gera mensagem) */
+        if (document.visibilityState === 'hidden') await new Promise(ok => { const f = () => { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); });
         await metodoLogo();
         if (fim) return;
+        comContexto({ preco_aberto: true });
         modal?.remove(); modal = null;
         const video = root.querySelector('.up-player'), y0 = video.getBoundingClientRect().top;
         root.querySelector('#alerta').innerHTML = ALERTA_OFERTA;
@@ -312,8 +323,8 @@ export function run(root, { ajuda }) {
       });
       if (aberto) return revelar(aberto);
       armar(voltar);
-      /* rede de segurança: vídeo travado ou pausado, a oferta abre 60 s depois do segundo do preço, contados da abertura da tela */
-      seguro = setTimeout(() => revelar('seguranca'), (v.pitchSeconds + 60) * 1000);
+      /* rede de segurança: vídeo travado ou pausado, a oferta abre 60 s depois do segundo do preço, contando só o tempo com a página na tela */
+      seguro = setInterval(() => { if (document.visibilityState !== 'hidden' && ++vistoS >= v.pitchSeconds + 60) revelar('seguranca'); }, 1000);
       servidor.then(() => { if (!fim && !revelado && jaTem()) sair('ja_tem', 'ja_tem'); });
     });
   }
@@ -349,8 +360,9 @@ export function run(root, { ajuda }) {
     aoVoltar = null;
     document.querySelectorAll('.an-fixo').forEach(e => e.remove()); document.body.classList.remove('tem-fixo');
     store.set('eb_upsell_ok', { at: new Date().toISOString(), email });          // app deste aparelho: abre na hora, mesmo antes dos 15 min
-    if (!retomou) ev('upsell_fim', { comprou: !!comprou });                       // banco: abre o app em qualquer aparelho (eb.anamnese_info)
-    const link = decorate('/app/' + (email ? '?email=' + encodeURIComponent(email) : ''));
+    /* 1x por pessoa neste aparelho. O banco usa pra abrir o app em qualquer aparelho (eb.anamnese_info). NÃO é a venda: venda = `purchase` do servidor */
+    if (S.fim !== !!comprou) { S.fim = !!comprou; salvar(); ev('upsell_fim', { comprou: !!comprou, ...(retomou ? { retomou: true } : {}) }); }
+    const link = decorate('/app/');                                               // o app entra com o e-mail do eb_upsell_ok (nunca no link)
     root.className = 'screen up up-fim';
     let horario = S.horario || 'acordar';
     root.innerHTML = comprou ? htmlComprou(nome, horario, link) : htmlLiberado(nome, link);
@@ -374,8 +386,8 @@ export function run(root, { ajuda }) {
     const ck = S.checkout && Date.now() - (S.checkout.at || 0) < 6 * 3600 * 1000 ? S.checkout : null;
     S.checkout = null; salvar();
     ev('upsell_view', { origem: ORIGEM, product: P, retomou: S.etapa || '', has_email: !!email });
-    if (q.get('comprou') === P) {
-      const o = q.get('o');
+    if (COMPROU === P) {
+      const o = COMPROU_O;
       ev('upsell_volta_1clique', { product: P, oferta: ['oferta', 'downsell'].includes(o) ? o : 'desconhecida' });
       return telaFinal(true);
     }
@@ -387,7 +399,7 @@ export function run(root, { ajuda }) {
     }
     let r = null, motivo = '';
     if (ck) {                                                                      // voltou do checkout recarregando = "Não" (oferta e downsell → downsell)
-      voltaCheckout(ck, 'recarregou'); S.pix = null; motivo = 'voltou_checkout'; r = ck.kind === 'downsell' ? S.variante || '5' : '5';
+      voltaCheckout(ck, 'recarregou'); if (ck.kind !== 'downsell') ev('upsell_decline', { product: P, via: 'voltou_checkout' }); S.pix = null; motivo = 'voltou_checkout'; r = ck.kind === 'downsell' ? S.variante || '5' : '5';
     } else if (q.has('oferta')) r = null;
     else if (q.get('etapa') === 'downsell') { r = S.variante || '5'; motivo = 'mensagem'; }
     else if (q.has('pular')) { r = '5A'; motivo = 'pulou_no_app'; }

@@ -7,6 +7,7 @@
    Sem n8n (CONFIG.n8n.acesso vazio): só localhost/mock entra (qualquer e-mail → libera o front) para teste. */
 import { CONFIG } from './config.js';
 import { store } from './attribution.js';
+import { daUrl } from './privado.js';
 import { epoca, BONUS_EPOCA } from './epoca.js';
 
 const KEY = 'eb_ent', SESSION = 'eb_session', SYNC_AT = 'eb_sync_at';
@@ -54,6 +55,8 @@ export function logout({ keepTest = true } = {}) {
   store.set('eb_token', null);
   store.set(SESSION, null);
   store.set(SYNC_AT, 0);
+  const up = store.get('eb_upsell_ok');
+  if (up) store.set('eb_upsell_ok', { ...up, entrou: 1 });   // saiu de propósito: não entra de novo sozinha
 }
 
 /* ?dia=N: atalho de TESTE para abrir o app "no dia N". O dia de verdade vem do progresso (primeiro dia não concluído). */
@@ -111,17 +114,20 @@ export async function loginEmail(email) {
 
 /* ---------- abre o app: valida sessão (e-mail) ou link antigo (?t=) ---------- */
 export async function syncAccess({ force = false } = {}) {
-  const url = new URL(location.href);
-  const t = url.searchParams.get('t') || store.get('eb_token');
+  const tUrl = daUrl.t || '';
+  const t = tUrl || store.get('eb_token');
   const s = session();
   let res = { ok: hasAny() && !!s, source: s ? 'sessao' : 'none' };
-  const qe = (url.searchParams.get('email') || url.searchParams.get('e') || '').trim().toLowerCase();
+  /* e-mail do link (?email=) ou, vindo do fim do upsell neste aparelho, o da compra (sem passar pela URL; vale 1 vez) */
+  const up = store.get('eb_upsell_ok');
+  const doUpsell = up && up.email && !up.entrou && Date.now() - Date.parse(up.at || '') < 864e5 ? up.email : '';
+  const qe = daUrl.mail || doUpsell;
   try {
-    if (!s && qe && EMAIL_RE.test(qe) && !url.searchParams.get('t')) {
+    if (!s && qe && EMAIL_RE.test(qe) && !tUrl) {
       // link do chat de upsell / obrigado: entra direto com o e-mail da compra (o n8n confere se a compra existe)
       const r = await loginEmail(qe);
-      if (r.ok) res = { ok: true, source: 'email_link' };
-    } else if (url.searchParams.get('t') || (!s && t)) {
+      if (r.ok) { res = { ok: true, source: 'email_link' }; if (doUpsell) store.set('eb_upsell_ok', { ...up, entrou: 1 }); }
+    } else if (tUrl || (!s && t)) {
       // link antigo do e-mail da compra
       if (CONFIG.n8n.acesso) {
         const j = await get('t=' + encodeURIComponent(t));
@@ -140,7 +146,7 @@ export async function syncAccess({ force = false } = {}) {
       else if (j && j.ok === false) { logout(); res = { ok: false, source: 'recusado' }; }
     }
   } catch (e) { if (!res.ok) res = { ok: hasAny(), source: 'erro' }; }   // sem rede: mantém o que o aparelho já tem
+  daUrl.mail = daUrl.t = '';   // vale 1 vez por abertura (o app revalida sozinho ao voltar pra aba)
   if (qe) sessionStorage.setItem('eb_prefill', qe);   // se não entrou, o login já vem com o e-mail preenchido
-  if (['t', 'email', 'e'].some(k => url.searchParams.has(k))) { ['t', 'email', 'e'].forEach(k => url.searchParams.delete(k)); history.replaceState(null, '', url.pathname + url.search + url.hash); }
   return res;
 }
