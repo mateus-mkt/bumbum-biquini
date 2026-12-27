@@ -170,4 +170,4 @@ cakto-upsell-accept:not(:defined) { display: block; padding: 17px 14px; border-r
 .up-espera { width: 34px; height: 34px; margin: 90px auto; border: 4px solid rgba(20, 41, 58, .15); border-top-color: var(--terra); border-radius: 50%; animation: up-gira 1s linear infinite; }
 @keyframes up-gira { to { transform: rotate(360deg); } }
 .an-pix .btn { margin: 10px 0 4px; }
-.an-pix { scroll-margin-top: 10px; }
+.an-pix { scroll-margin-top: 68px; }   /* o cabeçalho é fixo */
