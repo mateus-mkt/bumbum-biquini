@@ -1355,7 +1355,8 @@ $$;
 create or replace function eb.wa_passo_due(p eb.wa_passos, p_t0 timestamptz, p_contact bigint) returns timestamptz language plpgsql stable as $$
 declare v_dia int := p.dia; v_area text;
 begin
-  if p.passo = 'b5_barriga' then
+  if p.regua = 'acesso' and p.passo = 'a1_acesso' then return p_t0 + make_interval(mins => eb.vsl_min()); end if;   -- (27/12) e-mail de acesso
+  if p.passo = 'b5_barriga' and (eb.vsl_desde() is null or p_t0 < eb.vsl_desde()) then   -- (27/12) upsell só com o vídeo: D7 para todas
     select f.payload->>'area' into v_area from eb.forms f
     where f.tipo = 'chat_upsell' and f.contact_id = p_contact and f.payload ? 'area' order by f.recebido_em desc limit 1;
     v_dia := case when v_area ilike '%barriga%' then 7 when v_area is not null then 14 else 21 end;

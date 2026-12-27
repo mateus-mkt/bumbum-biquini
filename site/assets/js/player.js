@@ -64,7 +64,7 @@ function retencao(v, state, emit) {
   return { andou, saida, acabou: () => { fim = true; }, desligar: () => { document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', fechou); } };
 }
 
-export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, onTick, label = '', pronto = null } = {}) {
+export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, onTick, label = '' } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
   const state = { pitched: false, marks: new Set(), playing: false, t: 0, mudo: () => false };
@@ -81,7 +81,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   const com = pl => { const d = pl.destroy; return { ...pl, saida: ret.saida, destroy: motivo => { ret.saida(motivo); ret.desligar(); d(); } }; };
   { const fim = onEnd; onEnd = () => { ret.acabou(); fim && fim(); }; }
 
-  if (v.src && !fast) return com(mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, pronto }));   // vídeo próprio (?fast = QA/e2e, usa a simulação)
+  if (v.src && !fast) return com(mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }));   // vídeo próprio (?fast = QA/e2e, usa a simulação)
   if (v.vturbId && CONFIG.videos.vturbAccount) return com(mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }));
 
   /* ---------- MOCK ---------- */
@@ -125,26 +125,14 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
 /* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
    <video> nativo, 9:16, sem controles nem seek (estilo VSL), com a barra de progresso inteligente embaixo (só exibe).
    Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
-function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, pronto }) {
+function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }) {
   el.innerHTML = `<div class="native-player${v.horizontal ? ' h169' : ''}"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
   const box = el.querySelector('.native-player');
   let video = el.querySelector('video');
-  /* pronto = <video> do mesmo arquivo que já começou a baixar antes desta tela (acomp-oferta.js, aquecerVideo): entra no lugar,
-     sem baixar de novo. Volta pro começo e sai do mudo (o autoplay abaixo decide com ou sem som, como sempre). */
-  const aquecido = !!(pronto && pronto.src && !pronto.error && new URL(pronto.src, location.href).href === new URL(v.src, location.href).href);   // falhou ao baixar antes: usa um <video> novo
-  if (aquecido) {
-    try { pronto.pause(); } catch (e) { /* ok */ }
-    pronto.removeAttribute('style'); pronto.removeAttribute('aria-hidden'); pronto.removeAttribute('tabindex');
-    if (v.poster) pronto.poster = v.poster;
-    try { if (pronto.currentTime) pronto.currentTime = 0; } catch (e) { /* ok */ }
-    pronto.muted = false; pronto.removeAttribute('muted');
-    video.replaceWith(pronto);
-    video = pronto;
-  } else if (pronto) { try { pronto.remove(); } catch (e) { /* ok */ } }
   state.mudo = () => video.muted;
-  /* quanto tempo do vídeo aparecer na tela até começar a andar de verdade (1º 'playing'): mede se o aquecimento resolve */
+  /* quanto tempo do vídeo aparecer na tela até começar a andar de verdade (1º 'playing') */
   const t0 = performance.now();
-  video.addEventListener('playing', () => emit('vsl_inicio', { ms: Math.round(performance.now() - t0), aquecido, buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }), { once: true });
+  video.addEventListener('playing', () => emit('vsl_inicio', { ms: Math.round(performance.now() - t0), buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }), { once: true });
   const bar = el.querySelector('.np-bar i');
   const dur = () => (isFinite(video.duration) && video.duration) || v.mockSeconds;
   /* barra: anda a cada quadro enquanto toca (o timeupdate só vem ~4x/s e daria trancos) */

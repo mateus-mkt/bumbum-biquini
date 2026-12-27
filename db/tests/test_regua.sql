@@ -290,8 +290,10 @@ select pg_temp.ok((select bsuid from eb.wa_entrada where wamid = 'wamid.in17b') 
 -- 50/50 pela fórmula do sorteio (sem grupo de controle): 2000 contatos sintéticos ficam perto de 1000/1000
 select pg_temp.ok((select count(*) filter (where get_byte(decode(md5(n::text || '|ganchos'), 'hex'), 0) % 2 = 0) from generate_series(1, 2000) n) between 900 and 1100, 'sorteio ~50/50');
 -- todo template de marketing (A) tem B com as mesmas variáveis e botões, e respeita as regras da Meta (corpo não começa/termina com variável, ≤ 1024)
--- exceção: eb_downsell_ficha (004, ficha de anamnese), eb_acomp_oferta e eb_acomp_boas_vindas (005, acompanhamento; a Meta recategorizou a boas-vindas p/ MARKETING) nasceram sem teste A/B
-select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave not in ('eb_downsell_ficha', 'eb_acomp_oferta', 'eb_acomp_boas_vindas')) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
+-- exceção: eb_downsell_ficha (004, ficha de anamnese), eb_acomp_oferta e eb_acomp_boas_vindas (005, acompanhamento; a Meta recategorizou a boas-vindas p/ MARKETING)
+--   e os 5 da 006 (upsell só com o vídeo) nasceram sem teste A/B
+select pg_temp.ok((select count(*) from eb.wa_textos where categoria = 'marketing' and variante_de is null and chave not in ('eb_downsell_ficha', 'eb_acomp_oferta', 'eb_acomp_boas_vindas',
+  'eb_video', 'eb_v2_acomp_oferta', 'eb_d4_bia', 'eb_v4_bumps', 'eb_v2_barriga')) = (select count(*) from eb.wa_textos where variante_de is not null), 'cada template de marketing tem exatamente 1 versão B');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos b join eb.wa_textos a on a.chave = b.variante_de
   where b.vars <> a.vars or b.botoes <> a.botoes or b.categoria <> a.categoria or b.header is distinct from a.header or b.chave <> a.chave || 'b'), 'B igual ao A em variáveis, botões, categoria, mídia');
 select pg_temp.ok(not exists (select 1 from eb.wa_textos t where t.corpo ~ '^\{\{' or t.corpo ~ '\{\{[0-9]+\}\}\s*$' or length(t.corpo) > 1024), 'corpo: não começa/termina com variável, ≤ 1024');
@@ -918,6 +920,8 @@ select pg_temp.ok(not exists (select 1 from eb.wa_passos p join eb.wa_textos t o
                               where p.oferta is null and exists (select 1 from jsonb_array_elements(t.botoes) b where b->>'tipo' = 'url')), ''));
 
 -- 30) RECUPERAÇÃO v2 (19/12): templates novos nascem desligados; liberados, trocam o template escolhido (A/B e presente incluídos); e-mail continua o atual
+-- (os 5 templates da 006 têm nome parecido e regra própria, em test_upsell_vsl.sql: fora desta conta)
+delete from eb.wa_textos where chave in ('eb_video', 'eb_v2_acomp_oferta', 'eb_d4_bia', 'eb_v4_bumps', 'eb_v2_barriga');
 select pg_temp.ok((select count(*) from eb.wa_textos where chave like 'eb\_v2\_%') = 16
                   and (select count(*) from eb.wa_textos where chave like 'eb\_v2\_%' and substitui is not null) = 10
                   and not exists (select 1 from eb.wa_textos where chave like 'eb\_v2\_metade%' and substitui is not null)

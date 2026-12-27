@@ -1016,6 +1016,30 @@ begin
 exception when others then return null;   -- data mal preenchida = desligado (nunca trava o acesso)
 end $$;
 
+-- ---------- Upsell só com o vídeo (27/12; config, textos e passos na 006) ----------
+-- data de corte (null = desligado: vale a ficha). Compra a partir daqui cai no vídeo e recebe o acesso por e-mail eb.vsl_min() minutos depois.
+create or replace function eb.vsl_desde() returns timestamptz language plpgsql stable as $$
+begin
+  return nullif(eb.cfg('upsell_vsl_desde'), '')::timestamptz;
+exception when others then return null;
+end $$;
+create or replace function eb.vsl_min() returns int language plpgsql stable as $$
+begin
+  return coalesce(nullif(eb.cfg('upsell_vsl_min'), '')::int, 15);
+exception when others then return 15;
+end $$;
+-- ela abriu a página do vídeo desde p_desde? (o coletor manda o e-mail do aparelho em `who`: outro navegador também é ligado à pessoa).
+-- 10 min de folga: o Pix confirma na página antes de o webhook dar a hora do pagamento.
+create or replace function eb.vsl_viu(p_contact bigint, p_desde timestamptz) returns boolean language sql stable as $$
+  select exists (select 1 from eb.contact_visitors cv join eb.events e using (visitor_id)
+                 where cv.contact_id = p_contact and e.name in ('upsell_view', 'vsl_play') and e.page = 'upsell' and e.ts >= p_desde - interval '10 minutes')
+$$;
+-- terminou o upsell (comprou ou recusou a última oferta) desde p_desde?
+create or replace function eb.vsl_fim(p_contact bigint, p_desde timestamptz) returns boolean language sql stable as $$
+  select exists (select 1 from eb.contact_visitors cv join eb.events e using (visitor_id)
+                 where cv.contact_id = p_contact and e.name = 'upsell_fim' and e.ts >= p_desde - interval '10 minutes')
+$$;
+
 -- já enviou a ficha?
 -- casa pelo contato, pelo e-mail ou pelo pedido do link (ficha enviada com outro e-mail ou em outro aparelho)
 create or replace function eb.anamnese_fez(p_contact bigint, p_email text) returns boolean language sql stable as $$
@@ -1038,9 +1062,23 @@ end $$;
 -- e-mail de acesso da compra (eb.ingest_order) fica para a ficha? Com a ficha ligada e o pedido pago depois do corte:
 -- front → sempre (a régua `ficha` convida e a `liberado` manda o acesso quando a ficha chega; se a ficha chegou antes do pedido, a `liberado` também cobre);
 -- order bump / outro produto → enquanto ela não enviou a ficha (senão o e-mail do bump entregaria o app antes da ficha).
+-- (27/12) upsell só com o vídeo ligado (006): quem segura o acesso é o RELÓGIO, não a ficha. Front e bump → a régua `acesso` manda o e-mail
+-- eb.vsl_min() minutos depois da compra; outro produto (a Bia comprada no vídeo) só espera se o front dela ainda está nesses minutos.
 create or replace function eb.acesso_pela_ficha(p_order text) returns boolean language plpgsql stable as $$
-declare o eb.orders; v_desde timestamptz := eb.anamnese_desde(); v_st text;
+declare o eb.orders; v_desde timestamptz := eb.anamnese_desde(); v_st text; v_vsl timestamptz := eb.vsl_desde(); v_pago timestamptz;
 begin
+  if v_vsl is not null then
+    select * into o from eb.orders where order_id = p_order;
+    if o.order_id is null then return false; end if;
+    v_pago := coalesce(o.pago_em, o.criado_em, now());
+    if o.produto = 'front' or coalesce(o.offer_type, '') = 'orderbump' then
+      return v_pago >= least(v_desde, v_vsl) and v_pago > now() - interval '3 days';   -- venda achada tarde demais para a régua: manda na hora
+    end if;
+    return exists (select 1 from eb.orders f where f.produto = 'front' and f.status = 'paid' and (f.contact_id = o.contact_id or f.email = o.email)
+                     and coalesce(f.pago_em, f.criado_em) >= v_vsl and coalesce(f.pago_em, f.criado_em) > now() - make_interval(mins => eb.vsl_min()))
+       and not exists (select 1 from eb.orders f where f.produto = 'front' and f.status = 'paid' and (f.contact_id = o.contact_id or f.email = o.email)
+                     and coalesce(f.pago_em, f.criado_em) <= now() - make_interval(mins => eb.vsl_min()));
+  end if;
   if v_desde is null then return false; end if;
   select * into o from eb.orders where order_id = p_order;
   if o.order_id is null or coalesce(o.pago_em, o.criado_em, now()) < v_desde then return false; end if;
@@ -1069,13 +1107,27 @@ begin
 end $$;
 
 -- o que o app e a ficha precisam (Escola · Acesso): situação + respostas do quiz (a ficha não pergunta de novo, mesmo em outro aparelho)
+-- (27/12) upsell só com o vídeo ligado: status 'video' + `ate` (hora em que o app abre) nos primeiros eb.vsl_min() minutos da 1ª compra,
+-- enquanto ela não termina o upsell; depois 'ok'. `viu` = já abriu a página do vídeo (só para compra depois do corte: false → tela 9 do app).
 create or replace function eb.anamnese_info(p_email text) returns jsonb language plpgsql stable as $$
-declare v_cid bigint; q eb.quiz;
+declare v_cid bigint; q eb.quiz; v_vsl timestamptz := eb.vsl_desde(); v_pago timestamptz; v_ate timestamptz; v_r jsonb;
 begin
   select contact_id into v_cid from eb.contacts where email = lower(p_email);
   if v_cid is not null then
     select qz.* into q from eb.contact_visitors cv join eb.quiz qz using (visitor_id)
     where cv.contact_id = v_cid order by qz.completou desc, qz.atualizado_em desc limit 1;
+  end if;
+  if v_vsl is not null then
+    select min(coalesce(o.pago_em, o.criado_em)) into v_pago from eb.orders o
+    where (o.email = lower(p_email) or (v_cid is not null and o.contact_id = v_cid)) and o.produto = 'front' and o.status = 'paid';
+    v_ate := v_pago + make_interval(mins => eb.vsl_min());
+    v_r := case when v_pago is null then jsonb_build_object('status', null)
+                when v_pago >= v_vsl and v_ate > now() and not eb.vsl_fim(v_cid, v_pago) then
+                  jsonb_build_object('status', 'video', 'ate', to_char(v_ate at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                else jsonb_build_object('status', 'ok') end
+           || case when v_pago >= v_vsl then jsonb_build_object('viu', eb.vsl_viu(v_cid, v_pago)) else '{}'::jsonb end;
+    return v_r || jsonb_build_object('desde', v_vsl,
+      'quiz', case when q.visitor_id is not null then jsonb_build_object('nome', q.nome, 'r', q.respostas) end);
   end if;
   return jsonb_build_object('status', eb.anamnese_status(p_email), 'desde', eb.anamnese_desde(),
     'quiz', case when q.visitor_id is not null then jsonb_build_object('nome', q.nome, 'r', q.respostas) end);
