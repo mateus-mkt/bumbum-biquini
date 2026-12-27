@@ -79,6 +79,7 @@ mark { background: var(--hl); color: var(--ink); padding: .04em .22em; border-ra
 .native-player.h169 { aspect-ratio: 16 / 9; width: 100%; }
 .native-player .np-pause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 78px; height: 78px; border-radius: 50%; background: rgba(196, 102, 74, .92); color: #fff; font-size: 32px; display: none; align-items: center; justify-content: center; padding-left: 6px; box-sizing: border-box; pointer-events: none; }
 .native-player.paused .np-pause { display: flex; }
+.native-player.segurado .np-pause, .native-player.segurado ~ .snd-badge { display: none; }
 .native-player .np-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, .25); pointer-events: none; z-index: 2; }
 .native-player .np-bar i { display: block; height: 100%; width: 0; background: var(--hl); }
 .mock-player .mp-play { width: 84px; height: 84px; border-radius: 50%; border: 0; background: var(--terra); color: #fff; font-size: 34px; cursor: pointer; box-shadow: 0 0 0 10px rgba(196, 102, 74, .25); }

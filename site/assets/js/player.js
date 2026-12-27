@@ -38,7 +38,7 @@ const barPct = p => (1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 1.6)) * 100;
 const PASSO = 15;
 export const trechoDe = (trechos, t) => ((trechos || []).filter(([s]) => t >= s).pop() || [0, ''])[1];
 function retencao(v, state, emit) {
-  if (!v.trechos) return { andou() {}, saida() {}, acabou() {}, desligar() {} };
+  if (!v.trechos) return { andou() {}, saida() {}, acabou() {}, desligar() {}, retomar() {} };
   let prox = 0, max = 0, som = 0, mudo = 0, fim = false, saiu = false, tSaida = 0, segurado = false, vez = 0, fora = 0;
   const andou = t => {
     const d = t - state.t;
@@ -64,10 +64,12 @@ function retencao(v, state, emit) {
   const fechou = () => saida('fechou');
   document.addEventListener('visibilitychange', vis);
   addEventListener('pagehide', fechou);
-  return { andou, saida, acabou: () => { fim = true; }, desligar: () => { document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', fechou); } };
+  /* recarregou no meio: continua do segundo em que estava, sem repetir os pontos já contados */
+  const retomar = t => { prox = Math.ceil(t / PASSO) * PASSO; max = t; state.t = t; emit('vsl_retomou', { seg: Math.floor(t) }); };
+  return { andou, saida, retomar, acabou: () => { fim = true; }, desligar: () => { document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', fechou); } };
 }
 
-export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, onTick, label = '' } = {}) {
+export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, onTick, label = '', comecar = 0 } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
   const state = { pitched: false, marks: new Set(), playing: false, t: 0, mudo: () => false };
@@ -84,7 +86,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   const com = pl => { const d = pl.destroy; return { ...pl, saida: ret.saida, destroy: motivo => { ret.saida(motivo); ret.desligar(); d(); } }; };
   { const fim = onEnd; onEnd = () => { ret.acabou(); fim && fim(); }; }
 
-  if (v.src && !fast) return com(mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }));   // vídeo próprio (?fast = QA/e2e, usa a simulação)
+  if (v.src && !fast) return com(mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, comecar, retomar: ret.retomar }));   // vídeo próprio (?fast = QA/e2e, usa a simulação)
   if (v.vturbId && CONFIG.videos.vturbAccount) return com(mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }));
 
   /* ---------- MOCK ---------- */
@@ -101,6 +103,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   const msg = el.querySelector('.mp-msg');
   let timer = null;
   const speed = fast ? 20 : 1;
+  if (comecar) ret.retomar(comecar);
   let held = false;
   const play = () => {
     if (held) return;
@@ -120,7 +123,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   };
   box.addEventListener('click', () => (state.playing ? pause() : (state.t < dur && play())));
   const destroy = () => { clearInterval(timer); state.playing = false; el.innerHTML = ''; };
-  if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === 0) play(); }, 0);   // autoplay
+  if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === comecar) play(); }, 0);   // autoplay
   const hold = on => { held = on; if (on && state.playing) pause(); };
   return com({ play, pause, destroy, state, hold });
 }
@@ -128,7 +131,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
 /* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
    <video> nativo, 9:16, sem controles nem seek (estilo VSL), com a barra de progresso inteligente embaixo (só exibe).
    Toque = pausa/retoma. Mesmos eventos do mock/vturb. */
-function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }) {
+function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, comecar = 0, retomar = () => {} }) {
   el.innerHTML = `<div class="native-player${v.horizontal ? ' h169' : ''}"><video playsinline webkit-playsinline preload="auto" ${v.poster ? `poster="${v.poster}"` : ''} src="${v.src}"></video><span class="np-pause" aria-hidden="true">▶</span><div class="np-bar" aria-hidden="true"><i></i></div></div>`;
   const box = el.querySelector('.native-player');
   let video = el.querySelector('video');
@@ -136,6 +139,9 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
   /* quanto tempo do vídeo aparecer na tela até começar a andar de verdade (1º 'playing') */
   const t0 = performance.now();
   video.addEventListener('playing', () => emit('vsl_inicio', { ms: Math.round(performance.now() - t0), buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }), { once: true });
+  /* continua de onde parou: só depois de o vídeo andar (o autoplay e o ▶ de segurança olham o segundo zero) */
+  let ir = comecar;
+  video.addEventListener('playing', () => { if (!ir) return; const t = ir; ir = 0; if (t === comecar) retomar(t); video.currentTime = t; });
   const bar = el.querySelector('.np-bar i');
   const dur = () => (isFinite(video.duration) && video.duration) || v.mockSeconds;
   /* barra: anda a cada quadro enquanto toca (o timeupdate só vem ~4x/s e daria trancos) */
@@ -145,9 +151,19 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
   video.addEventListener('playing', () => { if (!raf) raf = requestAnimationFrame(loop); });
   video.addEventListener('play', () => { state.playing = true; box.classList.remove('paused', 'tap'); emit('vsl_play'); onPlay && onPlay(); });
   video.addEventListener('pause', () => { paint(); if (video.ended) return; state.playing = false; box.classList.add('paused'); emit('vsl_pause'); onPause && onPause(); });
-  video.addEventListener('timeupdate', () => { tick(video.currentTime, dur()); if (!raf) paint(); });
+  video.addEventListener('timeupdate', () => { if (ir) return; tick(video.currentTime, dur()); if (!raf) paint(); });
   video.addEventListener('ended', () => { bar.style.width = '100%'; state.playing = false; box.classList.add('paused'); emit('vsl_end'); onEnd && onEnd(); });
-  video.addEventListener('error', () => { state.playing = false; emit('vsl_error', { code: video.error ? video.error.code : 0 }); onError && onError(); });
+  let tentou = false;
+  video.addEventListener('error', () => {
+    if (!video.getAttribute('src')) return;
+    emit('vsl_error', { code: video.error ? video.error.code : 0, tentativa: tentou ? 2 : 1 });
+    if (!tentou) {   // rede caiu no meio: 1 nova tentativa no mesmo segundo antes de desistir
+      tentou = true; ir = state.t > 1 ? state.t : ir;
+      video.load(); video.play().catch(() => {});
+      return;
+    }
+    state.playing = false; onError && onError();
+  });
   box.addEventListener('click', () => {
     if (el.querySelector('.snd-badge')) return;
     box.classList.remove('tap');
@@ -160,8 +176,14 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
   else box.classList.add('paused');
   const destroy = () => { LIVE.delete(video); try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {} state.playing = false; el.innerHTML = ''; };
   /* hold(true): pausa e segura (nem autoplay, nem nova tentativa, nem toque passam); hold(false): solta, sem dar play sozinho */
-  const hold = on => { live.blocked = on; if (on) video.pause(); };
-  return { state, destroy, hold, play: () => video.play().catch(() => {}), pause: () => video.pause() };
+  const hold = on => { live.blocked = on; box.classList.toggle('segurado', on); if (on) video.pause(); };   // segurado: sem ▶ nem selo de som (seriam botões mortos)
+  /* play() vem sempre de um toque: se o vídeo nunca andou (autoplay barrado), começa já com som; se o navegador recusar, mudo com o selo */
+  const play = () => {
+    if (video.currentTime > 0 || el.querySelector('.snd-badge')) return video.play().catch(() => {});
+    video.muted = false;
+    return video.play().catch(() => { video.muted = true; return video.play().then(() => live.badge && live.badge()).catch(() => {}); });
+  };
+  return { state, destroy, hold, play, pause: () => video.pause() };
 }
 
 /* ---------- VTURB (smartplayer v4) ----------

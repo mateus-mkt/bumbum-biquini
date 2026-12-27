@@ -288,6 +288,51 @@ async function scenarioUpsellVsl() {
   ok(!p.errors.length, 'cartão sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 
+  /* e0) achados da revisão: pagamento que demora a cair, quem já tem a Bia, celular dividido, navegador que bloqueia o armazenamento */
+  p = await newPage();
+  await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());
+  globalThis.__pixNaoPaga = true;
+  await p.goto(`${BASE}/upsell/?oferta=1&e=vsl%40teste.com`);
+  await visivel(p, '#preco'); await p.click('#sim'); await visivel(p, '.an-pix');
+  await p.waitForTimeout(300);
+  ok(await p.$eval('[data-toque=copiar_pix]', b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'Pix aberto: o "Copiar código" fica na tela');
+  await p.reload(); await visivel(p, '.an-pix'); await p.waitForTimeout(300);
+  ok(await p.$eval('[data-toque=copiar_pix]', b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'recarregou com o Pix aberto: cai direto no Pix, com o "Copiar" na tela');
+  await p.goBack(); await visivel(p, '.an-downsell #preco');
+  globalThis.__pixNaoPaga = false; globalThis.__pixPolls = 9;
+  await visivel(p, '#bia', 15000);
+  ok((await nomes(p, 'upsell_pix_pago')).pop().props.tarde === true, 'pagou, tocou em voltar e a confirmação atrasou: o downsell vira a tela de quem comprou');
+  for (const u of ['?oferta=1&e=vsl%40teste.com', '?app=1&e=vsl%40teste.com', '?etapa=downsell&e=vsl%40teste.com', '?pular=1&e=vsl%40teste.com']) {
+    await p.goto(`${BASE}/upsell/${u}`); await visivel(p, '#bia').catch(() => {});
+    ok(!!(await p.$('#bia')) && !(await p.$('#sim')), 'já comprou a Bia: não vê outra oferta em ' + u.split('&')[0]);
+  }
+  { const n = (await nomes(p, 'upsell_fim')).length; await p.reload(); await visivel(p, '#bia');
+    ok(n === 1 && (await nomes(p, 'upsell_fim')).length === 1, 'recarregar no fim não conta upsell_fim de novo'); }
+  /* a próxima compradora no mesmo celular, com a Cakto abrindo a página sem o e-mail (acha pela visita) */
+  await p.evaluate(() => { document.cookie = 'eb_vid=vid-pix-teste; path=/'; localStorage.setItem('eb_vid', 'vid-pix-teste'); sessionStorage.clear(); });
+  await p.goto(`${BASE}/upsell/`);
+  await visivel(p, '#preco').catch(() => {});
+  ok(!(await p.$('#bia')), 'celular dividido, sem e-mail no link: a nova compradora não vê a tela da anterior');
+  ok(!p.errors.length, 'pagamento atrasado sem erro de JS ' + JSON.stringify(p.errors));
+  await p.context().close();
+  p = await newPage();
+  await p.addInitScript(() => { const erro = () => { throw new DOMException('bloqueado', 'SecurityError'); };
+    Object.defineProperty(window, 'sessionStorage', { get: erro, configurable: true });
+    Object.defineProperty(document, 'cookie', { get: erro, set: erro, configurable: true }); });
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
+  await visivel(p, '#selo').catch(() => {});
+  ok(!!(await p.$('#selo')) && !/vsl(%40|@)/.test(p.url()), 'navegador que bloqueia armazenamento e cookies: a página abre e o e-mail sai da URL');
+  await p.context().close();
+  /* recarregou no meio do vídeo: continua de onde estava */
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
+  await visivel(p, '#selo'); await p.waitForTimeout(4000); await p.reload(); await visivel(p, '#selo');
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('eb_events') || '[]').some(e => e.name === 'vsl_retomou'), null, { timeout: 5000 }).catch(() => {});
+  ok((await nomes(p, 'vsl_retomou')).some(e => e.props.seg >= 10), 'recarregou no meio: o vídeo continua do segundo em que estava');
+  { const pts = (await nomes(p, 'vsl_ponto')).map(e => e.props.seg); ok(new Set(pts).size === pts.length, 'e os pontos já contados não se repetem ' + pts.join(',')); }
+  ok((await events(p)).filter(e => /^(vsl_|upsell_)/.test(e.name)).every(e => e.props.carga_id && e.props.fluxo === 'vsl') && (await nomes(p, 'upsell_metodo')).length === 2, 'todo evento leva carga_id e fluxo; upsell_metodo 1x por carregamento');
+  await p.context().close();
+
   /* e) sair com a aba fechada no meio do vídeo: segundo exato */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);

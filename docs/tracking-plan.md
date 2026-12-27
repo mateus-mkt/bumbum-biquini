@@ -147,6 +147,14 @@ Eventos que nascem na página levam `fluxo: 'vsl'` e `tela` (a tela em que ela e
 | `upsell_porta_app` | o app mandou para o vídeo | `qual`: espera (tela 8), convite (tela 9) |
 | `purchase` (servidor) | pagou: **é a venda que vale** | `product: acomp` (R$ 97) ou `acompanhamento` (R$ 47) |
 
-Trechos do vídeo: `CONFIG.videos.acomp.trechos` (16, do gancho ao fim). O e-mail sai da URL antes do 1º evento e nunca vai em evento nenhum.
-**Ponto de saída de verdade** = o último `vsl_saida` da pessoa sem `vsl_volta` depois; sem isso, quem foi só copiar o Pix no banco conta como desistência.
+**Em todo evento:** `carga_id` (um por carregamento de página), `origem`, `metodo_front` (assim que o servidor responde; `upsell_metodo` marca esse momento, 1x) e `preco_aberto`.
+**Tempo:** `seg` conta só o que ela viu com a aba na tela; `seg_relogio` conta o relógio. No vídeo, `assistido_s` = segundos que rodaram e `assistido_som_s` = com som;
+`pulou: true` = o ponto foi alcançado arrastando a barra. `vsl_retomou {seg}` = recarregou no meio e o vídeo seguiu dali (os pontos já contados não se repetem).
+**Não confundir:** preço apareceu = `upsell_offer_view`; `upsell_offer_seen` = ela rolou até o bloco completo. Venda = `purchase` do servidor com `product` `acomp` ou `acompanhamento`, nunca `upsell_fim`.
+`upsell_pix_pago {tarde: true}` = pagou, saiu da tela do Pix e a confirmação chegou depois.
+**E-mail:** sai da barra de endereço antes do 1º evento (`site/assets/js/privado.js`) e o que escapar é apagado antes de ir ao PostHog. Vale desde 27/12; o histórico anterior ainda tem e-mail em URL.
+Trechos do vídeo: `CONFIG.videos.acomp.trechos` (16, do gancho ao fim).
+**Ponto de saída de verdade:** maior segundo entre `vsl_ponto.seg` e `vsl_saida.max_seg` da pessoa. "Saiu" = o último `vsl_saida` (fechou ou aba_escondida) não tem atividade depois;
+"sumiu sem aviso" = não houve `vsl_saida` (celular matou a aba). Quem foi copiar o Pix no banco não conta: enquanto paga, o vídeo não emite saída.
+**Limite conhecido:** se ela não tocou em nada na página, o Chrome pula a tela 2 e o "voltar" sai do site (regra do navegador): aparece como `vsl_saida {motivo: fechou}`.
 Painel no PostHog: **"Upsell só VSL"** (funil por tela, retenção por segundo, ponto de saída, por método de pagamento e braço de preço).

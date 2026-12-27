@@ -18,6 +18,7 @@ import { esc, seloCompra, htmlVideo, andarAcesso, htmlModal, ALERTA_OFERTA, html
 
 const U = CONFIG.upsell;
 const P = 'acomp';
+const PARC_CARTAO = 'no mesmo cartão e parcelamento da sua compra · a Bia te chama hoje';
 const RECUSA = { oferta: 'Não, prefiro tentar sozinha de novo', downsell: 'Não, vou tentar sozinha de novo' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', '');
@@ -83,7 +84,12 @@ export function run(root, { ajuda }) {
   if (email) { store.set('eb_email', email); emailConhecido(); }
   let S = store.get('eb_upsell') || {};
   let quiz = answers();                                        // nome e respostas do quiz deste aparelho
-  const outraPessoa = () => { S = { email }; quiz = { r: {} }; };   // celular dividido / compra de outra pessoa
+  let decidido = false;                                        // o roteiro já escolheu a tela com o que estava guardado?
+  const outraPessoa = () => {                                  // celular dividido / compra de outra pessoa
+    const parada = ['oferta', 'downsell', 'final'].includes(S.etapa);
+    S = { email }; quiz = { r: {} };
+    if (decidido && parada) { salvar(); guarda.por('eb_up_email', email); location.reload(); }   // mostrou a tela da outra: recomeça com a compra certa
+  };
   if (S.email && email && S.email !== email) outraPessoa();
   if (email) S.email = email;
   const salvar = () => store.set('eb_upsell', S);
@@ -92,13 +98,13 @@ export function run(root, { ajuda }) {
   const logada = String((store.get('eb_session') || {}).email || '').toLowerCase();
   let produtos = !logada || !email || logada === email ? Object.keys((store.get('eb_ent') || {}).products || {}) : [];
   /* o acompanhamento vem do servidor como 'acompanhamento' (ofertas qtkoksn/tfjsxbn), não pelo produto da Cakto */
-  const jaTem = () => produtos.includes('acompanhamento') || produtos.includes(P);
+  const jaTem = () => !!S.comprou || produtos.includes('acompanhamento') || produtos.includes(P);
   ajuda.href = U.ajuda;
 
   /* ---------- servidor em paralelo: o vídeo nunca espera ---------- */
   const servidor = doServidor(email, !!EMAIL_URL).then(srv => {
     if (!srv) return;
-    if (srv.email && srv.email !== email) { const antes = email; email = srv.email; store.set('eb_email', email); guarda.por('eb_up_email', email); emailConhecido(); if (antes && S.email && S.email !== email) outraPessoa(); S.email = email; }
+    if (srv.email && srv.email !== email) { email = srv.email; store.set('eb_email', email); guarda.por('eb_up_email', email); emailConhecido(); if (S.email && S.email !== email) outraPessoa(); S.email = email; }
     if (srv.products) produtos = srv.products;
     if (srv.quiz?.r && !Object.keys(quiz.r || {}).length) quiz = { nome: srv.quiz.nome || '', r: srv.quiz.r };
     if (!nome) nome = primeiro(quiz.nome || srv.nome);
@@ -113,6 +119,7 @@ export function run(root, { ajuda }) {
   const metodoLogo = async () => { metodo = (await Promise.race([metodoDe(), sleep(2500).then(() => null)]))?.metodo || metodo; return metodo; };
   metodoDe().then(m => {
     metodo = m.metodo || '';
+    if (m.jaTem && !produtos.includes('acompanhamento')) produtos.push('acompanhamento');
     comContexto({ metodo_front: metodo || 'desconhecido' });                 // a partir daqui, em todo evento (inclusive os do vídeo)
     ev('upsell_metodo', { metodo_front: metodo || 'desconhecido' });           // 1x por carregamento: liga o método a quem saiu antes do preço
   });
@@ -123,14 +130,43 @@ export function run(root, { ajuda }) {
   const armar = f => { aoVoltar = f; if (armado) return; try { history.pushState({ eb: 'upsell' }, ''); armado = true; } catch (e) { /* sem histórico: só os botões */ } };
   addEventListener('popstate', () => { armado = false; const f = aoVoltar; aoVoltar = null; if (f) f(); });
 
+  /* ---------- pagou, mas a confirmação atrasou ----------
+     Ela gerou um Pix (ou foi ao checkout), pagou e tocou em "voltar"/"Não" antes de o pagamento cair: seguimos conferindo por 30 min, em
+     qualquer tela. Caiu → vai pra tela de quem comprou, sem ver outra oferta nem gerar outro Pix. */
+  let encerrarVideo = null, pararPagamento = () => {}, vigia = 0, vigiando = false;
+  const caiu = async () => {
+    const x = S.pend;
+    if (!x || !email || Date.now() - x.at > 30 * 60 * 1000) { S.pend = null; salvar(); return false; }
+    const pago = await pixPago(email, x.kind, x.desde, P)
+      || (x.via === 'checkout' && !!CONFIG.n8n.acesso && ((await getJSON(`${CONFIG.n8n.acesso}?e=${encodeURIComponent(email)}`))?.products || []).some(x => x === 'acompanhamento' || x === P));
+    if (!pago || !S.pend) return false;
+    S.pend = null; S.pix = null; S.comprou = true; salvar();
+    ev((x.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: P, value: U.ofertas[P][x.kind].price, tarde: true, via: x.via });
+    return true;
+  };
+  function vigiar() {
+    if (vigia || !S.pend) return;
+    vigia = setInterval(async () => {
+      if (vigiando || document.visibilityState === 'hidden') return;
+      if (!S.pend) { clearInterval(vigia); vigia = 0; return; }
+      vigiando = true; const pago = await caiu(); vigiando = false;
+      if (!pago) return;
+      clearInterval(vigia); vigia = 0; pararPagamento();
+      if (encerrarVideo) encerrarVideo(); else telaFinal(true);
+    }, 5000);
+  }
+  const pendente = (kind, desde, via) => { S.pend = { kind, desde, via, at: Date.now() }; salvar(); vigiar(); };
+
   /* ---------- pagamento ----------
      Pix na tela é o padrão. Front pago no cartão há pouco → 1 clique da Cakto (volta em /upsell/?comprou=). Sem e-mail → checkout.
      Devolve true (pagou aqui), false (recusou / voltou do checkout) ou, no downsell, 'de_novo' (voltou do checkout do downsell). */
   let segurarVideo = () => {};
   const pixVivo = kind => (S.pix && S.pix.qr && S.pix.kind === kind && Date.parse(S.pix.expira || '') > Date.now() ? S.pix : null);
+  /* quanto o Pix vale, pela diferença entre as duas horas do servidor: celular com o relógio errado não vê "expirou" na hora */
+  const validade = j => { const ms = Date.parse(j.expira || '') - Date.parse(j.desde || ''); return ms > 60000 && ms <= 864e5 ? ms : 30 * 60 * 1000; };
   let aoVoltarCheckout = null;
   /* foi pro checkout e voltou sem comprar: vale como "Não". Pelo cache do navegador (iPhone) = pageshow; recarregando = na retomada */
-  const voltaCheckout = (c, via) => ev('upsell_volta_checkout', { kind: c.kind, product: P, source: c.source, via, seg_fora: Math.round((Date.now() - c.at) / 1000) });
+  const voltaCheckout = (c, via) => { pendente(c.kind, S.pix && S.pix.kind === c.kind ? S.pix.desde : new Date(c.at - 60000).toISOString(), 'checkout'); ev('upsell_volta_checkout', { kind: c.kind, product: P, source: c.source, via, seg_fora: Math.round((Date.now() - c.at) / 1000) }); };
   addEventListener('pageshow', e => {
     if (!e.persisted || !S.checkout) return;
     const c = S.checkout; S.checkout = null; salvar();
@@ -141,15 +177,20 @@ export function run(root, { ajuda }) {
   function comprar(kind, retomar = null) {
     const of = U.ofertas[P][kind], value = of.price, evt = kind === 'downsell' ? 'downsell' : 'upsell';
     const nomeP = kind === 'downsell' ? 'Acompanhamento com a Bia' : CONFIG.products[P].name;
-    const irCheckout = source => {   // o evento <evt>_checkout é registrado pelo goCheckout (eventName)
+    let indo = 0;
+    const irCheckout = source => {
+      if (Date.now() - indo < 3000) return; indo = Date.now();                    // toque duplo
+      // o evento <evt>_checkout é registrado pelo goCheckout (eventName)
       S.checkout = { kind, source, at: Date.now() }; salvar();
       goCheckout(P, { source: 'upsell_' + kind + '_' + source, eventName: evt + '_checkout', offer: of.offerId, email, value });
     };
     if (!retomar) ev(evt + '_accept', { product: P, value });
     return new Promise(async res0 => {
       let parar = () => {}, vivo = true;
-      const res = v => { if (!vivo) return; vivo = false; parar(); aoVoltar = null; aoVoltarCheckout = null; res0(v); };
-      const recusar = posicao => { S.pix = null; salvar(); ev(evt + '_nao_click', { posicao }); res(false); };
+      const res = v => { if (!vivo) return; vivo = false; parar(); aoVoltar = null; aoVoltarCheckout = null; pararPagamento = () => {}; res0(v); };
+      pararPagamento = () => { vivo = false; parar(); };
+      const recusar = posicao => { if (S.pix) pendente(S.pix.kind, S.pix.desde, 'pix'); S.pix = null; salvar(); ev(evt + '_nao_click', { posicao }); res(false); };
+      if (jaTem()) return res('ja_tem');
       if (platform() !== 'cakto') return res(false);
       armar(() => recusar('voltar_pagamento'));                                    // voltar com o Pix ou o 1 clique aberto = "Não"
       aoVoltarCheckout = () => res(kind === 'downsell' ? 'de_novo' : false);
@@ -159,15 +200,19 @@ export function run(root, { ajuda }) {
       segurarVideo('pagamento');
       const botao = (texto, toque, f, ghost = true) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.dataset.toque = toque; b.textContent = texto; b.onclick = f; return b; };
       const nao = () => botao(RECUSA[kind], 'nao_no_pagamento', () => recusar('pagamento'));
-      const cartao = () => botao('Prefiro pagar no cartão', 'prefere_cartao', () => { parar(); irCheckout('prefere_cartao'); });
+      const cartao = () => botao('Prefiro pagar no cartão', 'prefere_cartao', () => irCheckout('prefere_cartao'));   // o Pix segue sendo conferido: se o checkout não abrir, nada se perde
 
       const mostrarPix = j => {
         tela(kind === 'downsell' ? 'pix_downsell' : 'pix_oferta');
         const geradoEm = j.em || Date.now();
         ac.innerHTML = `<div class="an-pix"><small>PIX · ${esc(nomeP)} · ${brl(j.valor || value).replace(' ', '\u00a0')}</small><div class="an-qr">${qrSvg(j.qr)}</div>
           <p>Abra o app do seu banco, escolha <b>Pix → Copia e Cola</b> e cole o código.</p><p class="an-pix-st" aria-live="polite">⏳ Aguardando o pagamento…</p></div>`;
+        const caixa = ac.querySelector('.an-pix');
         const copia = botao('📋 Copiar código Pix', 'copiar_pix', async () => { const ok = await copiar(j.qr); ev('pix_chat_copiar', { kind, ok }); copia.textContent = ok ? '✅ Copiado! Cole no app do banco' : 'Segure no código e copie'; }, false);
-        ac.append(copia, cartao(), nao());
+        caixa.querySelector('small').after(copia);                                 // em cima do QR: no celular é o que ela usa
+        ac.append(cartao(), nao());
+        const mostra = () => caixa.scrollIntoView({ block: 'start' });
+        mostra(); requestAnimationFrame(mostra); setTimeout(() => { if (caixa.isConnected && scrollY < 50) mostra(); }, 600);
         let rodando = true, busy = false;
         const expira = Date.parse(j.expira || '') || Date.now() + 30 * 60 * 1000;
         const confere = async () => {
@@ -186,12 +231,14 @@ export function run(root, { ajuda }) {
       };
       const pix = async () => {
         ac.innerHTML = '<button class="btn" disabled>Gerando o seu Pix…</button>';
+        if (S.pend && await caiu()) return res('ja_tem');                           // o anterior acabou de cair: não gera outro
         const j = await pixCriar(email, kind, P);
         if (!vivo) return;
+        if (j.jaTem) { if (!produtos.includes('acompanhamento')) produtos.push('acompanhamento'); return res('ja_tem'); }
         if (!j.ok) { ev('pix_chat_falha', { kind }); irCheckout('pix_falhou'); return; }
         ev('pix_chat_gerado', { kind, value });
         /* recarregou a página (voltou do app do banco)? reabre este mesmo Pix e confere o pagamento */
-        S.pix = { kind, desde: j.desde, qr: j.qr, valor: j.valor || value, expira: j.expira || new Date(Date.now() + 30 * 60 * 1000).toISOString(), em: Date.now() };
+        S.pix = { kind, desde: j.desde, qr: j.qr, valor: j.valor || value, expira: new Date(Date.now() + validade(j)).toISOString(), em: Date.now() };
         salvar(); retomar = null;
         mostrarPix(S.pix);
       };
@@ -200,6 +247,7 @@ export function run(root, { ajuda }) {
       ac.innerHTML = '<button class="btn" disabled>Preparando o pagamento…</button>';
       const m = (await metodoDe()).metodo;
       if (!vivo) return;
+      if (jaTem()) return res('ja_tem');
       if (!email) { irCheckout('sem_email'); return; }
       if (m === 'cartao') {                                         // 1 clique da Cakto (só funciona logo depois do checkout)
         ev(evt + '_botao', { rota: 'cakto_1clique', metodo_front: m });
@@ -249,21 +297,22 @@ export function run(root, { ajuda }) {
       scrollTo(0, 0);
       const t0 = Date.now();
       const v = CONFIG.videos.acomp;
-      let revelado = false, fim = false, fx = null, relogio = 0, seguro = 0, vistoS = 0, pl = null, modal = null;
+      let revelado = false, fim = false, fx = null, relogio = 0, seguro = 0, vistoS = 0, pl = null, modal = null, pagando = false, querSair = false;
       const sair = (r, motivo) => {
         if (fim) return; fim = true;
-        clearInterval(seguro); clearInterval(relogio); fx?.desligar(); modal?.remove(); segurarVideo = () => {};
+        clearInterval(seguro); clearInterval(relogio); fx?.desligar(); modal?.remove(); segurarVideo = () => {}; encerrarVideo = null;
         try { pl.destroy(motivo); } catch (e) { /* ok */ }
         resolve(r);
       };
-      segurarVideo = motivo => { try { pl.saida(motivo); pl.hold(true); } catch (e) { /* ok */ } };
+      encerrarVideo = () => sair('comprou', 'comprou');
+      segurarVideo = motivo => { pagando = true; try { pl.saida(motivo); pl.hold(true); } catch (e) { /* ok */ } };
 
       const revelar = async motivo => {
         if (revelado || fim) return; revelado = true;
         clearInterval(seguro);
         /* com a aba escondida ninguém viu o preço: espera ela voltar (nem conta como oferta vista, nem começa a contagem, nem gera mensagem) */
         if (document.visibilityState === 'hidden') await new Promise(ok => { const f = () => { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); });
-        await metodoLogo();
+        if (motivo !== 'retomou_pix') { armar(() => { querSair = true; }); await metodoLogo(); }   // "voltar" nesse intervalo não sai do site
         if (fim) return;
         comContexto({ preco_aberto: true });
         modal?.remove(); modal = null;
@@ -292,8 +341,10 @@ export function run(root, { ajuda }) {
 
         const pixO = motivo === 'retomou_pix' ? pixVivo('oferta') : null;
         if (pixO) root.querySelectorAll('#sim2, #sim3').forEach(b => b.addEventListener('click', rolarAtePreco));
-        const r = pixO ? 'sim' : await resposta('upsell');
-        if (r === 'sim' && await comprar('oferta', pixO) === true) return sair('comprou', 'comprou');
+        const r = pixO ? 'sim' : querSair ? 'nao' : await resposta('upsell');
+        const pagou = r === 'sim' ? await comprar('oferta', pixO) : false;
+        if (pagou === true) return sair('comprou', 'comprou');
+        if (pagou === 'ja_tem') return sair('ja_tem', 'ja_tem');
         ev('upsell_decline', { product: P, seg_total: Math.round((Date.now() - t0) / 1000) });
         sair('5', 'recusou_oferta');
       };
@@ -309,6 +360,8 @@ export function run(root, { ajuda }) {
         pl?.pause();
         document.body.insertAdjacentHTML('beforeend', htmlModal(nome));
         modal = document.body.lastElementChild;
+        modal.querySelector('#ficar').focus({ preventScroll: true });
+        modal.addEventListener('keydown', e => { if (e.key === 'Escape') modal.querySelector('#ficar').click(); if (e.key === 'Tab') { e.preventDefault(); (document.activeElement.id === 'ficar' ? modal.querySelector('#sair') : modal.querySelector('#ficar')).focus(); } });
         tela('2_vai_desistir', 'voltar');
         modal.querySelector('#ficar').onclick = () => { modal.remove(); modal = null; ev('upsell_ficou', { t_video: Math.round(pl?.state.t || 0) }); if (!revelado) tela('1_video', 'ficou'); if (tocando !== false || !pl.state.t) pl.play(); };
         modal.querySelector('#sair').onclick = desistir;
@@ -317,15 +370,15 @@ export function run(root, { ajuda }) {
 
       tela(aberto ? '3_oferta' : '1_video', aberto || ORIGEM);
       pl = mountPlayer(root.querySelector('#pl-acomp'), P, {
-        label: 'VSL do upsell',
-        onTick: (t, dur) => andarAcesso(root, t, dur),
-        onPitch: () => revelar('pitch'), onEnd: () => revelar('fim'), onError: () => revelar('video_fail'),
+        label: 'VSL do upsell', comecar: S.seg >= 10 ? S.seg : 0,                        // recarregou no meio: continua de onde estava
+        onTick: (t, dur) => { andarAcesso(root, t, dur); if (t - (S.seg || 0) >= 5 && !fim) { S.seg = Math.floor(t); salvar(); } },
+        onPitch: () => revelar('pitch'), onEnd: () => { S.seg = 0; salvar(); revelar('fim'); }, onError: () => revelar('video_fail'),
       });
+      servidor.then(() => { if (!fim && !pagando && jaTem()) sair('ja_tem', 'ja_tem'); });   // já tem a Bia: nem o vídeo nem a oferta
       if (aberto) return revelar(aberto);
       armar(voltar);
       /* rede de segurança: vídeo travado ou pausado, a oferta abre 60 s depois do segundo do preço, contando só o tempo com a página na tela */
       seguro = setInterval(() => { if (document.visibilityState !== 'hidden' && ++vistoS >= v.pitchSeconds + 60) revelar('seguranca'); }, 1000);
-      servidor.then(() => { if (!fim && !revelado && jaTem()) sair('ja_tem', 'ja_tem'); });
     });
   }
 
@@ -336,10 +389,10 @@ export function run(root, { ajuda }) {
     for (;;) {
       S.etapa = 'downsell'; salvar();
       if (!store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());   // app: card da Bia na Home no lugar do Kit
-      await metodoLogo();
       if (jaTem()) return 'ja_tem';                                              // comprou por outro caminho (link de mensagem antiga): não oferece de novo
       root.className = 'screen an-downsell up';
-      root.innerHTML = htmlDownsell(nome, variante, { metodo });
+      root.innerHTML = htmlDownsell(nome, variante, { metodo });                   // desenha já; "no mesmo cartão" entra quando o servidor responder
+      if (!metodo) metodoDe().then(m => { const p = root.querySelector('.an-downsell #preco .parc') || root.querySelector('#preco .parc'); if (m.metodo === 'cartao' && p && S.etapa === 'downsell') p.textContent = PARC_CARTAO; });
       scrollTo(0, 0);
       tela(variante + '_downsell', motivo);
       const de = U.ofertas[P].downsell;
@@ -349,6 +402,7 @@ export function run(root, { ajuda }) {
       const v = pixD || await resposta('downsell') === 'sim' ? await comprar('downsell', pixD) : false;
       fx.desligar();
       if (v === 'de_novo') { deNovo = true; motivo = 'voltou_checkout'; continue; }
+      if (v === 'ja_tem') return v;
       if (v !== true) ev('downsell_decline', { product: P, variante });
       return v === true;
     }
@@ -356,8 +410,10 @@ export function run(root, { ajuda }) {
 
   /* ---------- 6 / 7 · fim ---------- */
   function telaFinal(comprou, retomou) {
-    S.etapa = 'final'; S.comprou = !!comprou; S.pix = null; S.checkout = null; salvar();
+    S.etapa = 'final'; S.comprou = !!comprou; S.pix = null; S.checkout = null; if (comprou) S.pend = null; salvar();
     aoVoltar = null;
+    /* tira da URL o que a mandaria de volta pra venda ao recarregar */
+    try { const u = new URL(location.href); ['oferta', 'pular', 'app', 'etapa'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ok */ }
     document.querySelectorAll('.an-fixo').forEach(e => e.remove()); document.body.classList.remove('tem-fixo');
     store.set('eb_upsell_ok', { at: new Date().toISOString(), email });          // app deste aparelho: abre na hora, mesmo antes dos 15 min
     /* 1x por pessoa neste aparelho. O banco usa pra abrir o app em qualquer aparelho (eb.anamnese_info). NÃO é a venda: venda = `purchase` do servidor */
@@ -391,20 +447,24 @@ export function run(root, { ajuda }) {
       ev('upsell_volta_1clique', { product: P, oferta: ['oferta', 'downsell'].includes(o) ? o : 'desconhecida' });
       return telaFinal(true);
     }
-    if (jaTem()) return telaFinal(true, true);
-    if (S.pix) {   // Pix pago enquanto ela estava no app do banco
-      const x = S.pix;
-      await servidor;
-      if (email && await pixPago(email, x.kind, x.desde, P)) { ev((x.kind === 'downsell' ? 'downsell' : 'upsell') + '_pix_pago', { product: P, value: U.ofertas[P][x.kind].price, retomou: true }); return telaFinal(true); }
+    /* sem e-mail no link, o guardado pode ser de outra pessoa (celular dividido): antes de mostrar uma tela adiantada, ouve o servidor */
+    if (!EMAIL_URL && (['oferta', 'downsell', 'final'].includes(S.etapa) || jaTem())) {
+      root.innerHTML = '<div class="up-espera" role="status" aria-label="Carregando"></div>';
+      await Promise.race([servidor, sleep(2500)]);
     }
+    if (jaTem()) return telaFinal(true, true);
+    decidido = true;
+    /* Pix ainda válido: a tela já abre nele, que confere o pagamento na hora. Vencido: segue conferindo por trás */
+    if (S.pix && !pixVivo(S.pix.kind)) { pendente(S.pix.kind, S.pix.desde, 'pix'); S.pix = null; salvar(); }
+    vigiar();
     let r = null, motivo = '';
     if (ck) {                                                                      // voltou do checkout recarregando = "Não" (oferta e downsell → downsell)
       voltaCheckout(ck, 'recarregou'); if (ck.kind !== 'downsell') ev('upsell_decline', { product: P, via: 'voltou_checkout' }); S.pix = null; motivo = 'voltou_checkout'; r = ck.kind === 'downsell' ? S.variante || '5' : '5';
     } else if (q.has('oferta')) r = null;
     else if (q.get('etapa') === 'downsell') { r = S.variante || '5'; motivo = 'mensagem'; }
     else if (q.has('pular')) { r = '5A'; motivo = 'pulou_no_app'; }
-    else if (S.etapa === 'downsell') { r = S.variante || '5'; motivo = 'retomou'; }
-    else if (S.etapa === 'final' && ORIGEM !== 'app_video') return telaFinal(S.comprou, true);
+    else if (S.etapa === 'downsell' && !q.has('app')) { r = S.variante || '5'; motivo = 'retomou'; }   // ?app=1: a tela 8 do app promete o vídeo
+    else if (S.etapa === 'final' && !q.has('app')) return telaFinal(S.comprou, true);
 
     if (!r) {
       const aberto = pixVivo('oferta') ? 'retomou_pix' : q.has('oferta') ? 'do_app' : S.etapa === 'oferta' || (email && store.get('eb_acomp_revelado') === email) ? 'ja_viu' : '';
@@ -414,7 +474,7 @@ export function run(root, { ajuda }) {
       if (r === 'ja_tem') return telaFinal(true, true);
       motivo = r === '5A' ? 'saiu_antes_do_preco' : 'recusou_oferta';
     }
-    servidor.then(() => { if (jaTem() && /_downsell$/.test(telaAtual())) telaFinal(true, true); });
+    servidor.then(() => { if (jaTem() && /^5A?_downsell$/.test(telaAtual())) telaFinal(true, true); });
     const ok = await telaDownsell(r, motivo);
     if (S.etapa !== 'final') telaFinal(!!ok, ok === 'ja_tem');
   })();

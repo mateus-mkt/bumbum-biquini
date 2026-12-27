@@ -58,7 +58,7 @@ export function andarAcesso(root, t, dur) {
 
 /* ---------- 2 · voltou antes do preço ---------- */
 export function htmlModal(nome) {
-  return `<div class="pc-modal" role="dialog" aria-modal="true"><div><div class="ico">⏳</div><h2>Vai desistir de você de novo${vir(nome)}?</h2>
+  return `<div class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pc-tit"><div><div class="ico">⏳</div><h2 id="pc-tit">Vai desistir de você de novo${vir(nome)}?</h2>
     <p>É sempre assim que começa. Primeiro o vídeo fica pra depois. Depois o ritual. E a canga volta pra cintura.</p>
     <p><b>O seu acesso ainda não foi enviado.</b> Fica mais uns minutos. Dessa vez, por você.</p>
     <button class="btn pulse" id="ficar">VOU FICAR ▶</button><button class="btn ghost" id="sair">Sair mesmo assim</button></div></div>`;

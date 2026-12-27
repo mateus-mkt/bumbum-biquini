@@ -8,12 +8,13 @@ const PARAMS = [
 const DAY = 864e5;
 
 export function getCookie(name) {
-  const m = document.cookie.match('(?:^|; )' + name.replace(/[.$?*|{}()[\]\\/+^]/g, '\\$&') + '=([^;]*)');
+  let c = ''; try { c = document.cookie; } catch (e) { return ''; }
+  const m = c.match('(?:^|; )' + name.replace(/[.$?*|{}()[\]\\/+^]/g, '\\$&') + '=([^;]*)');
   return m ? decodeURIComponent(m[1]) : '';
 }
 export function setCookie(name, value, days = 90) {
   const exp = new Date(Date.now() + days * DAY).toUTCString();
-  document.cookie = `${name}=${encodeURIComponent(value)}; expires=${exp}; path=/; SameSite=Lax`;
+  try { document.cookie = `${name}=${encodeURIComponent(value)}; expires=${exp}; path=/; SameSite=Lax`; } catch (e) { /* cookies bloqueados: fica o localStorage */ }
 }
 const mem = {};   // se o localStorage falhar (webview, modo restrito) o funil segue funcionando durante a visita
 function ls(key, val) {

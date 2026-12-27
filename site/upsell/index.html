@@ -17,6 +17,24 @@
   <link rel="modulepreload" href="/assets/js/upsell.js">
   <link rel="modulepreload" href="/assets/js/upsell-telas.js">
   <link rel="modulepreload" href="/assets/js/upsell-rastreio.js">
+  <link rel="modulepreload" href="/assets/js/outbox.js">
+  <link rel="modulepreload" href="/assets/js/attribution.js">
+  <link rel="modulepreload" href="/assets/js/ab.js">
+  <link rel="modulepreload" href="/assets/js/privado.js">
+  <link rel="modulepreload" href="/assets/js/ui.js">
+  <link rel="modulepreload" href="/assets/js/checkout.js">
+  <link rel="modulepreload" href="/assets/js/pix-chat.js">
+  <link rel="modulepreload" href="/assets/js/epoca.js">
+  <link rel="modulepreload" href="/assets/js/qa.js">
+  <link rel="modulepreload" href="/assets/js/captura.js">
+  <link rel="modulepreload" href="/assets/js/adapters/posthog.js">
+  <link rel="modulepreload" href="/assets/js/adapters/collector.js">
+  <link rel="modulepreload" href="/assets/js/adapters/meta-pixel.js">
+  <link rel="modulepreload" href="/assets/js/adapters/gtm.js">
+  <link rel="modulepreload" href="/assets/js/adapters/clarity.js">
+  <link rel="modulepreload" href="/assets/js/adapters/capi-n8n.js">
+  <link rel="modulepreload" href="/assets/js/adapters/utmify.js">
+  <link rel="modulepreload" href="/assets/js/vendor/qrcode.js">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/base.css">
@@ -35,8 +53,7 @@
     import { run } from '/assets/js/upsell.js';
     const q0 = new URLSearchParams(location.search);
     if (!q0.has('ck') && !q0.has('chat')) {
-      applyFlags();
-      initTracking('upsell', { product: 'acomp' });
+      try { applyFlags(); initTracking('upsell', { product: 'acomp' }); } catch (e) { console.warn(e); }   // rastreamento nunca impede a página
       run(document.getElementById('up'), { ajuda: document.getElementById('ajuda') });
     }
   </script>

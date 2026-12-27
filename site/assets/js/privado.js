@@ -1,6 +1,18 @@
 /* Dados pessoais na barra de endereço (?email= da Cakto, ?e= das mensagens, ?t= do link antigo do app).
    Este módulo é importado pelo track.js: roda ANTES de qualquer rastreamento, guarda o que veio em `daUrl` (só na memória da página)
    e tira da URL. Assim o e-mail nunca vai no endereço que o PostHog, o Pixel, o Clarity, o GTM e o coletor leem. */
+/* Navegador que bloqueia o armazenamento (webview, cota cheia, cookies desligados): em vez de tela em branco, um armazenamento em memória
+   só desta página, com o que der pra ler do original. */
+['sessionStorage', 'localStorage'].forEach(nome => {
+  const mem = {};
+  try { const s = window[nome]; Object.keys(s).forEach(k => { mem[k] = s.getItem(k); }); s.setItem('eb_t', '1'); s.removeItem('eb_t'); return; } catch (e) { /* troca */ }
+  const falso = {
+    getItem: k => (Object.hasOwn(mem, k) ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; },
+    clear: () => Object.keys(mem).forEach(k => delete mem[k]), key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; },
+  };
+  try { Object.defineProperty(window, nome, { value: falso, configurable: true }); } catch (e) { /* segue com os try de cada um */ }
+});
+
 const CHAVES = ['email', 'e', 'name', 'nome', 'phone', 'telefone', 'cpf'];
 const TOKEN = 't';   // só no app: em outras páginas `t` não é nosso
 

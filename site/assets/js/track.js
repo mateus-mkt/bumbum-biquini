@@ -4,11 +4,12 @@
    mode 'mock': nenhum script externo; tudo vai p/ console, localStorage
    (eb_events / eb_outbox) e painel ?debug=1.
    ============================================================ */
+import { limparTexto } from './privado.js';   // 1º import: tira o e-mail da barra de endereço (e protege o armazenamento) antes de tudo
 import { CONFIG } from './config.js';
 import { push, outbox } from './outbox.js';
 import { captureAttribution, getAttribution, visitorId, sessionId, uuid, decorateInternalLinks } from './attribution.js';
 import { getArm, getAngle, getCaptura } from './ab.js';
-import { limparTexto } from './privado.js';   // tira o e-mail da barra de endereço antes de tudo
+
 import metaPixel from './adapters/meta-pixel.js';
 import capi from './adapters/capi-n8n.js';
 import gtm from './adapters/gtm.js';

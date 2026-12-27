@@ -1,7 +1,7 @@
 /* Log local de eventos e do que cada destino recebeu (auditoria + testes e2e). */
 import { CONFIG } from './config.js';
 
-const MAX = CONFIG.tracking.mode === 'live' ? 150 : 600;   // no ar, o log local é só apoio: grande, pesa em celular fraco
+const MAX = CONFIG.tracking.mode === 'live' ? 300 : 600;   // no ar, o log local é só apoio: grande, pesa em celular fraco
 
 export function push(key, item) {
   try {

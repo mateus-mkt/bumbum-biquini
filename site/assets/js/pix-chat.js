@@ -32,7 +32,8 @@ export async function metodoDoFront({ email, vid, p } = {}) {   // p = produto d
   const u = CONFIG.n8n.pixInfo;
   if (!u || (!email && !vid)) return { metodo: '', email: '' };
   const j = await getJSON(`${u}?${qs({ e: email, v: vid, p })}`, 3500);
-  if (!j || j.ok !== true || j.ja_tem === true || j.recente !== true) return { metodo: '', email: '' };
+  if (j && j.ok === true && j.ja_tem === true) return { metodo: '', email: '', jaTem: true };
+  if (!j || j.ok !== true || j.recente !== true) return { metodo: '', email: '' };
   const em = EMAIL_RE.test(String(j.email || '')) ? String(j.email).toLowerCase() : '';
   const m = String(j.metodo || '');
   let metodo = '';
@@ -49,7 +50,7 @@ export async function pixCriar(email, kind, p) {
   const u = CONFIG.n8n.pixCriar;
   if (!u || !email) return { ok: false };
   const j = await getJSON(`${u}?${qs({ e: email, o: ofertaDoN8n(kind), p, sck: visitorId(), ...carryParams() })}`, 25000);
-  return j && j.ok === true && typeof j.qr === 'string' && j.qr.length > 20 ? j : { ok: false };
+  return j && j.ok === true && typeof j.qr === 'string' && j.qr.length > 20 ? j : { ok: false, jaTem: !!j && (j.ja_tem === true || j.reason === 'ja_tem') };
 }
 
 /* O Pix dessa oferta já foi pago? (a venda aprovada chega pelo webhook da Cakto → tabela Vendas) */
