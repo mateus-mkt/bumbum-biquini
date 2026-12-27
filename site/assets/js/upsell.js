@@ -292,7 +292,8 @@ export function run(root, { ajuda }) {
     return new Promise(async resolve => {
       S.etapa = 'video'; salvar();
       root.className = 'screen up an-oferta-acomp';
-      root.innerHTML = htmlVideo(nome);
+      if (!aberto && root.querySelector('video[data-cedo]')) root.querySelector('#selo').innerHTML = seloCompra(nome);   // já está na tela (HTML)
+      else root.innerHTML = htmlVideo(nome);
       if (aberto) { root.querySelector('#antes').hidden = root.querySelector('#acesso').hidden = true; root.querySelector('#alerta').innerHTML = ALERTA_OFERTA; }
       scrollTo(0, 0);
       const t0 = Date.now();

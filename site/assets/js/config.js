@@ -154,7 +154,7 @@ export const CONFIG = {
     /* VSL do upsell (Acelerador Bumbum Cheio): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
        src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada.
        trechos = [segundo em que começa, nome] pelo roteiro (docs/vsl): dá nome ao ponto em que ela sai (player.js, vsl_ponto / vsl_saida). */
-    acomp:  { vturbId: '', src: '/assets/video/acomp.mp4?v=2', poster: '/assets/video/acomp-poster.jpg?v=2', mockSeconds: 540, pitchSeconds: 350, horizontal: true,
+    acomp:  { vturbId: '', src: '/assets/video/acomp.mp4?v=3', poster: '/assets/video/acomp-poster.webp', mockSeconds: 540, pitchSeconds: 350, horizontal: true,
       trechos: [[0, '01 gancho: quantas vezes você parou'], [24, '02 parabéns e presente'], [38, '03 bumbum adormecido'], [60, '04 fica sozinha, vida real'], [90, '05 o ciclo e a culpa'],
         [133, '06 apresenta a Bia'], [180, '07 exemplos: dia 4 e festa'], [227, '08 ajuda na hora certa'], [279, '09 o que vem junto'], [300, '10 quanto custa por fora'], [338, '11 preço R$ 97'],
         [367, '12 a equipe não some'], [401, '13 preço só nesta tela'], [442, '14 garantia de 7 dias'], [505, '15 dois caminhos'], [529, '16 chamada final']] },   // VSL do Acelerador (v3, 23/12: sem a promessa dos 21 dias; acompanhamento de 7): 8:59, horizontal 16:9 (player na largura toda); pitch = "de R$ 497 por R$ 97" (5:50) — a página da oferta abre aí

@@ -70,15 +70,15 @@ function urlSemDados(url) {
 }
 
 /* Clique em CTA → InitiateCheckout (pixel + CAPI) → navega (se houver checkout) */
-export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click', offer = '', email = '', value = null } = {}) {
+export function goCheckout(product, { coupon = '', source = '', eventName = 'cta_click', offer = '', email = '', value = null, props = {} } = {}) {
   // braço 'compra' do A/B de captura: pede nome + WhatsApp + e-mail antes de abrir a Cakto (uma vez por aparelho)
   if (platform() === 'cakto' && precisaCapturar(product)) {
     track('capture_gate', { product, source, coupon });
-    abrirCaptura({ source }).then(() => goCheckout(product, { coupon, source, eventName, offer, email, value }), () => {});
+    abrirCaptura({ source }).then(() => goCheckout(product, { coupon, source, eventName, offer, email, value, props }), () => {});
     return '';
   }
   const url = buildCheckoutUrl(product, { coupon, source, offer, email });
-  const evt = track(eventName, { product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: urlSemDados(url), platform: platform() });
+  const evt = track(eventName, { ...props, product, value: value ?? finalPrice(product, coupon), coupon, source, checkout_url: urlSemDados(url), platform: platform() });
   sessionStorage.setItem('eb_ic_event', evt.event_id);
   if (url) {
     sessionStorage.setItem('eb_ck_out', JSON.stringify({ ts: Date.now(), product, coupon }));   // oferta.js: voltou do checkout sem comprar → pop-up 50%
