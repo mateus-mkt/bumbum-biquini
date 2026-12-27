@@ -53,14 +53,15 @@
       c.dom = performance.now();
       if (!document.documentElement.classList.contains('sem-cedo')) {
         /* selo do som junto com o vídeo, sem esperar o código (mesmo visual e efeito do player.js, que depois assume) */
-        v.addEventListener('playing', function () {
+        var selo = function () {
           var el = v.closest('#pl-acomp');
           if (!el || !v.hasAttribute('data-cedo') || !v.muted) return;
           var b = document.createElement('button'); b.type = 'button'; b.className = 'snd-badge big';
           b.innerHTML = '<b>🔊 Seu vídeo já começou</b><span>Toque aqui para ouvir</span>';
           b.onclick = function () { c.som = 1; v.currentTime = 0; v.muted = false; v.volume = 1; b.remove(); if (v.paused) v.play().catch(function () {}); };
           el.style.position = 'relative'; el.appendChild(b);
-        }, { once: true });
+        };
+        if (c.andou) selo(); else v.addEventListener('playing', selo, { once: true });   // este trecho espera o CSS: o vídeo pode ter andado antes
         return;
       }
       v.pause(); v.removeAttribute('src'); v.load(); up.className = 'screen'; up.innerHTML = ''; document.documentElement.classList.remove('sem-cedo');

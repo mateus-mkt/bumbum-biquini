@@ -331,12 +331,13 @@ async function scenarioUpsellVsl() {
     const q = await newPage();
     await q.addInitScript(x => { if (!localStorage.getItem('eb_upsell')) localStorage.setItem('eb_upsell', JSON.stringify(x)); }, st);
     await q.route(/\/assets\/js\/upsell\.js/, async r => { await new Promise(f => setTimeout(f, 700)); await r.continue(); });
+    await q.route(/\/assets\/css\/upsell\.css/, async r => { await new Promise(f => setTimeout(f, 700)); await r.continue(); });   // visual lento (como no ar): a tela 1 fica no HTML até ele chegar, mas escondida
+    /* a cada quadro: a tela 1 do HTML (vídeo data-cedo) chegou a aparecer? */
+    await q.addInitScript(() => { window.__piscou = false; const f = () => { const v = document.querySelector('#up video[data-cedo]'); if (v && v.getClientRects().length) window.__piscou = true; requestAnimationFrame(f); }; f(); });
     await q.goto(`${BASE}/upsell/?email=vsl%40teste.com`, { waitUntil: 'commit' });
-    await q.waitForSelector('#up', { state: 'attached' }); await q.waitForTimeout(200);
-    const antes = await q.$eval('#up', e => e.innerHTML.trim());
-    await q.waitForFunction(() => document.querySelector('#up')?.children.length > 0);
+    await q.waitForFunction(() => [...(document.querySelector('#up')?.children || [])].some(e => e.getClientRects().length > 0), null, { timeout: 20000 });
     await q.waitForTimeout(500);
-    ok(antes === '' && await q.evaluate(f => (f ? !!document.querySelector('#app') && !document.querySelector('video') : document.querySelectorAll('video').length === 1), st.etapa === 'final'), `${nome}: sem piscar a tela 1`);
+    ok(!(await q.evaluate(() => window.__piscou)) && await q.evaluate(f => (f ? !!document.querySelector('#app') && !document.querySelector('video') : document.querySelectorAll('video').length === 1), st.etapa === 'final'), `${nome}: sem piscar a tela 1`);
     await q.context().close();
   }
   await p.context().close();
