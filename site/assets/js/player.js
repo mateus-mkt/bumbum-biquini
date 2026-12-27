@@ -283,6 +283,8 @@ function autoplay(el, video, emit, live, cedo = false) {
   const ua = navigator.userActivation;
   if (cedo || (ua && !ua.hasBeenActive)) {   // cedo: já está tocando mudo desde o HTML, falta só o selo do som
     emit('vsl_autoplay_muted', { direto: true });
+    if (cedo && window.__ebCedo?.som) { emit('vsl_unmute', { restart: true }); return; }   // já ligou o som pelo selo do HTML
+    if (cedo) el.querySelector('.snd-badge')?.remove();                                    // troca o selo do HTML pelo daqui (mesmo visual, com registro)
     const q = muted();
     (q && q.then ? q : Promise.resolve()).then(() => badge(true)).catch(blocked);
     return;

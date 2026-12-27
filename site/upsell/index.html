@@ -26,30 +26,6 @@
   </script>
   <style>.sem-cedo #up > * { display: none; }</style>
   <link rel="preload" as="image" href="/assets/video/acomp-poster.webp">
-  <link rel="modulepreload" href="/assets/js/config.js">
-  <link rel="modulepreload" href="/assets/js/track.js">
-  <link rel="modulepreload" href="/assets/js/player.js">
-  <link rel="modulepreload" href="/assets/js/upsell.js">
-  <link rel="modulepreload" href="/assets/js/upsell-telas.js">
-  <link rel="modulepreload" href="/assets/js/upsell-rastreio.js">
-  <link rel="modulepreload" href="/assets/js/outbox.js">
-  <link rel="modulepreload" href="/assets/js/attribution.js">
-  <link rel="modulepreload" href="/assets/js/ab.js">
-  <link rel="modulepreload" href="/assets/js/privado.js">
-  <link rel="modulepreload" href="/assets/js/ui.js">
-  <link rel="modulepreload" href="/assets/js/checkout.js">
-  <link rel="modulepreload" href="/assets/js/pix-chat.js">
-  <link rel="modulepreload" href="/assets/js/epoca.js">
-  <link rel="modulepreload" href="/assets/js/qa.js">
-  <link rel="modulepreload" href="/assets/js/captura.js">
-  <link rel="modulepreload" href="/assets/js/adapters/posthog.js">
-  <link rel="modulepreload" href="/assets/js/adapters/collector.js">
-  <link rel="modulepreload" href="/assets/js/adapters/meta-pixel.js">
-  <link rel="modulepreload" href="/assets/js/adapters/gtm.js">
-  <link rel="modulepreload" href="/assets/js/adapters/clarity.js">
-  <link rel="modulepreload" href="/assets/js/adapters/capi-n8n.js">
-  <link rel="modulepreload" href="/assets/js/adapters/utmify.js">
-  <link rel="modulepreload" href="/assets/js/vendor/qrcode.js">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- a fonte não segura a página: o texto aparece na fonte do aparelho e troca quando ela chega -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -73,23 +49,46 @@
   </section></main>
   <script>
     (function () {
-      window.__ebCedo.dom = performance.now();
-      if (!document.documentElement.classList.contains('sem-cedo')) return;
-      var up = document.getElementById('up'), v = up.querySelector('video');
+      var c = window.__ebCedo, up = document.getElementById('up'), v = up.querySelector('video');
+      c.dom = performance.now();
+      if (!document.documentElement.classList.contains('sem-cedo')) {
+        /* selo do som junto com o vídeo, sem esperar o código (mesmo visual e efeito do player.js, que depois assume) */
+        v.addEventListener('playing', function () {
+          var el = v.closest('#pl-acomp');
+          if (!el || !v.hasAttribute('data-cedo') || !v.muted) return;
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'snd-badge big';
+          b.innerHTML = '<b>🔊 Seu vídeo já começou</b><span>Toque aqui para ouvir</span>';
+          b.onclick = function () { c.som = 1; v.currentTime = 0; v.muted = false; v.volume = 1; b.remove(); if (v.paused) v.play().catch(function () {}); };
+          el.style.position = 'relative'; el.appendChild(b);
+        }, { once: true });
+        return;
+      }
       v.pause(); v.removeAttribute('src'); v.load(); up.className = 'screen'; up.innerHTML = ''; document.documentElement.classList.remove('sem-cedo');
     })();
   </script>
   <a class="an-ajuda" id="ajuda" data-toque="ajuda" href="#" target="_blank" rel="noopener">💬 Preciso de ajuda</a>
   <noscript><p class="wrap">Ative o JavaScript para ver o seu vídeo.</p></noscript>
-  <script type="module">
-    import { initTracking } from '/assets/js/track.js';
-    import { applyFlags } from '/assets/js/ui.js';
-    import { run } from '/assets/js/upsell.js';
-    const q0 = new URLSearchParams(location.search);
-    if (!q0.has('ck') && !q0.has('chat')) {
-      try { applyFlags(); initTracking('upsell', { product: 'acomp' }); } catch (e) { console.warn(e); }   // rastreamento nunca impede a página
-      run(document.getElementById('up'), { ajuda: document.getElementById('ajuda') });
-    }
+  <script>
+    /* O vídeo passa na frente: o código só é pedido quando o vídeo já tem o começo (ou em 1,2 s, se a rede ou o aparelho o segurar).
+       Pedidos juntos, os 24 arquivos ocupavam a fila e o vídeo começava 1 s depois (medido no ar em 27/12). Outra tela que não a 1: na hora. */
+    (function () {
+      var q0 = new URLSearchParams(location.search), foi = false, v = document.querySelector('#up video');
+      if (q0.has('ck') || q0.has('chat')) return;
+      var ARQ = `config track player upsell upsell-telas upsell-rastreio outbox attribution ab privado ui checkout pix-chat
+      epoca qa captura adapters/posthog adapters/collector adapters/meta-pixel adapters/gtm adapters/clarity
+      adapters/capi-n8n adapters/utmify vendor/qrcode`.split(/\s+/);
+      function carregar() {
+        if (foi) return; foi = true;
+        ARQ.forEach(function (a) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = '/assets/js/' + a + '.js'; document.head.appendChild(l); });
+        Promise.all([import('/assets/js/track.js'), import('/assets/js/ui.js'), import('/assets/js/upsell.js')]).then(function (m) {
+          try { m[1].applyFlags(); m[0].initTracking('upsell', { product: 'acomp' }); } catch (e) { console.warn(e); }   // rastreamento nunca impede a página
+          m[2].run(document.getElementById('up'), { ajuda: document.getElementById('ajuda') });
+        });
+      }
+      if (!v || v.readyState >= 1 || v.error) return carregar();
+      ['loadedmetadata', 'error'].forEach(function (e) { v.addEventListener(e, carregar); });
+      setTimeout(carregar, 1200);
+    })();
   </script>
 </body>
 </html>
