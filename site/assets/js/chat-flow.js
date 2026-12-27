@@ -6,6 +6,7 @@
    As respostas vão ao n8n E ficam em localStorage `eb_chat` (alimentam o "Meu plano" do app).
    Nada de escassez falsa: o app também vende o produto a R$ 67, então o R$ 67 aqui é “preço de boas-vindas”, nunca “só neste chat”; só o R$ 33,50 existe apenas aqui.
    Base: Ouro VTurb (upsell ≠ próximo estágio; problema novo; presente cedo; bônus que mata objeção). Ver docs/revisao-copy.md. */
+import { daUrl } from './privado.js';
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 import { decorate, store, visitorId } from './attribution.js';
@@ -23,8 +24,7 @@ const VALOR_CHEIO = 192;   // 37 + 47 + 37 + 27 + 17 + 27 (3 entregáveis + 3 b�
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function emailDaUrl() {
-  const q = new URLSearchParams(location.search);
-  const e = (q.get('email') || q.get('e') || q.get('Email') || '').trim();
+  const e = daUrl.mail;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
 }
 

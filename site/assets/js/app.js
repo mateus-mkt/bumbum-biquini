@@ -16,14 +16,13 @@ if (unlock && canUnlock()) unlock.split(',').forEach(p => CONFIG.products[p] && 
 const access = await syncAccess();
 if (access.ok) track('app_token_access', { source: access.source });
 
-const ficha = await import('./anamnese-app.js');
-const gate = hasAny() && ficha.bloqueado();
-if (gate) {                        // compra depois do corte sem ficha: o acesso só abre depois dela
-  track('anamnese_gate_view', {});
+const up = await import('./upsell-app.js');
+const porta = hasAny() ? up.porta() : '';
+if (porta) {                       // telas 8 e 9: o vídeo antes do app (upsell-app.js)
   document.querySelector('#tabbar')?.classList.add('hidden');
   document.querySelector('#day-pill')?.classList.add('hidden');
   const s = session();
-  document.querySelector('#view').innerHTML = ficha.gateHtml((s?.nome || '').split(' ')[0], ficha.linkFicha(s?.email), CONFIG.anamnese.ajuda);
+  up.mostrarPorta(document.querySelector('#view'), porta, { nome: (s?.nome || '').split(' ')[0], email: s?.email });
 } else if (hasAny()) await import('./app-main.js');
 else (await import('./login.js')).showLogin(access);
 
@@ -31,5 +30,5 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !hasAny()) return;
   const r = await syncAccess();
   if (!r.ok && r.source === 'recusado') location.reload();
-  else if (gate && !ficha.bloqueado()) location.reload();      // enviou a ficha (em outra aba/aparelho): tira o bloqueio
+  else if (porta === 'espera' && !up.porta()) location.reload();   // terminou o vídeo (em outra aba/aparelho) ou deu a hora: abre o app
 });

@@ -152,7 +152,7 @@ console.log('\n— 1) captura A/B no navegador: braço QUIZ');
 console.log('\n— 2) captura A/B no navegador: braço COMPRA');
 {
   const b = await pagina(mob, { captura: 'compra' });
-  await b.goto(`${SITE}/oferta/?utm_source=facebook&utm_campaign=hmlg|2&reveal=1&ck=cakto&idle=600000`);
+  await b.goto(`${SITE}/oferta/?cap=compra&utm_source=facebook&utm_campaign=hmlg|2&reveal=1&ck=cakto&idle=600000`);
   await b.waitForSelector('.price .cta'); await b.evaluate(() => document.querySelector('.price').scrollIntoView()); await b.waitForTimeout(400);
   await b.click('.price .cta'); await b.waitForSelector('.cap-modal', { timeout: 5000 }).catch(() => {});
   ok(!!(await b.$('.cap-modal')), 'comprar abre a janela de captura');
@@ -179,7 +179,7 @@ console.log('\n— 2) captura A/B no navegador: braço COMPRA');
   // quem passou pelo quiz já deu o nome: a janela da compra NÃO pergunta de novo (só WhatsApp e e-mail)
   const m = await pagina(mob, { captura: 'compra' });
   await m.context().addInitScript(() => { try { localStorage.setItem('eb_contato', JSON.stringify({ nome: 'Maria' })); } catch (e) { /* ok */ } });
-  await m.goto(`${SITE}/oferta/?reveal=1&ck=cakto&idle=600000`);
+  await m.goto(`${SITE}/oferta/?cap=compra&reveal=1&ck=cakto&idle=600000`);
   await m.waitForSelector('.price .cta'); await m.evaluate(() => document.querySelector('.price').scrollIntoView()); await m.waitForTimeout(400);
   await m.click('.price .cta'); await m.waitForSelector('.cap-modal', { timeout: 5000 }).catch(() => {});
   ok(!!(await m.$('.cap-modal')) && !(await m.$('#cap-nome')), 'nome já dado no quiz: a janela da compra não pede o nome');
@@ -396,7 +396,7 @@ console.log('\n— 10) painel: API real e A × B');
 console.log('\n— 11) visual: telas principais em 390×844 e 1280×800');
 for (const [nome, opts] of [['390', mob], ['1280', desk]]) {
   const p = await pagina(opts, { captura: 'compra' });
-  await p.goto(`${SITE}/oferta/?reveal=1&ck=cakto&idle=600000`); await p.waitForSelector('.price .cta');
+  await p.goto(`${SITE}/oferta/?cap=compra&reveal=1&ck=cakto&idle=600000`); await p.waitForSelector('.price .cta');
   await p.evaluate(() => document.querySelector('.price').scrollIntoView()); await p.waitForTimeout(400);
   await p.click('.price .cta'); await p.waitForSelector('.cap-modal', { timeout: 5000 }).catch(() => {});
   await shot(p, `11-janela-compra-${nome}`);

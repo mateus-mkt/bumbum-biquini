@@ -10,10 +10,10 @@ a base continua sua. É daqui que sai a recuperação por dor (próxima etapa).
 
 ## Migrações
 
-`db/migrations/001_eb.sql` (schema, funções, views, segmentos), `002_dash.sql` (consultas do `/dash`), `003_recuperacao.sql` (recuperação por WhatsApp, 15/12) e `004_anamnese.sql` (ficha de anamnese obrigatória, 21/12).
-Todas são **idempotentes** e se aplicam **em sequência 001 → 002 → 003 → 004** (a 001 refaz as views `seg_*`, por isso as apaga antes; testado 3 rodadas seguidas em banco limpo): rodar de novo só atualiza funções e views.
+`db/migrations/001_eb.sql` (schema, funções, views, segmentos), `002_dash.sql` (consultas do `/dash`), `003_recuperacao.sql` (recuperação por WhatsApp, 15/12) `004_anamnese.sql` (ficha de anamnese obrigatória, 21/12), `005_acompanhamento.sql` (Bia e upsell, 25/12) e `006_upsell_vsl.sql` (upsell só VSL, 27/12).
+Todas são **idempotentes** e se aplicam **em sequência 001 → 002 → 003 → 004 → 005 → 006** (a 001 refaz as views `seg_*`, por isso as apaga antes; testado 3 rodadas seguidas em banco limpo): rodar de novo só atualiza funções e views.
 
-Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os quatro
+Para aplicar: workflow do n8n **`Escola · Migração do banco`** (`UyfMUJQFsreEchGM`, manual). Ele baixa os seis
 arquivos do GitHub (hoje da `main`: uma migração nova só entra em produção depois do merge) (branch na URL dos nós "Baixar"), aplica e mostra a conferência (tabelas, views, config,
 pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso a migração passa por
 `public.eb_exec(sql)` com o texto como parâmetro.
@@ -21,7 +21,15 @@ pedidos, alertas abertos). O nó Postgres do n8n estraga SQL com `$$`, por isso 
 Testes: `db/tests/test_ingest.sql` roda dentro de uma transação desfeita (payloads no formato real da Cakto e do site).
 `psql -d eb -f db/tests/test_ingest.sql` → `TODAS AS ASSERÇÕES OK`. `db/tests/test_regua.sql` (19 grupos: réguas, tetos, janela 24 h, A/B, `wa_humano`, dash) idem, com relógio simulado.
 
-### 004 · ficha de anamnese obrigatória (21/12)
+### 006 · upsell só VSL (27/12)
+Liga com `select eb.vsl_lancar();` (grava `upsell_vsl_desde` = agora; 2ª chamada não muda a data). **Rollback completo = reverter o site E rodar `vsl_aplicar(false)`** (só um dos dois deixa a página e o banco em fluxos diferentes; quem comprou durante o fluxo novo nunca volta a ser trancada). Durante a migração a régua espera (`eb.config.migrando_desde`, no máximo 15 min). Desliga com `select eb.vsl_aplicar(false);` (devolve passos, textos e roteiro guardados em `upsell_vsl_antes` e volta a valer a ficha).
+- **Acesso:** a régua `acesso` manda o e-mail `upsell_vsl_min` (15) minutos depois do front, para todas (WhatsApp só se o e-mail falhou ou não existe). Quem estava presa na ficha recebe na primeira rodada depois de ligar. O app abre antes se ela terminou o upsell (`upsell_fim`).
+- **Réguas novas:** `video` (N1: comprou e não abriu a página), `bia_pix`, `bia_cartao` (pagamento da Bia que não passou). `downsell_ficha/d1_downsell` virou "Bia por R$ 47" para quem recusou.
+- **WhatsApp e e-mail:** nunca no mesmo horário (`wa_passos.email_atraso`, `eb.email_quando`). O e-mail sempre vai, mesmo que ela tenha clicado ou respondido; só não vai se já comprou o que a mensagem vende, pediu reembolso, se descadastrou ou a oferta venceu. WhatsApp que falhou, não existe ou espera a Meta → e-mail na hora.
+- **Templates novos** entram com `liberado = false` e saem só por e-mail; aprovou na Meta → `select eb.wa_ligar_novo('<chave>');` (sem chave: refaz os que já estão ligados).
+- Teste: `db/tests/test_upsell_vsl.sql` e, com navegador, `tests/homolog-upsell.e2e.mjs`.
+
+### 004 · ficha de anamnese obrigatória (21/12; desligada pela 006 em 27/12)
 Liga com `anamnese_ativo = 'sim'` e `anamnese_desde = <data de corte>`. Compra do front depois do corte: **sem e-mail de acesso na compra** (`eb.ingest_order` marca `acesso_enviado_em`, mas não manda); a régua `ficha` manda o convite e os lembretes (2 h, D+1 10:00, D+3 10:00) até chegar a ficha (`eb.forms tipo='anamnese'`); a régua `liberado` manda o acesso (WhatsApp `eb_acesso` + e-mail) quando ela chega. Sem ficha, sem acesso (decisão de 21/12). Compras antes do corte: 1 convite (`convite`), app abre normal. Viu a oferta do complemento na ficha (R$ 67 e/ou o downsell) e não comprou: `downsell_ficha` em 90 min, com o preço de R$ 33,50.
 Funções (definidas na **001**, para a 001 e a 003 nunca chamarem função inexistente; sem a config da 004 tudo devolve "desligado"): `eb.anamnese_desde()`, `eb.anamnese_fez(contact, email)` (casa também pelo `pedido` do link: ficha enviada com outro e-mail libera), `eb.ficha_obrigatoria(pedido)`, `eb.acesso_pela_ficha(pedido)` (front e order bump depois do corte não recebem o e-mail de acesso na compra), `eb.anamnese_status(email)` (ok | pendente | isenta | null), `eb.anamnese_info(email)` (situação + quiz, p/ o Escola · Acesso).
 Régua (revisão de 21/12): a régua `compra` de quem comprou depois do corte **só começa quando a ficha chega** (t0 = hora da ficha; antes disso nada de oferta, D4, D5…). `liberado` sai 1x por pedido, para o contato da compra, e vai na frente das outras réguas; passo pulado não ocupa a vaga de "1 mensagem por pessoa por rodada"; `convite` vai por último, no máx. 40 por rodada, 08–22h. Opt-out de e-mail ("Sair") não barra os avisos essenciais (`eb.email_suprimido`). `downsell_ficha`: 1 por pessoa por dia.

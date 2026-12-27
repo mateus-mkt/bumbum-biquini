@@ -64,28 +64,21 @@ export const CONFIG = {
     garantiaDias: 7,
     next: '/app/',          // recusou tudo → entrar no app
   },
-  /* Ficha de anamnese obrigatória no pós-compra (/anamnese/, plano de 21/12). A data de corte fica no banco (anamnese_desde):
-     compras do front a partir dela só abrem o app depois da ficha; as anteriores não são bloqueadas (só convite).
-     A ficha sempre direciona para UM complemento: Bumbum Sob Medida (acelerador) ou Barriga de Biquíni. */
-  anamnese: {
-    ativo: true,            // liga o bloqueio/cartão no app; quem decide por pessoa é o banco (eb.config anamnese_ativo/anamnese_desde)
+  /* Upsell do pós-compra (/upsell/), só com o vídeo desde 27/12: Acelerador Bumbum Cheio = acompanhamento com a Bia.
+     O app abre 15 min depois da compra, por e-mail (banco: eb.config upsell_vsl_desde / acesso_min), ou na hora em que ela termina o upsell. */
+  upsell: {
+    ativo: true,            // tela 8/9 no app; quem decide por pessoa é o banco (eb.anamnese_info)
     garantiaDias: 7,
-    ajuda: 'https://wa.me/5531936210426?text=Preciso%20de%20ajuda%20com%20a%20minha%20ficha',
-    /* Até 22/12 a ficha vendia 1 complemento (Sob Medida OU Barriga, R$ 67 → 33,50). Mantido para quem retoma uma oferta antiga
-       guardada no aparelho; compras novas veem só o `acomp` abaixo. */
+    ajuda: 'https://wa.me/5531936210426?text=Preciso%20de%20ajuda%20com%20o%20meu%20acesso',
     ofertas: {
-      acelerador: { de: 192, oferta: { price: 67, offerId: '46iuyhf' }, downsell: { price: 33.5, offerId: 'p6iomc3' } },
-      barriga:    { oferta: { price: 67, offerId: '35jo33w' }, downsell: { price: 33.5, offerId: 's6k6bqr' } },   // s6k6bqr criada em 21/12
       /* Acelerador Bumbum Cheio (22/12): acompanhamento com a Bia no WhatsApp + bônus. Produto próprio na Cakto (8a20c2b8…):
          oferta qtkoksn R$ 97 e downsell tfjsxbn R$ 47 ("Acompanhamento com a Bia", só o acompanhamento).
          O n8n (Pix na tela) conhece estas ofertas pelo ?p=acomp. parcela = 12x com os juros da Cakto (tabela de 22/12: 12x = +23,94%; mesma conta que bate com o front de R$ 37 em 8x). */
       acomp:      { de: 497, oferta: { price: 97, offerId: 'qtkoksn', parcela: { n: 12, valor: 10.02 } },
                     downsell: { price: 47, offerId: 'tfjsxbn', parcela: { n: 9, valor: 6.25 } } },   // R$ 47 só parcela até 9x (a Cakto não deixa parcela < R$ 5); 9x = +19,65% → R$ 6,25
     },
-    /* Oferta nova (22/12). O vídeo fica em CONFIG.videos.acomp (src + pitchSeconds), igual aos outros vídeos do site.
-       Sem vídeo, a página aparece inteira. timerMin = contagem da tela (começa na 1ª vez que o preço aparece no aparelho; zerou, some). */
+    /* O vídeo fica em CONFIG.videos.acomp (src + pitchSeconds + trechos). timerMin = contagem da tela (começa na 1ª vez que o preço aparece no aparelho; zerou, some). */
     acomp: {
-      ativo: true,
       timerMin: 15,
       whatsapp: 'https://wa.me/5531936210426?text=' + encodeURIComponent('Oi Bia, quero começar meu acompanhamento'),
       porFora: [['Personal online te acompanhando por 1 mês', 297], ['Preenchimento no bumbum', 5000]],
@@ -158,9 +151,13 @@ export const CONFIG = {
     vsl2:   { vturbId: '', src: '/assets/video/vsl2.mp4?v=3', poster: '/assets/video/vsl2-poster.jpg?v=3', mockSeconds: 97, pitchSeconds: 60 },   // #2 — vídeo próprio v5 mecanismo (lead A, 96,9 s); pitch = fim do T7, antes dos bônus (60 s). Página de vendas já aberta no load
     popup:  { vturbId: '', src: '/assets/video/popup.mp4', poster: '/assets/video/popup-poster.jpg', mockSeconds: 22, pitchSeconds: 6 },   // #41 — vídeo próprio do popup de saída v5 (21,7 s); pitch = fim do P1 (5,7 s)
     ritual: { vturbId: '', mockSeconds: 420, src: '' },
-    /* VSL da oferta da ficha (Acelerador Bumbum Cheio, 22/12): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
-       src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada. */
-    acomp:  { vturbId: '', src: '/assets/video/acomp.mp4?v=2', poster: '/assets/video/acomp-poster.jpg?v=2', mockSeconds: 540, pitchSeconds: 350, horizontal: true },   // VSL do Acelerador (v3, 23/12: sem a promessa dos 21 dias; acompanhamento de 7): 8:59, horizontal 16:9 (player na largura toda); pitch = "de R$ 497 por R$ 97" (5:50) — a página da oferta abre aí
+    /* VSL do upsell (Acelerador Bumbum Cheio): mesmo player dos vídeos do quiz e da oferta do front (.mp4 no site).
+       src vazio = sem vídeo (a página aparece inteira). pitchSeconds = segundo em que o preço aparece; mockSeconds = duração aproximada.
+       trechos = [segundo em que começa, nome] pelo roteiro (docs/vsl): dá nome ao ponto em que ela sai (player.js, vsl_ponto / vsl_saida). */
+    acomp:  { vturbId: '', src: '/assets/video/acomp.mp4?v=2', poster: '/assets/video/acomp-poster.jpg?v=2', mockSeconds: 540, pitchSeconds: 350, horizontal: true,
+      trechos: [[0, '01 gancho: quantas vezes você parou'], [24, '02 parabéns e presente'], [38, '03 bumbum adormecido'], [60, '04 fica sozinha, vida real'], [90, '05 o ciclo e a culpa'],
+        [133, '06 apresenta a Bia'], [180, '07 exemplos: dia 4 e festa'], [227, '08 ajuda na hora certa'], [279, '09 o que vem junto'], [300, '10 quanto custa por fora'], [338, '11 preço R$ 97'],
+        [367, '12 a equipe não some'], [401, '13 preço só nesta tela'], [442, '14 garantia de 7 dias'], [505, '15 dois caminhos'], [529, '16 chamada final']] },   // VSL do Acelerador (v3, 23/12: sem a promessa dos 21 dias; acompanhamento de 7): 8:59, horizontal 16:9 (player na largura toda); pitch = "de R$ 497 por R$ 97" (5:50) — a página da oferta abre aí
   },
 
   /* ---------- Checkout (PENDENTE #15) ---------- */

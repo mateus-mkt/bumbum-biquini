@@ -70,7 +70,7 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
 | `checkout_view` · `checkout_pix_generated` · `checkout_pix_expired` · `checkout_card_refused` · `checkout_abandon` | simulador | `product`, `value`, `method` | checkout-mock |
 | `purchase` | venda aprovada | `product`, `value`, `coupon`, `method`, `order_id`, `side` | checkout-mock (server) / próxima página (browser) |
-| `upsell_view` | abriu o chat de upsell (ainda sem preço) | `product`, `value`, `method_prev` | upsell |
+| `upsell_view` | abriu o chat antigo de upsell (até 21/12; o atual está na seção "Upsell só VSL") | `product`, `value`, `method_prev` | upsell |
 | `chat_step_view` / `chat_step` | cada pergunta do chat mostrada / respondida | `etapa` (texto; até 14/12 ia em `step`, que o PostHog lê como número e perde), `n` (ordem), `seg` desde a abertura / `choice`, `seg_resposta` | upsell |
 | `upsell_offer_view` / `downsell_offer_view` | card de preço R$ 67 / card de 50% (R$ 33,50, a interceptação "Espera…" depois do "Agora não") | `value`, `valor_cheio`, `seg` | upsell |
 | `upsell_botao` / `downsell_botao` | qual botão de pagamento apareceu | `rota` (`pix_na_tela`, `cakto_1clique`, `checkout`), `metodo_front`, `value` | upsell |
@@ -116,25 +116,45 @@ App: `ritual_start`, `ritual_step` (`step`, `n`, `skipped`), `ritual_pause`/`rit
   da Cakto não volta para a página.
 - **Painel "Teste de preço 37 × 47"**: receita por visitante, funil e receita por dia, por `arm`. Decidir pela receita por visitante.
 
-## Upsell Acelerador (23/12, `/anamnese/`)
+## Upsell só VSL (27/12, `/upsell/`)
+
+Comprou o front → cai direto no vídeo. Sem ficha e sem devolutiva (eventos `devolutiva_*`, `anamnese_*` e `upsell_scroll {secao: ficha}` acabaram em 27/12).
+Eventos que nascem na página levam `fluxo: 'vsl'` e `tela` (a tela em que ela está); os do player levam `vsl: 'acomp'`. `page` = `upsell` (ou `app`).
+
+**Telas** (`tela`): `1_video` · `2_vai_desistir` · `3_oferta` · `pix_oferta` · `cartao_oferta` · `5A_downsell` (saiu antes do preço) · `5_downsell` (recusou) ·
+`pix_downsell` · `cartao_downsell` · `6_comprou` · `7_liberado` · `8_app_espera` e `9_app_convite` (no app).
 
 | evento | quando | props |
 |---|---|---|
-| `devolutiva_view` / `devolutiva_ver_oferta` | devolutiva curta / botão "ver o que eu preciso te mostrar" | `curta` |
-| `upsell_offer_view` | a oferta abriu | `product: acomp`, `value`, `metodo_front`, `video` |
-| `vsl_play` · `vsl_progress` · `vsl_pitch` · `vsl_end` | vídeo da oferta | `vsl: acomp`, `t` |
-| `upsell_pitch_reveal` | o resto da página apareceu | `motivo`: pitch, fim, video_fail, seguranca |
-| `upsell_offer_seen` | o bloco de preço entrou na tela | `value` |
-| `upsell_scroll` | cada seção vista (1x) | `secao`: dor_chat, ficha, por_fora, caminhos, perguntas, botao_final |
-| `upsell_cta_click` / `upsell_nao_click` | botão tocado | `posicao`: topo (logo depois do vídeo), preco, final; `seg_na_tela`, `metodo_front` |
-| `upsell_accept` → `upsell_botao` | escolheu sim → rota de pagamento | `rota`: cakto_1clique, pix_na_tela |
-| `upsell_1clique_confirmar` | tocou no botão de 1 clique da Cakto | `value` |
-| `pix_chat_gerado` · `pix_chat_copiar` · `upsell_pix_pago` · `pix_chat_expirou` | Pix na tela | `kind`, `value`, `seg_ate_pagar` |
-| `upsell_checkout` | foi para o checkout (sem e-mail, Pix falhou, prefere cartão, 1 clique não carregou) | `source` |
-| `upsell_timer_fim` | a contagem de 15 min zerou com ela na tela (1x por aparelho) | |
-| `upsell_decline` | recusou | `seg_na_tela` |
-| `downsell_*` | mesmos eventos na tela do downsell | |
-| `purchase` (servidor) | pagou | `product: acomp` (upsell) ou `acompanhamento` (downsell) |
+| `upsell_view` | abriu a página | `origem`: compra, mensagem, mensagem_downsell, app_video, app_oferta, app_pulou, volta_1clique; `retomou`, `has_email` |
+| `upsell_tela` | cada tela aberta | `tela`, `n` (ordem na visita), `de`, `motivo`, `seg_total` |
+| `upsell_tela_saida` | trocou de tela, ou a aba sumiu/fechou | `tela`, `seg` (tempo nela), `para` (próxima tela ou `fora`), `motivo` |
+| `upsell_volta_aba` | a aba reapareceu | `seg_fora` |
+| `upsell_toque` | qualquer botão, link ou toque no vídeo | `botao`, `seg_na_tela`, `preco_visivel` |
+| `vsl_ponto` | 1x a cada 15 s de vídeo alcançados: **curva de retenção** | `seg`, `trecho`, `mudo` |
+| `vsl_saida` | **onde ela largou o vídeo** | `seg`, `trecho`, `max_seg`, `assistido_s`, `motivo` (fechou, aba_escondida, pagamento, saiu_antes_do_preco, recusou_oferta…), `mudo`, `vez` |
+| `vsl_volta` | voltou para a aba do vídeo | `seg`, `seg_fora` |
+| `vsl_inicio` | o vídeo começou a andar de verdade | `ms` (demora), `buffer_s` |
+| `upsell_ficou` / `upsell_saiu_antes_do_preco` | resposta à tela 2 | `t_video` |
+| `upsell_pitch_reveal` → `upsell_offer_view` | o preço apareceu | `motivo`: pitch, fim, video_fail, seguranca, do_app, ja_viu, retomou_pix; `metodo_front`, `seg_ate_preco` |
+| `upsell_cta_click` / `upsell_nao_click` | respondeu à oferta (só a 1ª resposta) | `posicao`: topo, preco, final, fixo, voltar, voltar_pagamento, pagamento; `seg_na_tela` |
+| `upsell_accept` → `upsell_botao` | rota de pagamento | `rota`: pix_na_tela, cakto_1clique |
+| `pix_chat_gerado` · `pix_chat_copiar` · `pix_chat_retomado` · `upsell_pix_pago` · `pix_chat_expirou` | Pix na tela | `kind`, `value`, `seg_ate_pagar` |
+| `upsell_checkout` / `upsell_volta_checkout` | foi ao checkout / voltou sem comprar | `source` / `kind`, `via`, `seg_fora` |
+| `downsell_*` | os mesmos, no downsell | `variante` (5 ou 5A), `motivo` |
+| `upsell_fim` | terminou (comprou ou recusou tudo): abre o app antes dos 15 min | `comprou` |
+| `upsell_horario` · `acomp_start_click` | escolheu a hora / chamou a Bia | `horario` |
+| `upsell_porta_app` | o app mandou para o vídeo | `qual`: espera (tela 8), convite (tela 9) |
+| `purchase` (servidor) | pagou: **é a venda que vale** | `product: acomp` (R$ 97) ou `acompanhamento` (R$ 47) |
 
-Painel **"Upsell Acelerador Bumbum Cheio"**: funil compra → ficha → devolutiva → oferta → preço → sim → pagou (por `arm`), funil do vídeo e
-tabela de etapas do upsell e do downsell (rota de pagamento, 1 clique, Pix pago, recusa).
+**Em todo evento:** `carga_id` (um por carregamento de página), `origem`, `metodo_front` (assim que o servidor responde; `upsell_metodo` marca esse momento, 1x) e `preco_aberto`.
+**Tempo:** `seg` conta só o que ela viu com a aba na tela; `seg_relogio` conta o relógio. No vídeo, `assistido_s` = segundos que rodaram e `assistido_som_s` = com som;
+`pulou: true` = o ponto foi alcançado arrastando a barra. `vsl_retomou {seg}` = recarregou no meio e o vídeo seguiu dali (os pontos já contados não se repetem).
+**Não confundir:** preço apareceu = `upsell_offer_view`; `upsell_offer_seen` = ela rolou até o bloco completo. Venda = `purchase` do servidor com `product` `acomp` ou `acompanhamento`, nunca `upsell_fim`.
+`upsell_pix_pago {tarde: true}` = pagou, saiu da tela do Pix e a confirmação chegou depois.
+**E-mail:** sai da barra de endereço antes do 1º evento (`site/assets/js/privado.js`) e o que escapar é apagado antes de ir ao PostHog. Vale desde 27/12; o histórico anterior ainda tem e-mail em URL.
+Trechos do vídeo: `CONFIG.videos.acomp.trechos` (16, do gancho ao fim).
+**Ponto de saída de verdade:** maior segundo entre `vsl_ponto.seg` e `vsl_saida.max_seg` da pessoa. "Saiu" = o último `vsl_saida` (fechou ou aba_escondida) não tem atividade depois;
+"sumiu sem aviso" = não houve `vsl_saida` (celular matou a aba). Quem foi copiar o Pix no banco não conta: enquanto paga, o vídeo não emite saída.
+**Limite conhecido:** se ela não tocou em nada na página, o Chrome pula a tela 2 e o "voltar" sai do site (regra do navegador): aparece como `vsl_saida {motivo: fechou}`.
+Painel no PostHog: **"Upsell só VSL"** (funil por tela, retenção por segundo, ponto de saída, por método de pagamento e braço de preço).

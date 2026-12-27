@@ -263,7 +263,9 @@ function rAlertas(a) {
 
 /* ---------- Recuperação por WhatsApp (régua, A × B dos ganchos, A/B de captura) ---------- */
 const MODOS = { dry_run: ['Simulação', 'nada é enviado'], teste: ['Teste', 'só o telefone do dono'], producao: ['No ar', 'envia de verdade'], desligado: ['Desligada', 'nada roda'] };
-const REGUAS = { pix: 'Pix gerado', cartao: 'Cartão recusado', abandono: 'Checkout abandonado', lead: 'Lead do quiz', compra: 'Compradora', reembolso: 'Reembolso' };
+const REGUAS = { pix: 'Pix gerado', cartao: 'Cartão recusado', abandono: 'Checkout abandonado', lead: 'Lead do quiz', compra: 'Compradora', reembolso: 'Reembolso',
+  clique: 'Clicou e não pagou', acesso: 'Acesso (e-mail)', video: 'Não abriu o vídeo', bia_pix: 'Pix da Bia', bia_cartao: 'Cartão recusado (Bia)', downsell_ficha: 'Bia por R$ 47', acompanhamento: 'Acompanhamento',
+  ficha: 'Ficha (antiga)', liberado: 'Ficha enviada (antiga)', convite: 'Convite da ficha (antigo)' };
 const aviso = n => (n < 100 ? ' <span class="st meio" title="Amostra pequena: não conclui nada ainda">● poucas pessoas</span>' : '');
 function rRecuperacao(r) {
   const reg = r.regua || [];

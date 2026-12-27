@@ -2,7 +2,7 @@
    Títulos podem falar do bumbum (aprovado 22/12); o aviso fica só no rodapé do produto no app (INTRO.aviso).
    São SÓ RECEITAS (ideias de lanchinho), nunca dieta, prescrição ou orientação nutricional (pedido do dono, 22/12: evitar risco legal).
    Nada de quantidade "recomendada", horário "obrigatório", nutriente "necessário" ou promessa de efeito do alimento no corpo.
-   O Lanche do Dia 1 é PRESENTE para todas as compradoras do ritual (devolutiva da ficha); os outros 20 abrem com o acompanhamento.
+   O Lanche do Dia 1 é PRESENTE para todas as compradoras do ritual (a VSL do upsell cita); os outros 20 abrem com o acompanhamento.
    Cada lanche: gancho (g, título apelativo, aprovado: "Mais apelativo" 22/12), nome do lanche (t), ingredientes (2–4, de mercado) e como montar (1–2 frases, sem fogão). Texto para aprovação do dono. */
 
 export const INTRO = {

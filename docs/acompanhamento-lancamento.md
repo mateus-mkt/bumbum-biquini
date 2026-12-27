@@ -1,5 +1,7 @@
 # Lançamento do Acelerador Bumbum Cheio (acompanhamento com a Bia)
 
+> **27/12:** roteiro do lançamento de 25/12 (com ficha). O fluxo atual é o upsell só VSL: ver a seção 006 de `docs/banco-eb.md`.
+
 Tudo abaixo está pronto no branch `claude/upsell-acompanhamento` e **desligado**. A VSL v3 já está no site da branch e os 3 templates foram
 aprovados pela Meta em 23/12. Só vira no dia do lançamento, com o "pode lançar" do dono.
 

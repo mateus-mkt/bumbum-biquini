@@ -181,7 +181,14 @@ O chat (`chat-flow.js` + `pix-chat.js`) pergunta ao n8n **como o front foi pago*
   mensagem enviada pela Graph, `eb.wa_resultado({envio_id, ok, wamid, wamids, erro})`. Espelho em `docs/n8n-acompanhamento/bia-robo.json`.
 - **Chatwoot:** webhook de conta → `eb-chatwoot?k=<chatwoot_hook_token>` (triagem de etiquetas, `docs/n8n-acompanhamento/chatwoot-triagem.js`).
 
-## 5d. Ficha de anamnese obrigatória (21/12)
+## 5f. Upsell só VSL (27/12, substitui a ficha)
+- `eb-acesso` → `anamnese` passa a ser: `{ status: 'video', ate: ISO, viu, desde, quiz }` nos 15 min depois da compra (app → tela 8), `{ status: 'ok', viu, … }` depois disso
+  ou quando ela termina o upsell (`viu: false` = comprou depois do corte e nunca abriu o vídeo → tela 9, uma vez), `{ status: null }` sem compra. Resposta sem a chave = o app abre normal.
+- `eb-form` aceita `tipo: 'bia_horario'`: `{ tipo, horario: 'acordar' | 'almoco' | 'noite' | 'livre', email, visitor_id, at }` (exige e-mail) → `eb.forms`; vale como a hora em que a Bia chama. `tipo: 'anamnese'` continua aceito (página em cache).
+- `eb-pix-*`: iguais, sempre com `p=acomp`. `eb-collect`: o e-mail do aparelho vai em `who` e liga o visitante à compradora (é assim que o banco sabe que ela abriu o vídeo em outro navegador).
+- Páginas antigas: `/anamnese/…` redireciona para `/upsell/` com a mesma query; o chat antigo ficou em `/upsell/chat/`.
+
+## 5d. Ficha de anamnese obrigatória (21/12, desligada em 27/12: ver 5f)
 Página `/anamnese/` (`anamnese.js`, `anamnese-data.js`, `devolutiva.js`; o app usa `anamnese-app.js`). `/upsell/` manda para lá quem chega da Cakto (`?ck=` e `?chat=1` mantêm o chat).
 - `eb-form` (`G0drJAI2haaGZUfq`) aceita `tipo: 'anamnese'` (exige e-mail): `{tipo, versao: 2, email, visitor_id, pedido, nome, idade, altura, peso, objetivo, tempo, motivo, horario, saude[], texto, complemento, at}` → `eb.forms`. Texto livre, altura e peso nunca vão ao PostHog/Meta.
 - `eb-acesso` devolve também `anamnese: { status: 'ok' | 'pendente' | 'isenta' | null, desde, quiz: { nome, r } }` (`eb.anamnese_info`). O app bloqueia só com `pendente` recebido há menos de 10 min (fail-open); `isenta` mostra o cartão do convite.

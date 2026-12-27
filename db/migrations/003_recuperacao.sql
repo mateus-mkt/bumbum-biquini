@@ -1355,7 +1355,8 @@ $$;
 create or replace function eb.wa_passo_due(p eb.wa_passos, p_t0 timestamptz, p_contact bigint) returns timestamptz language plpgsql stable as $$
 declare v_dia int := p.dia; v_area text;
 begin
-  if p.passo = 'b5_barriga' then
+  if p.regua = 'acesso' and p.passo = 'a1_acesso' then return p_t0 + make_interval(mins => eb.vsl_min()); end if;   -- (27/12) e-mail de acesso
+  if p.passo = 'b5_barriga' and (eb.vsl_desde() is null or p_t0 < eb.vsl_desde()) then   -- (27/12) upsell só com o vídeo: D7 para todas
     select f.payload->>'area' into v_area from eb.forms f
     where f.tipo = 'chat_upsell' and f.contact_id = p_contact and f.payload ? 'area' order by f.recebido_em desc limit 1;
     v_dia := case when v_area ilike '%barriga%' then 7 when v_area is not null then 14 else 21 end;
@@ -1418,6 +1419,7 @@ declare
   v_wa boolean; v_email_em timestamptz; w2 eb.wa_envios; v_quem text; v_vence2 timestamptz; v_conv int := 0;
 begin
   if v_modo not in ('dry_run', 'teste', 'producao') then return jsonb_build_object('ok', true, 'modo', v_modo, 'envios', '[]'::jsonb); end if;
+  if eb.migrando() then return jsonb_build_object('ok', true, 'migrando', true, 'envios', '[]'::jsonb); end if;
   if not pg_try_advisory_xact_lock(733003) then return jsonb_build_object('ok', true, 'ocupado', true, 'envios', '[]'::jsonb); end if;
 
   -- envio reservado que nunca recebeu resultado (n8n caiu entre o tick e o envio): vira falha visível, não fica pendente para sempre
@@ -1852,6 +1854,9 @@ begin
     where id = e.id;
     ev := eb.wa_evento('em_res_' || e.id, e.contact_id, e.visitor_id, case when v_ok then 'email_sent' else 'email_failed' end,
             jsonb_build_object('regua', e.regua, 'passo', e.passo, 'template', e.template, 'envio_id', e.id, 'variante', e.variante, 'grupo', e.grupo), 'email');
+    if not v_ok and e.regua = 'acesso' then   -- comprou e o acesso não saiu: a régua tenta o WhatsApp e mais um e-mail; alguém precisa ver
+      perform eb.alerta('whatsapp', 'email_acesso_falhou', 'pedido ' || e.ref || ' sem e-mail de acesso (' || e.passo || '): ' || left(coalesce(p->'erro'->>'message', p->>'erro', ''), 300), 'critico');
+    end if;
   else
     update eb.wa_envios set status = case when v_ok then (case when status in ('entregue', 'lido') then status else 'enviado' end) else 'falhou' end,
       wamid = coalesce(eb.txt(p->'wamid', 200), wamid),
