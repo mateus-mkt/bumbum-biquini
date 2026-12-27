@@ -122,6 +122,8 @@ async function scenarioUpsellVsl() {
   console.log('\n— Cenário 14: compra → vídeo → oferta → downsell → acesso, com o rastreamento de cada tela e do ponto de saída do vídeo');
   const nomes = async (p, n) => (await events(p)).filter(e => e.name === n);
   const visivel = (p, s, ms = 12000) => p.waitForSelector(s, { state: 'visible', timeout: ms });
+  /* a tela 1 já vem no HTML, antes do código: espera ele assumir (na rede de verdade demora) antes de voltar, tocar ou recarregar */
+  const pronto = p => p.waitForSelector('#pl-acomp video:not([data-cedo]), #pl-acomp .mock-player', { timeout: 12000 });
   /* a) comprou no Pix, assiste até o preço, paga */
   let p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
@@ -191,7 +193,7 @@ async function scenarioUpsellVsl() {
   /* b) sai antes do preço → 5A → recusa → acesso liberado */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
-  await visivel(p, '#selo');
+  await visivel(p, '#selo'); await pronto(p);
   await p.evaluate(() => history.back()); await visivel(p, '.pc-modal');
   await p.click('#sair');
   await visivel(p, '.an-downsell #preco');
@@ -379,7 +381,7 @@ async function scenarioUpsellVsl() {
   /* recarregou no meio do vídeo: continua de onde estava */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
-  await visivel(p, '#selo'); await p.waitForTimeout(4000); await p.reload(); await visivel(p, '#selo');
+  await visivel(p, '#selo'); await pronto(p); await p.waitForTimeout(4000); await p.reload(); await visivel(p, '#selo'); await pronto(p);
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('eb_events') || '[]').some(e => e.name === 'vsl_retomou'), null, { timeout: 5000 }).catch(() => {});
   ok((await nomes(p, 'vsl_retomou')).some(e => e.props.seg >= 10), 'recarregou no meio: o vídeo continua do segundo em que estava');
   { const pts = (await nomes(p, 'vsl_ponto')).map(e => e.props.seg); ok(new Set(pts).size === pts.length, 'e os pontos já contados não se repetem ' + pts.join(',')); }
@@ -389,7 +391,7 @@ async function scenarioUpsellVsl() {
   /* e) sair com a aba fechada no meio do vídeo: segundo exato */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
-  await visivel(p, '#selo'); await p.waitForTimeout(3000);
+  await visivel(p, '#selo'); await pronto(p); await p.waitForTimeout(3000);
   await p.goto(`${BASE}/legal/`).catch(() => {});
   { const s = (await nomes(p, 'vsl_saida')).pop();
     ok(s && s.props.seg > 10 && s.props.seg < 200 && s.props.trecho && ['fechou', 'aba_escondida'].includes(s.props.motivo), 'fechou no meio do vídeo: vsl_saida com o segundo e o trecho ' + JSON.stringify(s?.props));
