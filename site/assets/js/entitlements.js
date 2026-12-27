@@ -71,7 +71,7 @@ export function mockToken(products, { startedAt = new Date().toISOString(), nome
 
 function apply({ products = [], startedAt, nome, email, anamnese }, method) {
   const e = entitlements();
-  if (anamnese !== undefined) store.set('eb_anam_srv', anamnese ? { ...anamnese, at: Date.now() } : null);   // ficha de anamnese (anamnese-app.js)
+  if (anamnese !== undefined) store.set('eb_upsell_srv', anamnese ? { ...anamnese, at: Date.now() } : null);   // porta do app depois da compra (upsell-app.js); o n8n ainda chama o campo de `anamnese`
   const list = expand(products);
   list.forEach(p => { if (CONFIG.products[p] && !e.products[p]) e.products[p] = { at: new Date().toISOString(), method }; });
   /* o n8n é a fonte da verdade: o que veio dele e não está mais na lista (reembolso parcial) sai */

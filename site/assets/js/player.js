@@ -1,5 +1,6 @@
 /* Player: vturb (quando há id) ou MOCK que simula o vídeo e emite os mesmos eventos.
-   Eventos: vsl_play, vsl_pause, vsl_progress{pct}, vsl_pitch, vsl_end, vsl_error. onError: o vídeo não carrega (arquivo/rede/script). */
+   Eventos: vsl_play, vsl_pause, vsl_progress{pct}, vsl_pitch, vsl_end, vsl_error. onError: o vídeo não carrega (arquivo/rede/script).
+   Vídeo com `trechos` no config.js (o do upsell) ganha a retenção fina: vsl_ponto a cada 15 s e vsl_saida com o segundo exato em que ela saiu. */
 import { CONFIG } from './config.js';
 import { track } from './track.js';
 
@@ -28,19 +29,60 @@ function register(el, video) {
    Só mostra o progresso: não dá pra tocar nela e pular trecho. Vale pros 3 vídeos (vsl1, vsl2, popup). */
 const barPct = p => (1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 1.6)) * 100;
 
-export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, label = '', pronto = null } = {}) {
+/* Retenção segundo a segundo (27/12, dono: "em qual parte do vídeo as pessoas estão saindo"). Só para vídeo com v.trechos = [[segundo, nome], …].
+   - vsl_ponto { seg, trecho, mudo }: 1x a cada 15 s de vídeo alcançados. É a curva de retenção (sobrevive a fechamento brusco).
+   - vsl_saida { seg, trecho, max_seg, assistido_s, comecou, tocando, mudo, motivo, vez }: o segundo exato em que ela largou. Sai quando a aba
+     some ou fecha e quando ela troca de tela (motivo). Se voltar e sair de novo, manda outra: vale a última por pessoa. Depois do fim, não sai.
+   - vsl_volta { seg, seg_fora }: a aba reapareceu. */
+const PASSO = 15;
+export const trechoDe = (trechos, t) => ((trechos || []).filter(([s]) => t >= s).pop() || [0, ''])[1];
+function retencao(v, state, emit) {
+  if (!v.trechos) return { andou() {}, saida() {}, acabou() {}, desligar() {} };
+  let prox = 0, max = 0, assistido = 0, fim = false, saiu = false, vez = 0, fora = 0;
+  const andou = t => {
+    const d = t - state.t;
+    if (d > 0 && d < 8) assistido += d;   // 8 s: o passo da simulação (?fast) é de 5 s; pulo maior não conta como assistido
+    max = Math.max(max, t);
+    for (; prox <= t; prox += PASSO) emit('vsl_ponto', { seg: prox, trecho: trechoDe(v.trechos, prox), mudo: state.mudo() });
+    if (document.visibilityState === 'visible') saiu = false;
+  };
+  const saida = (motivo = 'trocou_de_tela') => {
+    if (fim || saiu) return;
+    saiu = true;
+    emit('vsl_saida', { seg: Math.round(state.t), trecho: trechoDe(v.trechos, state.t), max_seg: Math.round(max), assistido_s: Math.round(assistido),
+      comecou: max > 0, tocando: state.playing, mudo: state.mudo(), motivo, vez: ++vez });
+  };
+  const vis = () => {
+    if (document.visibilityState === 'hidden') { fora = Date.now(); saida('aba_escondida'); return; }
+    if (!fora) return;
+    if (!fim) emit('vsl_volta', { seg: Math.round(state.t), seg_fora: Math.round((Date.now() - fora) / 1000) });
+    fora = 0; saiu = false;
+  };
+  const fechou = () => saida('fechou');
+  document.addEventListener('visibilitychange', vis);
+  addEventListener('pagehide', fechou);
+  return { andou, saida, acabou: () => { fim = true; }, desligar: () => { document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', fechou); } };
+}
+
+export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError, onTick, label = '', pronto = null } = {}) {
   const v = CONFIG.videos[key];
   const fast = new URLSearchParams(location.search).has('fast');
-  const state = { pitched: false, marks: new Set(), playing: false, t: 0 };
+  const state = { pitched: false, marks: new Set(), playing: false, t: 0, mudo: () => false };
   const emit = (name, extra = {}) => track(name, { vsl: key, t: Math.round(state.t), ...extra });
+  const ret = retencao(v, state, emit);
   const tick = (t, dur) => {
+    ret.andou(t);
     state.t = t;
+    onTick && onTick(t, dur);
     [25, 50, 75].forEach(p => { if (!state.marks.has(p) && t / dur * 100 >= p) { state.marks.add(p); emit('vsl_progress', { pct: p }); } });
     if (!state.pitched && t >= v.pitchSeconds) { state.pitched = true; emit('vsl_pitch'); onPitch && onPitch(); }
   };
 
-  if (v.src && !fast) return mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, pronto });   // vídeo próprio (?fast = QA/e2e, usa a simulação)
-  if (v.vturbId && CONFIG.videos.vturbAccount) return mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError });
+  const com = pl => { const d = pl.destroy; return { ...pl, saida: ret.saida, destroy: motivo => { ret.saida(motivo); ret.desligar(); d(); } }; };
+  { const fim = onEnd; onEnd = () => { ret.acabou(); fim && fim(); }; }
+
+  if (v.src && !fast) return com(mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError, pronto }));   // vídeo próprio (?fast = QA/e2e, usa a simulação)
+  if (v.vturbId && CONFIG.videos.vturbAccount) return com(mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onError }));
 
   /* ---------- MOCK ---------- */
   const dur = v.mockSeconds;
@@ -77,7 +119,7 @@ export function mountPlayer(el, key, { onPitch, onPause, onPlay, onEnd, onError,
   const destroy = () => { clearInterval(timer); state.playing = false; el.innerHTML = ''; };
   if (CONFIG.videos.autoplay !== false) setTimeout(() => { if (box.isConnected && !state.playing && state.t === 0) play(); }, 0);   // autoplay
   const hold = on => { held = on; if (on && state.playing) pause(); };
-  return { play, pause, destroy, state, hold };
+  return com({ play, pause, destroy, state, hold });
 }
 
 /* ---------- VÍDEO PRÓPRIO (.mp4 hospedado no site, sem terceiro) ----------
@@ -99,6 +141,7 @@ function mountNative(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, on
     video.replaceWith(pronto);
     video = pronto;
   } else if (pronto) { try { pronto.remove(); } catch (e) { /* ok */ } }
+  state.mudo = () => video.muted;
   /* quanto tempo do vídeo aparecer na tela até começar a andar de verdade (1º 'playing'): mede se o aquecimento resolve */
   const t0 = performance.now();
   video.addEventListener('playing', () => emit('vsl_inicio', { ms: Math.round(performance.now() - t0), aquecido, buffer_s: video.buffered.length ? Math.round(video.buffered.end(0)) : 0 }), { once: true });
@@ -149,6 +192,7 @@ function mountVturb(el, key, v, state, emit, tick, { onPause, onPlay, onEnd, onE
     video.addEventListener('pause', () => { if (video.ended) return; state.playing = false; emit('vsl_pause'); onPause && onPause(); });
     video.addEventListener('timeupdate', () => tick(video.currentTime, video.duration || v.mockSeconds));
     video.addEventListener('ended', () => { state.playing = false; emit('vsl_end'); onEnd && onEnd(); });
+    state.mudo = () => video.muted;
     const live = register(el, video);
     live.blocked = heldV; vidRef = video; liveRef = live;
     if (heldV) video.pause();

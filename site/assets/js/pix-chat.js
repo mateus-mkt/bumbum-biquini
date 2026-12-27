@@ -28,7 +28,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /* A página de upsell aberta pela Cakto nem sempre traz o e-mail na URL, e o e-mail guardado no aparelho pode ser de uma compra
    antiga (outra pessoa ou outro e-mail no mesmo celular). Por isso vão os dois, e-mail e visitor_id (sck): o n8n acha o front
    mais recente por qualquer um deles e devolve o e-mail dessa compra. → { metodo, email } (email só se for válido). */
-export async function metodoDoFront({ email, vid, p } = {}) {   // p = produto do complemento (ficha de anamnese); sem p = Sob Medida
+export async function metodoDoFront({ email, vid, p } = {}) {   // p = produto do upsell ('acomp'); sem p = Sob Medida (chat antigo)
   const u = CONFIG.n8n.pixInfo;
   if (!u || (!email && !vid)) return { metodo: '', email: '' };
   const j = await getJSON(`${u}?${qs({ e: email, v: vid, p })}`, 3500);

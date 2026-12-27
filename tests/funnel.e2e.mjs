@@ -75,9 +75,10 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, a
         else if (em === 'ok@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-11-15T12:00:00-03:00', nome: 'Bia' };   // comprou FORA de época: sem o bônus de época (Protocolo Véspera)
         else if (em === 'natal@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-12-10T12:00:00-03:00', nome: 'Bia' };   // comprou no Natal: ganha o Protocolo Véspera
         else if (em === 'tudo@teste.com') resp = { ok: true, products: ['front', 'acelerador', 'barriga', 'cha'], startedAt: new Date().toISOString(), nome: 'Bia' };
-        // ficha de anamnese (21/12): compra depois do corte sem ficha / compra antiga / quiz feito em outro aparelho
-        else if (em === 'ficha@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Ana', anamnese: { status: 'pendente', quiz: { nome: 'Ana', r: { formato: 'achatado', evita: ['praia'], ouviu: 'familia', tentou: ['academia'] } } } };
-        else if (em === 'pend@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Paula', anamnese: { status: 'pendente' } };
+        // upsell só vídeo (27/12): menos de 15 min da compra / liberada sem ver o vídeo / quiz feito em outro aparelho / servidor antigo
+        else if (em === 'vsl@teste.com' || em === 'cartao@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Ana', anamnese: { status: 'video', ate: new Date(Date.now() + 15 * 60000).toISOString(), viu: false, quiz: { nome: 'Ana', r: { formato: 'achatado', evita: ['praia'], ouviu: 'familia', tentou: ['academia', 'youtube'] } } } };
+        else if (em === 'naoviu@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Paula', anamnese: { status: 'ok', viu: false } };
+        else if (em === 'viu@teste.com') resp = { ok: true, products: ['front'], startedAt: new Date().toISOString(), nome: 'Paula', anamnese: { status: 'ok', viu: true } };
         else if (em === 'velha@teste.com') resp = { ok: true, products: ['front'], startedAt: '2026-12-15T12:00:00-03:00', nome: 'Vera', anamnese: { status: 'isenta' } };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(resp) });
       }
@@ -93,7 +94,7 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, a
       if (u.pathname.endsWith('/eb-pix-info')) {
         const porVid = { 'vid-pix-teste': 'pix@teste.com', 'vid-cartao-teste': 'cartao@teste.com' }[u.searchParams.get('v') || ''];   // sem e-mail na URL: acha pelo visitor_id
         const email = porVid || em || '';   // como o n8n real: o front mais recente do visitor_id vence um e-mail antigo guardado
-        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card', 'ficha@teste.com': 'pix' }[email];
+        const metodo = { 'pix@teste.com': 'pix', 'pixfalha@teste.com': 'pix', 'outro@teste.com': 'picpay', 'cartao@teste.com': 'credit_card', 'vsl@teste.com': 'pix' }[email];
         return j(metodo ? { ok: true, metodo, ja_tem: false, recente: true, email } : { ok: false });
       }
       const oN8n = u.searchParams.get('o');
@@ -115,171 +116,213 @@ async function newPage(opts = ctxOpts, { captura = 'quiz', configReal = false, a
   return p;
 }
 
-/* ---------------- Cenário 14: ficha de anamnese obrigatória (21/12) ---------------- */
-async function scenarioFicha() {
-  console.log('\n— Cenário 14: ficha de anamnese → devolutiva com o quiz do servidor → Pix do complemento → acesso; bloqueio e cartão no app');
+/* ---------------- Cenário 14: upsell só vídeo (27/12) ---------------- */
+async function scenarioUpsellVsl() {
+  console.log('\n— Cenário 14: compra → vídeo → oferta → downsell → acesso, com o rastreamento de cada tela e do ponto de saída do vídeo');
+  const nomes = async (p, n) => (await events(p)).filter(e => e.name === n);
+  const visivel = (p, s, ms = 12000) => p.waitForSelector(s, { state: 'visible', timeout: ms });
+  /* a) comprou no Pix, assiste até o preço, paga */
   let p = await newPage();
-  await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());   // vídeo da oferta falha → a página abre na hora (video_fail), sem esperar os 5:50
-  const navs = [];
-  p.on('framenavigated', f => { if (f === p.mainFrame()) navs.push(f.url()); });
-  await p.goto(`${BASE}/upsell/?email=ficha%40teste.com`);
-  await p.waitForURL(/\/anamnese\//);
-  ok(navs.some(u => /\/anamnese\/\?email=ficha%40teste\.com/.test(u)), '/upsell/ (vindo da Cakto) leva à ficha com a mesma query');
-  await p.waitForSelector('#go');
-  /* e-mail sai da URL antes do rastreamento (Meta Pixel/PostHog levam a URL da página) */
-  { const ev = await events(p); const sujos = ev.filter(e => e.url.includes('/anamnese/') && /ficha(%40|@)/.test(e.url));
-    ok(!/ficha(%40|@)/.test(p.url()) && ev.some(e => e.name === 'page_view' && e.url.includes('/anamnese/')) && !sujos.length,
-      'ficha: e-mail tirado da URL antes do page_view (nenhum evento da ficha leva o e-mail na URL) ' + sujos.map(e => e.name).join(',')); }
-  ok((await p.textContent('h1')).includes('Ana'), 'abertura com o nome da compra (servidor)');
-  await p.click('#go');
-  ok(await p.$('.an-regua') !== null && (await p.textContent('#val')) === '160', 'altura em régua (padrão 160 cm)');
-  await p.click('#mais'); await p.waitForTimeout(400);
-  ok((await p.textContent('#val')) === '161', 'botão + ajusta a régua');
-  await p.click('#go'); await p.click('#go');
-  for (const v of ['empinado', '5mais', 'desanimo', 'acordar']) { await p.click(`.opt[data-v="${v}"]`); await p.waitForTimeout(350); }
-  await p.click('.opt[data-v="lombar"]'); await p.click('#go');
-  ok(await p.$('#em') === null, 'e-mail já conhecido: a ficha não pede e-mail');
-  await p.fill('#tx', 'quero me sentir bonita'); await p.check('#ok'); await p.click('#go');
-  await p.waitForSelector('.an-carta', { timeout: 15000 });
-  /* 22/12: devolutiva curta → oferta do Acelerador Bumbum Cheio (acompanhamento com a Bia) para todas */
-  const carta = await p.textContent('.an-carta');
-  ok(carta.includes('Ana') && carta.includes('achatado') && carta.includes('quero me sentir bonita'), 'devolutiva curta cita o quiz (servidor) e o que ela escreveu');
-  ok(await p.$('#ver') !== null, 'devolutiva curta → botão "ver o que eu preciso te mostrar"');
-  const form = p.ext.find(x => x.path.endsWith('/eb-form') && x.body.includes('"tipo":"anamnese"'));
-  ok(form && form.body.includes('"email":"ficha@teste.com"') && form.body.includes('"altura":161'), 'ficha enviada ao n8n com e-mail e altura');
-  { const ev = await events(p); ok(ev.some(e => e.name === 'anamnese_complete' && e.props.altura === undefined && e.props.texto === undefined && e.props.email === undefined), 'anamnese_complete sem texto, e-mail nem medidas'); }
-  { const ev = await events(p);
-    const passo = ev.find(e => e.name === 'anamnese_step' && e.props.step === 'saude'), fim = ev.find(e => e.name === 'anamnese_complete');
-    ok(form && form.body.includes('"saude":["lombar"]'), 'ficha no n8n leva a lista de saúde (lombar)');
-    ok(passo && passo.props.tem_restricao === true && passo.props.value === undefined && fim && fim.props.tem_restricao === true && fim.props.saude === undefined
-      && !ev.some(e => JSON.stringify(e.props).includes('lombar')), 'saúde nos eventos só como tem_restricao (sem a lista "lombar")'); }
-  await p.click('#ver');
-  await p.waitForSelector('.an-oferta-acomp #sim3', { timeout: 15000 });
-  ok((await p.textContent('.up-mini')).includes('R$ 97'), 'oferta do acompanhamento: R$ 97 logo abaixo do vídeo');
-  ok(await p.evaluate(() => !document.querySelector('body > video') && document.querySelectorAll('video').length <= 1), 'vídeo da oferta: o pré-carregamento da devolutiva não deixa <video> sobrando na página');
-  await p.waitForSelector('#preco', { state: 'visible', timeout: 5000 });
-  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'video_fail'), 'vídeo com falha: o resto da página (preço e botões) abre na hora'); }
-  const preco = await p.textContent('#preco');
-  ok(preco.includes('Acelerador') && preco.includes('nos 7 dias que decidem tudo') && preco.includes('R$ 497'), 'bloco de preço: pilha com os 7 dias e âncora R$ 497');
-  { const ev = await events(p); ok(ev.some(e => e.name === 'upsell_offer_view' && e.props.product === 'acomp') && ev.some(e => e.name === 'devolutiva_ver_oferta'), 'eventos devolutiva_ver_oferta e upsell_offer_view (acomp)'); }
-  globalThis.__pixNaoPaga = true;   // segura o Pix como "não pago" até o recarregar abaixo
-  await p.click('#preco #sim', { force: true });
-  await p.waitForSelector('.an-pix svg', { timeout: 10000 });
-  ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acomp') && x.q.includes('o=oferta')), 'Pix do acompanhamento gerado na tela (p=acomp)');
-  const naosVisiveis = () => p.$$eval('#ficha button', bs => bs.filter(b => /^Não/.test(b.textContent.trim()) && b.getClientRects().length > 0).length);
-  ok(await naosVisiveis() === 1, `Pix aberto: só um "Não…" visível, o da caixa de pagamento (${await naosVisiveis()})`);
-  await p.click('#sim3', { force: true }); await p.click('#sim2', { force: true });
-  await p.waitForTimeout(300);
-  { const ev = await events(p);
-    ok(ev.filter(e => e.name === 'upsell_cta_click').length === 1 && !ev.some(e => e.name === 'upsell_nao_click'), `outros botões com o Pix aberto não geram clique de novo (${ev.filter(e => e.name === 'upsell_cta_click').length} upsell_cta_click)`); }
-  /* voltou do app do banco e a aba recarregou: reabre o MESMO Pix, com o preço aberto e a conferência rodando */
-  const qr1 = await p.$eval('.an-qr svg path', e => e.getAttribute('d'));
-  const criados = p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length;
-  await p.reload();
-  await p.waitForSelector('.an-pix svg', { timeout: 10000 });
-  ok(await p.$eval('.an-qr svg path', e => e.getAttribute('d')) === qr1 && p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length === criados,
-    'recarregar com o Pix aberto: reabre o mesmo Pix, sem gerar outro');
-  ok(await p.$eval('#resto', e => !e.hidden) && (await events(p)).some(e => e.name === 'pix_chat_retomado') && (await events(p)).some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'retomou_pix'),
-    'recarregar com o Pix aberto: preço já aberto (sem esperar o vídeo) e pix_chat_retomado');
-  ok(await naosVisiveis() === 1, 'Pix reaberto: só um "Não…" visível');
-  ok(!/ficha(%40|@)/.test(p.url()), 'recarregar sem o e-mail na URL continua achando a compradora');
-  const pollsAntes = p.ext.filter(x => x.path.endsWith('/eb-pix-status')).length;
-  globalThis.__pixNaoPaga = false;
-  await p.waitForSelector('text=Seu acesso está liberado', { timeout: 20000 });
-  ok(await p.$('#bia') !== null && (await p.textContent('#ficha')).includes('A Bia está te esperando'), 'Pix pago → acesso liberado e botão para começar com a Bia');
-  ok((await p.textContent('#ficha')).includes('1,61 m'), 'tela final com o dia 0 (altura e peso)');
-  ok(p.ext.filter(x => x.path.endsWith('/eb-pix-status')).length > pollsAntes, 'Pix reaberto: a conferência do pagamento continuou depois de recarregar');
-  { const ev = await events(p); ok(!ev.some(e => /ficha(%40|@)/.test(e.url)), 'nenhum evento da ficha (nem depois de recarregar) leva o e-mail na URL'); }
-  /* app → "Chamar a Bia" (?oferta=1): a oferta abre com o preço visível; e o app ganha a marca "viu a oferta da Bia" */
-  ok(await p.evaluate(() => !!localStorage.getItem('eb_acomp_viu')), 'oferta vista: marca eb_acomp_viu gravada (card da Bia na Home do app)');
-  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
-  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
-  ok((await events(p)).some(e => e.name === 'upsell_pitch_reveal' && e.props.motivo === 'do_app') && !(await p.$('#nao0')),
-    'vindo do app (?oferta=1): preço aberto de cara, sem o "Não" de antes do preço');
-  /* 25/12: o "voltar" do celular na oferta vale como "Não" e abre o downsell (em vez de sair da página) */
-  await p.goBack();
-  await p.waitForSelector('.an-downsell', { timeout: 5000 });
-  ok(p.url().includes('/anamnese/') && (await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar') && (await events(p)).some(e => e.name === 'downsell_offer_view'),
-    'voltar na oferta → downsell na mesma página (upsell_nao_click posicao voltar)');
-  ok(!(await p.$('.up-ds li.nao')) && (await p.$$('.up-ds li.sim')).length === 4, 'downsell: 4 benefícios com ✅, sem itens riscados');
-  /* 25/12: botão fixo no rodapé (some perto dos outros botões e da caixa de pagamento) */
-  const fixoVisivel = () => p.evaluate(() => { const b = document.querySelector('.an-fixo'); return !!b && !b.classList.contains('wait'); });
-  const centro = sel => p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel).then(() => p.waitForTimeout(700));
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
+  await visivel(p, '#selo');
+  await p.waitForFunction(() => document.querySelector('#selo')?.textContent.includes('Ana'));
+  { const t = await p.textContent('#up');
+    ok(t.includes('Compra confirmada, Ana!') && t.includes('Seu acesso chega logo depois deste vídeo.') && t.includes('e não contou pra ninguém?') && t.includes('Lanche da Cama de hoje à noite'),
+      'tela 1: compra confirmada com o nome do servidor, aviso do acesso, título e presente'); }
+  ok(!(await p.$('.an-regua, #go, textarea')) && !(await p.$('#nao')), 'sem ficha e sem botão "não" antes do preço');
+  { const ev = await events(p); const sujos = ev.filter(e => /vsl(%40|@)teste/.test(e.url));
+    ok(!/vsl(%40|@)teste/.test(p.url()) && ev.some(e => e.name === 'page_view' && e.url.includes('/upsell/')) && !sujos.length, 'e-mail tirado da URL antes do page_view ' + sujos.map(e => e.name).join(',')); }
+  const pct0 = parseInt(await p.textContent('#ac-pct')); await p.waitForTimeout(1500);
+  ok(parseInt(await p.textContent('#ac-pct')) > pct0, `barra do acesso anda com o vídeo (${pct0}% → ${await p.textContent('#ac-pct')})`);
+  await shot(p, '14-tela1');
+  /* tela 2: voltar antes do preço pergunta uma vez; ficar volta ao vídeo */
+  await p.evaluate(() => history.back());
+  await visivel(p, '.pc-modal');
+  ok((await p.textContent('.pc-modal')).includes('Vai desistir de você de novo, Ana?'), 'voltar antes do preço → tela 2');
+  await shot(p, '14-tela2');
+  await p.click('#ficar');
+  ok(!(await p.$('.pc-modal')) && (await nomes(p, 'upsell_ficou')).length === 1, 'VOU FICAR fecha a pergunta e o vídeo continua');
+  await visivel(p, '#preco', 40000);   // 350 s de vídeo a 20x
+  { const t = await p.textContent('#up');
+    ok(t.includes('Seu acesso já está garantido.') && !(await p.$('#selo')) && !(await p.$('#acesso')), 'tela 3: preço aparece embaixo do mesmo vídeo, sem o título e sem a barra');
+    ok(/JÁ SABE O QUE VOCÊ RESPONDEU NO TESTE, ANA/.test(t) && t.includes('Seu bumbum hoje: achatado') && t.includes('tirar a canga na praia') && t.includes('academia e treino de YouTube, e parou') && !/ficha/i.test(t),
+      'bloco do teste usa as respostas do quiz (servidor) e não cita ficha'); }
+  { const pts = (await nomes(p, 'vsl_ponto')).map(e => e.props);
+    ok(pts.length >= 20 && pts.every((x, i) => x.seg === i * 15) && pts[0].trecho.startsWith('01') && pts.find(x => x.seg === 345).trecho.startsWith('11') && pts.every(x => typeof x.mudo === 'boolean'),
+      `vsl_ponto a cada 15 s, com o nome do trecho (${pts.length} pontos)`); }
+  await shot(p, '14-tela3');
   globalThis.__pixNaoPaga = true;
-  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
-  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
-  await centro('.up-chat'); const fixoMeio = await fixoVisivel();
-  await centro('#preco .an-acoes'); const fixoPreco = await fixoVisivel();
-  await centro('#sim2'); const fixoFim = await fixoVisivel();
-  ok(fixoMeio && !fixoPreco && !fixoFim, `oferta: botão fixo aparece no meio da página e some perto dos botões (meio ${fixoMeio}, preço ${fixoPreco}, fim ${fixoFim})`);
-  await centro('.up-chat');
-  await p.click('#simf');
-  await p.waitForSelector('.an-pix', { timeout: 8000 });
-  await p.waitForTimeout(900);
-  ok((await events(p)).some(e => e.name === 'upsell_cta_click' && e.props.posicao === 'fixo') && !(await fixoVisivel()),
-    'botão fixo abre o pagamento (posicao fixo) e some com a caixa do Pix na tela');
-  /* voltar com a caixa do Pix aberta também vale como "Não" → downsell */
-  await p.goBack();
-  await p.waitForSelector('.an-downsell', { timeout: 6000 });
-  ok((await events(p)).some(e => e.name === 'upsell_nao_click' && e.props.posicao === 'voltar_pagamento'), 'voltar com o Pix aberto → downsell');
-  /* ir pro checkout e voltar sem comprar: oferta → downsell (sem botão preso em "Gerando o seu Pix"); downsell → tela final */
-  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
-  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
-  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
-  await p.click('text=Prefiro pagar no cartão');
-  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
-  await p.goBack();
-  await p.waitForSelector('.an-downsell', { timeout: 8000 });
-  { const vc = (await events(p)).filter(e => e.name === 'upsell_volta_checkout');
-    ok(vc.length && vc[vc.length - 1].props.kind === 'oferta' && !(await p.$('text=Gerando o seu Pix')), `voltou do checkout da oferta → downsell (via ${vc.length ? vc[vc.length - 1].props.via : '-'})`); }
-  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
-  await p.click('text=Prefiro pagar no cartão');
-  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
-  await p.goBack();
-  await p.waitForSelector('.an-downsell #sim', { timeout: 8000 });
-  ok((await events(p)).filter(e => e.name === 'upsell_volta_checkout').some(e => e.props.kind === 'downsell') && !(await p.$('.an-pix')),
-    'voltou do checkout do downsell → o downsell de novo, com os botões prontos');
-  /* iPhone: o "voltar" restaura a página do cache (pageshow persisted), sem recarregar — o caso do print do dono (botão preso em
-     "Gerando o seu Pix…"). O Chromium do teste recarrega; aqui o checkout responde 204 (a página fica) e o pageshow é disparado à mão. */
-  await p.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 204, body: '' }));
-  await p.goto(`${BASE}/anamnese/?oferta=1&e=ficha%40teste.com`);
-  await p.waitForSelector('.an-oferta-acomp #preco', { state: 'visible', timeout: 10000 });
-  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
-  await p.click('text=Prefiro pagar no cartão');
-  await p.waitForTimeout(600);
-  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await p.waitForSelector('.an-downsell', { timeout: 5000 });
-  ok((await events(p)).some(e => e.name === 'upsell_volta_checkout' && e.props.via === 'cache' && e.props.kind === 'oferta') && !(await p.$('text=Gerando o seu Pix')),
-    'voltou do checkout pelo cache do navegador (iPhone) → downsell, sem botão preso');
-  await p.click('#sim'); await p.waitForSelector('.an-pix', { timeout: 8000 });
-  await p.click('text=Prefiro pagar no cartão');
-  await p.waitForTimeout(600);
-  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await p.waitForTimeout(800);
-  ok(await p.$('.an-downsell #sim') !== null && !(await p.$('.an-pix')) && (await events(p)).some(e => e.name === 'downsell_offer_view' && e.props.de_novo),
-    'voltou do checkout do downsell pelo cache → o downsell de novo (de_novo)');
-  await p.unroute(/pay\.cakto\.com\.br/);
+  await p.click('#preco #sim', { force: true });
+  await visivel(p, '.an-pix svg');
+  ok(p.ext.some(x => x.path.endsWith('/eb-pix-criar') && x.q.includes('p=acomp') && x.q.includes('o=oferta')), 'pagou o front no Pix → Pix na tela (p=acomp)');
+  { const s = (await nomes(p, 'vsl_saida')).pop();
+    ok(s && s.props.motivo === 'pagamento' && s.props.seg >= 350 && /^1[1-6]/.test(s.props.trecho) && s.props.assistido_s > 300, 'vsl_saida ao ir pagar, com segundo e trecho ' + JSON.stringify(s?.props)); }
+  const naos = () => p.$$eval('#up button', bs => bs.filter(b => /^Não/.test(b.textContent.trim()) && b.getClientRects().length > 0).length);
+  ok(await naos() === 1, 'Pix aberto: só um "Não…" visível');
+  await p.click('#sim3', { force: true }); await p.click('#sim2', { force: true });
+  ok((await nomes(p, 'upsell_cta_click')).length === 1, 'outros botões com o Pix aberto não contam clique de novo');
+  /* voltou do app do banco e a aba recarregou */
+  const qr1 = await p.$eval('.an-qr svg path', e => e.getAttribute('d')), criados = p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length;
+  await p.reload();
+  await visivel(p, '.an-pix svg');
+  ok(await p.$eval('.an-qr svg path', e => e.getAttribute('d')) === qr1 && p.ext.filter(x => x.path.endsWith('/eb-pix-criar')).length === criados && (await nomes(p, 'pix_chat_retomado')).length === 1,
+    'recarregar com o Pix aberto: reabre o mesmo Pix, sem gerar outro');
   globalThis.__pixNaoPaga = false;
-  /* 26/12: quem parou na oferta ANTIGA (Sob Medida R$ 67) e volta vê a oferta nova do Acelerador, não a antiga */
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('eb_anamnese')); S.produto = 'acelerador'; S.etapa = 'oferta'; S.pix = null; localStorage.setItem('eb_anamnese', JSON.stringify(S));
-    const ok = JSON.parse(localStorage.getItem('eb_anamnese_ok') || '{}'); ok.at = new Date().toISOString(); localStorage.setItem('eb_anamnese_ok', JSON.stringify(ok)); });
-  await p.goto(`${BASE}/anamnese/?e=ficha%40teste.com`);
-  await p.waitForSelector('.an-oferta-acomp', { timeout: 10000 });
-  ok(!(await p.$('.an-oferta')) && (await events(p)).some(e => e.name === 'anamnese_oferta_antiga_trocada' && e.props.de === 'acelerador'),
-    'voltou parada na oferta antiga (Sob Medida R$ 67) → vê a oferta nova do Acelerador');
-  ok(!p.errors.length, 'ficha sem erro de JS ' + JSON.stringify(p.errors));
+  await visivel(p, '#bia');
+  { const t = await p.textContent('#up');
+    ok(t.includes('Dessa vez você não está sozinha, Ana.') && t.includes('que horas ela te chama todo dia?') && (await p.$$('.pc-hor button')).length === 4 && await p.$eval('.pc-hor .on', b => b.dataset.h) === 'acordar', 'tela 6: comprou → escolhe a hora e chama a Bia'); }
+  await shot(p, '14-tela6');
+  await p.click('.pc-hor [data-h="noite"]');
+  await p.waitForTimeout(300);
+  ok(p.ext.some(x => x.path.endsWith('/eb-form') && x.body.includes('"tipo":"bia_horario"') && x.body.includes('"horario":"noite"') && x.body.includes('"email":"vsl@teste.com"')), 'hora escolhida vai pro banco');
+  { const ev = await events(p), telas = ev.filter(e => e.name === 'upsell_tela').map(e => e.props.tela);
+    ok(['1_video', '2_vai_desistir', '3_oferta', 'pix_oferta', '6_comprou'].every(t => telas.includes(t)), 'upsell_tela em cada tela: ' + telas.join(' → '));
+    ok(ev.filter(e => e.name === 'upsell_tela_saida').every(e => e.props.seg >= 0 && e.props.para) && ev.some(e => e.name === 'upsell_tela_saida' && e.props.tela === '1_video'), 'upsell_tela_saida com o tempo em cada tela');
+    ok(['ficar', 'sim', 'horario_noite'].every(b => ev.some(e => e.name === 'upsell_toque' && e.props.botao === b)), 'upsell_toque em cada botão');
+    ok(ev.some(e => e.name === 'upsell_fim' && e.props.comprou === true) && ev.some(e => e.name === 'upsell_pix_pago'), 'upsell_pix_pago e upsell_fim');
+    ok(!ev.some(e => /vsl(%40|@)teste/.test(e.url + JSON.stringify(e.props))), 'nenhum evento leva o e-mail'); }
+  await p.goto(`${BASE}/app/?email=vsl%40teste.com`);
+  await p.waitForSelector('#tabbar:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  ok(!(await p.$('.up-noapp')), 'terminou o upsell: o app abre na hora, mesmo antes dos 15 min');
+  ok(!p.errors.length, 'compra pelo Pix sem erro de JS ' + JSON.stringify(p.errors));
   await p.context().close();
 
+  /* b) sai antes do preço → 5A → recusa → acesso liberado */
   p = await newPage();
-  await p.goto(`${BASE}/app/?email=pend%40teste.com`);
-  await p.waitForSelector('.an-gate', { timeout: 8000 }).catch(() => {});
-  ok((await p.textContent('#view')).includes('quase liberado'), 'app: compra depois do corte sem ficha vê o bloqueio');
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
+  await visivel(p, '#selo');
+  await p.evaluate(() => history.back()); await visivel(p, '.pc-modal');
+  await p.click('#sair');
+  await visivel(p, '.an-downsell #preco');
+  { const t = await p.textContent('#up'); ok(t.includes('Vai encarar o dia 4 sozinha de novo') && t.includes('R$ 47'), 'Sair mesmo assim → tela 5A (só a Bia, R$ 47)'); }
+  { const s = (await nomes(p, 'vsl_saida')).pop(); ok(s && s.props.motivo === 'saiu_antes_do_preco' && typeof s.props.seg === 'number', 'vsl_saida { motivo: saiu_antes_do_preco } ' + JSON.stringify(s?.props)); }
+  ok((await p.$$('.up-ds li.sim')).length === 4, 'downsell com os 4 benefícios');
+  await shot(p, '14-tela5A');
+  await p.click('#nao');
+  await visivel(p, 'text=Seu acesso está liberado');
+  ok((await p.getAttribute('#app', 'href')).includes('/app/') && (await nomes(p, 'downsell_decline')).length === 1 && (await nomes(p, 'upsell_fim'))[0].props.comprou === false, 'recusou o downsell → tela 7, com o botão do app');
+  await shot(p, '14-tela7');
+  await p.reload();
+  await visivel(p, 'text=Seu acesso está liberado');
+  ok(true, 'recarregar no fim não mostra o vídeo de novo');
+  ok(!p.errors.length, 'saída antes do preço sem erro de JS ' + JSON.stringify(p.errors));
+  await p.context().close();
+
+  /* c) vídeo com falha, "Não", voltar, botão fixo, checkout e volta */
+  p = await newPage();
+  await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
+  await visivel(p, '#preco');
+  ok((await nomes(p, 'upsell_pitch_reveal')).some(e => e.props.motivo === 'video_fail'), 'vídeo com falha: o preço abre na hora');
+  const fixo = () => p.evaluate(() => { const b = document.querySelector('.an-fixo'); return !!b && !b.classList.contains('wait'); });
+  const centro = sel => p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel).then(() => p.waitForTimeout(700));
+  await centro('.up-chat'); const meio = await fixo();
+  await centro('#preco .an-acoes'); const noPreco = await fixo();
+  ok(meio && !noPreco, 'botão fixo aparece no meio da página e some perto dos botões');
+  await shot(p, '14-tela3-fixo');
+  await p.click('#nao2');
+  await visivel(p, '.an-downsell #preco');
+  ok((await p.textContent('#up')).includes('sozinha já deu certo alguma vez?') && (await nomes(p, 'upsell_nao_click')).pop().props.posicao === 'final', '"Não" depois do preço → tela 5');
+  await shot(p, '14-tela5');
+  /* app → "Chamar a Bia" (?oferta=1): preço já aberto; voltar = "Não" */
+  await p.goto(`${BASE}/upsell/?oferta=1&e=vsl%40teste.com`);
+  await visivel(p, '#preco');
+  ok((await nomes(p, 'upsell_pitch_reveal')).pop().props.motivo !== 'pitch', 'vindo do app: preço aberto de cara');
+  await p.goBack();
+  await visivel(p, '.an-downsell #preco');
+  ok(p.url().includes('/upsell/') && (await nomes(p, 'upsell_nao_click')).pop().props.posicao === 'voltar', 'voltar na oferta → downsell na mesma página');
+  /* Pix aberto e "voltar" */
+  globalThis.__pixNaoPaga = true;
+  await p.goto(`${BASE}/upsell/?oferta=1&e=vsl%40teste.com`);
+  await visivel(p, '#preco'); await centro('.up-chat'); await p.click('#simf');
+  await visivel(p, '.an-pix'); await p.goBack();
+  await visivel(p, '.an-downsell #preco');
+  ok((await nomes(p, 'upsell_nao_click')).pop().props.posicao === 'voltar_pagamento', 'voltar com o Pix aberto → downsell');
+  /* checkout e volta (recarregando): oferta → downsell; downsell → downsell de novo */
+  await p.goto(`${BASE}/upsell/?oferta=1&e=vsl%40teste.com`);
+  await visivel(p, '#preco'); await p.click('#sim'); await visivel(p, '.an-pix');
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
+  await p.goBack(); await visivel(p, '.an-downsell #sim');
+  ok((await nomes(p, 'upsell_volta_checkout')).pop().props.kind === 'oferta', 'voltou do checkout da oferta → downsell');
+  await p.click('#sim'); await visivel(p, '.an-pix');
+  await p.click('text=Prefiro pagar no cartão');
+  await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 8000 });
+  await p.goBack(); await visivel(p, '.an-downsell #sim');
+  ok((await nomes(p, 'upsell_volta_checkout')).pop().props.kind === 'downsell' && !(await p.$('.an-pix')), 'voltou do checkout do downsell → o downsell de novo');
+  /* iPhone: o "voltar" restaura do cache (pageshow persisted) */
+  await p.route(/pay\.cakto\.com\.br/, r => r.fulfill({ status: 204, body: '' }));
+  const volta = async () => { await p.click('text=Prefiro pagar no cartão'); await p.waitForTimeout(600); await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await p.waitForTimeout(800); };
+  await p.goto(`${BASE}/upsell/?oferta=1&e=vsl%40teste.com`);
+  await visivel(p, '#preco'); await p.click('#sim'); await visivel(p, '.an-pix'); await volta();
+  await visivel(p, '.an-downsell #sim');
+  ok((await nomes(p, 'upsell_volta_checkout')).pop().props.via === 'cache' && !(await p.$('text=Gerando o seu Pix')), 'volta pelo cache (iPhone) → downsell, sem botão preso');
+  await p.click('#sim'); await visivel(p, '.an-pix'); await volta();
+  ok(!!(await p.$('.an-downsell #sim')) && !(await p.$('.an-pix')) && (await nomes(p, 'downsell_offer_view')).some(e => e.props.de_novo), 'volta do checkout do downsell pelo cache → o downsell de novo');
+  /* link da mensagem direto no downsell, e links antigos de /anamnese/ */
+  await p.goto(`${BASE}/anamnese/?etapa=downsell&e=vsl%40teste.com`);
+  await p.waitForURL(/\/upsell\//); await visivel(p, '.an-downsell #preco');
+  ok(true, 'link antigo /anamnese/?etapa=downsell → downsell no endereço novo');
+  globalThis.__pixNaoPaga = false;
+  await p.goto(`${BASE}/anamnese/?comprou=acomp&o=downsell&e=vsl%40teste.com`);
+  await visivel(p, '#bia');
+  ok((await nomes(p, 'upsell_volta_1clique')).pop().props.oferta === 'downsell', 'volta do 1 clique → tela 6');
+  ok(!p.errors.length, 'recusas e checkout sem erro de JS ' + JSON.stringify(p.errors));
+  await p.context().close();
+
+  /* d) pagou o front no cartão → 1 clique, com o Pix como opção */
+  p = await newPage();
+  await p.route(/\/assets\/video\/acomp\.mp4/, r => r.abort());
+  await p.goto(`${BASE}/upsell/?email=cartao%40teste.com`);
+  await visivel(p, '#preco');
+  ok((await p.textContent('#preco')).includes('no mesmo cartão'), 'pagou no cartão: preço "no mesmo cartão"');
+  await p.click('#sim');
+  await p.waitForSelector('cakto-upsell-accept', { state: 'attached', timeout: 8000 });
+  ok((await p.getAttribute('cakto-upsell-accept', 'upsell-accept-url')).includes('/upsell/?comprou=acomp&o=oferta'), '1 clique da Cakto, com a volta em /upsell/');
+  await shot(p, '14-cartao');
+  await p.click('text=Prefiro pagar no Pix');
+  await visivel(p, '.an-pix svg');
+  await p.waitForTimeout(5500);
+  ok(p.url().includes('/upsell/') && (await nomes(p, 'upsell_prefere_pix')).length === 1, '"Prefiro pagar no Pix" abre o QR Code e não é jogada pro checkout');
+  ok(!p.errors.length, 'cartão sem erro de JS ' + JSON.stringify(p.errors));
+  await p.context().close();
+
+  /* e) sair com a aba fechada no meio do vídeo: segundo exato */
+  p = await newPage();
+  await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
+  await visivel(p, '#selo'); await p.waitForTimeout(3000);
+  await p.goto(`${BASE}/legal/`).catch(() => {});
+  { const s = (await nomes(p, 'vsl_saida')).pop();
+    ok(s && s.props.seg > 10 && s.props.seg < 200 && s.props.trecho && ['fechou', 'aba_escondida'].includes(s.props.motivo), 'fechou no meio do vídeo: vsl_saida com o segundo e o trecho ' + JSON.stringify(s?.props));
+    ok((await nomes(p, 'upsell_tela_saida')).pop().props.para === 'fora', 'e a saída da tela 1'); }
+  await p.context().close();
+
+  /* f) app: tela 8 (antes de 15 min), tela 9 (uma vez), entrada normal */
+  p = await newPage();
+  await p.goto(`${BASE}/app/?email=vsl%40teste.com`);
+  await visivel(p, '.up-noapp');
+  ok((await p.textContent('#view')).includes('Antes do seu app, olha isto, Ana.') && (await p.getAttribute('.up-noapp .btn.pulse', 'href')).startsWith('/upsell/?app=1'), 'app antes dos 15 min → tela 8');
+  await shot(p, '14-tela8');
+  await p.click('.up-noapp .btn.pulse'); await visivel(p, '#selo');
+  ok((await nomes(p, 'upsell_view')).pop().props.origem === 'app_video', 'ASSISTIR AGORA → o vídeo');
   await p.context().close();
   p = await newPage();
-  await p.goto(`${BASE}/app/?email=velha%40teste.com`);
-  await p.waitForSelector('.an-card', { timeout: 8000 }).catch(() => {});
-  ok(await p.$('.an-card') !== null && !(await p.textContent('#view')).includes('quase liberado'), 'app: compra antiga abre com o cartão do convite');
+  await p.goto(`${BASE}/app/?email=naoviu%40teste.com`);
+  await visivel(p, '.up-noapp');
+  ok((await p.textContent('#view')).includes('Seu app está liberado. Mas espera, Paula.'), 'app liberado sem ver o vídeo → tela 9');
+  await shot(p, '14-tela9');
+  await p.click('text=Pular e abrir o app'); await visivel(p, '.an-downsell #preco');
+  ok((await p.textContent('#up')).includes('Vai encarar o dia 4 sozinha'), 'pular → tela 5A');
+  await p.click('#nao'); await visivel(p, 'text=Seu acesso está liberado');
+  await p.goto(`${BASE}/app/?email=naoviu%40teste.com`); await p.waitForTimeout(1500);
+  ok(!(await p.$('.up-noapp')), 'tela 9 só aparece uma vez');
   await p.context().close();
+  for (const em of ['velha', 'viu', 'ok']) {
+    p = await newPage();
+    await p.goto(`${BASE}/app/?email=${em}%40teste.com`); await p.waitForTimeout(1500);
+    ok(!(await p.$('.up-noapp')), `app abre direto (${em})`);
+    await p.context().close();
+  }
 }
 
 /* ---------------- Cenário 13: captura A/B ---------------- */
@@ -1395,7 +1438,7 @@ try {
   await scenarioCakto();
   await scenarioUpsellCakto();
   await scenarioPixChat();
-  await scenarioFicha();
+  await scenarioUpsellVsl();
   await scenarioAppDesktop();
   await scenarioVoltaCheckout();
   await scenarioDash();

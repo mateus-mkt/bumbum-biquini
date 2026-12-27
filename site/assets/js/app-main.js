@@ -22,7 +22,6 @@ import { RITUAL, RITUAL_TOTAL, semana, INTENSIDADE } from './ritual-data.js';
 import { openRitual } from './ritual-player.js';
 import { diaDe, CHECKINS, lembreteICS } from './jornada.js';
 import { fichaCard, bindFicha } from './ficha.js';
-import { convidada, cardHtml, linkFicha } from './anamnese-app.js';
 import { CATALOGO, infoDe, tituloDe, precoDe, faltam, somaIndividual, economia, kitVale } from './catalogo.js';
 import { diaAtual, feito, total, marcar, sequencia, MARCOS, marcosAtingidos, marcarVisto, jaViu, carregarRemoto, ESCUDOS_INICIAIS, dataMarco } from './progresso.js';
 import * as BA from './produtos/barriga.js';
@@ -130,7 +129,6 @@ const VIEWS = {
       ${store.get('eb_anamnese_ok') ? '' : fichaCard()}
       ${ci}
       ${done ? '' : `<div class="card missao"><small class="rc-eye">🎯 MISSÃO DE HOJE</small><p>${dj.m}</p>${ck('eb_missao', String(DAY), 'Cumpri a missão')}<p class="quote">“${dj.f}”</p></div>`}
-      ${anamneseCard()}
       ${biaHome()}
       ${comboCard('home')}
       ${planoHome()}
@@ -305,14 +303,12 @@ function jornadaCard(seq) {
     <div class="dlab"><small>SEMANA 1</small><small>SEMANA 2</small><small>SEMANA 3</small></div>
     <p class="small muted">🔥 ${seq.seq} ${seq.seq === 1 ? 'dia seguido' : 'dias seguidos'}</p></section>`;
 }
-/* Home: compra antiga sem ficha de anamnese → convite (some quando ela envia) */
-function anamneseCard() { return convidada() ? cardHtml(linkFicha(userEmail())) : ''; }
 /* Home: atalho do Sob Medida para quem comprou (foto nos dias 1/7/14/21; mensagem de retomada) */
 /* ---------- Bia: acompanhamento no WhatsApp + Lanche da Cama (Acelerador Bumbum Cheio, 22/12) ----------
    Comprou (acomp ou só o downsell 'acompanhamento'): botão do WhatsApp da Bia + o que veio junto.
-   Não comprou: o Lanche do Dia 1 aberto (presente da ficha) e o resto trancado, com a oferta (/anamnese/?oferta=1). */
-const BIA_WA = () => CONFIG.anamnese?.acomp?.whatsapp || '';
-const linkOfertaBia = () => '/anamnese/?oferta=1' + (userEmail() ? '&e=' + encodeURIComponent(userEmail()) : '');
+   Não comprou: o Lanche do Dia 1 aberto (presente da compra) e o resto trancado, com a oferta (/upsell/?oferta=1). */
+const BIA_WA = () => CONFIG.upsell?.acomp?.whatsapp || '';
+const linkOfertaBia = () => '/upsell/?oferta=1' + (userEmail() ? '&e=' + encodeURIComponent(userEmail()) : '');
 function lancheCard(i, aberto) {
   const l = LA.LANCHES[i];
   return `<div class="card lanche${aberto ? '' : ' tranc'}"><small class="rc-eye">🌙 LANCHE DA CAMA · DIA ${i + 1}</small><h3>${l.ico} ${esc(l.g || l.t)}</h3>${l.g ? `<p class="lanche-nome"><b>${esc(l.t)}</b></p>` : ''}
@@ -326,7 +322,7 @@ function biaView() {
   const dia = Math.min(Math.max(DAY, 1), LA.LANCHES.length);
   track('bia_view', { tem, lanche, day: DAY });
   if (!tem) {
-    const of = CONFIG.anamnese.ofertas.acomp;
+    const of = CONFIG.upsell.ofertas.acomp;
     return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia</h1>
       <div class="card bia-presente"><img src="/assets/img/up/04.webp" alt="" width="1344" height="756" loading="lazy"><small class="rc-eye">🎁 PRESENTE LIBERADO · HOJE À NOITE</small>
         <h3>Lanche da Cama do Dia 1</h3><p>O ritual acorda o bumbum de manhã. À noite, o que você come antes de deitar pode ajudar ou atrapalhar. O primeiro dos 21 lanchinhos de 2 minutos é seu, de presente, pra hoje à noite:</p></div>
@@ -350,7 +346,7 @@ function biaView() {
   ].filter(Boolean).join('');
   return `<small class="eyebrow-p">ACOMPANHAMENTO</small><h1 class="pg">A Bia está com você</h1>
     <div class="card bia-wa"><b>💬 Seu acompanhamento é no WhatsApp</b>
-      <p>${biaAcabou() ? 'Seu acompanhamento de 7 dias terminou 💚 O ritual e os bônus continuam aqui. Se tiver dor ou alguma dúvida de saúde, fala com a gente no WhatsApp.' : 'Todo dia, no horário da sua ficha, a Bia te chama. Mande a foto do dia, conte onde sentiu, e ela te responde. Ainda não falou com ela? Toque no botão e mande a mensagem que já vai escrita.'}</p>
+      <p>${biaAcabou() ? 'Seu acompanhamento de 7 dias terminou 💚 O ritual e os bônus continuam aqui. Se tiver dor ou alguma dúvida de saúde, fala com a gente no WhatsApp.' : 'Todo dia, no horário que você escolheu, a Bia te chama. Mande a foto do dia, conte onde sentiu, e ela te responde. Ainda não falou com ela? Toque no botão e mande a mensagem que já vai escrita.'}</p>
       <a class="btn whats" id="bia-wa" href="${esc(BIA_WA())}" target="_blank" rel="noopener">Falar com a Bia no WhatsApp</a></div>
     ${lanche ? `<h2 class="sem-h">🌙 Lanche da Cama</h2><p class="pg-sub">${esc(LA.INTRO.sub)} ${esc(LA.INTRO.regra)}</p>
       ${lancheCard(dia - 1, true)}
@@ -382,7 +378,7 @@ function planoHome() {
    Só aparece quando o kit compensa (kitVale: falta mais de 1 produto e sai mais barato que os avulsos). */
 /* card da Bia na Home (no lugar do Kit, para quem viu a oferta e não comprou): textos da aba Bia, já aprovados */
 function biaCard() {
-  const of = CONFIG.anamnese.ofertas.acomp;
+  const of = CONFIG.upsell.ofertas.acomp;
   track('bia_card_view', { from: 'home', day: DAY });
   return `<div class="card bia-home-oferta"><small class="rc-eye">💬 ACOMPANHAMENTO</small><b>A Bia ainda não está com você</b><p>Nos 7 dias que decidem tudo, ela te chama todo dia no WhatsApp e não te deixa parar no dia 4.</p>
     <a class="btn pulse" data-bia-home href="${linkOfertaBia()}">CHAMAR A BIA POR ${brl(of.oferta.price).replace('R$', 'R$ ')}</a>
