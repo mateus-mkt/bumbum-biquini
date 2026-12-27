@@ -314,7 +314,7 @@ export function run(root, { ajuda }) {
       armar(voltar);
       /* rede de segurança: vídeo travado ou pausado, a oferta abre 60 s depois do segundo do preço, contados da abertura da tela */
       seguro = setTimeout(() => revelar('seguranca'), (v.pitchSeconds + 60) * 1000);
-      servidor.then(() => { if (!fim && !revelado && jaTem()) sair('comprou', 'ja_tem'); });
+      servidor.then(() => { if (!fim && !revelado && jaTem()) sair('ja_tem', 'ja_tem'); });
     });
   }
 
@@ -326,6 +326,7 @@ export function run(root, { ajuda }) {
       S.etapa = 'downsell'; salvar();
       if (!store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());   // app: card da Bia na Home no lugar do Kit
       await metodoLogo();
+      if (jaTem()) return 'ja_tem';                                              // comprou por outro caminho (link de mensagem antiga): não oferece de novo
       root.className = 'screen an-downsell up';
       root.innerHTML = htmlDownsell(nome, variante, { metodo });
       scrollTo(0, 0);
@@ -398,10 +399,11 @@ export function run(root, { ajuda }) {
       if (!store.get('eb_acomp_viu')) store.set('eb_acomp_viu', Date.now());
       r = await telaVideo(aberto);
       if (r === 'comprou') return telaFinal(true);
+      if (r === 'ja_tem') return telaFinal(true, true);
       motivo = r === '5A' ? 'saiu_antes_do_preco' : 'recusou_oferta';
     }
     servidor.then(() => { if (jaTem() && /_downsell$/.test(telaAtual())) telaFinal(true, true); });
     const ok = await telaDownsell(r, motivo);
-    if (S.etapa !== 'final') telaFinal(ok);
+    if (S.etapa !== 'final') telaFinal(!!ok, ok === 'ja_tem');
   })();
 }

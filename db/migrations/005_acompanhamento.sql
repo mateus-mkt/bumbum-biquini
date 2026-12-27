@@ -1570,6 +1570,7 @@ begin
   if p_vence is null or v <= p_vence - p_margem then return v; end if;
   v := least(p_agora + p_atraso, p_vence - p_margem);
   if v < p_agora + interval '15 minutes' then v := least(p_agora + interval '15 minutes', p_vence - interval '10 minutes'); end if;
+  if v < p_agora + interval '5 minutes' and p_agora + interval '5 minutes' < p_vence then v := p_agora + interval '5 minutes'; end if;   -- nunca no mesmo horário
   return case when v > p_agora then v end;
 end $$;
 
