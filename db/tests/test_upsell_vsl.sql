@@ -76,8 +76,8 @@ select eb.vsl_lancar();
 select pg_temp.ok(eb.vsl_desde() = (select d from corte), '1) ligar de novo não muda o corte');
 create temp table desl as select eb.vsl_aplicar(false) j;
 select pg_temp.ok((select (j->>'devolvido')::boolean from desl) and eb.vsl_desde() is null and pg_temp.agora_igual(), '1) desligar devolve passos, textos e roteiro');
-select pg_temp.ok(eb.anamnese_info('zilda@exemplo.com')->>'status' = 'pendente' and eb.wa_destino('anamnese', 1, null, null, 'a@b.co', null, 'x', 'y', 'ref1') like '%/anamnese/%',
-                  '1) desligado de novo: ficha e link antigos');
+select pg_temp.ok(eb.wa_destino('anamnese', 1, null, null, 'a@b.co', null, 'x', 'y', 'ref1') like '%/anamnese/%', '1) desligado de novo: link antigo');
+select pg_temp.ok(eb.anamnese_info('zilda@exemplo.com')->>'status' = 'ok' and not eb.ficha_obrigatoria('ficha0'), '1) desligado de novo: quem já tinha o app aberto não volta a ser trancada');
 
 -- antes do corte: Presa pagou e nunca fez a ficha; Feita fez e já recebeu o acesso
 select pg_temp.pedido('presa1', 'presa', 'front', '-5 days');
@@ -230,6 +230,40 @@ select pg_temp.ok(eb.acomp_horario(pg_temp.cid('paga'), 'paga@exemplo.com', null
                   and (eb.acomp_textos('d0', (select a from eb.acompanhamento a where contact_id = pg_temp.cid('paga')), 0))[2] = 'Combinado: vou te chamar todo dia à noite, às 21h. 💚', '14) d0 com o horário escolhido');
 select eb.ingest_form('{"tipo":"bia_horario","horario":"xx","email":"paga@exemplo.com","visitor_id":"vis-paga-0001"}');
 select pg_temp.ok(eb.acomp_horario(pg_temp.cid('paga'), 'paga@exemplo.com', null) = 'noite', '14) valor desconhecido não vale');
+
+-- ---------- 15) revisão independente (27/12) ----------
+-- com o vídeo ligado, nenhum passo ativo pode mandar os dois canais juntos (inclusive o quiz sem compra e o lembrete do Pix)
+select pg_temp.ok(not exists (select 1 from eb.wa_passos where whatsapp and email and email_atraso is null and ativo
+                    and regua in ('pix', 'cartao', 'abandono', 'lead', 'compra', 'downsell_ficha', 'video', 'bia_pix', 'bia_cartao')),
+                  '15) passo com os dois canais juntos: ' || coalesce((select string_agg(regua || '/' || passo, ', ') from eb.wa_passos where whatsapp and email and email_atraso is null and ativo), ''));
+delete from t_saida;
+-- b1 = 600 h depois do corte, num horário limpo; Dupla compra o front 2x em 3 min; Downf compra o front por uma oferta 'downsell'; Falha não recebe o e-mail
+select pg_temp.pedido('du1', 'duda', 'front', '600 hours'); select pg_temp.pedido('du2', 'duda', 'front', '600 hours 3 min');
+select pg_temp.pedido('of1', 'olga', 'front', '600 hours'); update eb.orders set offer_type = 'downsell' where order_id = 'of1';
+select pg_temp.pedido('fa1', 'fabi', 'front', '600 hours', 'purchase_approved', null, '-');
+select pg_temp.pedido('dv1', 'dora', 'front', '600 hours'); select pg_temp.pedido('dv2', 'dora', 'up', '600 hours 5 min'); select pg_temp.pedido('dv2', 'dora', 'up', '600 hours 5 min', 'refund');
+select pg_temp.anda('600 hours', '600 hours 20 min', '5 min');
+select pg_temp.ok((select count(*) from t_saida where quem = 'duda' and passo = 'a1_acesso') = 1 and (select count(*) from t_saida where quem = 'duda' and passo = 'v1_video' and wa) = 1, '15) comprou 2x: 1 acesso e 1 vídeo');
+select pg_temp.ok(pg_temp.em('olga', 'a1_acesso') = '600 hours 15 min', '15) front vendido com offer_type downsell também recebe o acesso');
+create temp table falha as select eb.wa_resultado(jsonb_build_object('envio_id', (pg_temp.env('fabi', 'a1_acesso')).id, 'canal', 'email', 'ok', false, 'erro', '{"message":"recusado"}'::jsonb)) j;
+select pg_temp.ok(exists (select 1 from eb.alerts where tipo = 'email_acesso_falhou' and severidade = 'critico'), '15) acesso não saiu: alerta crítico');
+select pg_temp.anda('600 hours 25 min', '601 hours 30 min', '5 min');
+select pg_temp.ok((select count(*) from t_saida where quem = 'fabi' and passo = 'a3_email' and em) = 1 and not exists (select 1 from t_saida where quem = 'duda' and passo = 'a3_email'), '15) 2ª tentativa do acesso só para quem falhou');
+select pg_temp.anda('633 hours', '633 hours', '1 hour'); select pg_temp.anda('646 hours', '646 hours', '1 hour'); select pg_temp.anda('681 hours', '684 hours', '30 min');
+select pg_temp.ok((select count(*) from t_saida where quem = 'duda' and passo = 'b1b_bumps' and em) = 1 and (select count(*) from t_saida where quem = 'duda' and passo = 'b4_d4' and em) = 1, '15) comprou 2x: a régua da compra é uma só');
+select pg_temp.ok((pg_temp.env('dora', 'b4_d4')).motivo = 'devolveu_a_bia', '15) devolveu a Bia: não recebe a oferta dela de novo');
+-- desligar não tranca quem comprou com o vídeo ligado
+select pg_temp.pedido('ro1', 'rosa', 'front', now() - pg_temp.at('0') - interval '5 min');
+select pg_temp.ok(eb.anamnese_info('rosa@exemplo.com')->>'status' = 'video' and eb.acesso_pela_ficha('ro1'), '16) Rosa comprou agora, vídeo ligado');
+select eb.vsl_aplicar(false);
+select pg_temp.ok(eb.anamnese_info('rosa@exemplo.com')->>'status' = 'ok' and not eb.ficha_obrigatoria('ro1') and eb.acesso_pela_ficha('ro1'), '16) desligou: app aberto, sem ficha');
+delete from t_saida; select pg_temp.anda(now() - pg_temp.at('0'), now() - pg_temp.at('0') + interval '30 min', '5 min');
+select pg_temp.ok((select count(*) from t_saida where quem = 'rosa' and passo = 'a1_acesso' and em) = 1 and not exists (select 1 from t_saida where quem = 'rosa' and passo like 'f%'), '16) desligou: o acesso ainda chega e ninguém cobra ficha');
+-- trava da reaplicação
+update eb.config set valor = clock_timestamp()::text where chave = 'migrando_desde';
+select pg_temp.ok((eb.regua_tick(now())->>'migrando')::boolean, '17) migração em andamento: a régua espera');
+update eb.config set valor = '' where chave = 'migrando_desde';
+select pg_temp.ok(eb.regua_tick(now())->>'migrando' is null, '17) terminou: a régua volta');
 
 select 'test_upsell_vsl: tudo certo' resultado;
 rollback;

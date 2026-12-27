@@ -12,12 +12,14 @@
 -- A lógica mora em 001 (eb.vsl_*, eb.anamnese_info, eb.acesso_pela_ficha), 003 (eb.wa_passo_due) e 005 (eb.regua_tick, eb.wa_destino, eb.acomp_*).
 --
 -- LIGAR:     select eb.vsl_lancar();            (junto com o deploy do site; guarda a hora do corte)
--- DESLIGAR:  select eb.vsl_aplicar(false);      (volta passos e textos ao que eram e a ficha volta a valer; o site antigo precisa voltar junto)
+-- DESLIGAR (duas coisas juntas): publicar o site de antes (reverter o PR; a página nova não tem ficha) E  select eb.vsl_aplicar(false);
+--            passos e textos voltam ao que eram; quem comprou com o vídeo ligado continua com o app aberto e não é cobrada pela ficha.
 -- META APROVOU UM TEMPLATE:  select eb.wa_ligar_novo('eb_v4_bumps');   (eb_video, eb_v2_acomp_oferta, eb_d4_bia, eb_v4_bumps, eb_v2_barriga)
 
 insert into eb.config (chave, valor, descricao) values
   ('upsell_vsl_desde', '', 'upsell só com o vídeo: data/hora do corte (vazio = desligado, vale a ficha). Ligar com eb.vsl_lancar()'),
   ('upsell_vsl_min', '15', 'minutos entre a compra e o e-mail de acesso / a abertura do app'),
+  ('upsell_vsl_ultimo', '', 'interno: último período ligado {desde, ate}; quem comprou nele não é cobrada pela ficha se ela voltar'),
   ('upsell_vsl_antes', '', 'interno: passos e textos como eram antes de ligar o upsell só com o vídeo (eb.vsl_aplicar(false) devolve)')
 on conflict (chave) do nothing;
 
@@ -61,6 +63,7 @@ on conflict (chave) do update set categoria = excluded.categoria, corpo = exclud
 insert into eb.wa_passos (regua, passo, ordem, apos, dia, hora, template, se_janela, so_sem_toque, oferta, vence, ativo, ignora_janela, email, whatsapp, email_atraso) values
   ('acesso',     'a1_acesso',   1, '15 min', null, null, 'eb_acesso',            'sessao', false, 'app',   null, true, true, true,  false, null),   -- na prática: eb.vsl_min()
   ('acesso',     'a2_whatsapp', 2, '25 min', null, null, 'eb_acesso',            'sessao', false, 'app',   null, true, true, false, true,  null),   -- só se o e-mail não chegou nela
+  ('acesso',     'a3_email',    3, '1 hour', null, null, 'eb_acesso',            'sessao', false, 'app',   null, true, true, true,  false, null),   -- 2ª tentativa: só se o e-mail falhou no envio
   ('video',      'v1_video',    1, '2 min',  null, null, 'eb_video',             'sessao', false, 'video', null, true, true, true,  true,  '3 hours'),
   ('bia_pix',    'x1_pix',      1, '15 min', null, null, 'eb_pix_pendente',      'sessao', false, 'bia',   null, true, true, true,  true,  '1 hour'),
   ('bia_cartao', 'x1_recusado', 1, '5 min',  null, null, 'eb_cartao_recusado2',  'sessao', false, 'bia',   null, true, true, true,  true,  '1 hour')
@@ -94,6 +97,10 @@ declare v jsonb;
 begin
   if not p_ligado then
     v := nullif(eb.cfg('upsell_vsl_antes'), '')::jsonb;
+    if eb.vsl_desde() is not null then
+      update eb.config set valor = jsonb_build_object('desde', eb.cfg('upsell_vsl_desde'), 'ate', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))::text,
+        atualizado_em = now() where chave = 'upsell_vsl_ultimo';
+    end if;
     update eb.config set valor = '', atualizado_em = now() where chave = 'upsell_vsl_desde';
     if v is not null then
       update eb.wa_passos p set template = x.template, oferta = x.oferta, vence = x.vence, ativo = x.ativo, whatsapp = x.whatsapp, email = x.email, email_atraso = x.email_atraso
@@ -109,7 +116,7 @@ begin
   if eb.vsl_desde() is null then return jsonb_build_object('ok', false, 'motivo', 'sem_corte: use eb.vsl_lancar()'); end if;
   if coalesce(eb.cfg('upsell_vsl_antes'), '') = '' then   -- 1ª vez: guarda como estava
     update eb.config set atualizado_em = now(), valor = jsonb_build_object(
-      'passos', (select jsonb_agg(to_jsonb(p)) from eb.wa_passos p where p.regua in ('compra', 'downsell', 'downsell_ficha', 'ficha', 'liberado', 'convite', 'reembolso', 'pix', 'cartao', 'abandono')),
+      'passos', (select jsonb_agg(to_jsonb(p)) from eb.wa_passos p where p.regua in ('compra', 'downsell', 'downsell_ficha', 'ficha', 'liberado', 'convite', 'reembolso', 'pix', 'cartao', 'abandono', 'lead')),
       'textos', (select jsonb_agg(to_jsonb(t)) from eb.wa_textos t where t.chave = 'eb_acesso'),
       'roteiro', (select jsonb_agg(to_jsonb(r)) from eb.acomp_roteiro r where r.chave in ('d0', 'd0_sem_ficha')))::text
      where chave = 'upsell_vsl_antes';
@@ -120,7 +127,7 @@ begin
   -- só e-mail: 5 erros (D5), foto do D21, reembolso
   update eb.wa_passos set whatsapp = false, email_atraso = null where (regua, passo) in (('compra', 'b4b_erros'), ('compra', 'b7_d21'), ('reembolso', 'r1_ajuda'));
   -- 1ª reação: o e-mail deixa de sair junto com o WhatsApp
-  update eb.wa_passos set email_atraso = '1 hour' where (regua, passo) in (('pix', 'p1_pix'), ('cartao', 'p1_recusado'), ('abandono', 'p1_quebra'));
+  update eb.wa_passos set email_atraso = '1 hour' where (regua, passo) in (('pix', 'p1_pix'), ('pix', 'p1b_lembrete'), ('cartao', 'p1_recusado'), ('abandono', 'p1_quebra'), ('lead', 'p1_quebra'));
   update eb.wa_passos set email_atraso = '2 hours', whatsapp = true where regua = 'downsell_ficha';
   -- as novas também (a 003 zera o atraso de todo passo que ignora a janela quando é reaplicada)
   update eb.wa_passos set email_atraso = case regua when 'video' then interval '3 hours' else interval '1 hour' end where regua in ('video', 'bia_pix', 'bia_cartao');
@@ -151,3 +158,4 @@ end $$;
 do $$ begin
   if eb.vsl_desde() is not null then perform eb.vsl_aplicar(true); else perform eb.wa_ligar_novo(); end if;
 end $$;
+update eb.config set valor = '', atualizado_em = now() where chave = 'migrando_desde';   -- baixa a trava da 001: a régua volta

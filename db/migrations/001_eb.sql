@@ -1028,6 +1028,20 @@ begin
   return coalesce(nullif(eb.cfg('upsell_vsl_min'), '')::int, 15);
 exception when others then return 15;
 end $$;
+-- último período em que o vídeo esteve ligado ({desde, ate}, gravado por eb.vsl_aplicar(false)): quem comprou até `ate` nunca viu a ficha,
+-- então, com a ficha de volta, não é trancada nem cobrada por ela
+create or replace function eb.vsl_passou(p_em timestamptz) returns boolean language plpgsql stable as $$
+begin
+  return coalesce(p_em <= (nullif(eb.cfg('upsell_vsl_ultimo'), '')::jsonb->>'ate')::timestamptz, false);
+exception when others then return false;
+end $$;
+-- migração reaplicada com o vídeo ligado: da 001 à 006 a régua antiga fica no ar por instantes. A 001 levanta esta trava e a 006 baixa
+-- (vence sozinha em 15 min); eb.regua_tick não faz nada enquanto ela estiver de pé.
+create or replace function eb.migrando() returns boolean language plpgsql stable as $$
+begin
+  return coalesce(nullif(eb.cfg('migrando_desde'), '')::timestamptz > clock_timestamp() - interval '15 minutes', false);
+exception when others then return false;
+end $$;
 -- ela abriu a página do vídeo desde p_desde? (o coletor manda o e-mail do aparelho em `who`: outro navegador também é ligado à pessoa).
 -- 10 min de folga: o Pix confirma na página antes de o webhook dar a hora do pagamento.
 create or replace function eb.vsl_viu(p_contact bigint, p_desde timestamptz) returns boolean language sql stable as $$
@@ -1056,14 +1070,16 @@ begin
   if v_desde is null then return false; end if;
   select * into o from eb.orders where order_id = p_order;
   return o.order_id is not null and o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump')
-     and coalesce(o.pago_em, o.criado_em, now()) >= v_desde and not eb.anamnese_fez(o.contact_id, o.email);
+     and coalesce(o.pago_em, o.criado_em, now()) >= v_desde and not eb.vsl_passou(coalesce(o.pago_em, o.criado_em, now()))
+     and not eb.anamnese_fez(o.contact_id, o.email);
 end $$;
 
 -- e-mail de acesso da compra (eb.ingest_order) fica para a ficha? Com a ficha ligada e o pedido pago depois do corte:
 -- front → sempre (a régua `ficha` convida e a `liberado` manda o acesso quando a ficha chega; se a ficha chegou antes do pedido, a `liberado` também cobre);
 -- order bump / outro produto → enquanto ela não enviou a ficha (senão o e-mail do bump entregaria o app antes da ficha).
 -- (27/12) upsell só com o vídeo ligado (006): quem segura o acesso é o RELÓGIO, não a ficha. Front e bump → a régua `acesso` manda o e-mail
--- eb.vsl_min() minutos depois da compra; outro produto (a Bia comprada no vídeo) só espera se o front dela ainda está nesses minutos.
+-- eb.vsl_min() minutos depois da compra; outro produto comprado no vídeo só espera se o front dela ainda está nesses minutos.
+-- A Bia nunca manda "seu acesso ao Efeito Biquíni" para quem já tem o front: quem dá as boas-vindas é a régua do acompanhamento.
 create or replace function eb.acesso_pela_ficha(p_order text) returns boolean language plpgsql stable as $$
 declare o eb.orders; v_desde timestamptz := eb.anamnese_desde(); v_st text; v_vsl timestamptz := eb.vsl_desde(); v_pago timestamptz;
 begin
@@ -1072,8 +1088,10 @@ begin
     if o.order_id is null then return false; end if;
     v_pago := coalesce(o.pago_em, o.criado_em, now());
     if o.produto = 'front' or coalesce(o.offer_type, '') = 'orderbump' then
-      return v_pago >= least(v_desde, v_vsl) and v_pago > now() - interval '3 days';   -- venda achada tarde demais para a régua: manda na hora
+      return v_pago >= least(v_desde, v_vsl) and v_pago > now() - interval '2 days';   -- venda achada tarde demais para a régua (que olha 3 dias): manda na hora
     end if;
+    if o.produto in ('acomp', 'acompanhamento') and exists (select 1 from eb.orders f where f.produto = 'front' and f.status = 'paid'
+         and (f.contact_id = o.contact_id or f.email = o.email)) then return true; end if;
     return exists (select 1 from eb.orders f where f.produto = 'front' and f.status = 'paid' and (f.contact_id = o.contact_id or f.email = o.email)
                      and coalesce(f.pago_em, f.criado_em) >= v_vsl and coalesce(f.pago_em, f.criado_em) > now() - make_interval(mins => eb.vsl_min()))
        and not exists (select 1 from eb.orders f where f.produto = 'front' and f.status = 'paid' and (f.contact_id = o.contact_id or f.email = o.email)
@@ -1082,6 +1100,9 @@ begin
   if v_desde is null then return false; end if;
   select * into o from eb.orders where order_id = p_order;
   if o.order_id is null or coalesce(o.pago_em, o.criado_em, now()) < v_desde then return false; end if;
+  if eb.vsl_passou(coalesce(o.pago_em, o.criado_em, now())) then   -- comprou com o vídeo ligado e o pedido só chegou depois: a régua `acesso` ainda cuida
+    return o.produto = 'front' and coalesce(o.pago_em, o.criado_em, now()) > now() - interval '2 days';
+  end if;
   if o.produto = 'front' and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump') then
     return not eb.anamnese_fez(o.contact_id, o.email)
         or exists (select 1 from eb.forms f where f.tipo = 'anamnese' and f.recebido_em > now() - interval '2 days'
@@ -1103,6 +1124,7 @@ begin
   where (o.email = lower(p_email) or (v_cid is not null and o.contact_id = v_cid)) and o.produto = 'front' and o.status = 'paid'
     and coalesce(o.offer_type, 'main') not in ('upsell', 'downsell', 'orderbump');
   if v_ult is null then return null; end if;
+  if v_ult >= v_desde and eb.vsl_passou(v_ult) then return 'ok'; end if;   -- comprou com o vídeo ligado: nunca teve ficha
   return case when v_ult >= v_desde then 'pendente' else 'isenta' end;
 end $$;
 
@@ -1133,3 +1155,7 @@ begin
     'quiz', case when q.visitor_id is not null then jsonb_build_object('nome', q.nome, 'r', q.respostas) end);
 end $$;
 
+-- trava da régua durante a reaplicação (ver eb.migrando); a 006 baixa
+insert into eb.config (chave, valor, descricao) values ('migrando_desde', case when eb.vsl_desde() is not null then clock_timestamp()::text else '' end,
+  'interno: migração em andamento com o vídeo ligado (a régua espera; a 006 limpa, vence em 15 min)')
+on conflict (chave) do update set valor = excluded.valor, atualizado_em = now();
