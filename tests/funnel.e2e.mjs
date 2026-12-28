@@ -122,6 +122,8 @@ async function scenarioUpsellVsl() {
   console.log('\n— Cenário 14: compra → vídeo → oferta → downsell → acesso, com o rastreamento de cada tela e do ponto de saída do vídeo');
   const nomes = async (p, n) => (await events(p)).filter(e => e.name === n);
   const visivel = (p, s, ms = 12000) => p.waitForSelector(s, { state: 'visible', timeout: ms });
+  /* a tela 1 já vem no HTML, antes do código: espera ele assumir (na rede de verdade demora) antes de voltar, tocar ou recarregar */
+  const pronto = p => p.waitForSelector('#pl-acomp video:not([data-cedo]), #pl-acomp .mock-player', { timeout: 12000 });
   /* a) comprou no Pix, assiste até o preço, paga */
   let p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
@@ -191,7 +193,7 @@ async function scenarioUpsellVsl() {
   /* b) sai antes do preço → 5A → recusa → acesso liberado */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
-  await visivel(p, '#selo');
+  await visivel(p, '#selo'); await pronto(p);
   await p.evaluate(() => history.back()); await visivel(p, '.pc-modal');
   await p.click('#sair');
   await visivel(p, '.an-downsell #preco');
@@ -296,6 +298,7 @@ async function scenarioUpsellVsl() {
     await visivel(p, '#pl-acomp video[data-cedo]');
     await p.waitForFunction(() => document.querySelector('#pl-acomp video')?.currentTime > 0.2, null, { timeout: 25000 }).catch(() => {});
     ok(await p.$eval('#pl-acomp video', v => v.currentTime > 0.2 && v.muted) && (await p.textContent('#up')).includes('Compra confirmada!'), 'vídeo toca (mudo) antes de o código carregar, com a tela 1 inteira');
+    await p.waitForFunction(() => performance.getEntriesByType('resource').some(x => /\/assets\/js\//.test(x.name)), null, { timeout: 12000 }).catch(() => {});   // só entra na lista quando termina de chegar
     ok(await p.evaluate(() => { const r = performance.getEntriesByType('resource'), t = n => r.find(x => x.name.includes(n))?.startTime; const js = r.filter(x => /\/assets\/js\//.test(x.name)); return js.length > 0 && js.every(x => x.startTime > (t('acomp-poster') ?? 0)) && document.querySelectorAll('link[rel=modulepreload]').length === 24; }), 'código pedido só depois do vídeo');
     await p.evaluate(() => { window.__v = document.querySelector('#pl-acomp video'); });
     soltar();
@@ -373,13 +376,13 @@ async function scenarioUpsellVsl() {
     Object.defineProperty(window, 'sessionStorage', { get: erro, configurable: true });
     Object.defineProperty(document, 'cookie', { get: erro, set: erro, configurable: true }); });
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com`);
-  await visivel(p, '#selo').catch(() => {});
+  await visivel(p, '#selo').catch(() => {}); await pronto(p).catch(() => {});
   ok(!!(await p.$('#selo')) && !/vsl(%40|@)/.test(p.url()), 'navegador que bloqueia armazenamento e cookies: a página abre e o e-mail sai da URL');
   await p.context().close();
   /* recarregou no meio do vídeo: continua de onde estava */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
-  await visivel(p, '#selo'); await p.waitForTimeout(4000); await p.reload(); await visivel(p, '#selo');
+  await visivel(p, '#selo'); await pronto(p); await p.waitForTimeout(4000); await p.reload(); await visivel(p, '#selo'); await pronto(p);
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('eb_events') || '[]').some(e => e.name === 'vsl_retomou'), null, { timeout: 5000 }).catch(() => {});
   ok((await nomes(p, 'vsl_retomou')).some(e => e.props.seg >= 10), 'recarregou no meio: o vídeo continua do segundo em que estava');
   { const pts = (await nomes(p, 'vsl_ponto')).map(e => e.props.seg); ok(new Set(pts).size === pts.length, 'e os pontos já contados não se repetem ' + pts.join(',')); }
@@ -389,7 +392,7 @@ async function scenarioUpsellVsl() {
   /* e) sair com a aba fechada no meio do vídeo: segundo exato */
   p = await newPage();
   await p.goto(`${BASE}/upsell/?email=vsl%40teste.com&fast=1`);
-  await visivel(p, '#selo'); await p.waitForTimeout(3000);
+  await visivel(p, '#selo'); await pronto(p); await p.waitForTimeout(3000);
   await p.goto(`${BASE}/legal/`).catch(() => {});
   { const s = (await nomes(p, 'vsl_saida')).pop();
     ok(s && s.props.seg > 10 && s.props.seg < 200 && s.props.trecho && ['fechou', 'aba_escondida'].includes(s.props.motivo), 'fechou no meio do vídeo: vsl_saida com o segundo e o trecho ' + JSON.stringify(s?.props));
@@ -618,9 +621,10 @@ async function scenarioQuiz() {
   const before = p.url();
   await p.evaluate(() => scrollTo(0, 0));
   await p.click('#cta-top .cta');
-  await p.waitForTimeout(500);
-  { const c = (await events(p)).filter(e => e.name === 'cta_click');
-    ok(c.length === 1 && c[0].props.source === 'oferta_topo' && c[0].props.preco_visto === false && !(await events(p)).some(e => e.name === 'cta_scroll'), 'botão do topo abre o checkout no 1º toque, mesmo sem ter visto o preço'); }
+  await p.waitForTimeout(900);
+  { const e1 = await events(p);
+    ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'topo') && !e1.some(e => e.name === 'cta_click'), 'botão do topo (preço ainda não visto) rola até o preço, sem InitiateCheckout');
+    ok(await p.$eval('.price', e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'bloco de preço na tela depois do clique'); }
   await p.click('.price .cta');
   await p.waitForTimeout(500);
   ok(p.url() === before, 'checkout desligado: CTA não sai da página');
@@ -1375,7 +1379,7 @@ async function scenarioOfertaBotoes() {
   await p.waitForSelector('#cta-top:not(.wait)', { timeout: 6000 }).catch(() => {});
   ok(await p.$eval('#cta-top', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'video_fail'), 'vídeo não carrega → botões na hora (reason video_fail)');
   await p.context().close();
-  // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$37) → botões aparecem; o fixo abre o checkout
+  // vídeo tocando, antes do pitch: rolou até o 1º preço ("trocando tudo isso" → R$37) → botões aparecem; o fixo ainda rola até o bloco de preço
   p = await newPage();
   await p.goto(`${BASE}/oferta/?ck=none&idle=600000`);
   await p.waitForTimeout(1500);
@@ -1389,13 +1393,11 @@ async function scenarioOfertaBotoes() {
   ok(Math.abs(await p.$eval('.trade-list .win', e => e.getBoundingClientRect().top) - y0) < 1, 'botões aparecem sem mover a página (retângulo verde no mesmo lugar)');
   ok(await p.$eval('#cta-hint', e => e.classList.contains('off')), 'botão surgiu → aviso sai');
   ok(await p.$eval('#sticky', e => !e.classList.contains('wait')) && (await events(p)).some(e => e.name === 'offer_reveal' && e.props.reason === 'scroll'), 'retângulo verde do preço na tela → botão fixo aparece (reason scroll)');
-  const ySt = await p.evaluate(() => scrollY);
   await p.click('#sticky .cta');
-  await p.waitForTimeout(500);
-  { const c = (await events(p)).filter(e => e.name === 'cta_click');
-    ok(c.length === 1 && c[0].props.source === 'oferta_sticky' && c[0].props.preco_visto === false && Math.abs(await p.evaluate(() => scrollY) - ySt) < 2, 'botão fixo abre o checkout no 1º toque, sem rolar a página'); }
+  await p.waitForTimeout(900);
+  { const e1 = await events(p); ok(e1.some(e => e.name === 'cta_scroll' && e.props.src === 'sticky') && !e1.some(e => e.name === 'cta_click'), 'fixo antes de ver o bloco de preço → rola até ele, sem InitiateCheckout'); }
   await p.context().close();
-  // com o checkout ligado (Cakto), topo e fixo saem mesmo da página
+  // com o checkout ligado (Cakto): 1º toque mostra o preço sem sair da página; com o preço visto, o mesmo botão vai pro checkout
   for (const src of ['topo', 'sticky']) {
     p = await newPage();
     await p.route(/\/assets\/video\/vsl2\.mp4/, r => r.abort());                // libera os botões na hora
@@ -1403,8 +1405,12 @@ async function scenarioOfertaBotoes() {
     await p.waitForSelector('#cta-top:not(.wait)', { timeout: 8000 });
     await p.waitForTimeout(700);
     await p.click(`[data-src="${src}"]`, { force: true });
+    await p.waitForFunction(() => { const r = document.querySelector('.price').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }, null, { timeout: 6000 }).catch(() => {});
+    await p.waitForTimeout(700);
+    ok(/\/oferta\//.test(p.url()) && await p.$eval('.price', e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), `botão ${src}, preço não visto → desce até o preço e fica na página`);
+    await p.$eval(`[data-src="${src}"]`, e => e.click());
     await p.waitForURL(/pay\.cakto\.com\.br/, { timeout: 6000 }).catch(() => {});
-    ok(/pay\.cakto\.com\.br\/6qqyuyb/.test(p.url()), `botão ${src} → checkout da Cakto (${p.url().slice(0, 40)})`);
+    ok(/pay\.cakto\.com\.br\/6qqyuyb/.test(p.url()), `botão ${src}, preço já visto → checkout da Cakto (${p.url().slice(0, 40)})`);
     await p.context().close();
   }
   // ?fast: VSL simulada de ~4,5 s, "parado" de 1,5 s → o pop-up só pode abrir depois do fim do vídeo
