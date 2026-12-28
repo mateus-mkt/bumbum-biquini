@@ -63,7 +63,8 @@ o `event_id` gerado em `approve()`. Na vida real esse id precisa **ir e voltar p
 | `quiz_complete` | fim do loading | `answers`, `has_name`, `dor` (dor principal), `dores` (ordem de força). O nome digitado vai só ao banco | quiz |
 | `offer_view` | oferta aberta | `product`, `value`, `dor` (dor principal), `dores` (ordem de força; ver `assets/js/dor.js`) | oferta |
 | `offer_reveal` | botões do topo e fixo liberados (a página de vendas já abre no carregamento) | `reason`: `pitch` (tempo do vídeo), `video_fail` (erro ou sem tocar em 5 s), `scroll` (o retângulo verde "🛏️ 7 minutos na cama… R$47" do "trocando tudo isso" apareceu na tela, ou rolou até a oferta), `timeout` (70 s), `param` (`?reveal=1`); `t` (s desde o carregamento) | oferta |
-| `cta_click` | botão que abre o checkout (na oferta: todos, inclusive topo e fixo desde 27/12) | `product`, `value`, `coupon`, `source`, `preco_visto` (já tinha passado pelo bloco de preço; só na oferta), `checkout_url`, `platform` | oferta, saída |
+| `cta_scroll` | botão do topo ou fixo clicado **antes** de a pessoa ver o preço: rola até o bloco de preço, sem checkout. Não vai pro Pixel/CAPI. Ficou fora do ar só em 27/12, quando os dois abriam o checkout direto; voltou porque convertia menos | `src` (`topo`/`sticky`) | oferta |
+| `cta_click` | botão que abre o checkout (na oferta: preço, FAQ, e topo/fixo depois de ver o preço) | `product`, `value`, `coupon`, `source`, `preco_visto` (já tinha passado pelo bloco de preço; só na oferta; `false` em topo/fixo só em 27/12), `checkout_url`, `platform` | oferta, saída |
 | `backredirect_trigger` | voltar depois de ver o preço | `from` | oferta |
 | `exit_signal` | sinal de saída na oferta: só 2 | `kind`: `back` (voltar) ou `idle` (60 s sem tocar; não conta com a VSL tocando; quando ela pausa ou acaba, os 60 s recomeçam) | oferta |
 | `exit_offer_view` / `exit_offer_click` / `exit_offer_decline` / `exit_offer_expired` | popup 50% (cupom METADE, com vídeo) → `/saida` se voltar de novo | `where`, `kind`, `coupon`, `value`, `expires_at` | oferta, saída |
@@ -96,7 +97,7 @@ Leitura: página **`/dash`** (senha), com funil e régua do Ouro VTurb, receita,
 
 1. **Etapa 1 → oferta:** `page_view(quiz)` → `quiz_start` → `quiz_step_view` por `id` → `quiz_complete` → `offer_view`.
    Quebrar por `angle` e `utm_content` (criativo). É aqui que fica 80% do jogo.
-2. **Oferta → compra:** `offer_view` → `vsl_play(vsl2)` (autoplay) → `vsl_pitch` → `offer_reveal` → `cta_click` → `purchase`.
+2. **Oferta → compra:** `offer_view` → `vsl_play(vsl2)` (autoplay) → `vsl_pitch` → `offer_reveal` → `cta_scroll` (opcional) → `cta_click` → `purchase`.
    Ler `offer_reveal` por `reason` (quantos dependem da reserva) e a taxa de `cta_click` de quem viu o preço.
    Quebrar por `arm` e ler **receita por visitante**, não taxa de conversão.
 3. **Recuperação:** `backredirect_trigger` → `exit_offer_view` → `exit_offer_click`.

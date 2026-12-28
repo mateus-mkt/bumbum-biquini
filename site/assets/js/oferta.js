@@ -93,12 +93,19 @@ if (v <= 0) {
 /* âncora real no botão do topo: "menos que 1 mês de academia" só se o preço for menor (mesma regra da fala T8 da VSL 2) */
 if (A.academiaMes && price('front') < A.academiaMes) $$('.cta-anc').forEach(e => { e.textContent = 'menos que 1 mês de academia'; });
 
-/* Todo botão de compra abre o checkout no 1º toque, inclusive o do topo e o fixo (dono, 27/12; antes esses dois só rolavam até o preço).
-   preco_visto = ela já tinha passado pelo bloco de preço quando tocou. */
+/* Preço visto? Antes disso, topo e fixo rolam até o bloco de preço; depois, abrem o checkout no 1º toque.
+   (27/12: direto no checkout ficou 1 dia no ar e voltou; ver docs/tracking-plan.md)
+   Só o clique que abre o checkout vira cta_click (= InitiateCheckout); a rolagem é cta_scroll (fica fora do Pixel/CAPI). */
 const priceBox = $('.price');
 let priceSeen = false;
+const ROLA = ['topo', 'sticky'];
 $$('.cta').forEach(a => a.addEventListener('click', e => {
   e.preventDefault();
+  if (!priceSeen && ROLA.includes(a.dataset.src)) {
+    track('cta_scroll', { src: a.dataset.src });
+    priceBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   goCheckout('front', { source: 'oferta_' + a.dataset.src, props: { preco_visto: priceSeen } });
 }));
 
@@ -142,7 +149,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPlayer)
 setTimeout(() => { if (!played) reveal('video_fail'); }, 5000);   // autoplay bloqueado, sem rede, vídeo não carregou
 setTimeout(() => reveal('timeout'), TETO);                         // buffer lento ou pausou antes do pitch
 if ('IntersectionObserver' in window) {
-  /* o retângulo verde "🛏️ 7 minutos na cama… R$ 37" (1º preço da página) apareceu na tela, ou rolou até a oferta: botão já aparece. */
+  /* o retângulo verde "🛏️ 7 minutos na cama… R$ 37" (1º preço da página) apareceu na tela, ou rolou até a oferta: botão já aparece.
+     O clique ainda rola até o bloco de preço enquanto ela não o viu (priceSeen). */
   const onSeen = (es, o) => { if (es.some(x => x.isIntersecting)) { reveal('scroll'); o.disconnect(); } };
   const win = $('.trade-list .win');
   if (win) new IntersectionObserver(onSeen, { threshold: 0.6 }).observe(win);   // 60% do retângulo visível
